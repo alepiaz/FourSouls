@@ -55,7 +55,7 @@ run(game)          # interactive loop
 
 ### Available bots
 
-Bots live in `agents/` and can be used to drive the game programmatically:
+Bots live in `agents/` and can be used to drive the game programmatically. These are trusted diagnostic policies: today they receive mutable `Game`, including hidden state. Do not treat this as a fair research interface; R17 introduces viewer-specific actions, decisions and observations.
 
 | Bot | File | Behaviour |
 |-----|------|-----------|
@@ -99,7 +99,7 @@ In short, this repository aims to become both:
 
 ## Current project priority
 
-The playable release is a seeded CLI and trusted-bot demo with a mixed-edition card pool. The next deliverable adds A Dime!! and three fixed-reward monsters, corrects Clotty, and refills vacant monster slots after ordinary events. Full response timing, official deck multiplicities and a measured headless batch runner are later milestones.
+The playable release is a seeded CLI and trusted-bot demo with a mixed-edition card pool. The next deliverable adds A Dime!! and three fixed-reward monsters, corrects Clotty, and refills vacant monster slots after ordinary events. It also fixes duplicate boss destinations, validates production card IDs, checks physical conservation and makes the fixed-seed diagnostics reusable. Next come the existing early identity, stack metadata, decision/continuation and viewer slices (R20/R16/R23/R17), before the dependent rules packs. Full response timing, official deck multiplicities and a measured headless batch runner are later milestones.
 
 Start with the [delivery roadmap](ROADMAP.md#next-playable-milestone). The [capability inventory](EFFECT_INVENTORY.md) separates implemented primitives, demo wiring and verified card behavior. The [architecture notes](IMPL_STATUS.md) trace the real loading, choice and resolution paths. The [completed Base Game V2 audit](BASE_GAME_V2_AUDIT.md) covers 287 distinct designs against the Sprint 14 implementation merged into main at `c7e8ff7`.
 
@@ -237,7 +237,7 @@ The rules model below is the delivery target. The demo currently resolves combat
 ### Main rules concepts developers should think in
 
 #### Priority
-Only the player with priority may currently act.
+In the current kernel, priority governs normal commands. Future owner-bound resolution decisions may belong to a different player; see the roadmap's R23 contract.
 When all players pass in sequence:
 - the top of the stack resolves, or
 - the game advances if nothing is on the stack and the phase allows it.
@@ -346,7 +346,8 @@ Expose the engine in a way that makes it possible to train agents on:
 ### Statistics and balance analysis
 Support large batches of games and export data such as:
 - win rates,
-- card appearance vs win correlation,
+- descriptive card appearance vs win correlation (not a causal strength estimate),
+- controlled card-strength comparisons with paired seeds, reversed seats, uncertainty and separately reported caps/errors,
 - damage / reward efficiency,
 - first-player advantage,
 - matchup performance,
