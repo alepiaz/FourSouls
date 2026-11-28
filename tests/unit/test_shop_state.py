@@ -106,6 +106,7 @@ class TestShopSetupState:
             treasure_cards=_make_cards("treasure", 10),
             monster_cards=_make_cards("monster", 10),
             rng=RNG(seed=0),
+            allow_synthetic_cards=True,
         )
         shop = g.zones.shop_slots
         assert len(shop) == 2
@@ -119,6 +120,7 @@ class TestShopSetupState:
             treasure_cards=_make_cards("treasure", 10),
             monster_cards=_make_cards("monster", 10),
             rng=RNG(seed=0),
+            allow_synthetic_cards=True,
         )
         shop = g.zones.shop_slots
         for i in range(2):
@@ -136,6 +138,7 @@ class TestShopSetupState:
             monster_cards=_make_cards("monster", 10),
             rng=RNG(seed=0),
             shop_size=3,
+            allow_synthetic_cards=True,
         )
         shop = g.zones.shop_slots
         assert len(shop.filled_indices()) == 1
@@ -147,8 +150,8 @@ class TestShopSetupState:
             treasure_cards=_make_cards("treasure", 10),
             monster_cards=_make_cards("monster", 10),
         )
-        g1 = setup_game(_two_player_state(), **kwargs, rng=RNG(seed=7))
-        g2 = setup_game(_two_player_state(), **kwargs, rng=RNG(seed=7))
+        g1 = setup_game(_two_player_state(), **kwargs, rng=RNG(seed=7), allow_synthetic_cards=True)
+        g2 = setup_game(_two_player_state(), **kwargs, rng=RNG(seed=7), allow_synthetic_cards=True)
         for i in range(2):
             assert g1.zones.shop_slots.get(i) == g2.zones.shop_slots.get(i)
 

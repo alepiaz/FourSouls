@@ -51,7 +51,7 @@ def _setup(**kwargs) -> object:
         rng=RNG(seed=0),
     )
     defaults.update(kwargs)
-    return setup_game(_two_player_state(), **defaults)
+    return setup_game(_two_player_state(), **defaults, allow_synthetic_cards=True)
 
 
 # ---------------------------------------------------------------------------
@@ -86,16 +86,16 @@ def test_spider_stats():
     assert m.reward_loot == 1
 
 
-def test_unknown_card_id_uses_default():
+def test_explicit_synthetic_unknown_card_id_uses_default():
     ref = CardRef(InstanceId("stub-0"), CardId("NONEXISTENT"))
-    m = make_monster_in_play(ref)
+    m = make_monster_in_play(ref, allow_synthetic_cards=True)
     assert m.base_hp >= 1          # default is safe, not zero
     assert m.current_hp == m.base_hp
 
 
-def test_no_card_id_uses_default():
+def test_explicit_synthetic_no_card_id_uses_default():
     ref = CardRef(InstanceId("stub-1"))  # card_id=None
-    m = make_monster_in_play(ref)
+    m = make_monster_in_play(ref, allow_synthetic_cards=True)
     assert m.current_hp == m.base_hp
 
 

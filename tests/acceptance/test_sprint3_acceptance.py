@@ -59,6 +59,7 @@ def _new_game(*, starting_cents: int = 0, p1_coins: int = 0):
         treasure_cards=_make_treasure_cards(15),
         monster_cards=_make_monster_cards(10),
         rng=RNG(seed=42),
+        allow_synthetic_cards=True,
     )
     for i in range(p1_coins):
         g.state.get_player(PlayerId("P1")).hand.append(_coin(f"coin-extra-{i}"))
@@ -148,6 +149,7 @@ def test_buy_leaves_slot_empty_when_deck_exhausted():
         treasure_cards=_make_treasure_cards(2),   # exactly fills 2 slots, deck empty after
         monster_cards=_make_monster_cards(10),
         rng=RNG(seed=0),
+        allow_synthetic_cards=True,
     )
     assert g.zones.treasure_deck.empty()  # precondition: deck exhausted by setup
     _advance_to_action(g)
@@ -284,6 +286,7 @@ def test_sprint3_integration_full_flow():
         treasure_cards=_make_treasure_cards(15),
         monster_cards=_make_monster_cards(10),
         rng=RNG(seed=7),
+        allow_synthetic_cards=True,
     )
     g.state.get_player(PlayerId("P1")).hand.append(coin)
     deck_size_after_setup = len(g.zones.treasure_deck)
@@ -374,6 +377,7 @@ def test_sprint3_acceptance_economy_bot():
         treasure_cards=_make_treasure_cards(15),
         monster_cards=_make_monster_cards(10),
         rng=RNG(seed=13),
+        allow_synthetic_cards=True,
     )
     g.state.get_player(PlayerId("P1")).hand.append(coin)
     deck_size_after_setup = len(g.zones.treasure_deck)

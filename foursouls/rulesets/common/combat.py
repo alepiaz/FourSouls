@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from foursouls.cards.monsters import get_monster_def, make_monster_in_play
+from foursouls.cards.validation import validate_card_ref
 from foursouls.engine.events import (
     CoinsGained,
     CombatEntered,
@@ -125,7 +126,9 @@ def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover:
     """
     from foursouls.rulesets.common.effects import EventCardEffect
 
-    monster = make_monster_in_play(card_ref)
+    validate_card_ref(card_ref, "monster", location=f"monster_slot[{slot_index}]",
+                      allow_synthetic_cards=game.allow_synthetic_cards)
+    monster = make_monster_in_play(card_ref, allow_synthetic_cards=game.allow_synthetic_cards)
     if cover:
         previous = game.zones.monster_slots.get(slot_index)
         if previous is not None:
@@ -182,6 +185,8 @@ def refill_vacant_monster_slot(game: Game, slot_index: int) -> bool:
         return False
     if zones.monster_deck.empty():
         return False
+    validate_card_ref(zones.monster_deck.peek(), "monster", location="monster_deck refill",
+                      allow_synthetic_cards=game.allow_synthetic_cards)
     place_monster_card(game, slot_index, zones.monster_deck.draw(1)[0])
     return True
 
@@ -204,6 +209,8 @@ class _NoOpEffect:
 
 def reveal_deck_attack(game: Game) -> None:
     """Consume the appropriate attack allowance and reveal the top card."""
+    validate_card_ref(game.zones.monster_deck.peek(), "monster", location="monster_deck reveal",
+                      allow_synthetic_cards=game.allow_synthetic_cards)
     flags = game.state.turn_flags
     if flags.forced_deck_attacks:
         flags.forced_deck_attacks -= 1
@@ -218,6 +225,8 @@ def place_revealed_monster(game: Game, slot_index: int) -> None:
     """Place the already revealed card; events end the attack without combat."""
     ref = game.pending_deck_attack
     assert ref is not None
+    validate_card_ref(ref, "monster", location="pending_deck_attack",
+                      allow_synthetic_cards=game.allow_synthetic_cards)
     game.pending_deck_attack = None
     place_monster_card(game, slot_index, ref, cover=True)
     monster = game.zones.monster_slots.get(slot_index)
@@ -436,6 +445,22 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
     assert dead_monster is not None
 
     monster_name = str(dead_monster.card_ref.card_id or "unknown")
+
+    # Check incoming rewards and the possible refill before moving the dead
+    # monster or granting rewards. Normal setup has already validated them.
+    for deck, category, count in (
+        (game.zones.loot_deck, "loot", dead_monster.reward_loot),
+        (game.zones.treasure_deck, "treasure", dead_monster.reward_treasure),
+    ):
+        if count:
+            for ref in deck.cards[-count:]:
+                validate_card_ref(ref, category, location=f"{category}_deck monster reward",
+                                  allow_synthetic_cards=game.allow_synthetic_cards)
+    if (not game.zones.monster_slots.covered[slot_index]
+            and not game.zones.monster_deck.empty()):
+        validate_card_ref(game.zones.monster_deck.peek(), "monster",
+                          location="monster_deck refill",
+                          allow_synthetic_cards=game.allow_synthetic_cards)
 
     # A defeated physical card has one destination: discard OR soul area.
     # Keep the existing reward timing; R24.3 owns staged death resolution.

@@ -283,8 +283,8 @@ def test_refill_varies_by_seed():
     """Different seeds produce different deck orderings (statistically certain with 5 cards)."""
     def _run(seed: int) -> CardRef:
         deck = _deck_refs(5)
-        # Give each ref a unique card_id so they differ even after make_monster_in_play
-        refs = [CardRef(InstanceId(f"deck-{i}"), CardId(f"M{i}")) for i in range(5)]
+        # Physical instance IDs distinguish copies of a registered definition.
+        refs = [CardRef(InstanceId(f"deck-{i}"), FLY) for i in range(5)]
         p1 = PlayerState(player_id=PlayerId("P1"), max_hp=5, hp=5)
         gs = GameState.from_players([p1])
         gs.phase = Phase.ACTION

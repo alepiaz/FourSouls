@@ -72,6 +72,8 @@ class Game:
         default_factory=ZoneIdentityRegistry
     )
     durations: DurationManager = field(default_factory=DurationManager)
+    # Opt-in for deliberately incomplete test fixtures, not production profiles.
+    allow_synthetic_cards: bool = field(default=False, kw_only=True)
 
     def __post_init__(self) -> None:
         if not self.state.turn_order:

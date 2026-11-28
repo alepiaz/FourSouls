@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Optional
 
 from foursouls.cards.loot import make_loot_effect
+from foursouls.cards.validation import validate_card_ref
 from foursouls.engine.events import LootPlayed
 from foursouls.model.refs import CardRef
 from foursouls.model.target import AnyTarget
@@ -25,11 +26,22 @@ def on_play_loot(game: Game, card_ref: CardRef, target: Optional[AnyTarget] = No
       7. Reset priority to active player so a response window opens.
     """
     assert game.zones is not None, "on_play_loot requires game.zones"
-    assert card_ref.card_id is not None, f"CardRef has no card_id: {card_ref}"
+    validate_card_ref(card_ref, "loot", location="loot play")
 
     active_id = game.state.active_player_id
     player_id = game.priority.current()
     player = game.state.get_player(player_id)
+
+    inner = make_loot_effect(
+        card_ref.card_id,
+        player_id,
+        target=target,
+        monster_slots=game.zones.monster_slots,
+        rng=game.rng,
+        loot_deck=game.zones.loot_deck,
+        log=game.log,
+        stack=game.stack,
+    )
 
     player.hand.remove(card_ref)
 
@@ -47,16 +59,6 @@ def on_play_loot(game: Game, card_ref: CardRef, target: Optional[AnyTarget] = No
         card_name=card_name,
     ))
 
-    inner = make_loot_effect(
-        card_ref.card_id,
-        player_id,
-        target=target,
-        monster_slots=game.zones.monster_slots,
-        rng=game.rng,
-        loot_deck=game.zones.loot_deck,
-        log=game.log,
-        stack=game.stack,
-    )
     effect = PlayLootEffect(
         card_ref=card_ref,
         inner=inner,

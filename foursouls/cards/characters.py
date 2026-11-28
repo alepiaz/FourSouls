@@ -32,5 +32,11 @@ _REGISTRY: Dict[CardId, CharacterDef] = {
 _DEFAULT = CharacterDef(card_id=CardId("__default__"), base_hp=2, attack=1)
 
 
-def get_character_def(card_id: CardId) -> CharacterDef:
+def get_character_def(
+    card_id: Optional[CardId], *, allow_synthetic_cards: bool = False,
+) -> CharacterDef:
+    from foursouls.cards.validation import validate_card_id
+
+    validate_card_id(card_id, "character", location="character definition",
+                     allow_synthetic_cards=allow_synthetic_cards)
     return _REGISTRY.get(card_id, _DEFAULT)

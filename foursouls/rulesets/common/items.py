@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
 
+from foursouls.cards.validation import validate_card_ref
 from foursouls.engine.events import ItemActivated
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.refs import PlayerId
@@ -15,6 +16,8 @@ if TYPE_CHECKING:
 def fire_on_enters_play(game: Game, player_id: PlayerId, item: ItemInPlay) -> None:
     """Call TreasureDef.on_enters_play for the given item, if defined."""
     from foursouls.cards.treasures import TREASURE_REGISTRY
+    validate_card_ref(item.card_ref, "treasure", location=f"{player_id}.item entry",
+                      allow_synthetic_cards=game.allow_synthetic_cards)
     card_id = item.card_ref.card_id
     if card_id is None:
         return

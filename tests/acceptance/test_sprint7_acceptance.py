@@ -411,6 +411,7 @@ def test_combat_bot_drives_active_death_full_flow():
         monster_cards=monster_cards,
         rng=RNG(seed=0),
         monster_slot_count=1,
+        allow_synthetic_cards=True,
     )
     g.zones.monster_slots.set(0, _miss_monster())
 
@@ -500,6 +501,7 @@ def test_died_this_turn_resets_on_new_turn():
         monster_cards=[_ref(f"m-{i}") for i in range(4)],
         rng=RNG(seed=0),
         monster_slot_count=1,
+        allow_synthetic_cards=True,
     )
     g.zones.monster_slots.set(0, _miss_monster())
 
@@ -543,6 +545,7 @@ def test_sprint7_acceptance_died_this_turn_lifecycle():
         monster_cards=[_ref(f"m-{i}") for i in range(4)],
         rng=RNG(seed=0),
         monster_slot_count=1,
+        allow_synthetic_cards=True,
     )
     g.zones.monster_slots.set(0, _miss_monster())
 

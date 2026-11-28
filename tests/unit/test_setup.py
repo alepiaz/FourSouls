@@ -27,6 +27,7 @@ def test_setup_deals_starting_hands_deterministic():
         treasure_cards=treasure,
         monster_cards=monsters,
         rng=RNG(seed=42),
+        allow_synthetic_cards=True,
     )
     g2 = setup_game(
         _two_player_state(),
@@ -34,6 +35,7 @@ def test_setup_deals_starting_hands_deterministic():
         treasure_cards=treasure,
         monster_cards=monsters,
         rng=RNG(seed=42),
+        allow_synthetic_cards=True,
     )
 
     p1_hand_1 = g1.state.get_player(PlayerId("P1")).hand
@@ -53,6 +55,7 @@ def test_setup_deals_starting_hands_deterministic():
         treasure_cards=treasure,
         monster_cards=monsters,
         rng=RNG(seed=99),
+        allow_synthetic_cards=True,
     )
     assert g1.state.get_player(PlayerId("P1")).hand != g3.state.get_player(PlayerId("P1")).hand
 
@@ -69,6 +72,7 @@ def test_shop_cards_are_subset_of_treasure_input():
         treasure_cards=treasure,
         monster_cards=monsters,
         rng=RNG(seed=0),
+        allow_synthetic_cards=True,
     )
 
     treasure_ids = {c.instance_id for c in treasure}
@@ -89,6 +93,7 @@ def test_shop_cards_not_in_remaining_treasure_deck():
         treasure_cards=treasure,
         monster_cards=monsters,
         rng=RNG(seed=0),
+        allow_synthetic_cards=True,
     )
 
     shop = g.zones.shop_slots
@@ -112,6 +117,7 @@ def test_shop_fill_does_not_affect_loot_or_monster_zones():
         starting_hand_size=0,   # disable hand dealing to isolate shop fill
         shop_size=3,
         monster_slot_count=1,
+        allow_synthetic_cards=True,
     )
 
     # All loot cards should still be in the loot deck (no hand dealt)
@@ -139,14 +145,14 @@ def test_shop_fill_order_is_deterministic():
     monsters = _make_cards("monster", 10)
 
     kwargs = dict(loot_cards=loot, treasure_cards=treasure, monster_cards=monsters)
-    g1 = setup_game(_two_player_state(), **kwargs, rng=RNG(seed=5))
-    g2 = setup_game(_two_player_state(), **kwargs, rng=RNG(seed=5))
+    g1 = setup_game(_two_player_state(), **kwargs, rng=RNG(seed=5), allow_synthetic_cards=True)
+    g2 = setup_game(_two_player_state(), **kwargs, rng=RNG(seed=5), allow_synthetic_cards=True)
 
     for i in range(2):
         assert g1.zones.shop_slots.get(i) == g2.zones.shop_slots.get(i)
 
     # Different seed must produce a different arrangement (statistically certain with 10 cards)
-    g3 = setup_game(_two_player_state(), **kwargs, rng=RNG(seed=99))
+    g3 = setup_game(_two_player_state(), **kwargs, rng=RNG(seed=99), allow_synthetic_cards=True)
     contents1 = [g1.zones.shop_slots.get(i) for i in range(2)]
     contents3 = [g3.zones.shop_slots.get(i) for i in range(2)]
     assert contents1 != contents3
@@ -163,6 +169,7 @@ def test_setup_fills_shop_and_monsters():
         treasure_cards=treasure,
         monster_cards=monsters,
         rng=RNG(seed=0),
+        allow_synthetic_cards=True,
     )
 
     assert g.zones is not None

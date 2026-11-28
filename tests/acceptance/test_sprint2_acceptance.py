@@ -49,6 +49,7 @@ def _new_game(*, p1_character: bool = False):
         treasure_cards=_make_cards("treasure", 10),
         monster_cards=_make_cards("monster", 10),
         rng=RNG(seed=1),
+        allow_synthetic_cards=True,
     )
 
 
@@ -262,6 +263,7 @@ def test_sprint2_integration_full_flow():
         treasure_cards=_make_cards("treasure", 10),
         monster_cards=_make_cards("monster", 10),
         rng=RNG(seed=42),
+        allow_synthetic_cards=True,
     )
     g.state.get_player(PlayerId("P1")).hand.extend([coin1, coin2])
 

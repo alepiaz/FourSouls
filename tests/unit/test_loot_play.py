@@ -32,6 +32,7 @@ def _game_at_action(extra_loot: list[CardRef] = ()):
         treasure_cards=_make_cards("treasure", 10),
         monster_cards=_make_cards("monster", 10),
         rng=RNG(seed=0),
+        allow_synthetic_cards=True,
     )
     while g.state.phase != Phase.ACTION:
         g.step(choose_command(g))
