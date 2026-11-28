@@ -1,12 +1,13 @@
 """
-Phase 0 card addition tests.
+Phase 0 and V2 Demo Pack card definition tests.
 
 Verifies that all Phase 0 cards load from YAML and resolve with correct
 mechanics. No new engine features are required; every effect type used here
 was already supported before this batch.
 
-Loot coins:     TWO_CENTS, THREE_CENTS, FOUR_CENTS, NICKEL
-Basic monsters: DINGA, ATTACK_FLY, BOOM_FLY, CLOTTY, MULLIBOIL
+Loot coins:     TWO_CENTS, THREE_CENTS, FOUR_CENTS, NICKEL, DIME, DIME
+Basic monsters: DINGA, ATTACK_FLY, BOOM_FLY, CLOTTY, MULLIBOIL,
+                DIP, PALE_FATTY, RED_HOST
 """
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from foursouls.cards.loot import (
 )
 from foursouls.cards.monsters import (
     DINGA, ATTACK_FLY, BOOM_FLY, CLOTTY, MULLIBOIL,
+    DIP, PALE_FATTY, RED_HOST,
     get_monster_def, make_monster_in_play,
 )
 from foursouls.engine.game_loop import Game
@@ -85,6 +87,7 @@ def _resolve(g: Game) -> None:
     (THREE_CENTS, 3),
     (FOUR_CENTS,  4),
     (NICKEL,      5),
+    (DIME,       10),
 ])
 def test_coin_loot_cards_are_in_registry(card_id, expected_cents):
     assert card_id in _LOOT_REGISTRY, f"{card_id} not found in loot registry"
@@ -98,6 +101,7 @@ def test_coin_loot_cards_are_in_registry(card_id, expected_cents):
     (THREE_CENTS, 3),
     (FOUR_CENTS,  4),
     (NICKEL,      5),
+    (DIME,       10),
 ])
 def test_coin_loot_resolves_correctly(card_id, expected_cents):
     g = _make_action_game()
@@ -124,6 +128,9 @@ BASIC_MONSTER_SPECS = [
     (BOOM_FLY,   1, 2, 2, 3, 0, False),
     (CLOTTY,     2, 3, 1, 4, 0, False),
     (MULLIBOIL,  2, 3, 1, 2, 0, False),
+    (DIP,       1, 4, 1, 1, 0, False),
+    (PALE_FATTY, 4, 3, 1, 6, 0, False),
+    (RED_HOST,  2, 3, 2, 5, 0, False),
 ]
 
 
@@ -136,6 +143,7 @@ def test_basic_monster_def_stats(card_id, hp, evade, atk, coins, loot, soul):
     assert defn.attack == atk,        f"{card_id}: atk {defn.attack} != {atk}"
     assert defn.reward_coin == coins, f"{card_id}: coins {defn.reward_coin} != {coins}"
     assert defn.reward_loot == loot,  f"{card_id}: loot_reward {defn.reward_loot} != {loot}"
+    assert defn.reward_treasure == 0
     assert defn.has_soul == soul
     assert not defn.is_boss
     assert not defn.is_event
@@ -153,6 +161,8 @@ def test_basic_monster_instantiates(card_id, hp, evade, atk, coins, loot, soul):
     assert m.attack == atk
     assert m.reward_coin == coins
     assert m.reward_loot == loot
+    assert m.reward_treasure == 0
+    assert not m.is_event and not m.is_boss
     assert m.has_soul == soul
     assert m.abilities == ()
 

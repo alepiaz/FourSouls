@@ -26,6 +26,11 @@ NICKEL:
     type: gain_cents
     amount: 5
 
+DIME:
+  effect:
+    type: gain_cents
+    amount: 10
+
 # ── Bombs ─────────────────────────────────────────────────────────────────────
 
 "BOMB!":
