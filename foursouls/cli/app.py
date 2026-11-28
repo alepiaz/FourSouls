@@ -19,12 +19,12 @@ from typing import List, Optional
 from foursouls.cards.characters import CAIN, EVE, ISAAC, MAGDALENE, get_character_def
 from foursouls.cards.loot import (
     BLANK_RUNE, BOMB_BANG, BUTTER_BEAN, FOUR_CENTS, GOLD_BOMB_BANG_BANG,
-    LOOT_COIN, NICKEL, SOUL_HEART, THREE_CENTS, TWO_CENTS,
+    DIME, LOOT_COIN, NICKEL, SOUL_HEART, THREE_CENTS, TWO_CENTS,
 )
 from foursouls.cards.monsters import (
     ATTACK_FLY, BIG_SPIDER, BONY, BOOM_FLY, CARRION_QUEEN, CLOTTY, CURSED_CHEST,
     DINGA, FLY, GAPER, HEADLESS_HORSEMAN, HORF, MEGA_FATTY, MONSTRO, MULLIBOIL,
-    SPIDER, WE_NEED_TO_GO_DEEPER,
+    DIP, PALE_FATTY, RED_HOST, SPIDER, WE_NEED_TO_GO_DEEPER,
 )
 from foursouls.cards.treasures import DRY_BABY, MAMA_MEGA, MEAT_BANG
 from foursouls.cli.controller import (
@@ -62,7 +62,7 @@ def _make_deck(prefix: str, pool: list[tuple]) -> List[CardRef]:
 def _loot_deck() -> List[CardRef]:
     """40-card demo deck covering all implemented loot definitions."""
     return _make_deck("loot", [
-        (LOOT_COIN, 12), (TWO_CENTS, 6), (THREE_CENTS, 4),
+        (LOOT_COIN, 11), (DIME, 1), (TWO_CENTS, 6), (THREE_CENTS, 4),
         (FOUR_CENTS, 3), (NICKEL, 2), (BOMB_BANG, 4),
         (GOLD_BOMB_BANG_BANG, 1), (SOUL_HEART, 3),
         (BLANK_RUNE, 2), (BUTTER_BEAN, 3),
@@ -75,9 +75,10 @@ def _treasure_deck() -> List[CardRef]:
 
 
 def _monster_deck() -> List[CardRef]:
-    """Demo pool, not an official deck distribution; enough souls for victory."""
+    """35-card demo pool (nine soul-bearing copies); not an official distribution."""
     return _make_deck("monster", [
-        (FLY, 3), (BONY, 1), (GAPER, 3), (SPIDER, 3), (HORF, 2),
+        (FLY, 2), (DIP, 1), (BONY, 1), (GAPER, 2), (RED_HOST, 1),
+        (SPIDER, 2), (PALE_FATTY, 1), (HORF, 2),
         (DINGA, 2), (ATTACK_FLY, 2), (BOOM_FLY, 2),
         (CLOTTY, 2), (MULLIBOIL, 2), (BIG_SPIDER, 2),
         (MONSTRO, 2), (MEGA_FATTY, 1), (CARRION_QUEEN, 3), (HEADLESS_HORSEMAN, 3),

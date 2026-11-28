@@ -5,7 +5,7 @@ Verifies that all Phase 0 cards load from YAML and resolve with correct
 mechanics. No new engine features are required; every effect type used here
 was already supported before this batch.
 
-Loot coins:     TWO_CENTS, THREE_CENTS, FOUR_CENTS, NICKEL, DIME, DIME
+Loot coins:     TWO_CENTS, THREE_CENTS, FOUR_CENTS, NICKEL, DIME
 Basic monsters: DINGA, ATTACK_FLY, BOOM_FLY, CLOTTY, MULLIBOIL,
                 DIP, PALE_FATTY, RED_HOST
 """
@@ -14,7 +14,7 @@ from __future__ import annotations
 import pytest
 
 from foursouls.cards.loot import (
-    TWO_CENTS, THREE_CENTS, FOUR_CENTS, NICKEL,
+    TWO_CENTS, THREE_CENTS, FOUR_CENTS, NICKEL, DIME,
     _LOOT_REGISTRY,
 )
 from foursouls.cards.monsters import (
