@@ -29,6 +29,7 @@ from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, PlayerId
 from foursouls.rulesets.base_rules import BaseRuleset
 from foursouls.rulesets.common.combat import check_all_monster_deaths_out_of_combat, check_combat_attacker_death, check_combat_defender_death, enter_combat, reveal_deck_attack, place_revealed_monster, resolve_roll
+from foursouls.rulesets.common.combat import service_pending_monster_refills
 from foursouls.rulesets.common.effects import CombatMissDamageEffect, PlayLootEffect
 from foursouls.rulesets.common.loot import on_play_loot
 from foursouls.rulesets.common.shop import on_buy_shop
@@ -57,6 +58,7 @@ class Game:
     combat: Optional[CombatState] = None
     game_over: bool = False
     pending_deck_attack: Optional[CardRef] = None
+    pending_monster_refills: set[int] = field(default_factory=set, init=False)
     rng: RNG = field(default_factory=RNG)
     stack: Stack = field(default_factory=Stack)
     priority: PriorityManager = field(init=False)
@@ -203,6 +205,9 @@ class Game:
                             item.effect.discard()
                         self.log.append(EffectFizzled(stack_id=item.stack_id, reason="validate_failed", label=item.label))
 
+                    # Event cleanup records only vacancies it actually created.
+                    # Refill after this resolution/death cleanup, before phase flow.
+                    service_pending_monster_refills(self)
                     # Continue deterministic queued triggers before phase flow.
                     self.activate_next_trigger()
                     # Auto-advance phase after resolution so START does not

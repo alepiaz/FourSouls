@@ -155,6 +155,7 @@ def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover:
                 slot_index,
                 uncovered,
             ),
+            on_vacant=game.pending_monster_refills.add,
         )
         card_name = str(card_ref.card_id or "event")
         game.log.append(EventEntered(
@@ -168,6 +169,29 @@ def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover:
             effect=wrapped,
             label=card_name,
         )
+
+
+def refill_vacant_monster_slot(game: Game, slot_index: int) -> bool:
+    """Draw at most one card into an actually vacant slot using normal placement.
+
+    Empty supply is a no-op. Event replacements enter the stack normally;
+    never resolve them inline. R24 can reuse this operation after death holds.
+    """
+    zones = game.zones
+    if zones is None or zones.monster_slots.is_occupied(slot_index):
+        return False
+    if zones.monster_deck.empty():
+        return False
+    place_monster_card(game, slot_index, zones.monster_deck.draw(1)[0])
+    return True
+
+
+def service_pending_monster_refills(game: Game) -> None:
+    """Service only recorded vacancies once at a completed stack boundary."""
+    due = sorted(game.pending_monster_refills)
+    game.pending_monster_refills.clear()
+    for slot_index in due:
+        refill_vacant_monster_slot(game, slot_index)
 
 
 class _NoOpEffect:
@@ -478,9 +502,8 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
     unregister_monster_abilities(game, dead_monster)
     if uncovered is not None:
         activate_monster_in_slot(game, slot_index, uncovered)
-    elif not game.zones.monster_deck.empty():
-        new_ref = game.zones.monster_deck.draw(1)[0]
-        place_monster_card(game, slot_index, new_ref)
+    else:
+        refill_vacant_monster_slot(game, slot_index)
 
     # Check win condition
     if len(attacker.souls) >= SOULS_TO_WIN:

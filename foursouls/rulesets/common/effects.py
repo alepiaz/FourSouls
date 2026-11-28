@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, TYPE_CHECKING, Optional
+from typing import Any, Callable, Dict, TYPE_CHECKING, Optional
 
 from foursouls.engine.zones import DeckZone, DiscardZone
 from foursouls.model.effects import Effect
@@ -425,8 +425,8 @@ class EventCardEffect:
     """
     Wrapper for an event card's triggered ability.
 
-    On resolution: apply inner effect (if it validates), then always clear
-    the event's monster slot and move the card to monster discard.
+    On resolution: apply inner effect (if it validates), then discard the
+    event. Restore a covered occupant or schedule a vacant-slot refill.
     """
 
     card_ref: CardRef
@@ -435,6 +435,7 @@ class EventCardEffect:
     monster_slots: object    # SlotsZone[MonsterInPlay]
     monster_discard: object  # DiscardZone[CardRef]
     on_uncover: object = None
+    on_vacant: Optional[Callable[[int], None]] = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True  # event resolution never cancels
@@ -446,13 +447,15 @@ class EventCardEffect:
 
     def discard(self) -> None:
         occupant = self.monster_slots.get(self.slot_index)
-        uncovered = None
-        if occupant is not None and occupant.card_ref == self.card_ref:
-            uncovered = self.monster_slots.remove_top(self.slot_index)
-        if uncovered is not None and self.on_uncover is not None:
-            self.on_uncover(uncovered)
+        removed = occupant is not None and occupant.card_ref == self.card_ref
+        uncovered = self.monster_slots.remove_top(self.slot_index) if removed else None
         if self.card_ref not in self.monster_discard.cards:
             self.monster_discard.add(self.card_ref)
+        if uncovered is not None:
+            if self.on_uncover is not None:
+                self.on_uncover(uncovered)
+        elif removed and self.on_vacant is not None:
+            self.on_vacant(self.slot_index)
 
 
 @dataclass(slots=True)

@@ -11,18 +11,32 @@ Scenarios
 3. When all players pass, the event effect resolves: the inner effect fires and
    the event card is moved to monster discard (slot is cleared).
 
-4. After resolution, the slot is empty (event discarded) and can be refilled
-   by a subsequent monster death.
+4. On resolution, uncover a previous occupant or refill the vacant slot.
+   Empty supply leaves it vacant; consecutive events each get a priority round.
 """
 from __future__ import annotations
 
-from foursouls.cards.monsters import CURSED_CHEST, make_monster_in_play
+from foursouls.cards.loot import BUTTER_BEAN, LOOT_COIN
+from foursouls.cards.monsters import (
+    BONY, CURSED_CHEST, FLY, WE_NEED_TO_GO_DEEPER, make_monster_in_play,
+)
 from foursouls.cli.app import build_demo_game
-from foursouls.engine.events import EventEntered, StackItemPushed
-from foursouls.model.commands import AttackMonster, PassPriority
+from foursouls.engine.events import (
+    EventEntered, MonsterEnteredActiveSlot, StackItemCancelled,
+    StackItemPushed, StackItemResolved,
+)
+from foursouls.engine.rng import RNG
+from foursouls.model.commands import (
+    AttackMonster, AttackMonsterDeck, PassPriority, PlaceRevealedMonster,
+    PlayLoot, RollCombat,
+)
+from foursouls.model.game_state import GameState
+from foursouls.model.player_state import PlayerState
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.target import StackItemTarget
+from foursouls.rulesets.common.setup import setup_game
 
 from agents.pass_bot import choose_command as pass_command
 
@@ -128,27 +142,165 @@ def test_event_entered_emitted_on_refill():
 
 
 # ---------------------------------------------------------------------------
-# R9.2: Event slot cleared after resolution
+# R9.2: Restore or refill after event resolution
 # ---------------------------------------------------------------------------
 
-def test_event_slot_cleared_after_resolution():
-    """After an event resolves, its monster slot is empty."""
-    from foursouls.rulesets.common.combat import place_monster_card
-    from foursouls.engine.rng import RNG
+def _ordered_game(monkeypatch, card_ids, *, start=True):
+    """One-slot fixture, using real YAML cards and setup, in explicit draw order."""
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    refs = [CardRef(InstanceId(f"monster-{i}"), card_id)
+            for i, card_id in enumerate(card_ids)]
+    players = [PlayerState(player_id=PlayerId(pid), max_hp=2, hp=2)
+               for pid in ("P1", "P2")]
+    g = setup_game(
+        GameState.from_players(players),
+        loot_cards=[CardRef(InstanceId(f"loot-{i}"), card_id)
+                    for i, card_id in enumerate([LOOT_COIN] * 6 + [BUTTER_BEAN])],
+        treasure_cards=[],
+        monster_cards=list(reversed(refs)),
+        rng=RNG(seed=0),
+        monster_slot_count=1,
+    )
+    if start:
+        for _ in range(2):
+            g.step(PassPriority())
+        assert g.state.phase == Phase.ACTION and g.stack.empty()
+    return g, refs
 
-    g = build_demo_game(["P1", "P2"], seed=0)
-    _advance_to_action(g)
 
-    event_ref = CardRef(InstanceId("event-clear"), CURSED_CHEST)
-    place_monster_card(g, 0, event_ref)
+def _kill_fly(g, monkeypatch):
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
+    g.step(AttackMonster(0))
+    return g.step(RollCombat()).events
 
-    assert g.zones.monster_slots.get(0) is not None, "Slot should be occupied before resolution"
 
+def _pass_round(g):
     g.step(PassPriority())
-    g.step(PassPriority())
+    return g.step(PassPriority()).events
 
-    assert g.zones.monster_slots.get(0) is None, "Slot should be empty after event resolves"
-    assert event_ref in g.zones.monster_discard.cards
+
+def test_event_slot_cleared_after_resolution_empty_supply(monkeypatch):
+    g, (fly, event) = _ordered_game(monkeypatch, [FLY, CURSED_CHEST])
+    _kill_fly(g, monkeypatch)
+    assert g.zones.monster_slots.get(0).card_ref == event
+    _pass_round(g)
+    assert g.zones.monster_slots.get(0) is None
+    assert g.zones.monster_discard.cards == [fly, event]
+    assert g.zones.monster_deck.empty()
+    assert not g.pending_monster_refills and g.stack.empty()
+    _pass_round(g)
+    assert g.zones.monster_discard.cards == [fly, event]
+    assert g.zones.monster_slots.get(0) is None
+
+
+def test_event_slot_refilled_after_resolution_available_supply(monkeypatch):
+    g, (fly, event, replacement) = _ordered_game(
+        monkeypatch, [FLY, WE_NEED_TO_GO_DEEPER, BONY],
+    )
+    _kill_fly(g, monkeypatch)
+    assert g.zones.monster_slots.get(0).card_ref == event
+    assert g.zones.monster_deck.cards == [replacement]
+    g.step(PassPriority())
+    assert g.zones.monster_slots.get(0).card_ref == event
+    assert g.zones.monster_deck.cards == [replacement]
+    events = g.step(PassPriority()).events
+    assert g.zones.monster_discard.cards == [fly, event]
+    monster = g.zones.monster_slots.get(0)
+    assert monster.card_ref == replacement
+    assert g.zone_identities.is_active(monster.zone_entry_id)
+    assert len([e for e in events if isinstance(e, MonsterEnteredActiveSlot)
+                and e.card_ref == replacement]) == 1
+    assert AttackMonster(0) in g.legal_commands()
+    assert g.stack.empty() and not g.pending_monster_refills
+
+
+def test_consecutive_events_have_separate_priority_windows(monkeypatch):
+    g, (fly, first, second, replacement) = _ordered_game(
+        monkeypatch, [FLY, WE_NEED_TO_GO_DEEPER, CURSED_CHEST, BONY],
+    )
+    initial = _kill_fly(g, monkeypatch)
+    assert [e.card_ref for e in initial if isinstance(e, EventEntered)] == [first]
+    first_stack_id = g.stack.top().stack_id
+    g.step(PassPriority())
+    assert g.stack.top().stack_id == first_stack_id
+    events = g.step(PassPriority()).events
+    assert [e.stack_id for e in events if isinstance(e, StackItemResolved)] == [first_stack_id]
+    assert [e.card_ref for e in events if isinstance(e, EventEntered)] == [second]
+    assert g.zones.monster_slots.get(0).card_ref == second
+    assert g.zones.monster_discard.cards == [fly, first]
+    assert g.zones.monster_deck.cards == [replacement]
+    second_stack_id = g.stack.top().stack_id
+    assert second_stack_id != first_stack_id
+    assert g.priority.current() == g.state.active_player_id
+    assert not g.priority.passed
+    assert AttackMonster(0) not in g.legal_commands()
+    g.step(PassPriority())
+    assert g.stack.top().stack_id == second_stack_id
+    events = g.step(PassPriority()).events
+    assert [e.stack_id for e in events if isinstance(e, StackItemResolved)] == [second_stack_id]
+    assert g.zones.monster_slots.get(0).card_ref == replacement
+    assert g.zones.monster_discard.cards == [fly, first, second]
+    assert g.zones.monster_deck.empty()
+    assert g.stack.empty() and not g.pending_monster_refills
+    assert AttackMonster(0) in g.legal_commands()
+
+
+def test_covered_event_restores_occupant_without_drawing(monkeypatch):
+    g, (bony, event, replacement) = _ordered_game(
+        monkeypatch, [BONY, CURSED_CHEST, FLY],
+    )
+    covered = g.zones.monster_slots.get(0)
+    old_entry = covered.zone_entry_id
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
+    g.step(AttackMonsterDeck())
+    g.step(PlaceRevealedMonster(0))
+    assert g.zones.monster_slots.get(0).card_ref == event
+    assert not g.zone_identities.is_active(old_entry)
+    events = _pass_round(g)
+    assert g.zones.monster_slots.get(0) is covered
+    assert covered.card_ref == bony
+    assert covered.zone_entry_id != old_entry
+    assert g.zone_identities.is_active(covered.zone_entry_id)
+    assert g.zones.monster_deck.cards == [replacement]
+    assert g.zones.monster_discard.cards == [event]
+    assert [e.card_ref for e in events if isinstance(e, MonsterEnteredActiveSlot)] == [bony]
+    assert not g.pending_monster_refills
+
+
+def test_setup_event_refills_before_action(monkeypatch):
+    g, (event, replacement) = _ordered_game(
+        monkeypatch, [WE_NEED_TO_GO_DEEPER, FLY], start=False,
+    )
+    assert g.state.phase == Phase.START
+    # Start-of-turn loot is above the setup event.
+    _pass_round(g)
+    assert g.state.phase == Phase.START
+    assert g.zones.monster_slots.get(0).card_ref == event
+    _pass_round(g)
+    assert g.state.phase == Phase.ACTION
+    assert g.zones.monster_slots.get(0).card_ref == replacement
+    assert g.zones.monster_discard.cards == [event]
+    assert AttackMonster(0) in g.legal_commands()
+
+
+def test_cancelled_event_refills_without_resolving_inner_effect(monkeypatch):
+    # Current generic cancellation allows event stack items. Preserve that
+    # cleanup path here; official cancel-target restrictions belong to R16.
+    g, (fly, event, replacement) = _ordered_game(
+        monkeypatch, [FLY, WE_NEED_TO_GO_DEEPER, BONY],
+    )
+    _kill_fly(g, monkeypatch)
+    p1 = g.state.get_player(PlayerId("P1"))
+    bean = next(c for c in p1.hand if c.card_id == BUTTER_BEAN)
+    target = StackItemTarget(stack_id=g.stack.top().stack_id)
+    g.step(PlayLoot(card_ref=bean, target=target))
+    events = _pass_round(g)
+    assert any(isinstance(e, StackItemCancelled) for e in events)
+    assert g.state.turn_flags.attack_used  # cancelled reset_attack did not run
+    assert g.zones.monster_slots.get(0).card_ref == replacement
+    assert g.zones.monster_discard.cards == [fly, event]
+    assert g.zones.loot_discard.cards == [bean]
+    assert g.stack.empty() and not g.pending_monster_refills
 
 
 # ---------------------------------------------------------------------------
