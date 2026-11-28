@@ -22,10 +22,10 @@ BOOM_FLY:
   has_soul: false
 
 CLOTTY:
-  base_hp: 1
+  base_hp: 2
   evade: 3
   attack: 1
-  reward_coin: 2
+  reward_coin: 4
   has_soul: false
 
 MULLIBOIL:
