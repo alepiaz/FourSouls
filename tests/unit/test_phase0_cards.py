@@ -122,7 +122,7 @@ BASIC_MONSTER_SPECS = [
     (DINGA,      1, 2, 1, 2, 0, False),
     (ATTACK_FLY, 1, 1, 1, 2, 0, False),
     (BOOM_FLY,   1, 2, 2, 3, 0, False),
-    (CLOTTY,     1, 3, 1, 2, 0, False),
+    (CLOTTY,     2, 3, 1, 4, 0, False),
     (MULLIBOIL,  2, 3, 1, 2, 0, False),
 ]
 
@@ -151,5 +151,9 @@ def test_basic_monster_instantiates(card_id, hp, evade, atk, coins, loot, soul):
     assert m.current_hp == hp
     assert m.evade == evade
     assert m.attack == atk
+    assert m.reward_coin == coins
+    assert m.reward_loot == loot
+    assert m.has_soul == soul
+    assert m.abilities == ()
 
 
