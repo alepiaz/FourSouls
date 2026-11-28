@@ -4,21 +4,22 @@ from __future__ import annotations
 import pytest
 
 from foursouls.cards.characters import ISAAC, MAGDALENE
-from foursouls.cards.loot import BUTTER_BEAN, DIME, LOOT_COIN
-from foursouls.cards.monsters import CLOTTY, DIP, PALE_FATTY, RED_HOST
+from foursouls.cards.loot import BOMB_BANG, BUTTER_BEAN, DIME, GOLD_BOMB_BANG_BANG, LOOT_COIN
+from foursouls.cards.monsters import CLOTTY, DIP, FLY, MONSTRO, PALE_FATTY, RED_HOST
 from foursouls.engine.events import (
-    CoinsGained, MonsterDied, SoulGranted, StackItemCancelled,
+    CoinsGained, MonsterDied, MonsterEnteredActiveSlot, SoulGranted, StackItemCancelled,
 )
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
-    ActivateCharacterAbility, AttackMonster, PassPriority, PlayLoot, RollCombat,
+    ActivateCharacterAbility, AttackMonster, AttackMonsterDeck, PassPriority,
+    PlaceRevealedMonster, PlayLoot, RollCombat,
 )
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
-from foursouls.model.target import StackItemTarget
+from foursouls.model.target import MonsterTarget, StackItemTarget
 from foursouls.rulesets.common.setup import setup_game
 
 
@@ -28,7 +29,7 @@ def _step(game, command):
                           if a.command == command))
 
 
-def _card_game(monster_id=CLOTTY, *, loot_ids=(LOOT_COIN,) * 7):
+def _card_game(monster_id=CLOTTY, *, loot_ids=(LOOT_COIN,) * 7, monster_ids=None):
     players = [
         PlayerState(
             player_id=PlayerId(f"P{i}"),
@@ -47,7 +48,9 @@ def _card_game(monster_id=CLOTTY, *, loot_ids=(LOOT_COIN,) * 7):
         ],
         treasure_cards=[],
         monster_cards=[
-            CardRef(InstanceId(f"monster-{i}"), monster_id) for i in range(2)
+            CardRef(InstanceId(f"monster-{i}"), card_id)
+            for i, card_id in enumerate(monster_ids if monster_ids is not None
+                                        else (monster_id,) * 2)
         ],
         rng=RNG(seed=0),
         monster_slot_count=1,
@@ -275,3 +278,103 @@ def test_off_turn_dime_rewards_its_controller():
     assert game.state.turn_flags.loot_plays_used == 0
     assert game.state.turn_flags.extra_loot_plays[str(opponent.player_id)] == 0
     assert game.zones.loot_discard.cards == [dime]
+
+
+
+def _assert_unique_boss_destination(game, boss_ref, player, opponent, events, before):
+    """A killed physical boss is a soul, never also a discarded monster."""
+    assert player.souls == [boss_ref]
+    assert not opponent.souls
+    assert boss_ref not in game.zones.monster_discard.cards
+    assert boss_ref not in game.zones.monster_deck.cards
+    assert all(m is None or m.card_ref != boss_ref
+               for m in game.zones.monster_slots.slots)
+    assert all(m.card_ref != boss_ref
+               for pile in game.zones.monster_slots.covered for m in pile)
+    assert player.cents == before + 6
+    deaths = [e for e in events if isinstance(e, MonsterDied)]
+    souls = [e for e in events if isinstance(e, SoulGranted)]
+    rewards = [e for e in events if isinstance(e, CoinsGained)]
+    assert len(deaths) == len(souls) == len(rewards) == 1
+    assert deaths[0].card_ref == souls[0].card_ref == boss_ref
+    assert deaths[0].had_soul
+    assert souls[0].player_id == rewards[0].player_id == player.player_id
+    assert rewards[0].cents == 6
+
+
+@pytest.mark.parametrize("covered", [False, True])
+def test_monstro_combat_kill_has_unique_soul_destination(monkeypatch, covered):
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    game, player, opponent = _card_game(
+        monster_ids=(FLY, MONSTRO, FLY) if covered else (FLY, MONSTRO),
+    )
+    if covered:
+        previous = game.zones.monster_slots.get(0)
+        _step(game, AttackMonsterDeck())
+        _step(game, PlaceRevealedMonster(0))
+    else:
+        previous = None
+        _step(game, AttackMonster(0))
+    boss = game.zones.monster_slots.get(0)
+    assert boss.card_ref.card_id == MONSTRO
+    replacement_ref = game.zones.monster_deck.peek()
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 4)
+    before, other_before = player.cents, opponent.cents
+    for hp in (3, 2, 1):
+        _step(game, RollCombat())
+        assert boss.current_hp == hp
+        assert not player.souls and player.cents == before
+    events = _step(game, RollCombat()).events
+    _assert_unique_boss_destination(game, boss.card_ref, player, opponent, events, before)
+    assert game.combat is None
+    assert opponent.cents == other_before
+    assert not game.zones.monster_discard.cards
+    replacement = game.zones.monster_slots.get(0)
+    assert replacement.card_ref.card_id == FLY
+    assert [e.card_ref for e in events if isinstance(e, MonsterEnteredActiveSlot)] == [
+        replacement.card_ref,
+    ]
+    if covered:
+        assert replacement is previous
+        assert game.zones.monster_deck.cards == [replacement_ref]
+    else:
+        assert replacement.card_ref == replacement_ref
+        assert game.zones.monster_deck.empty()
+
+
+def test_off_turn_bomb_kills_monstro_and_rewards_active_player(monkeypatch):
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    game, player, opponent = _card_game(
+        monster_ids=(FLY, MONSTRO),
+        loot_ids=(LOOT_COIN, BOMB_BANG, LOOT_COIN, LOOT_COIN,
+                  GOLD_BOMB_BANG_BANG, LOOT_COIN, LOOT_COIN),
+    )
+    boss = game.zones.monster_slots.get(0)
+    replacement_ref = game.zones.monster_deck.peek()
+    assert boss.card_ref.card_id == MONSTRO
+    gold_bomb = next(c for c in player.hand if c.card_id == GOLD_BOMB_BANG_BANG)
+    bomb = next(c for c in opponent.hand if c.card_id == BOMB_BANG)
+    before, other_before = player.cents, opponent.cents
+    _step(game, PlayLoot(card_ref=gold_bomb, target=MonsterTarget(0)))
+    _pass_round(game)
+    assert boss.current_hp == 1
+    assert not player.souls and player.cents == before
+    assert game.combat is None
+
+    _step(game, PassPriority())
+    _step(game, ActivateCharacterAbility())
+    _pass_round(game)
+    _step(game, PassPriority())
+    assert game.priority.current() == opponent.player_id
+    _step(game, PlayLoot(card_ref=bomb, target=MonsterTarget(0)))
+    events = _pass_round(game)
+    _assert_unique_boss_destination(game, boss.card_ref, player, opponent, events, before)
+    assert opponent.cents == other_before
+    assert game.combat is None
+    assert not game.zones.monster_discard.cards
+    assert game.zones.monster_slots.get(0).card_ref == replacement_ref
+    assert game.zones.monster_deck.empty()
+    assert [e.card_ref for e in events if isinstance(e, MonsterEnteredActiveSlot)] == [
+        replacement_ref,
+    ]
+    assert game.zones.loot_discard.cards == [gold_bomb, bomb]

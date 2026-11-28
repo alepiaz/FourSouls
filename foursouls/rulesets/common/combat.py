@@ -437,8 +437,10 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
 
     monster_name = str(dead_monster.card_ref.card_id or "unknown")
 
-    # Discard card, clear slot
-    game.zones.monster_discard.add(dead_monster.card_ref)
+    # A defeated physical card has one destination: discard OR soul area.
+    # Keep the existing reward timing; R24.3 owns staged death resolution.
+    if not dead_monster.has_soul:
+        game.zones.monster_discard.add(dead_monster.card_ref)
     uncovered = game.zones.monster_slots.remove_top(slot_index)
 
     attacker = game.state.get_player(attacker_id)  # type: ignore[arg-type]
@@ -518,7 +520,7 @@ def resolve_monster_death(game: Game, *, kill_roll: int | None = None) -> None:
     """
     Clean up after a monster's hp reaches 0 during active combat.
 
-    - Discard the dead monster's card ref.
+    - Discard non-soul monsters; soul-bearing refs go to the soul area only.
     - Clear the slot.
     - Refill the slot from the monster deck (make_monster_in_play on the drawn ref).
     - If the deck is empty, leave the slot empty.
