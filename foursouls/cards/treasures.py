@@ -8,7 +8,12 @@ from typing import Literal, Optional
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-from foursouls.model.abilities import CostDefinition, TapSourceCost
+from foursouls.model.abilities import (
+    AbilityDefinition,
+    AbilityKind,
+    CostDefinition,
+    TapSourceCost,
+)
 from foursouls.model.refs import CardId
 from foursouls.model.stack_metadata import ActivationMode, CancellationScope
 
@@ -98,6 +103,8 @@ class TreasureDef:
     tap_requires_source_destruction: bool = False
     activations: tuple[ItemActivation, ...] = ()
 
+    abilities: tuple[AbilityDefinition, ...] = ()
+
     def activation(self, ability_id: str | None) -> ItemActivation | None:
         if ability_id is None and self.activations:
             return None
@@ -171,6 +178,7 @@ def _build_activation(entry: _ItemActivationEntry) -> ItemActivation:
 
 
 class _TreasureEntry(BaseModel):
+    abilities: tuple[AbilityDefinition, ...] = ()
     activations: tuple[_ItemActivationEntry, ...] = ()
     name: str
     recharge_on: str = "start_of_turn"
@@ -191,8 +199,12 @@ class _TreasureEntry(BaseModel):
         ids = [ability.ability_id for ability in self.activations]
         if self.tap_effect is not None:
             ids.append("tap")
+        for ability in self.abilities:
+            if ability.kind is not AbilityKind.TRIGGERED:
+                raise ValueError(f"unsupported item listener kind on {card_id}")
+            ids.append(ability.ability_id)
         if len(ids) != len(set(ids)):
-            raise ValueError(f"duplicate activated ability ID on {card_id}")
+            raise ValueError(f"duplicate ability ID on {card_id}")
         return tuple(map(_build_activation, self.activations))
 
 
@@ -212,6 +224,7 @@ def _load_registry(data_path: Path | None = None) -> dict[CardId, TreasureDef]:
 
         registry[card_id] = TreasureDef(
             activations=entry.build_activations(card_id),
+            abilities=entry.abilities,
             card_id=card_id,
             name=entry.name,
             recharge_on=entry.recharge_on,

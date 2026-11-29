@@ -3,15 +3,21 @@ from pathlib import Path
 import pytest
 
 from foursouls.cards.loot import BLANK_RUNE, BUTTER_BEAN, DICE_SHARD, DIME
-from foursouls.cards.monsters import CLOTTY
+from foursouls.cards.monsters import CLOTTY, CURSED_PSY_HORF
 from foursouls.cards.treasures import NO, TREASURE_REGISTRY, YUM_HEART, _load_registry
-from foursouls.engine.events import EffectFizzled, RollFinalized, StackItemCancelled
+from foursouls.engine.events import (
+    EffectFizzled,
+    ItemActivated,
+    RollFinalized,
+    StackItemCancelled,
+)
 from foursouls.engine.rng import RNG
 from foursouls.engine.stack import Stack
 from foursouls.model.commands import (
     ActivateItem,
     AttackMonster,
     BuyShop,
+    EndTurn,
     PassPriority,
     PlayLoot,
     RollCombat,
@@ -87,7 +93,7 @@ R16_PAID_TEST:
     )
 
 
-def setup(*, cards=(NO, NO), seed=9, shop=(), loot=(BUTTER_BEAN,) * 6):
+def setup(*, cards=(NO, NO), seed=9, shop=(), loot=(BUTTER_BEAN,) * 6, monster=CLOTTY):
     players = [
         PlayerState(
             PlayerId(f"P{i}"),
@@ -102,7 +108,7 @@ def setup(*, cards=(NO, NO), seed=9, shop=(), loot=(BUTTER_BEAN,) * 6):
         GameState.from_players(players),
         loot_cards=[ref(f"loot{i}", card) for i, card in enumerate(loot)],
         treasure_cards=[ref(f"shop{i}", card) for i, card in enumerate(shop)],
-        monster_cards=[ref("monster", CLOTTY)],
+        monster_cards=[ref("monster", monster)],
         monster_slot_count=1,
         rng=RNG(seed=seed),
         check_conservation=True,
@@ -454,3 +460,63 @@ def test_noncombat_cancellation_replays_through_public_commands(paid_card, seed)
         return transcript, player.cents, other.cents
 
     assert run() == run()
+
+
+def test_cursed_psy_horf_observes_each_committed_paid_activation(paid_card):
+    game, active, roller_responder = setup(
+        cards=(None, PAID_FIXTURE), monster=CURSED_PSY_HORF
+    )
+    roller_responder.max_hp = roller_responder.hp = 5
+    item = roller_responder.items[0]
+    step(game, AttackMonster(0))
+    step(game, RollCombat())
+    (roll,) = game.pending_rolls()
+    step(game, PassPriority())
+
+    activation = ActivateItem(
+        item.card_ref.instance_id, RollTarget(roll.stack_id), ability_id="flip"
+    )
+    roller_responder.cents = 3
+    with pytest.raises(ValueError, match="Illegal command"):
+        game.step(activation, actor=roller_responder.player_id)
+    assert len(game.stack.items()) == 1
+
+    roller_responder.cents = 8
+    occurrences = []
+    for _ in range(2):
+        if game.acting_seat == active.player_id:
+            step(game, PassPriority())
+        events = step(game, activation)
+        (event,) = [e for e in events if isinstance(e, ItemActivated)]
+        trigger = game.stack.top()
+        assert trigger.context.triggering_event is event
+        assert trigger.controller_id == active.player_id
+        assert trigger.context.triggering_player_id == roller_responder.player_id
+        occurrences.append(trigger.stack_id)
+
+    assert occurrences[0] != occurrences[1]
+    assert roller_responder.cents == 0
+    latest_activation = game.stack.items()[-2]
+    bean = active.hand[0]
+    events = step(game, PlayLoot(bean, StackItemTarget(latest_activation.stack_id)))
+    assert not any(isinstance(event, ItemActivated) for event in events)
+    assert [e.stack_id for e in resolve(game) if isinstance(e, StackItemCancelled)] == [
+        latest_activation.stack_id
+    ]
+    resolve(game)
+    assert roller_responder.hp == 4
+    resolve(game)
+    assert roller_responder.hp == 3
+    assert active.hp == 2
+
+
+def test_cursed_psy_horf_ignores_turn_recharge():
+    game, _, next_player = setup(cards=(None, YUM_HEART), monster=CURSED_PSY_HORF)
+    item = next_player.items[0]
+    item.tap()
+
+    events = step(game, EndTurn())
+    assert not item.is_tapped
+    assert not any(isinstance(event, ItemActivated) for event in events)
+    resolve(game)
+    assert next_player.hp == 2 and game.stack.empty()

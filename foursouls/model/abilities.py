@@ -223,6 +223,13 @@ class DestroySourceEffect(_StrictDefinition):
     type: Literal["destroy_source"] = "destroy_source"
 
 
+class ModifyMonsterGroupStatsEffect(_StrictDefinition):
+    type: Literal["modify_monster_group_stats"] = "modify_monster_group_stats"
+    attack_delta: int = 0
+    evade_delta: int = 0
+    duration: Literal["end_of_turn"] = "end_of_turn"
+
+
 class ModifySourceStatsEffect(_StrictDefinition):
     type: Literal["modify_source_stats"] = "modify_source_stats"
     attack_delta: int = 0
@@ -231,19 +238,18 @@ class ModifySourceStatsEffect(_StrictDefinition):
 
 
 EffectDefinition = Annotated[
-    Union[
-        GrantDeckAttackEffect,
-        DealDamageEffect,
-        ModifyEventAmountEffect,
-        PreventEventEffect,
-        HealEffect,
-        HealSourceEffect,
-        DestroyItemEffect,
-        ForceAttackEffect,
-        DestroySoulEffect,
-        DestroySourceEffect,
-        ModifySourceStatsEffect,
-    ],
+    GrantDeckAttackEffect
+    | DealDamageEffect
+    | ModifyEventAmountEffect
+    | PreventEventEffect
+    | HealEffect
+    | HealSourceEffect
+    | DestroyItemEffect
+    | ForceAttackEffect
+    | DestroySoulEffect
+    | DestroySourceEffect
+    | ModifySourceStatsEffect
+    | ModifyMonsterGroupStatsEffect,
     Field(discriminator="type"),
 ]
 
@@ -335,6 +341,7 @@ class AbilityContext:
     beneficiary_id: PlayerId | None = None
     decision_results: tuple[DecisionResult, ...] = ()
     source_target: AnyTarget | None = None
+    execution_stack_id: int | None = None
 
     @classmethod
     def capture(

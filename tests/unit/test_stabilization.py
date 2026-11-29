@@ -4,18 +4,19 @@ from collections import Counter
 
 import pytest
 
-from foursouls.cards.loot import BUTTER_BEAN, DIME, LOOT_COIN, _LOOT_REGISTRY
+from foursouls.cards.loot import _LOOT_REGISTRY, BUTTER_BEAN, DIME, LOOT_COIN
 from foursouls.cards.monsters import (
+    CARRION_QUEEN,
+    CURSED_GAPER,
     DIP,
     FLY,
     GAPER,
+    HEADLESS_HORSEMAN,
+    MEGA_FATTY,
+    MONSTRO,
     PALE_FATTY,
     RED_HOST,
     SPIDER,
-    MONSTRO,
-    MEGA_FATTY,
-    CARRION_QUEEN,
-    HEADLESS_HORSEMAN,
     get_monster_def,
 )
 from foursouls.cards.treasures import MAMA_MEGA, TREASURE_REGISTRY
@@ -94,7 +95,7 @@ def test_demo_decks_are_populated():
     assert len(monsters) == 35
     assert len(treasures) == 12
     assert len({c.card_id for c in loot}) == 11
-    assert len({c.card_id for c in monsters}) == 20
+    assert len({c.card_id for c in monsters}) == 21
     assert all(c.card_id in _LOOT_REGISTRY for c in loot)
     assert all(get_monster_def(c.card_id).card_id == c.card_id for c in monsters)
     assert all(c.card_id in TREASURE_REGISTRY for c in treasures)
@@ -109,8 +110,10 @@ def test_v2_demo_distribution_and_soul_supply():
     loot_counts = Counter(c.card_id for c in loot)
     monster_counts = Counter(c.card_id for c in monsters)
     assert loot_counts[DIME] == 1 and loot_counts[LOOT_COIN] == 11
-    assert all(monster_counts[c] == 1 for c in (DIP, PALE_FATTY, RED_HOST))
-    assert all(monster_counts[c] == 2 for c in (FLY, GAPER, SPIDER))
+    assert all(
+        monster_counts[c] == 1 for c in (CURSED_GAPER, DIP, GAPER, PALE_FATTY, RED_HOST)
+    )
+    assert all(monster_counts[c] == 2 for c in (FLY, SPIDER))
     assert Counter(
         c.card_id for c in monsters if get_monster_def(c.card_id).has_soul
     ) == {

@@ -16,6 +16,7 @@ from foursouls.model.decisions import (
     PendingDecision,
 )
 from foursouls.model.stack_metadata import StackMetadata
+from foursouls.model.target import AnyTarget
 
 
 class ExecutionStatus(StrEnum):
@@ -37,6 +38,7 @@ class StopReason(StrEnum):
 @dataclass(frozen=True, slots=True)
 class Complete:
     value: int | str | None = None
+    bound_targets: tuple[AnyTarget, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

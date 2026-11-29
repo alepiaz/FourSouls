@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from foursouls.cards.monsters import get_monster_def, make_monster_in_play
 from foursouls.cards.validation import validate_card_ref
+from foursouls.engine.dice import DiceSequence, attack_roll_is_live, place_roll
 from foursouls.engine.events import (
     CoinsGained,
     CombatEntered,
@@ -14,44 +15,27 @@ from foursouls.engine.events import (
     EffectFizzled,
     EventEntered,
     GameWon,
-    ItemActivated,
     MonsterDeathWouldOccur,
     MonsterDied,
     MonsterEnteredActiveSlot,
     PhaseChanged,
     PlayerDied,
     RewardDrawShortfall,
-    RollFinalized,
     SoulGranted,
 )
-from foursouls.model.abilities import AbilityContext, AbilityInstance
-from foursouls.engine.dice import DiceSequence, attack_roll_is_live, place_roll
-from foursouls.model.rolls import RollCategory
-from foursouls.model.phase import Phase
+from foursouls.model.abilities import AbilityContext
 from foursouls.model.combat_state import CombatState
+from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef
+from foursouls.model.rolls import RollCategory
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import ItemTarget, MonsterTarget, SoulTarget
 from foursouls.rulesets.common.effects import CombatMissDamageEffect
-from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
 
 SOULS_TO_WIN = 4
-
-_MONSTER_ABILITY_EVENT_TYPES = {
-    event_type.__name__: event_type
-    for event_type in (
-        CombatRollResult,
-        DamageDealt,
-        DamageWouldBeDealt,
-        ItemActivated,
-        MonsterDeathWouldOccur,
-        MonsterDied,
-        MonsterEnteredActiveSlot,
-        RollFinalized,
-    )
-}
 
 
 def register_monster_abilities(game: Game, slot_index: int, monster) -> None:
@@ -76,23 +60,9 @@ def register_monster_abilities(game: Game, slot_index: int, monster) -> None:
     )
     monster.zone_entry_id = source.zone_entry_id
 
-    for index, definition in enumerate(monster.abilities):
-        trigger = definition.trigger
-        if trigger is None:
-            continue
-        try:
-            event_type = _MONSTER_ABILITY_EVENT_TYPES[trigger.event_type]
-        except KeyError as exc:
-            raise ValueError(
-                f"unsupported monster ability event: {trigger.event_type}"
-            ) from exc
-        ability = AbilityInstance(
-            instance_id=(f"{source.zone_entry_id}:{index}:{definition.ability_id}"),
-            definition=definition,
-            source=source,
-            controller_id=game.state.active_player_id,
-        )
-        game.event_dispatcher.subscribe(event_type, ability)
+    game.event_dispatcher.register_source(
+        source, monster.abilities, game.state.active_player_id
+    )
 
 
 def unregister_monster_abilities(game: Game, monster) -> None:

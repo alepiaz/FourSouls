@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
 from foursouls.engine.zones import DeckZone, DiscardZone
+from foursouls.model.abilities import AbilitySource
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
@@ -16,7 +17,6 @@ if TYPE_CHECKING:
     from foursouls.engine.printed_sequence import PrintedSequence
     from foursouls.engine.stack import Stack
     from foursouls.engine.zone_identity import ZoneIdentityRegistry
-    from foursouls.model.combat_state import CombatState
 
 
 @dataclass(slots=True)
@@ -325,6 +325,8 @@ class ModifyMonsterStatsEffect:
     zone_entry_id: str = ""
     expires_turn: int = 0
     target: MonsterTarget | None = None
+    source: AbilitySource | None = None
+    execution_stack_id: int | None = None
 
     def validate(self, ctx: GameState) -> bool:
         return (
@@ -343,7 +345,21 @@ class ModifyMonsterStatsEffect:
                 attack_delta=self.attack_delta,
                 evade_delta=self.evade_delta,
                 expires_turn=self.expires_turn,
+                source=self.source,
+                execution_stack_id=self.execution_stack_id,
             )
+
+
+@dataclass(frozen=True, slots=True)
+class ModifyMonsterGroupStatsEffect:
+    modifiers: tuple[ModifyMonsterStatsEffect, ...]
+
+    def validate(self, ctx: GameState) -> bool:
+        return all(modifier.validate(ctx) for modifier in self.modifiers)
+
+    def apply(self, ctx: GameState) -> None:
+        for modifier in self.modifiers:
+            modifier.apply(ctx)
 
 
 @dataclass(slots=True)
