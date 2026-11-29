@@ -90,7 +90,7 @@ print("won" if game.game_over else "command cap reached")
 
 The final system should let us:
 
-1. **Play the game manually** and verify that the engine behaves like the real rules.
+1. **Play the game manually**, including a graphical human vs AI client with real card artwork, and verify that the engine behaves like the real rules.
 2. **Add cards incrementally** without rewriting the engine every time.
 3. **Run automated games** between bots or AI agents.
 4. **Collect statistics** on outcomes, card performance, and decision quality.
@@ -150,7 +150,7 @@ The same engine should support:
 - scripted tests,
 - bots,
 - simulations,
-- and later, possibly GUI frontends.
+- and an interactive [human vs AI graphical client (R27)](ROADMAP.md#sprint-27--player-vs-ai-interactive-graphical-client).
 
 ### 5. Observable
 The engine should emit rich domain events so developers can:
@@ -192,7 +192,8 @@ It includes:
 - debug-friendly event logs,
 - deterministic seeds,
 - acceptance tests,
-- and regression coverage.
+- regression coverage,
+- and the planned R27 graphical client: authentic edition-specific card artwork, an interactive board, visual card/effect states, stack/priority feedback, and replay/debug tooling.
 
 This is the layer that lets contributors confirm:
 > "Yes, the game is behaving correctly."
@@ -383,7 +384,7 @@ This is the part that answers the original research question about "broken" card
 
 At this stage, this project is **not** trying to prioritize:
 
-- a polished production GUI,
+- a polished production GUI ahead of the correctness gates (R27 adds an incremental client lane; early demo support does not require full V2 certification),
 - complete support for every expansion immediately,
 - flashy presentation over correctness,
 - or AI before the rules engine is trustworthy.
