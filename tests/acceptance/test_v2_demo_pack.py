@@ -6,17 +6,20 @@ import pytest
 from foursouls.cards.characters import ISAAC, MAGDALENE
 from foursouls.cards.loot import BOMB_BANG, BUTTER_BEAN, DIME, GOLD_BOMB_BANG_BANG, LOOT_COIN
 from foursouls.cards.monsters import (
-    CLOTTY, DIP, FLY, MONSTRO, PALE_FATTY, RED_HOST, WE_NEED_TO_GO_DEEPER,
+    CLOTTY, CURSED_CHEST, DIP, FLY, MEGA_FATTY, MONSTRO, PALE_FATTY, RED_HOST,
+    WE_NEED_TO_GO_DEEPER,
 )
+from foursouls.cards.treasures import MAMA_MEGA
 from foursouls.engine.conservation import physical_locations
 from foursouls.engine.events import (
-    CardDiscarded, CoinsGained, CombatEntered, CombatRollResult, EventEntered,
-    LootPlayed, MonsterDied, MonsterEnteredActiveSlot, PriorityPassed, SoulGranted,
+    CardDiscarded, CardDrawn, CoinsGained, CombatEntered, CombatRollResult, EffectFizzled, EventEntered,
+    LootPlayed, MonsterDied, MonsterEnteredActiveSlot, PlayerDied, PriorityPassed,
+    RewardDrawShortfall, SoulGranted,
     StackItemCancelled, StackItemPushed, StackItemResolved,
 )
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
-    ActivateCharacterAbility, AttackMonster, AttackMonsterDeck, PassPriority,
+    ActivateCharacterAbility, ActivateItem, AttackMonster, AttackMonsterDeck, EndTurn, PassPriority,
     PlaceRevealedMonster, PlayLoot, RollCombat,
 )
 from foursouls.model.game_state import GameState
@@ -496,3 +499,95 @@ def _run_integrated_demo(monkeypatch):
 
 def test_integrated_demo_pack_replays_dime_clotty_event_and_refill(monkeypatch):
     assert _run_integrated_demo(monkeypatch) == _run_integrated_demo(monkeypatch)
+
+
+@pytest.mark.parametrize("available", [0, 1, 2, 3])
+def test_mega_fatty_reward_with_bounded_supply(monkeypatch, available):
+    """Real reward of two loot, including a nonempty but insufficient deck."""
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    game, player, opponent = _card_game(
+        loot_ids=(LOOT_COIN,) * (7 + available), monster_ids=(FLY, MEGA_FATTY),
+    )
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
+    boss = game.zones.monster_slots.get(0).card_ref
+    expected = list(reversed(game.zones.loot_deck.cards))[:2]
+    before = list(player.hand)
+    _step(game, AttackMonster(0))
+    for _ in range(3):
+        events = _step(game, RollCombat()).events
+    assert player.hand == before + expected
+    assert len(game.zones.loot_deck) == max(0, available - 2)
+    assert player.souls == [boss] and not opponent.souls
+    assert boss not in game.zones.monster_discard.cards
+    assert game.combat is None
+    assert game.zones.monster_slots.get(0).card_ref.card_id == FLY
+    draws = [e for e in events if isinstance(e, CardDrawn)]
+    assert [e.card_ref for e in draws] == expected
+    assert all(e.player_id == player.player_id for e in draws)
+    shortfalls = [e for e in events if isinstance(e, RewardDrawShortfall)]
+    if available < 2:
+        assert shortfalls == [RewardDrawShortfall(
+            player_id=player.player_id, source_card_ref=boss,
+            deck="loot", requested=2, drawn=available,
+        )]
+    else:
+        assert not shortfalls
+    assert len([e for e in events if isinstance(e, SoulGranted)]) == 1
+    game.assert_card_conservation()
+
+
+@pytest.mark.parametrize("replacement_ids", [(), (FLY,), (FLY, CURSED_CHEST)])
+def test_event_cleanup_after_mama_mega_kills_active_attacker(monkeypatch, replacement_ids):
+    """AoE kills Dip and attacker; its freshly stacked event must not be orphaned."""
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    mama = CardRef(InstanceId("mama"), MAMA_MEGA)
+    player = PlayerState(player_id=PlayerId("P1"), hp=2, max_hp=2,
+                         items=[ItemInPlay(mama)])
+    opponent = PlayerState(player_id=PlayerId("P2"), hp=2, max_hp=2)
+    ids = (*replacement_ids, WE_NEED_TO_GO_DEEPER, DIP, PALE_FATTY)
+    refs = [CardRef(InstanceId(f"monster-{i}"), cid) for i, cid in enumerate(ids)]
+    game = setup_game(
+        GameState.from_players([player, opponent]),
+        loot_cards=[CardRef(InstanceId(f"loot-{i}"), LOOT_COIN) for i in range(7)],
+        treasure_cards=[], monster_cards=refs, rng=RNG(seed=0),
+        check_conservation=True,
+    )
+    _pass_round(game)
+    assert game.state.phase == Phase.ACTION
+    _step(game, AttackMonster(0))
+    _step(game, ActivateItem(instance_id=mama.instance_id))
+    events = _pass_round(game)
+    assert player.hp == 0 and game.combat is None
+    assert game.state.phase == Phase.END
+    assert game.zones.monster_slots.get(0).current_hp == 1
+    assert game.zones.monster_discard.cards == [refs[-2], refs[-3]]
+    assert game.zones.treasure_discard.cards == [mama]
+    assert game.state.turn_flags.attack_used  # canceled event did not reset attack
+    assert len([e for e in events if isinstance(e, PlayerDied)]) == 1
+    pushed = next(e for e in events if isinstance(e, StackItemPushed)
+                  and e.label == str(WE_NEED_TO_GO_DEEPER))
+    fizzled = [e for e in events if isinstance(e, EffectFizzled)]
+    assert any(e.stack_id == pushed.stack_id and e.reason == "active_player_death"
+               for e in fizzled)
+    assert not game.pending_monster_refills
+    if not replacement_ids:
+        assert game.zones.monster_slots.get(1) is None and game.stack.empty()
+    elif replacement_ids == (FLY,):
+        assert game.zones.monster_slots.get(1).card_ref == refs[0]
+        assert game.stack.empty()
+    else:
+        # A newly drawn event is not drained recursively. It gets its own window.
+        assert game.zones.monster_slots.get(1).card_ref == refs[1]
+        second = game.stack.top()
+        assert second.label == str(CURSED_CHEST)
+        monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
+        _step(game, PassPriority())
+        assert game.stack.top().stack_id == second.stack_id
+        _step(game, PassPriority())
+        assert game.zones.monster_discard.cards == [refs[-2], refs[-3], refs[1]]
+        assert game.zones.monster_slots.get(1).card_ref == refs[0]
+        assert game.stack.empty()
+    assert EndTurn() in game.legal_commands()
+    _step(game, EndTurn())
+    assert game.state.active_player_id == opponent.player_id
+    game.assert_card_conservation()

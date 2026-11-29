@@ -47,3 +47,47 @@ def test_hand_limit_discards_instead_of_destroying_cards():
     assert game.zones.loot_discard.cards == excess
     assert len([e for e in result.events if isinstance(e, CardDiscarded)]) == 2
     game.assert_card_conservation()
+
+
+def test_diagnostic_preserves_original_error_when_final_summary_fails(monkeypatch, tmp_path):
+    import json
+    original_summary = diagnostics._summary
+
+    def broken_summary(game):
+        if game.state.phase.value == "ACTION":
+            raise RuntimeError("secondary snapshot failure")
+        return original_summary(game)
+
+    def failing_policy(game):
+        if game.state.phase.value == "ACTION":
+            raise ValueError("primary policy failure")
+        return PassPriority()
+
+    monkeypatch.setattr(diagnostics, "_summary", broken_summary)
+    monkeypatch.setattr(diagnostics, "choose_command", failing_policy)
+    report = diagnostics.run_panel([0], 5, output=tmp_path)
+    row = report["results"][0]
+    assert row["outcome"] == "error" and row["commands"] == 2
+    assert row["error"]["message"] == "primary policy failure"
+    assert row["error"]["summary_error"]["message"] == "secondary snapshot failure"
+    assert row["final"] is None
+    assert report["divergences"] == []
+    evidence = json.loads((tmp_path / "seed-0.json").read_text())
+    assert len(evidence["first"]["trace"]) == 3  # setup + two passes
+    assert evidence["first"]["summary"]["error"] == row["error"]
+    assert (tmp_path / "report.json").exists()
+
+
+def test_final_summary_failure_alone_is_an_error(monkeypatch):
+    original_summary = diagnostics._summary
+
+    def broken_summary(game):
+        if game.state.phase.value == "ACTION":
+            raise RuntimeError("snapshot failure")
+        return original_summary(game)
+
+    monkeypatch.setattr(diagnostics, "_summary", broken_summary)
+    result = diagnostics.run_seed(0, 2)
+    assert result.summary["outcome"] == "error"
+    assert result.summary["error"]["stage"] == "final_summary"
+    assert result.summary["final"] is None

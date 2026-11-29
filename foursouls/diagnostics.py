@@ -148,7 +148,20 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
     except Exception as exc:
         error = {"type": type(exc).__name__, "message": str(exc),
                  "attempted": attempted, "command_index": completed + (attempted is not None)}
-    final = _summary(game) if game is not None else None
+    final = None
+    if game is not None:
+        try:
+            final = _summary(game)
+            # A summary may also fail at serialization, not just extraction.
+            _json(final)
+        except Exception as exc:
+            final = None
+            summary_error = {"type": type(exc).__name__, "message": str(exc)}
+            if error is None:
+                error = {**summary_error, "attempted": attempted,
+                         "command_index": completed, "stage": "final_summary"}
+            else:
+                error["summary_error"] = summary_error
     status = "error" if error is not None else "win" if winner is not None else "cap"
     reason = None
     owner = None

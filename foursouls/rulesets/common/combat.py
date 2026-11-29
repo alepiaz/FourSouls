@@ -20,6 +20,7 @@ from foursouls.engine.events import (
     MonsterEnteredActiveSlot,
     PhaseChanged,
     PlayerDied,
+    RewardDrawShortfall,
     SoulGranted,
 )
 from foursouls.model.abilities import AbilityInstance
@@ -494,9 +495,9 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
     ))
 
     # Grant loot reward (e.g. Spider: draw 1 loot on kill).
-    if dead_monster.reward_loot > 0 and not game.zones.loot_deck.empty():
+    if dead_monster.reward_loot > 0:
         from foursouls.engine.events import CardDrawn
-        drawn = game.zones.loot_deck.draw(dead_monster.reward_loot)
+        drawn = game.zones.loot_deck.draw(min(dead_monster.reward_loot, len(game.zones.loot_deck)))
         attacker.hand.extend(drawn)
         for card_ref in drawn:
             game.log.append(CardDrawn(
@@ -504,17 +505,27 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
                 card_ref=card_ref,
                 source="monster_kill_loot",
             ))
+        if len(drawn) < dead_monster.reward_loot:
+            game.log.append(RewardDrawShortfall(
+                player_id=attacker_id, source_card_ref=dead_monster.card_ref,
+                deck="loot", requested=dead_monster.reward_loot, drawn=len(drawn),
+            ))
 
     # Grant treasure reward (e.g. Headless Horseman: draw 1 treasure on kill).
-    if dead_monster.reward_treasure > 0 and not game.zones.treasure_deck.empty():
+    if dead_monster.reward_treasure > 0:
         from foursouls.engine.events import CardDrawn
-        drawn = game.zones.treasure_deck.draw(dead_monster.reward_treasure)
+        drawn = game.zones.treasure_deck.draw(min(dead_monster.reward_treasure, len(game.zones.treasure_deck)))
         for card_ref in drawn:
             attacker.gain_treasure(card_ref)
             game.log.append(CardDrawn(
                 player_id=attacker_id,  # type: ignore[arg-type]
                 card_ref=card_ref,
                 source="monster_kill_treasure",
+            ))
+        if len(drawn) < dead_monster.reward_treasure:
+            game.log.append(RewardDrawShortfall(
+                player_id=attacker_id, source_card_ref=dead_monster.card_ref,
+                deck="treasure", requested=dead_monster.reward_treasure, drawn=len(drawn),
             ))
 
     # Grant soul if the monster carries one.
@@ -684,13 +695,14 @@ def resolve_player_death(game: Game) -> None:
     game.state.turn_flags.died_this_turn = True
     game.combat = None
 
-    # Active-player death: drain the stack then advance to END phase.
-    # (Stack is always empty here in the current model, but cleared defensively.)
+    # Preserve the legacy death-drain policy until R24.3. Physical event
+    # wrappers must clean up too. Any resulting vacancy is serviced once
+    # by Game.step after death cleanup, not during this drain.
     if attacker_id == game.state.active_player_id:
         while not game.stack.empty():
             item = game.stack.pop()
-            from foursouls.rulesets.common.effects import PlayLootEffect
-            if isinstance(item.effect, PlayLootEffect):
+            from foursouls.rulesets.common.effects import EventCardEffect, PlayLootEffect
+            if isinstance(item.effect, (PlayLootEffect, EventCardEffect)):
                 item.effect.discard()
             game.log.append(EffectFizzled(
                 stack_id=item.stack_id,
