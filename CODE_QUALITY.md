@@ -112,7 +112,7 @@ Local review traced authorization, cost commitment, exact stack occurrence, sour
 
 ## R23.5 verification
 
-The merged baseline was main at 51a75ff. Its GitHub Actions test matrix and engineering quality workflow succeeded. Local Python 3.11.18 and 3.12.14 passed 781 tests with one existing skip. The focused listener panel repeats the same authorized commands, events and modifier identities across two runs. It covers an off-turn modified non-attack roll, an attack roll, two physical Gaper listeners, an item activation, and turn expiry.
+The merged baseline was main at 51a75ff. Its GitHub Actions test matrix and engineering quality workflow succeeded. Local Python 3.11.18 and 3.12.14 passed 782 tests with one existing skip. The focused listener panel repeats the same authorized commands, events and modifier identities across two runs. It covers an off-turn modified non-attack roll, an attack roll, two physical Gaper listeners, an item activation, and turn expiry. Separate public scenarios verify loot-, item-, and monster-event-sourced non-attack rolls.
 
 Both current diagnostic runs matched across interpreters. Each used the fixed 20 seeds, two combat-policy seats, conservation checks and a 4,000-command cap. Each recorded 20 wins, 25,154 commands, and zero errors, caps or replay divergences. Main recorded 23,993 commands with the same win total. Per-seed command counts changed at seeds 3, 4, 10, 12, 14, 16, 18 and 19. Winners changed at 16 and 19. All traces and final-state digests include physical card identities and reflect the demo substitution. A control run using the new engine and restoring ordinary Gaper at the same physical deck position matched every baseline trace, command count, winner and final-state digest.
 

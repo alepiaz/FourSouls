@@ -8,8 +8,10 @@ from foursouls.cards.treasures import (
     LUCKY_FOOT,
     THE_D6,
     TREASURE_REGISTRY,
+    TreasureDef,
     _load_registry,
 )
+from foursouls.engine.dice import RollBranches
 from foursouls.engine.events import CombatRollResult, RollCancelled, RollFinalized
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
@@ -28,6 +30,7 @@ from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.rolls import RollCategory
 from foursouls.model.target import ItemTarget, PlayerTarget, RollTarget
 from foursouls.rulesets.common.combat import place_monster_card
+from foursouls.rulesets.common.effects import GainCentsEffect
 from foursouls.rulesets.common.setup import setup_game
 
 A, B, C = map(PlayerId, ("A", "B", "C"))
@@ -442,3 +445,43 @@ def test_invalidated_attack_four_does_not_trigger_surviving_gaper(monkeypatch):
     assert not any(isinstance(e, RollFinalized) for e in events)
     assert game.stack.empty() and game.durations.active_count() == 0
     assert len(game.event_dispatcher.subscriptions_for(RollFinalized)) == 1
+
+
+def test_item_ability_roll_keeps_cause_and_controller_through_finalization(monkeypatch):
+    card = CardId("ITEM_DICE_TEST")
+    item = ref("item-dice", card)
+    a, b = [PlayerState(seat, 5, 5) for seat in (A, B)]
+    b.gain_treasure(item)
+    # The item YAML factory has no roll-branch card. Use a fixture definition
+    # with the production sequence to exercise public item activation.
+    monkeypatch.setitem(
+        TREASURE_REGISTRY,
+        card,
+        TreasureDef(
+            card,
+            "Item dice fixture",
+            make_tap_effect=lambda *_: RollBranches((), {4: GainCentsEffect(B, 2)}),
+        ),
+    )
+    game = setup(monkeypatch, [4], [a, b], [ref("gaper", CURSED_GAPER)], slots=1)
+
+    submit(game, PassPriority())
+    submit(game, ActivateItem(item.instance_id))
+    cause = game.stack.top().stack_id
+    cycle(game)
+    (die,) = game.pending_rolls()
+    assert (die.category, die.roller, die.cause_stack_id) == (
+        RollCategory.NON_ATTACK,
+        B,
+        cause,
+    )
+    (event,) = [e for e in cycle(game) if isinstance(e, RollFinalized)]
+    assert (event.stack_id, event.cause_stack_id, event.source_ref) == (
+        die.stack_id,
+        cause,
+        item,
+    )
+    assert b.cents == 2 and game.durations.active_count() == 0
+    assert game.stack.top().context.triggering_event == event
+    cycle(game)
+    assert game.durations.active_count() == 1
