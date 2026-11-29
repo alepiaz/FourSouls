@@ -14,6 +14,9 @@ def choose_command(game: Game) -> Command:
     Drives the game through START (Loot1) → ACTION → EndTurn loop.
     """
     commands = game.legal_commands()
+    if game.pending_decision is not None:
+        # Trusted demo policy chooses the first legal response in referee order.
+        return commands[0]
     for cmd in commands:
         if isinstance(cmd, PlaceRevealedMonster):
             return cmd

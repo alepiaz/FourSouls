@@ -1,0 +1,48 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import TYPE_CHECKING
+
+from .refs import PlayerId
+from .target import AnyTarget
+
+if TYPE_CHECKING:
+    from .abilities import AbilityContext
+
+
+class BindingStage(StrEnum):
+    CAPTURED = "captured"
+    PRE_STACK = "pre_stack"
+    RESOLUTION = "resolution"
+
+
+class DecisionKind(StrEnum):
+    TARGET = "target"
+
+
+class DecisionOutcome(StrEnum):
+    SELECTED = "selected"
+    DECLINED = "declined"
+    NO_ELIGIBLE_TARGET = "no_eligible_target"
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionResult:
+    decision_id: int
+    owner_id: PlayerId
+    outcome: DecisionOutcome
+    target: AnyTarget | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PendingDecision:
+    decision_id: int
+    owner_id: PlayerId
+    kind: DecisionKind
+    stage: BindingStage
+    candidates: tuple[AnyTarget, ...]
+    optional: bool
+    context: AbilityContext
+    trigger_id: int | None = None
+    stack_id: int | None = None

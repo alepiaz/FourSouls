@@ -134,7 +134,7 @@ class ReplacementPipeline:
     def _matching(self, event: Event, game):
         game.sync_monster_abilities()
         subscriptions = game.event_dispatcher.subscriptions_for(type(event))
-        contexts = game.event_dispatcher.dispatch(event)
+        contexts = game.capture_event_contexts(event)
         state = ConditionEvaluationState(
             active_zone_entry_ids=game.zone_identities.active_zone_entry_ids
         )
@@ -147,12 +147,6 @@ class ReplacementPipeline:
             ability = subscription.ability
             if ability.definition.kind is not AbilityKind.REPLACEMENT:
                 continue
-            if ability.source.zone == "monster_slot":
-                ability.controller_id = game.state.active_player_id
-                context = replace(
-                    context,
-                    controller_id=game.state.active_player_id,
-                )
             if not ability.can_use(game.state.turn_number):
                 continue
             if self.condition_evaluator.matches(ability, context, state):
@@ -164,7 +158,6 @@ class ReplacementPipeline:
         for selector in ability.definition.targets:
             resolution = resolver.resolve(
                 selector,
-                ability,
                 context,
                 game,
             )

@@ -167,7 +167,8 @@ def run(game: Optional[Game] = None) -> None:
     winner: Optional[str] = None
 
     while winner is None and not game.game_over:
-        actions = game.get_legal_actions()
+        acting_player_id = game.acting_seat
+        actions = game.get_legal_actions(actor=acting_player_id)
 
         # Auto-pass when PassPriority is the only legal move, or during
         # START/END phases where player input is never meaningful.
@@ -175,7 +176,7 @@ def run(game: Optional[Game] = None) -> None:
         if pass_action is not None and (
             len(actions) == 1 or game.state.phase in (Phase.START, Phase.END)
         ):
-            result = game.step(pass_action.command)
+            result = game.step(pass_action.command, actor=acting_player_id)
             if result.events:
                 print()
                 display_events(result.events)
@@ -189,8 +190,7 @@ def run(game: Optional[Game] = None) -> None:
             print("\nQuit. Goodbye.")
             return
 
-        acting_player_id = game.priority.current()
-        result = game.step(chosen.command)
+        result = game.step(chosen.command, actor=acting_player_id)
 
         # Check for game-over event before printing narrative
         for event in result.events:
@@ -208,9 +208,10 @@ def run(game: Optional[Game] = None) -> None:
         # for them so the opponent immediately receives the response window instead
         # of the acting player seeing a useless "Pass" prompt first.
         if (not isinstance(chosen.command, PassPriority)
+                and game.pending_decision is None
                 and not game.stack.empty()
                 and game.priority.current() == acting_player_id):
-            result2 = game.step(PassPriority())
+            result2 = game.step(PassPriority(), actor=acting_player_id)
             if result2.events:
                 print()
                 display_events(result2.events)

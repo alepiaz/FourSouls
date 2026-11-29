@@ -6,7 +6,11 @@ from typing import Annotated, Literal, Union
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from foursouls.engine.events import Event
+from foursouls.engine.events import (
+    CharacterActivated, CombatRollResult, DamageDealt, DamageWouldBeDealt,
+    Event, ItemActivated, MonsterDied, MonsterDeathWouldOccur,
+)
+from foursouls.model.decisions import BindingStage, DecisionResult
 from foursouls.model.refs import CardRef, PlayerId
 from foursouls.model.target import AnyTarget
 
@@ -100,21 +104,31 @@ class RandomOtherPlayerSelector(_StrictDefinition):
     type: Literal["random_other_player"] = "random_other_player"
 
 
-class ChosenPlayerSelector(_StrictDefinition):
+class ChoiceSelector(_StrictDefinition):
+    stage: Literal[BindingStage.PRE_STACK, BindingStage.RESOLUTION] = BindingStage.PRE_STACK
+    optional: bool = False
+
+
+class ChosenPlayerSelector(ChoiceSelector):
     type: Literal["chosen_player"] = "chosen_player"
 
 
-class ChosenItemSelector(_StrictDefinition):
+class ChosenItemSelector(ChoiceSelector):
     type: Literal["chosen_item"] = "chosen_item"
 
 
-class ChosenSoulSelector(_StrictDefinition):
+class ChosenMonsterSelector(ChoiceSelector):
+    type: Literal["chosen_monster"] = "chosen_monster"
+
+
+class ChosenSoulSelector(ChoiceSelector):
     type: Literal["chosen_soul"] = "chosen_soul"
     player_target_index: int = Field(default=0, ge=0)
 
 
 class AllMonstersSelector(_StrictDefinition):
     type: Literal["all_monsters"] = "all_monsters"
+    stage: Literal[BindingStage.PRE_STACK, BindingStage.RESOLUTION] = BindingStage.PRE_STACK
 
 
 TargetSelectorDefinition = Annotated[
@@ -127,6 +141,7 @@ TargetSelectorDefinition = Annotated[
         RandomOtherPlayerSelector,
         ChosenPlayerSelector,
         ChosenItemSelector,
+        ChosenMonsterSelector,
         ChosenSoulSelector,
         AllMonstersSelector,
     ],
@@ -289,3 +304,49 @@ class AbilityContext:
     triggering_event: Event | None = None
     selected_targets: tuple[AnyTarget, ...] = ()
     usage_count: int = 0
+    ability_id: str | None = None
+    active_player_id: PlayerId | None = None
+    priority_holder_id: PlayerId | None = None
+    source_controller_id: PlayerId | None = None
+    triggering_player_id: PlayerId | None = None
+    roller_id: PlayerId | None = None
+    decision_owner_id: PlayerId | None = None
+    payer_id: PlayerId | None = None
+    beneficiary_id: PlayerId | None = None
+    decision_results: tuple[DecisionResult, ...] = ()
+    source_target: AnyTarget | None = None
+
+    @classmethod
+    def capture(
+        cls,
+        ability: AbilityInstance,
+        *,
+        event: Event,
+        active_player_id: PlayerId | None,
+        priority_holder_id: PlayerId | None,
+    ) -> AbilityContext:
+        controller = (
+            active_player_id
+            if ability.source.zone == "monster_slot" and active_player_id is not None
+            else ability.controller_id
+        )
+        triggering_player = None
+        if isinstance(event, (ItemActivated, CharacterActivated)):
+            triggering_player = event.player_id
+        elif isinstance(event, (CombatRollResult, MonsterDied, MonsterDeathWouldOccur)):
+            triggering_player = event.attacker_id
+        elif isinstance(event, (DamageDealt, DamageWouldBeDealt)):
+            triggering_player = event.source_player_id
+
+        return cls(
+            ability_instance_id=ability.instance_id,
+            source=ability.source,
+            controller_id=controller,
+            triggering_event=event,
+            usage_count=ability.uses,
+            ability_id=ability.definition.ability_id,
+            active_player_id=active_player_id,
+            priority_holder_id=priority_holder_id,
+            triggering_player_id=triggering_player,
+            roller_id=event.attacker_id if isinstance(event, CombatRollResult) else None,
+        )

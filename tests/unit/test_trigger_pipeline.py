@@ -14,7 +14,7 @@ from foursouls.engine.events import (
     MonsterDied,
 )
 from foursouls.engine.replacement import ReplacementPipeline
-from foursouls.engine.target_resolver import TargetResolutionError
+from foursouls.model.commands import ChooseTarget, PassPriority
 from foursouls.model.abilities import (
     AbilityDefinition,
     AbilityInstance,
@@ -75,13 +75,13 @@ def test_cursed_psy_horf_trigger_is_queued_then_put_on_stack():
     assert target_player.hp == hp_before - 1
 
 
-def test_wizoob_two_stage_choice_preserves_choice_ownership():
+def test_two_pre_stack_selectors_have_independent_owners():
     game = build_demo_game(["A", "B"], seed=42)
     soul = CardRef(InstanceId("soul"), CARRION_QUEEN)
     game.state.get_player(PlayerId("B")).souls.append(soul)
     definition = AbilityDefinition.model_validate(
         {
-            "ability_id": "wizoob_destroy_soul",
+            "ability_id": "fixture_destroy_soul",
             "kind": "triggered",
             "trigger": {"type": "event", "event_type": "MonsterDied"},
             "targets": [
@@ -91,51 +91,41 @@ def test_wizoob_two_stage_choice_preserves_choice_ownership():
             "effects": [{"type": "destroy_soul"}],
         }
     )
-    card_ref = CardRef(InstanceId("wizoob"), FLY)
+    card_ref = CardRef(InstanceId("delegated-choice"), FLY)
     _, ability = _register_monster_ability(game, card_ref, definition)
     event = MonsterDied(
         attacker_id=PlayerId("A"),
         slot_index=0,
         card_ref=card_ref,
-        monster_name="WIZOOB",
+        monster_name="delegated pre-stack fixture",
         had_soul=False,
     )
 
     game.emit(event)
-    pending = game.ability_engine.trigger_queue.peek()
-    assert pending is not None
-    assert pending.choice.chooser_id == PlayerId("A")
+    assert not game.activate_next_trigger()
+    first = game.pending_decision
+    assert first.owner_id == PlayerId("A")
 
-    game.ability_engine.choose_target(
-        pending.pending_id,
-        PlayerTarget(PlayerId("B")),
-        PlayerId("A"),
-        game,
-    )
-    assert pending.choice.chooser_id == PlayerId("B")
-    assert pending.choice.candidates == (
+    response = ChooseTarget(first.decision_id, PlayerTarget(PlayerId("B")))
+    game.step(response, actor=PlayerId("A"))
+    second = game.pending_decision
+    assert second.owner_id == PlayerId("B")
+    assert second.decision_id == first.decision_id + 1
+    assert second.candidates == (
         SoulTarget(PlayerId("B"), soul, "soul:soul:1"),
     )
 
-    with pytest.raises(TargetResolutionError, match="wrong player"):
-        game.ability_engine.choose_target(
-            pending.pending_id,
-            pending.choice.candidates[0],
-            PlayerId("A"),
-            game,
-        )
+    with pytest.raises(ValueError, match="authorized acting seat"):
+        game.step(ChooseTarget(second.decision_id, second.candidates[0]), actor=PlayerId("A"))
+    with pytest.raises(ValueError, match="decision is no longer pending"):
+        game.step(response, actor=PlayerId("B"))
 
-    game.ability_engine.choose_target(
-        pending.pending_id,
-        pending.choice.candidates[0],
-        PlayerId("B"),
-        game,
-    )
-    assert pending.choice is None
-
-    game.ability_engine.resolve_next(game)
-    item = game.stack.pop()
-    item.effect.apply(game.state)
+    game.step(ChooseTarget(second.decision_id, second.candidates[0]), actor=PlayerId("B"))
+    assert game.pending_decision is None
+    assert game.stack.top().context.decision_results[0].owner_id == PlayerId("A")
+    assert game.stack.top().context.decision_results[1].owner_id == PlayerId("B")
+    for _ in game.state.turn_order:
+        game.step(PassPriority())
     assert soul not in game.state.get_player(PlayerId("B")).souls
     assert ability.uses == 1
 

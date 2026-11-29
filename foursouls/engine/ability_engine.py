@@ -9,9 +9,8 @@ from foursouls.engine.condition_evaluator import (
     ConditionEvaluator,
 )
 from foursouls.engine.effect_registry import EffectRegistry
-from foursouls.engine.events import Event
+from foursouls.engine.events import DecisionCompleted, Event
 from foursouls.engine.target_resolver import (
-    TargetResolution,
     TargetResolutionError,
     TargetResolver,
 )
@@ -19,9 +18,14 @@ from foursouls.model.abilities import (
     AbilityContext,
     AbilityInstance,
     AbilityKind,
+    ChoiceSelector,
 )
 from foursouls.model.refs import PlayerId
-from foursouls.model.target import AnyTarget, ItemTarget, SoulTarget
+from foursouls.model.commands import ChooseTarget, DeclineDecision
+from foursouls.model.decisions import (
+    BindingStage, DecisionKind, DecisionOutcome, DecisionResult, PendingDecision,
+)
+from foursouls.model.target import AnyTarget
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 
 if TYPE_CHECKING:
@@ -34,7 +38,7 @@ class PendingTrigger:
     ability: AbilityInstance
     context: AbilityContext
     next_selector_index: int = 0
-    choice: TargetResolution | None = None
+    choice: PendingDecision | None = None
 
 
 @dataclass(slots=True)
@@ -64,15 +68,6 @@ class TriggerQueue:
             raise IndexError("trigger queue is empty")
         return self._items.popleft()
 
-    def discard(self, pending: PendingTrigger) -> None:
-        self._items.remove(pending)
-
-    def find(self, pending_id: int) -> PendingTrigger | None:
-        return next(
-            (item for item in self._items if item.pending_id == pending_id),
-            None,
-        )
-
     def __len__(self) -> int:
         return len(self._items)
 
@@ -85,34 +80,26 @@ class AbilityEngine:
     effect_registry: EffectRegistry = field(default_factory=EffectRegistry)
     trigger_queue: TriggerQueue = field(default_factory=TriggerQueue)
 
+    _next_decision_id: int = 1
+
     def observe(
         self,
         event: Event,
         game: "Game",
     ) -> tuple[AbilityContext, ...]:
         subscriptions = game.event_dispatcher.subscriptions_for(type(event))
-        contexts = game.event_dispatcher.dispatch(event)
+        contexts = game.capture_event_contexts(event)
         enqueued = []
 
         condition_state = ConditionEvaluationState(
             active_zone_entry_ids=game.zone_identities.active_zone_entry_ids
         )
-        resolver = TargetResolver(game.zone_identities)
-
         for subscription, context in zip(
             subscriptions,
             contexts,
             strict=True,
         ):
             ability = subscription.ability
-            # Face-up monsters are game-controlled. Capture the current active
-            # player as controller when their ability actually triggers.
-            if ability.source.zone == "monster_slot":
-                ability.controller_id = game.state.active_player_id
-                context = replace(
-                    context,
-                    controller_id=game.state.active_player_id,
-                )
             # Replacement abilities are resolved synchronously by the
             # replacement pipeline before the event reaches the normal queue.
             if ability.definition.kind is AbilityKind.REPLACEMENT:
@@ -126,57 +113,65 @@ class AbilityEngine:
             ):
                 continue
 
-            pending = self.trigger_queue.enqueue(ability, context)
-            if self._advance_targets(pending, resolver, game):
-                enqueued.append(pending.context)
-            else:
-                self.trigger_queue.discard(pending)
+            self.trigger_queue.enqueue(ability, context)
+            enqueued.append(context)
 
         return tuple(enqueued)
 
-    def choose_target(
-        self,
-        pending_id: int,
-        target: AnyTarget,
-        chooser_id: PlayerId,
-        game: "Game",
-    ) -> PendingTrigger:
-        pending = self.trigger_queue.find(pending_id)
-        if pending is None:
-            raise TargetResolutionError("pending trigger does not exist")
-        choice = pending.choice
-        if choice is None:
-            raise TargetResolutionError("pending trigger does not need a choice")
-        if choice.chooser_id != chooser_id:
-            raise TargetResolutionError("wrong player attempted target choice")
-        if target not in choice.candidates:
-            raise TargetResolutionError("target is not an available candidate")
-        if isinstance(target, (ItemTarget, SoulTarget)) and target.zone_entry_id is not None:
-            if game.zone_identities.resolve(target.zone_entry_id) != target:
-                raise TargetResolutionError("target incarnation is no longer active")
+    def prepare_next(self, game: "Game", *, allow_choice: bool = True) -> PendingTrigger | None:
+        """Bind at placement, retiring executions that cannot be placed."""
+        while (pending := self.trigger_queue.peek()) is not None:
+            if (
+                pending.ability.can_use(game.state.turn_number)
+                and self._advance_targets(pending, game, allow_choice=allow_choice)
+            ):
+                return pending
+            self.trigger_queue.pop()
+        return None
 
+    def decision_commands(
+        self, decision: PendingDecision, game: "Game",
+    ) -> list[ChooseTarget | DeclineDecision]:
+        resolver = TargetResolver(game.zone_identities)
+        commands: list[ChooseTarget | DeclineDecision] = [
+            ChooseTarget(decision.decision_id, target)
+            for target in decision.candidates
+            if resolver.is_eligible(target, game)
+        ]
+        if decision.optional:
+            commands.append(DeclineDecision(decision.decision_id))
+        return commands
+
+    def answer(
+        self, command: ChooseTarget | DeclineDecision, actor: PlayerId, game: "Game",
+    ) -> None:
+        pending = self.trigger_queue.peek()
+        decision = pending.choice if pending is not None else None
+        if (decision is None or decision.decision_id != command.decision_id
+                or decision.stage is not BindingStage.PRE_STACK):
+            raise TargetResolutionError("decision is no longer pending")
+        if actor != decision.owner_id:
+            raise TargetResolutionError("wrong player attempted target choice")
+        if command not in self.decision_commands(decision, game):
+            raise TargetResolutionError("decision response is no longer legal")
+
+        game.log.clear()
+
+        if isinstance(command, DeclineDecision):
+            self._complete(pending, decision, DecisionOutcome.DECLINED, game)
+            self.trigger_queue.pop()
+            return
+
+        self._complete(pending, decision, DecisionOutcome.SELECTED, game, command.target)
         pending.context = replace(
             pending.context,
-            selected_targets=pending.context.selected_targets + (target,),
+            selected_targets=pending.context.selected_targets + (command.target,),
         )
         pending.next_selector_index += 1
-        pending.choice = None
-        if not self._advance_targets(
-            pending,
-            TargetResolver(game.zone_identities),
-            game,
-        ):
-            self.trigger_queue.discard(pending)
-        return pending
 
-    def resolve_next(self, game: "Game") -> PendingTrigger | None:
-        pending = self.trigger_queue.peek()
-        if pending is None:
-            return None
-        if pending.choice is not None:
-            raise TargetResolutionError("pending trigger still needs a target")
-        if not pending.ability.can_use(game.state.turn_number):
-            self.trigger_queue.pop()
+    def resolve_next(self, game: "Game", *, allow_choice: bool = True) -> PendingTrigger | None:
+        pending = self.prepare_next(game, allow_choice=allow_choice)
+        if pending is None or pending.next_selector_index < len(pending.ability.definition.targets):
             return None
 
         effects = self.effect_registry.build_sequence(
@@ -194,7 +189,7 @@ class AbilityEngine:
             else StackSourceKind(context.source.zone),
             context.source.card_ref,
             zone_entry_id=context.source.zone_entry_id,
-            ability_id=pending.ability.definition.ability_id,
+            ability_id=context.ability_id,
             ability_instance_id=context.ability_instance_id,
         )
         for index, effect in reversed(tuple(enumerate(effects))):
@@ -202,6 +197,7 @@ class AbilityEngine:
                 controller_id=context.controller_id,
                 metadata=metadata,
                 effect=effect,
+                context=context,
                 label=(
                     f"Ability:{pending.ability.definition.ability_id}:{index}"
                 ),
@@ -209,30 +205,49 @@ class AbilityEngine:
         return pending
 
     @staticmethod
-    def _advance_targets(
-        pending: PendingTrigger,
-        resolver: TargetResolver,
-        game: "Game",
-    ) -> bool:
+    def _complete(
+        pending: PendingTrigger, decision: PendingDecision, outcome: DecisionOutcome,
+        game: "Game", target: AnyTarget | None = None,
+    ) -> None:
+        result = DecisionResult(decision.decision_id, decision.owner_id, outcome, target)
+        pending.context = replace(
+            decision.context,
+            decision_results=decision.context.decision_results + (result,),
+        )
+        pending.choice = None
+        game.log.append(DecisionCompleted(result))
+
+    def _advance_targets(self, pending: PendingTrigger, game: "Game", *, allow_choice: bool) -> bool:
+        if pending.choice is not None:
+            return True
+        resolver = TargetResolver(game.zone_identities)
         selectors = pending.ability.definition.targets
         while pending.next_selector_index < len(selectors):
             selector = selectors[pending.next_selector_index]
-            resolution = resolver.resolve(
-                selector,
-                pending.ability,
-                pending.context,
-                game,
-            )
+            if isinstance(selector, ChoiceSelector) and not allow_choice:
+                return True
+            resolution = resolver.resolve(selector, pending.context, game)
             if resolution.requires_choice:
-                if not resolution.candidates:
+                assert isinstance(selector, ChoiceSelector)
+                decision = PendingDecision(
+                    decision_id=self._next_decision_id,
+                    owner_id=resolution.chooser_id,
+                    kind=DecisionKind.TARGET,
+                    stage=BindingStage.PRE_STACK,
+                    candidates=resolution.candidates,
+                    optional=selector.optional,
+                    context=replace(pending.context, decision_owner_id=resolution.chooser_id),
+                    trigger_id=pending.pending_id,
+                )
+                self._next_decision_id += 1
+                if not decision.candidates:
+                    self._complete(pending, decision, DecisionOutcome.NO_ELIGIBLE_TARGET, game)
                     return False
-                pending.choice = resolution
+                pending.choice = decision
                 return True
             pending.context = replace(
                 pending.context,
-                selected_targets=(
-                    pending.context.selected_targets + resolution.selected
-                ),
+                selected_targets=pending.context.selected_targets + resolution.selected,
             )
             pending.next_selector_index += 1
         return True

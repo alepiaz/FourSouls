@@ -10,7 +10,7 @@ Usage::
         print(a.key, "-", a.description)
 
     # The user picks one; submit the ready-made command:
-    game.step(actions[chosen_index].command)
+    game.step(actions[chosen_index].command, actor=seat)
 
 The engine remains the single source of truth for what is legal.
 ``get_legal_actions`` delegates directly to ``game.legal_commands()`` and
@@ -28,13 +28,17 @@ from foursouls.model.commands import (
     AttackMonsterDeck,
     PlaceRevealedMonster,
     BuyShop,
+    ChooseTarget,
     Command,
+    DeclineDecision,
     EndTurn,
     PassPriority,
     PlayLoot,
     RollCombat,
 )
-from foursouls.model.target import AnyTarget, MonsterTarget, PlayerTarget
+from foursouls.model.decisions import PendingDecision
+from foursouls.model.refs import PlayerId
+from foursouls.model.target import AnyTarget, ItemTarget, MonsterTarget, PlayerTarget, SoulTarget
 from foursouls.rulesets.common.legality import TREASURE_COST
 
 if TYPE_CHECKING:
@@ -48,7 +52,7 @@ if TYPE_CHECKING:
 @dataclass(slots=True)
 class LegalAction:
     """
-    A fully-resolved legal action the active player may take right now.
+    A legal action for the acting seat, including any pending decision.
 
     Fields
     ------
@@ -81,15 +85,16 @@ class LegalAction:
     description: str
     command: Command
     metadata: Dict[str, object] = field(default_factory=dict)
+    decision: PendingDecision | None = None
 
 
 # ---------------------------------------------------------------------------
 # Public function
 # ---------------------------------------------------------------------------
 
-def get_legal_actions(game: Game) -> List[LegalAction]:
+def get_legal_actions(game: Game, *, actor: PlayerId | None = None) -> List[LegalAction]:
     """
-    Return all legal actions for the current active player, in the order the
+    Return legal actions for the acting seat, in the order the
     engine generates them.
 
     Never re-implements legality — delegates entirely to
@@ -97,7 +102,7 @@ def get_legal_actions(game: Game) -> List[LegalAction]:
     drawn from the current game state and zones.
     """
     result: List[LegalAction] = []
-    for cmd in game.legal_commands():
+    for cmd in game.legal_commands(actor=actor):
         result.append(_build_action(game, cmd))
     return result
 
@@ -112,6 +117,8 @@ def _target_label(game: Game, target: Optional[AnyTarget]) -> str:
         return ""
     if isinstance(target, PlayerTarget):
         return f" \u2192 {target.player_id}"
+    if isinstance(target, (ItemTarget, SoulTarget)):
+        return f" → {target.card_ref.card_id} ({target.player_id})"
     if isinstance(target, MonsterTarget):
         monster_name = "slot " + str(target.slot_index)
         if game.zones is not None:
@@ -129,6 +136,8 @@ def _target_key_suffix(target: Optional[AnyTarget]) -> str:
         return ""
     if isinstance(target, PlayerTarget):
         return f":p:{target.player_id}"
+    if isinstance(target, (ItemTarget, SoulTarget)):
+        return f":{target.player_id}:{target.zone_entry_id or target.card_ref.instance_id}"
     if isinstance(target, MonsterTarget):
         return f":m:{target.slot_index}:{target.zone_entry_id}"
     return ""
@@ -139,6 +148,17 @@ def _target_key_suffix(target: Optional[AnyTarget]) -> str:
 # ---------------------------------------------------------------------------
 
 def _build_action(game: Game, cmd: Command) -> LegalAction:
+    if isinstance(cmd, (ChooseTarget, DeclineDecision)):
+        decision = game.pending_decision
+        assert decision is not None
+        if isinstance(cmd, ChooseTarget):
+            index = decision.candidates.index(cmd.target)
+            key = f"decision:{decision.decision_id}:{index}"
+            description = f"{decision.owner_id}: choose{_target_label(game, cmd.target)}"
+        else:
+            key = f"decision:{decision.decision_id}:decline"
+            description = f"{decision.owner_id}: decline"
+        return LegalAction(key, cmd.kind, description, cmd, decision=decision)
     if isinstance(cmd, PassPriority):
         return _pass(game, cmd)
     if isinstance(cmd, EndTurn):

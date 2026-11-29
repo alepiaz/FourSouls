@@ -52,7 +52,9 @@ def _monster(monster):
 
 def _summary(game):
     zones = game.zones
+    decision = game.pending_decision
     return {
+        **({"pending_decision": asdict(decision)} if decision is not None else {}),
         "turn": game.state.turn_number, "phase": game.state.phase.value,
         "active": game.state.active_player_id, "priority": game.priority.current(),
         "passed": sorted(game.priority.passed), "game_over": game.game_over,
@@ -123,13 +125,16 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
             if not legal:
                 raise AssertionError("no legal commands before game over")
             cmd = choose_command(game)
-            attempted = {"actor": game.priority.current(), "command": asdict(cmd)}
+            actor = game.acting_seat
+            attempted = {"actor": actor, "command": asdict(cmd)}
+            if game.pending_decision is not None:
+                attempted["decision"] = asdict(game.pending_decision)
             if cmd not in legal:
                 raise AssertionError(f"policy selected illegal command: {cmd}")
             if isinstance(cmd, EndTurn) and any(isinstance(c, AttackMonsterDeck) for c in legal):
                 declined_deck += 1
                 last_declined_deck = index
-            result = game.step(cmd)
+            result = game.step(cmd, actor=actor)
             completed = index
             counts[cmd.kind] += 1
             trace.append({**attempted, "events": [asdict(e) for e in result.events]})

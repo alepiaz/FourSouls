@@ -122,6 +122,8 @@ These are forward contracts, not claims that the current kernel implements them.
 
 See [R20.1 identity implementation status](IMPL_STATUS.md#r201-identity) for the identity exit evidence and the interface consumed by R23.1. Movement and pile work retains its existing dependency row.
 
+[R23.1 implementation and verification](IMPL_STATUS.md#r231-public-decisions-and-captured-context) records the public pre-stack choice path and captured context. R23.2 consumes the same decision and stage types for resolution-time interruptions. The full R23.1 exit requires verification on both supported Python versions.
+
 **Migration choice:** retain legacy loot/treasure factories as adapters until their consuming release migrates them. Extend the shared Pydantic schemas only when an audited use case demands it. Prefer explicit serializable continuation state over callbacks/coroutines whose captured state cannot be inspected or replayed. A centralized physical move service is justified by conservation; a wholesale rewrite of Game, stack or YAML is not. The official [extended rules](https://foursouls.com/rules/extended-rulebook/) (Abilities, Decks, Covered in a Slot, Refilling Slots, Death, Dice Rolls and The Stack) distinguish new zone identity, source removal from target invalidation, mandatory immediate recycling and individual stack resolution from the special dice stages. Use these rules in the acceptance tests rather than arbitrary timing conventions.
 
 <a id="mechanics-placed-in-existing-sprints"></a>

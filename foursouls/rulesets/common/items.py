@@ -70,7 +70,12 @@ def on_activate_item(game: Game, instance_id: InstanceId, target: Optional[AnyTa
     if defn is None or defn.make_tap_effect is None:
         return
 
+    source_target = game.register_play_card("item", ItemTarget(acting_id, item.card_ref))
     item_source = game.zone_identities.active_source(item.card_ref, zone="item")
+    assert item_source is not None
+    context = game.capture_activation(
+        item_source, controller=acting_id, target=source_target, selected_target=target,
+    )
     item.tap()
     inner = defn.make_tap_effect(target, game)
 
@@ -82,18 +87,20 @@ def on_activate_item(game: Game, instance_id: InstanceId, target: Optional[AnyTa
         treasure_discard=game.zones.treasure_discard,
         log=game.log,
         on_remove=lambda ref: game.retire_play_card(ref, "item"),
-        source_entry_id=item_source.zone_entry_id if item_source else None,
+        source_entry_id=context.source.zone_entry_id,
         zone_identities=game.zone_identities,
     )
 
     game.push_to_stack(
-        controller_id=acting_id,
+        controller_id=context.controller_id,
         metadata=StackMetadata(
             StackKind.ACTIVATED_ABILITY, StackSourceKind.ITEM, item.card_ref,
-            zone_entry_id=item_source.zone_entry_id if item_source else None,
-            ability_id="tap", activation_mode=ActivationMode.TAP,
+            zone_entry_id=context.source.zone_entry_id,
+            ability_id=context.ability_id, ability_instance_id=context.ability_instance_id,
+            activation_mode=ActivationMode.TAP,
         ),
         effect=wrapper,
+        context=context,
         label=defn.name,
     )
     game.emit(

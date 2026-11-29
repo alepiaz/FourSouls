@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from foursouls.engine.events import ActivePlayerChanged, CardDiscarded, ItemActivated, PhaseChanged, TurnEnded, TurnStarted
+from foursouls.engine.events import ActivePlayerChanged, CardDiscarded, CharacterActivated, PhaseChanged, TurnEnded, TurnStarted
+from foursouls.model.target import CharacterTarget
 from foursouls.model.phase import Phase
 from foursouls.rulesets.common.effects import DrawLoot1Effect, GrantExtraLootPlayEffect
 from foursouls.rulesets.common.items import fire_on_start_of_turn
@@ -67,21 +68,28 @@ def on_activate_character_ability(game: Game) -> None:
     active_id = game.state.active_player_id
     acting_id = game.priority.current()
     character = game.state.get_player(acting_id).character
+    source_target = game.register_play_card("character", CharacterTarget(acting_id, character.card_ref))
     character_source = game.zone_identities.active_source(character.card_ref, zone="character")
+    assert character_source is not None
+    context = game.capture_activation(
+        character_source, controller=acting_id, target=source_target, beneficiary=acting_id,
+    )
     character.tap()
     effect = GrantExtraLootPlayEffect(player_id=acting_id)
     game.push_to_stack(
-        controller_id=acting_id,
+        controller_id=context.controller_id,
         metadata=StackMetadata(
             StackKind.ACTIVATED_ABILITY, StackSourceKind.CHARACTER, character.card_ref,
-            zone_entry_id=character_source.zone_entry_id if character_source else None,
-            ability_id="tap", activation_mode=ActivationMode.TAP,
+            zone_entry_id=context.source.zone_entry_id,
+            ability_id=context.ability_id, ability_instance_id=context.ability_instance_id,
+            activation_mode=ActivationMode.TAP,
         ),
         effect=effect,
+        context=context,
         label="GrantExtraLootPlay",
     )
     game.emit(
-        ItemActivated(
+        CharacterActivated(
             player_id=acting_id,
             source="character:tap_ability",
         )
