@@ -30,12 +30,15 @@ class ConditionEvaluationState:
     active_zone_entry_ids: frozenset[str] = frozenset()
 
 
+_EMPTY_EVALUATION_STATE = ConditionEvaluationState()
+
+
 class ConditionEvaluator:
     def matches(
         self,
         ability: AbilityInstance,
         context: AbilityContext,
-        state: ConditionEvaluationState = ConditionEvaluationState(),
+        state: ConditionEvaluationState = _EMPTY_EVALUATION_STATE,
     ) -> bool:
         if context.ability_instance_id != ability.instance_id:
             raise ValueError("ability context belongs to a different instance")

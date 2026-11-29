@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from foursouls.cards.characters import CAIN, EVE, ISAAC, MAGDALENE
+from foursouls.cards.characters import EVE, ISAAC, MAGDALENE
 from foursouls.cards.treasures import (
     DRY_BABY,
     LUCKY_FOOT,
@@ -382,7 +382,6 @@ def test_starting_eternal_has_correct_recharge():
 
 
 def test_cain_starts_with_sleight_of_hand():
-    from foursouls.cards.characters import CAIN, get_character_def
     from foursouls.cli.app import build_demo_game
 
     # Build a 3-player game; P3 → Cain (index 2 in pool)

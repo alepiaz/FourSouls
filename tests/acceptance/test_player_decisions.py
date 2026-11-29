@@ -409,6 +409,24 @@ def _snapshot(game):
     )
 
 
+def test_ordinary_command_requires_the_explicit_actor_to_hold_priority():
+    game, _, _ = _setup()
+    owner = game.acting_seat
+    other = next(seat for seat in game.state.turn_order if seat != owner)
+    command = next(
+        action.command
+        for action in game.get_legal_actions(actor=owner)
+        if isinstance(action.command, PassPriority)
+    )
+    before = _snapshot(game)
+    with pytest.raises(ValueError, match="authorized acting seat"):
+        game.step(command, actor=other)
+    assert _snapshot(game) == before
+
+    game.step(command, actor=owner)
+    assert game.acting_seat != owner
+
+
 def _move_monster_to_souls(game, slot, seat):
     monster = game.zones.monster_slots.get(slot)
     unregister_monster_abilities(game, monster)
