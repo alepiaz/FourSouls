@@ -5,9 +5,14 @@ import pytest
 
 from foursouls.cards.characters import ISAAC, MAGDALENE
 from foursouls.cards.loot import BOMB_BANG, BUTTER_BEAN, DIME, GOLD_BOMB_BANG_BANG, LOOT_COIN
-from foursouls.cards.monsters import CLOTTY, DIP, FLY, MONSTRO, PALE_FATTY, RED_HOST
+from foursouls.cards.monsters import (
+    CLOTTY, DIP, FLY, MONSTRO, PALE_FATTY, RED_HOST, WE_NEED_TO_GO_DEEPER,
+)
+from foursouls.engine.conservation import physical_locations
 from foursouls.engine.events import (
-    CoinsGained, MonsterDied, MonsterEnteredActiveSlot, SoulGranted, StackItemCancelled,
+    CardDiscarded, CoinsGained, CombatEntered, CombatRollResult, EventEntered,
+    LootPlayed, MonsterDied, MonsterEnteredActiveSlot, PriorityPassed, SoulGranted,
+    StackItemCancelled, StackItemPushed, StackItemResolved,
 )
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
@@ -379,3 +384,115 @@ def test_off_turn_bomb_kills_monstro_and_rewards_active_player(monkeypatch):
         replacement_ref,
     ]
     assert game.zones.loot_discard.cards == [gold_bomb, bomb]
+
+
+
+def _run_integrated_demo(monkeypatch):
+    """Exercise the real rules through legal commands, not effect calls."""
+    # Fixed fixture draw order (top is last); no mutation of game zones.
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    game, player, opponent = _card_game(
+        loot_ids=(LOOT_COIN,) * 6 + (DIME,),
+        monster_ids=(DIP, WE_NEED_TO_GO_DEEPER, CLOTTY),
+    )
+    rolls = iter((3, 6))
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: next(rolls))
+    trace = []
+
+    def act(actor, command):
+        assert game.priority.current() == actor
+        events = _step(game, command).events
+        trace.append((actor, command, events))
+        return events
+
+    p1, p2 = player.player_id, opponent.player_id
+    before, other_before = player.cents, opponent.cents
+    dime = next(ref for ref in player.hand if ref.card_id == DIME)
+    clotty = game.zones.monster_slots.get(0)
+    assert clotty.card_ref.card_id == CLOTTY
+    assert clotty.current_hp == 2
+    dip, event = game.zones.monster_deck.cards
+
+    events = act(p1, PlayLoot(card_ref=dime))
+    assert [type(e) for e in events] == [LootPlayed, StackItemPushed]
+    assert events[0].player_id == events[1].controller_id == p1
+    dime_stack = events[1].stack_id
+    assert player.cents == before
+    assert dime not in player.hand
+    assert (f"stack[{dime_stack}].physical_loot", dime) in list(physical_locations(game))
+    events = act(p1, PassPriority())
+    assert events == (PriorityPassed(player_id=p1),)
+    assert player.cents == before and game.stack.top().stack_id == dime_stack
+    events = act(p2, PassPriority())
+    assert [type(e) for e in events] == [PriorityPassed, CardDiscarded, StackItemResolved]
+    assert events[0].player_id == p2
+    assert events[1].card_id == DIME and events[1].player_id == p1
+    assert events[2].stack_id == dime_stack
+    assert player.cents == before + 10
+    assert game.zones.loot_discard.cards == [dime]
+    assert game.stack.empty()
+
+    events = act(p1, AttackMonster(0))
+    assert any(isinstance(e, CombatEntered) and e.attacker_id == p1 for e in events)
+    first = act(p1, RollCombat())
+    result = next(e for e in first if isinstance(e, CombatRollResult))
+    assert (result.attacker_id, result.roll, result.is_hit) == (p1, 3, True)
+    assert clotty.current_hp == 1 and game.combat is not None
+    assert player.cents == before + 10
+    assert not game.zones.monster_discard.cards
+    second = act(p1, RollCombat())
+    relevant = [e for e in second if isinstance(
+        e, (CombatRollResult, MonsterDied, CoinsGained, EventEntered, StackItemPushed),
+    )]
+    assert [type(e) for e in relevant] == [
+        CombatRollResult, MonsterDied, CoinsGained, EventEntered, StackItemPushed,
+    ]
+    roll, death, gain, entered, pushed = relevant
+    assert (roll.attacker_id, roll.roll, roll.is_hit) == (p1, 6, True)
+    assert death.card_ref == clotty.card_ref and death.attacker_id == p1
+    assert gain.player_id == p1 and gain.cents == 4
+    assert entered.card_ref == event and pushed.controller_id == p1
+    assert game.combat is None
+    assert player.cents == before + 14 and opponent.cents == other_before
+    assert not player.souls and not opponent.souls
+    assert game.zones.monster_discard.cards == [clotty.card_ref]
+    assert game.zones.monster_slots.get(0).card_ref == event
+    assert game.zones.monster_deck.cards == [dip]
+    assert game.state.turn_flags.attack_used
+    assert AttackMonster(0) not in game.legal_commands()
+
+    assert act(p1, PassPriority()) == (PriorityPassed(player_id=p1),)
+    assert game.zones.monster_slots.get(0).card_ref == event
+    assert game.stack.top().stack_id == pushed.stack_id
+    events = act(p2, PassPriority())
+    assert [type(e) for e in events] == [
+        PriorityPassed, StackItemResolved, MonsterEnteredActiveSlot,
+    ]
+    assert events[0].player_id == p2
+    assert events[1].stack_id == pushed.stack_id
+    assert events[2].card_ref == dip
+    assert player.cents == before + 14 and opponent.cents == other_before
+    assert not player.souls and not opponent.souls
+    assert game.zones.monster_discard.cards == [clotty.card_ref, event]
+    assert game.zones.monster_slots.get(0).card_ref == dip
+    assert game.zones.monster_slots.get(0).current_hp == 1
+    assert game.zones.monster_deck.empty()
+    assert not game.state.turn_flags.attack_used
+    assert AttackMonster(0) in game.legal_commands()
+    assert game.stack.empty() and not game.pending_monster_refills
+    assert game.priority.current() == p1
+    assert not any(isinstance(e, SoulGranted) for _, _, es in trace for e in es)
+    assert next(rolls, None) is None
+    game.assert_card_conservation()
+
+    # Compare complete event records, command actors and a stable final snapshot.
+    return (
+        tuple(trace), tuple(physical_locations(game)),
+        tuple((p.player_id, p.hp, p.cents, tuple(p.souls)) for p in (player, opponent)),
+        game.state.turn_number, game.state.phase, game.priority.current(),
+        tuple(a.key for a in game.get_legal_actions()),
+    )
+
+
+def test_integrated_demo_pack_replays_dime_clotty_event_and_refill(monkeypatch):
+    assert _run_integrated_demo(monkeypatch) == _run_integrated_demo(monkeypatch)
