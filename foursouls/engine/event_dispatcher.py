@@ -3,11 +3,25 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TypeVar
 
-from foursouls.engine.events import DebugEvent, Event
+from foursouls.engine.events import (
+    CombatRollResult,
+    DamageDealt,
+    DamageWouldBeDealt,
+    DebugEvent,
+    Event,
+    ItemActivated,
+    MonsterDeathWouldOccur,
+    MonsterDied,
+    MonsterEnteredActiveSlot,
+    RollFinalized,
+)
 from foursouls.model.abilities import (
     AbilityContext,
+    AbilityDefinition,
     AbilityInstance,
     AbilityKind,
+    AbilitySource,
+    AllMonstersSelector,
     ChoiceSelector,
 )
 from foursouls.model.decisions import BindingStage
@@ -17,6 +31,21 @@ from foursouls.model.refs import PlayerId
 
 
 EventT = TypeVar("EventT", bound=Event)
+
+
+_ABILITY_EVENT_TYPES = {
+    event_type.__name__: event_type
+    for event_type in (
+        CombatRollResult,
+        DamageDealt,
+        DamageWouldBeDealt,
+        ItemActivated,
+        MonsterDeathWouldOccur,
+        MonsterDied,
+        MonsterEnteredActiveSlot,
+        RollFinalized,
+    )
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +65,29 @@ class EventDispatcher:
         default_factory=dict
     )
     _next_subscription_id: int = 1
+
+    def register_source(
+        self,
+        source: AbilitySource,
+        definitions: tuple[AbilityDefinition, ...],
+        controller: PlayerId,
+    ) -> None:
+        for index, definition in enumerate(definitions):
+            if definition.trigger is None:
+                continue
+            event_name = definition.trigger.event_type
+            event_type = _ABILITY_EVENT_TYPES.get(event_name)
+            if event_type is None:
+                raise ValueError(f"unsupported ability event: {event_name}")
+            self.subscribe(
+                event_type,
+                AbilityInstance(
+                    f"{source.zone_entry_id}:{index}:{definition.ability_id}",
+                    definition,
+                    source,
+                    controller,
+                ),
+            )
 
     def subscribe(
         self,
@@ -60,14 +112,14 @@ class EventDispatcher:
             if getattr(selector, "stage", None) is BindingStage.RESOLUTION:
                 if (
                     ability.definition.kind is not AbilityKind.TRIGGERED
-                    or not isinstance(selector, ChoiceSelector)
+                    or not isinstance(selector, (ChoiceSelector, AllMonstersSelector))
                 ):
                     raise ValueError(
-                        "resolution binding currently supports triggered choices"
+                        "resolution binding requires a triggered choice or group"
                     )
                 resolving = True
             elif resolving:
-                raise ValueError("placement bindings must precede resolution choices")
+                raise ValueError("placement bindings must precede resolution bindings")
 
         subscriptions = self._subscriptions.setdefault(event_type, [])
         if any(

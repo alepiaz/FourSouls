@@ -14,6 +14,7 @@ TESTS = (
     "tests/acceptance/test_dice_on_stack.py",
     "tests/acceptance/test_player_decisions.py",
     "tests/acceptance/test_r16_cancellation.py",
+    "tests/acceptance/test_universal_roll_listeners.py",
     "tests/acceptance/test_v2_demo_pack.py",
     "tests/unit/test_continuation.py",
     "tests/unit/test_kill_rewards.py",
@@ -56,6 +57,47 @@ MUTATIONS = {
         "roll.category, roll.final_value, cause_stack_id=roll.cause_stack_id, "
         "source_ref=frame.metadata.source_ref))\n"
         "            if self.combat is not None:\n",
+    ),
+    "observe_initial_roll": (
+        "foursouls/engine/dice.py",
+        "                    roll.final_value,\n",
+        "                    roll.initial_value,\n",
+    ),
+    "observe_active_seat_as_roller": (
+        "foursouls/model/abilities.py",
+        "            triggering_player = event.roller",
+        "            triggering_player = active_player_id",
+    ),
+    "duplicate_listener_subscription": (
+        "foursouls/engine/event_dispatcher.py",
+        "        subscriptions.append(subscription)",
+        "        subscriptions.extend((subscription, subscription))",
+    ),
+    "keep_covered_subscriptions": (
+        COMBAT,
+        "    if previous is not None:\n        unregister_monster_abilities",
+        "    if previous is not None and not cover:\n        unregister_monster_abilities",
+    ),
+    "bind_group_at_placement": (
+        "foursouls/data/monsters.yaml",
+        "{type: all_monsters, stage: resolution}",
+        "{type: all_monsters, stage: pre_stack}",
+    ),
+    "expire_modifiers_with_source": (
+        "foursouls/engine/duration.py",
+        "return self._expire(lambda item: item.zone_entry_id == zone_entry_id)",
+        "return self._expire(lambda item: item.zone_entry_id == zone_entry_id "
+        "or (item.source is not None and item.source.zone_entry_id == zone_entry_id))",
+    ),
+    "retain_modifiers_on_zone_exit": (
+        "foursouls/engine/game_loop.py",
+        "        self.durations.expire_zone_entry(zone_entry_id)\n",
+        "",
+    ),
+    "omit_end_of_turn_expiration": (
+        "foursouls/rulesets/common/turn.py",
+        "    game.durations.expire_end_of_turn(old_turn_number)\n",
+        "",
     ),
     "ignore_printed_cancellation_scope": (
         "foursouls/model/stack_metadata.py",
@@ -132,7 +174,8 @@ def main():
                 raise SystemExit(f"Refresh the {name} mutation for {filename}")
             try:
                 replacement = source.replace(original, mutated)
-                compile(replacement, filename, "exec")
+                if path.suffix == ".py":
+                    compile(replacement, filename, "exec")
                 path.write_text(replacement, encoding="utf-8")
                 code = test_scenario(workspace, name)
             finally:

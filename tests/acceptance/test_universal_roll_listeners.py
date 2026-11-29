@@ -1,0 +1,444 @@
+"""Public command coverage for final-roll listeners and temporary beneficiaries."""
+
+import pytest
+
+from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, GOLD_BOMB_BANG_BANG, LOOT_COIN
+from foursouls.cards.monsters import CLOTTY, CURSED_CHEST, CURSED_GAPER, FLY, SPIDER
+from foursouls.cards.treasures import (
+    LUCKY_FOOT,
+    THE_D6,
+    TREASURE_REGISTRY,
+    _load_registry,
+)
+from foursouls.engine.events import CombatRollResult, RollCancelled, RollFinalized
+from foursouls.engine.rng import RNG
+from foursouls.model.commands import (
+    ActivateItem,
+    AttackMonster,
+    BuyShop,
+    ChooseTarget,
+    EndTurn,
+    PassPriority,
+    PlayLoot,
+    RollCombat,
+)
+from foursouls.model.game_state import GameState
+from foursouls.model.player_state import PlayerState
+from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.rolls import RollCategory
+from foursouls.model.target import ItemTarget, PlayerTarget, RollTarget
+from foursouls.rulesets.common.combat import place_monster_card
+from foursouls.rulesets.common.setup import setup_game
+
+A, B, C = map(PlayerId, ("A", "B", "C"))
+
+
+def ref(name, card):
+    return CardRef(InstanceId(name), card)
+
+
+def submit(game, command):
+    actor = game.acting_seat
+    assert command in [action.command for action in game.get_legal_actions(actor=actor)]
+    return game.step(command, actor=actor).events
+
+
+def cycle(game):
+    return tuple(
+        event for _ in game.state.turn_order for event in submit(game, PassPriority())
+    )
+
+
+def setup(monkeypatch, faces, players, monsters, *, slots=3, shop=()):
+    game = setup_game(
+        GameState.from_players(players),
+        loot_cards=[ref(f"coin-{n}", LOOT_COIN) for n in range(12)],
+        monster_cards=monsters,
+        monster_slot_count=slots,
+        treasure_cards=shop,
+        rng=RNG(seed=0),
+        check_conservation=True,
+    )
+    rolls = iter(faces)
+    monkeypatch.setattr(RNG, "roll_d6", lambda _: next(rolls))
+    cycle(game)
+    return game
+
+
+def place_from_deck(game, slot, *, cover=False):
+    # The referee has no general move-to-slot command. Exercise the production
+    # placement and cover hooks, moving the actual physical card out of supply.
+    card = game.zones.monster_deck.draw(1)[0]
+    place_monster_card(game, slot, card, cover=cover)
+    game.assert_card_conservation()
+    return game.zones.monster_slots.get(slot)
+
+
+def play_rune(game, card):
+    submit(game, PlayLoot(card))
+    assert not any(isinstance(event, RollFinalized) for event in cycle(game))
+    (die,) = game.pending_rolls()
+    return die
+
+
+def test_gaper_off_turn_modified_roll_binds_current_group_and_expires(monkeypatch):
+    a, b, c = [PlayerState(seat, 5, 5) for seat in (A, B, C)]
+    first, second = [ref(f"rune-{i}", BLANK_RUNE) for i in range(2)]
+    bomb = ref("bomb", GOLD_BOMB_BANG_BANG)
+    foot = ref("foot", LUCKY_FOOT)
+    b.hand.extend((first, second))
+    b.gain_treasure(foot)
+    a.hand.append(bomb)
+    # Keep each card in the physical manifest. Preserve deck order only in
+    # this fixture so later entrants can be staged at precise boundaries.
+    monkeypatch.setattr(RNG, "shuffle", lambda *_: None)
+    game = setup(
+        monkeypatch,
+        [3, 4],
+        [a, b, c],
+        [ref("later", SPIDER), ref("cover", FLY), ref("gaper", CURSED_GAPER)],
+        slots=1,
+    )
+    # Expand the existing slot list for the scenario. The engine has no slot
+    # creation command yet.
+    from foursouls.engine.zones import SlotsZone
+
+    slots = SlotsZone(size=3)
+    gaper = game.zones.monster_slots.get(0)
+    slots.set(0, gaper)
+    game.zones.monster_slots = slots
+    game.sync_monster_abilities()
+    assert len(game.event_dispatcher.subscriptions_for(RollFinalized)) == 1
+
+    game.state.turn_flags.extra_loot_plays[str(B)] = 2
+    submit(game, PassPriority())
+    initial = play_rune(game, first)
+    assert (initial.value, initial.roller, initial.category) == (
+        3,
+        B,
+        RollCategory.NON_ATTACK,
+    )
+    submit(game, ActivateItem(foot.instance_id, RollTarget(initial.stack_id)))
+    cycle(game)
+    choice = game.pending_decision
+    submit(game, ChooseTarget(choice.decision_id, RollTarget(initial.stack_id, 1)))
+    assert game.durations.active_count() == 0
+    (event,) = [e for e in cycle(game) if isinstance(e, RollFinalized)]
+    assert (event.stack_id, event.roller, event.value) == (initial.stack_id, B, 4)
+    ability = game.stack.top()
+    assert ability.context.triggering_event is event
+    assert ability.context.active_player_id == A
+    assert ability.context.controller_id == A
+    assert ability.context.selected_targets == ()
+    assert first in game.zones.loot_discard.cards
+
+    entered = place_from_deck(game, 1)
+    cycle(game)
+    assert (gaper.attack_bonus, entered.attack_bonus) == (1, 1)
+    late = place_from_deck(game, 2)
+    assert late.attack_bonus == 0
+    submit(game, PassPriority())
+    play_rune(game, second)
+    cycle(game)
+    cycle(game)
+    assert (gaper.attack_bonus, entered.attack_bonus, late.attack_bonus) == (2, 2, 1)
+    assert game.durations.active_count() == 5
+
+    submit(game, PlayLoot(bomb, game.monster_target(0)))
+    cycle(game)
+    assert game.zones.monster_slots.get(0) is None
+    assert not game.event_dispatcher.subscriptions_for(RollFinalized)
+    assert (entered.attack_bonus, late.attack_bonus) == (2, 1)
+    assert game.durations.active_count() == 3
+    submit(game, EndTurn())
+    assert game.durations.active_count() == 0
+    assert (entered.attack_bonus, late.attack_bonus) == (0, 0)
+    assert game.durations.expire_end_of_turn(game.state.turn_number) == 0
+
+
+def test_gaper_reroll_away_and_miss_use_single_final_value(monkeypatch):
+    a, b = [PlayerState(seat, 5, 5) for seat in (A, B)]
+    d6 = ref("d6", THE_D6)
+    a.gain_treasure(d6, eternal=True)
+    runner = setup(
+        monkeypatch,
+        [4, 1, 4],
+        [a, b],
+        [ref("gaper", CURSED_GAPER), ref("defender", CLOTTY)],
+        slots=2,
+    )
+    # Make the combat fixture miss on a 4 while leaving the printed Gaper intact.
+    gaper_slot = next(
+        i
+        for i in range(2)
+        if runner.zones.monster_slots.get(i).card_ref.card_id == CURSED_GAPER
+    )
+    slot = 1 - gaper_slot
+    defender = runner.zones.monster_slots.get(slot)
+    defender.evade = 5
+    submit(runner, AttackMonster(slot))
+    submit(runner, RollCombat())
+    (first,) = runner.pending_rolls()
+    submit(runner, ActivateItem(d6.instance_id, RollTarget(first.stack_id)))
+    assert not any(isinstance(e, RollFinalized) for e in cycle(runner))
+    assert [e.value for e in cycle(runner) if isinstance(e, RollFinalized)] == [1]
+    assert runner.stack.top().label == "CombatMissDamage"
+    cycle(runner)
+    assert a.hp == 4 and defender.attack_bonus == 0
+
+    submit(runner, RollCombat())
+    events = cycle(runner)
+    assert len([e for e in events if isinstance(e, RollFinalized)]) == 1
+    (outcome,) = [e for e in events if isinstance(e, CombatRollResult)]
+    assert not outcome.is_hit and outcome.attack_stat == 1
+    assert runner.stack.top().label.startswith("Ability:cursed_gaper")
+    cycle(runner)
+    assert defender.attack_bonus == 1 and a.hp == 4
+    cycle(runner)
+    assert a.hp == 3
+
+
+def test_item_listeners_capture_distinct_roles_and_follow_incarnations(
+    monkeypatch, tmp_path
+):
+    card = CardId("ROLL_LISTENER_TEST")
+    yaml = tmp_path / "treasure.yaml"
+    yaml.write_text(
+        """
+ROLL_LISTENER_TEST:
+  name: Roll listener fixture
+  is_one_use: true
+  tap_target_type: player_or_monster
+  tap_effect: {type: prevent_damage_to_target, amount: 1}
+  abilities:
+    - ability_id: final_two
+      kind: triggered
+      trigger: {type: event, event_type: RollFinalized}
+      conditions: [{type: roll_in, values: [2]}]
+      targets: [{type: triggering_player}]
+      effects: [{type: heal, amount: 1}]
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(TREASURE_REGISTRY, card, _load_registry(yaml)[card])
+    a, b, c = [PlayerState(seat, 5, 5) for seat in (A, B, C)]
+    first, shop = ref("first", card), ref("shop", card)
+    rune = ref("rune", BLANK_RUNE)
+    a.cents = 20
+    b.hand.append(rune)
+    c.gain_treasure(first)
+    game = setup(monkeypatch, [2], [a, b, c], [], shop=[shop])
+    assert len(game.event_dispatcher.subscriptions_for(RollFinalized)) == 1
+    submit(game, BuyShop(0))
+    if game.stack.top() is not None:
+        cycle(game)
+    for _ in range(2):
+        game.register_play_card("item", ItemTarget(C, first))
+    assert len(game.event_dispatcher.subscriptions_for(RollFinalized)) == 2
+
+    b.hp = 3
+    game.state.turn_flags.extra_loot_plays[str(B)] = 1
+    submit(game, PassPriority())
+    play_rune(game, rune)
+    (event,) = [e for e in cycle(game) if isinstance(e, RollFinalized)]
+    ctx = game.stack.top().context
+    assert (ctx.active_player_id, ctx.roller_id, ctx.controller_id) == (A, B, C)
+    assert (ctx.triggering_player_id, ctx.source_controller_id) == (B, C)
+    assert event.controller == B
+    assert b.hp == 3
+
+    submit(game, PassPriority())
+    submit(game, PassPriority())
+    submit(game, ActivateItem(first.instance_id, PlayerTarget(C)))
+    assert game.stack.top().context.controller_id == A
+    cycle(game)
+    assert b.hp == 4
+    cycle(game)
+    assert not c.items
+    assert first in game.zones.treasure_discard.cards
+    assert len(game.event_dispatcher.subscriptions_for(RollFinalized)) == 1
+    assert game.stack.top().context == ctx
+    cycle(game)
+    assert b.hp == 5
+
+
+def test_covered_gaper_keeps_stacked_trigger_and_returns_with_new_identity(monkeypatch):
+    a, b = [PlayerState(seat, 5, 5) for seat in (A, B)]
+    first, second, third, bomb = (
+        ref("first-rune", BLANK_RUNE),
+        ref("second-rune", BLANK_RUNE),
+        ref("third-rune", BLANK_RUNE),
+        ref("bomb", BOMB_BANG),
+    )
+    a.hand.extend((first, second, third, bomb))
+    monkeypatch.setattr(RNG, "shuffle", lambda *_: None)
+    game = setup(
+        monkeypatch,
+        [4, 4, 4],
+        [a, b],
+        [ref("cover", FLY), ref("beneficiary", SPIDER), ref("gaper", CURSED_GAPER)],
+        slots=2,
+    )
+    game.state.turn_flags.loot_plays_allowed = 4
+    gaper = game.zones.monster_slots.get(0)
+    beneficiary = game.zones.monster_slots.get(1)
+    old = game.monster_target(0)
+
+    play_rune(game, first)
+    cycle(game)
+    cycle(game)
+    assert (gaper.attack_bonus, beneficiary.attack_bonus) == (1, 1)
+
+    play_rune(game, second)
+    cycle(game)
+    stacked = game.stack.top().stack_id
+    cover = place_from_deck(game, 0, cover=True)
+    assert game.zone_identities.resolve(old.zone_entry_id) is None
+    assert game.stack.top().stack_id == stacked
+    assert not game.event_dispatcher.subscriptions_for(RollFinalized)
+    assert (gaper.attack_bonus, beneficiary.attack_bonus, cover.attack_bonus) == (
+        0,
+        1,
+        0,
+    )
+
+    cycle(game)
+    assert (gaper.attack_bonus, beneficiary.attack_bonus, cover.attack_bonus) == (
+        0,
+        2,
+        1,
+    )
+    play_rune(game, third)
+    cycle(game)
+    assert game.stack.empty()
+    assert game.durations.active_count() == 3
+
+    submit(game, PlayLoot(bomb, game.monster_target(0)))
+    cycle(game)
+    assert game.zones.monster_slots.get(0) is gaper
+    assert game.monster_target(0).zone_entry_id != old.zone_entry_id
+    assert gaper.attack_bonus == 0
+    assert game.durations.active_count() == 2
+    assert len(game.event_dispatcher.subscriptions_for(RollFinalized)) == 1
+
+
+def test_off_turn_listener_panel_replays_command_events_and_modifier_identity(
+    monkeypatch,
+):
+    def run():
+        a, b = [PlayerState(seat, 5, 5) for seat in (A, B)]
+        rune, foot = ref("rune", BLANK_RUNE), ref("foot", LUCKY_FOOT)
+        b.hand.append(rune)
+        b.gain_treasure(foot)
+        game = setup(
+            monkeypatch,
+            [3, 4],
+            [a, b],
+            [
+                ref("gaper-1", CURSED_GAPER),
+                ref("gaper-2", CURSED_GAPER),
+                ref("fly", FLY),
+            ],
+        )
+        trace = []
+
+        def record(command):
+            trace.append((game.acting_seat, command, submit(game, command)))
+
+        def pass_window():
+            for _ in game.state.turn_order:
+                record(PassPriority())
+
+        def drain_listener_stack():
+            for _ in range(4):
+                if game.stack.empty():
+                    return
+                pass_window()
+            pytest.fail("listener stack failed to drain")
+
+        game.state.turn_flags.extra_loot_plays[str(B)] = 1
+        record(PassPriority())
+        record(PlayLoot(rune))
+        pass_window()
+        (die,) = game.pending_rolls()
+        record(ActivateItem(foot.instance_id, RollTarget(die.stack_id)))
+        pass_window()
+        choice = game.pending_decision
+        record(ChooseTarget(choice.decision_id, RollTarget(die.stack_id, 1)))
+        pass_window()
+        drain_listener_stack()
+        assert game.durations.active_count() == 6
+
+        fly_slot = next(
+            index
+            for index in range(3)
+            if game.zones.monster_slots.get(index).card_ref.card_id == FLY
+        )
+        record(AttackMonster(fly_slot))
+        record(RollCombat())
+        pass_window()
+        drain_listener_stack()
+        assert game.durations.active_count() == 8
+        modifiers = tuple(
+            (item.modifier_id, item.zone_entry_id, item.source, item.execution_stack_id)
+            for item in game.durations._monster_stats
+        )
+        assert len({modifier[0] for modifier in modifiers}) == 8
+        assert len({modifier[3] for modifier in modifiers}) == 4
+
+        record(EndTurn())
+        assert game.durations.active_count() == 0
+        final_rolls = [
+            event
+            for _, _, events in trace
+            for event in events
+            if isinstance(event, RollFinalized)
+        ]
+        assert [
+            (event.roller, event.category, event.value) for event in final_rolls
+        ] == [
+            (B, RollCategory.NON_ATTACK, 4),
+            (A, RollCategory.ATTACK, 4),
+        ]
+        return trace, modifiers, game.state.active_player_id
+
+    assert run() == run()
+
+
+def test_monster_event_roll_triggers_gaper_after_the_event_consumer(monkeypatch):
+    a, b = [PlayerState(seat, 5, 5) for seat in (A, B)]
+    chest = ref("chest", CURSED_CHEST)
+    game = setup(monkeypatch, [4], [a, b], [chest, ref("gaper", CURSED_GAPER)], slots=2)
+    cycle(game)
+    (die,) = game.pending_rolls()
+    assert die.category is RollCategory.NON_ATTACK
+    (event,) = [e for e in cycle(game) if isinstance(e, RollFinalized)]
+    assert (event.source_ref, event.roller, event.value) == (chest, A, 4)
+    assert chest in game.zones.monster_discard.cards
+    assert a.hp == 3
+    cycle(game)
+    assert game.durations.active_count() == 1
+
+
+def test_invalidated_attack_four_does_not_trigger_surviving_gaper(monkeypatch):
+    a, b = [PlayerState(seat, 5, 5) for seat in (A, B)]
+    bomb = ref("bomb", BOMB_BANG)
+    a.hand.append(bomb)
+    game = setup(
+        monkeypatch, [4], [a, b], [ref("gaper", CURSED_GAPER), ref("fly", FLY)], slots=2
+    )
+    fly_slot = next(
+        i for i in range(2) if game.zones.monster_slots.get(i).card_ref.card_id == FLY
+    )
+    submit(game, AttackMonster(fly_slot))
+    submit(game, RollCombat())
+    (die,) = game.pending_rolls()
+    submit(game, PlayLoot(bomb, game.monster_target(fly_slot)))
+    cycle(game)
+    events = cycle(game)
+    assert [e.stack_id for e in events if isinstance(e, RollCancelled)] == [
+        die.stack_id
+    ]
+    assert not any(isinstance(e, RollFinalized) for e in events)
+    assert game.stack.empty() and game.durations.active_count() == 0
+    assert len(game.event_dispatcher.subscriptions_for(RollFinalized)) == 1

@@ -16,8 +16,12 @@ from foursouls.engine.continuation import (
     WaitForDecision,
 )
 from foursouls.engine.target_resolver import TargetResolver
-from foursouls.model.abilities import ChoiceSelector, EffectDefinition
-from foursouls.model.decisions import DecisionOutcome, DecisionResult
+from foursouls.model.abilities import (
+    AllMonstersSelector,
+    ChoiceSelector,
+    EffectDefinition,
+)
+from foursouls.model.decisions import BindingStage, DecisionOutcome, DecisionResult
 from foursouls.model.effects import Effect
 
 if TYPE_CHECKING:
@@ -45,8 +49,19 @@ class ResolutionChoice:
 
 
 @dataclass(frozen=True, slots=True)
+class ResolutionGroup:
+    selector: AllMonstersSelector
+
+    @property
+    def type(self) -> str:
+        return self.selector.type
+
+
+@dataclass(frozen=True, slots=True)
 class PrintedSequence:
-    definitions: tuple[EffectDefinition | PreparedInstruction | ResolutionChoice, ...]
+    definitions: tuple[
+        EffectDefinition | PreparedInstruction | ResolutionChoice | ResolutionGroup, ...
+    ]
 
     @property
     def instruction_keys(self) -> tuple[str, ...]:
@@ -87,21 +102,35 @@ class PrintedSequence:
             if run is not None:
                 return run(frame, key, response)
             definition = self.definitions[frame.cursor]
-            targets = frame.context.selected_targets
-            for received in frame.received:
-                if isinstance(self.definitions[received.cursor], ResolutionChoice):
-                    result = received.result
-                    if not isinstance(result, DecisionResult):
-                        raise ValueError(
-                            "a resolution choice requires a decision result"
-                        )
-                    if result.outcome is not DecisionOutcome.SELECTED:
-                        return Complete(False)
-                    assert result.target is not None
-                    targets += (result.target,)
+            if any(
+                isinstance(self.definitions[index], ResolutionChoice)
+                and result.value is False
+                for index, result in enumerate(frame.completed)
+            ):
+                return Complete(False)
+            targets = (
+                *frame.context.selected_targets,
+                *(
+                    target
+                    for result in frame.completed
+                    for target in result.bound_targets
+                ),
+            )
+            if isinstance(definition, ResolutionGroup):
+                context = replace(frame.context, selected_targets=targets)
+                resolution = TargetResolver(game.zone_identities).resolve(
+                    definition.selector, context, game, stage=BindingStage.RESOLUTION
+                )
+                return Complete(bound_targets=resolution.selected)
             if isinstance(definition, ResolutionChoice):
-                if response is not None:
-                    return Complete(True)
+                if isinstance(response, DecisionResult):
+                    selected = response.target
+                    if (
+                        response.outcome is DecisionOutcome.SELECTED
+                        and selected is not None
+                    ):
+                        return Complete(True, bound_targets=(selected,))
+                    return Complete(False)
                 return WaitForDecision(
                     game.ability_engine.resolution_decision(
                         definition.selector,
@@ -122,7 +151,9 @@ class PrintedSequence:
                     return Complete(False)
                 effect = definition.effect
             else:
-                context = replace(frame.context, selected_targets=targets)
+                context = replace(
+                    frame.context, selected_targets=targets, execution_stack_id=stack_id
+                )
                 effect = game.ability_engine.effect_registry.build(
                     definition, context, game
                 )

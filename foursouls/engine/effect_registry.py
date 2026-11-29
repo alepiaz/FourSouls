@@ -5,30 +5,52 @@ from typing import TYPE_CHECKING
 
 from foursouls.model.abilities import (
     AbilityContext,
-    DealDamageEffect as DealDamageDefinition,
-    DestroyItemEffect as DestroyItemDefinition,
-    ForceAttackEffect as ForceAttackDefinition,
-    DestroySoulEffect as DestroySoulDefinition,
-    DestroySourceEffect as DestroySourceDefinition,
     EffectDefinition,
-    GrantDeckAttackEffect as GrantDeckAttackDefinition,
-    HealEffect as HealDefinition,
-    HealSourceEffect as HealSourceDefinition,
     ModifyEventAmountEffect,
-    ModifySourceStatsEffect as ModifySourceStatsDefinition,
     PreventEventEffect,
+)
+from foursouls.model.abilities import (
+    DealDamageEffect as DealDamageDefinition,
+)
+from foursouls.model.abilities import (
+    DestroyItemEffect as DestroyItemDefinition,
+)
+from foursouls.model.abilities import (
+    DestroySoulEffect as DestroySoulDefinition,
+)
+from foursouls.model.abilities import (
+    DestroySourceEffect as DestroySourceDefinition,
+)
+from foursouls.model.abilities import (
+    ForceAttackEffect as ForceAttackDefinition,
+)
+from foursouls.model.abilities import (
+    GrantDeckAttackEffect as GrantDeckAttackDefinition,
+)
+from foursouls.model.abilities import (
+    HealEffect as HealDefinition,
+)
+from foursouls.model.abilities import (
+    HealSourceEffect as HealSourceDefinition,
+)
+from foursouls.model.abilities import (
+    ModifyMonsterGroupStatsEffect as ModifyMonsterGroupStatsDefinition,
+)
+from foursouls.model.abilities import (
+    ModifySourceStatsEffect as ModifySourceStatsDefinition,
 )
 from foursouls.model.effects import Effect
 from foursouls.model.target import ItemTarget, MonsterTarget, PlayerTarget, SoulTarget
 from foursouls.rulesets.common.effects import (
     DealDamageEffect,
     DestroyItemEffect,
-    ForceAttackEffect,
     DestroyMonsterEffect,
     DestroySoulEffect,
+    ForceAttackEffect,
     GrantDeckAttackEffect,
     HealEffect,
     HealMonsterEffect,
+    ModifyMonsterGroupStatsEffect,
     ModifyMonsterStatsEffect,
 )
 
@@ -55,6 +77,9 @@ class EffectRegistry:
         self.register(DestroySoulDefinition, self._build_destroy_soul)
         self.register(DestroySourceDefinition, self._build_destroy_source)
         self.register(ModifySourceStatsDefinition, self._build_modify_source_stats)
+        self.register(
+            ModifyMonsterGroupStatsDefinition, self._build_modify_monster_group_stats
+        )
         self.register(ModifyEventAmountEffect, self._replacement_only)
         self.register(PreventEventEffect, self._replacement_only)
 
@@ -238,7 +263,41 @@ class EffectRegistry:
             zone_entry_id=context.source.zone_entry_id,
             expires_turn=game.state.turn_number,
             target=target,
+            source=context.source,
+            execution_stack_id=context.execution_stack_id,
         )
+
+    @staticmethod
+    def _build_modify_monster_group_stats(
+        definition: object,
+        context: AbilityContext,
+        game: Game,
+    ) -> Effect:
+        if not isinstance(definition, ModifyMonsterGroupStatsDefinition):
+            raise TypeError("invalid monster group stat definition")
+        if game.zones is None:
+            raise EffectBuildError("game zones are not initialized")
+        slots = game.zones.monster_slots
+        modifiers = []
+        for target in context.selected_targets:
+            if not isinstance(target, MonsterTarget) or target.zone_entry_id is None:
+                raise EffectBuildError("monster group requires bound monster targets")
+            modifiers.append(
+                ModifyMonsterStatsEffect(
+                    monster_slots=slots,
+                    slot_index=target.slot_index,
+                    monster=slots.get(target.slot_index),
+                    attack_delta=definition.attack_delta,
+                    evade_delta=definition.evade_delta,
+                    duration_manager=game.durations,
+                    zone_entry_id=target.zone_entry_id,
+                    expires_turn=game.state.turn_number,
+                    target=target,
+                    source=context.source,
+                    execution_stack_id=context.execution_stack_id,
+                )
+            )
+        return ModifyMonsterGroupStatsEffect(tuple(modifiers))
 
     @staticmethod
     def _replacement_only(

@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from .refs import CardRef
+
+if TYPE_CHECKING:
+    from .abilities import AbilityDefinition
 
 
 @dataclass(slots=True)
@@ -23,7 +27,7 @@ class MonsterInPlay:
     prevent_damage: int = 0  # damage shield; consumed before HP loss; resets at EndTurn
     is_boss: bool = False
     is_event: bool = False
-    abilities: tuple[object, ...] = ()
+    abilities: tuple[AbilityDefinition, ...] = ()
     zone_entry_id: str | None = None
     evade_bonus: int = 0
     attack_bonus: int = 0

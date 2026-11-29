@@ -7,6 +7,7 @@ from foursouls.engine.events import (
     DamageDealt,
     ItemActivated,
     MonsterDied,
+    RollFinalized,
 )
 from foursouls.engine.zone_identity import ZoneIdentityRegistry
 from foursouls.model.abilities import (
@@ -221,16 +222,21 @@ class TargetResolver:
             )
 
         if isinstance(selector, AllMonstersSelector):
-            if game.zones is None:
-                raise TargetResolutionError("game zones are not initialized")
-            targets = []
-            for slot_index in game.zones.monster_slots.filled_indices():
-                monster = game.zones.monster_slots.get(slot_index)
-                if monster is not None and not monster.is_event:
-                    targets.append(game.monster_target(slot_index))
-            return TargetResolution(selected=tuple(targets))
+            return TargetResolution(selected=self._all_monsters(game))
 
         raise TypeError(f"Unsupported selector: {type(selector).__name__}")
+
+    @staticmethod
+    def _all_monsters(game) -> tuple[MonsterTarget, ...]:
+        if game.zones is None:
+            raise TargetResolutionError("game zones are not initialized")
+        slots = game.zones.monster_slots
+        targets = []
+        for index in slots.filled_indices():
+            monster = slots.get(index)
+            if monster is not None and not monster.is_event and monster.is_alive():
+                targets.append(game.monster_target(index))
+        return tuple(targets)
 
 
 def _triggering_player(context: AbilityContext) -> PlayerId:
@@ -239,6 +245,8 @@ def _triggering_player(context: AbilityContext) -> PlayerId:
         return event.player_id
     if isinstance(event, CombatRollResult):
         return event.attacker_id
+    if isinstance(event, RollFinalized):
+        return event.roller
     if isinstance(event, MonsterDied):
         return event.attacker_id
     if isinstance(event, DamageDealt) and event.source_player_id is not None:

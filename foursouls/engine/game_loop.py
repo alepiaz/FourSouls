@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from typing import Optional
+from typing import Optional, TypeVar
 
+from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine.ability_engine import AbilityEngine
 from foursouls.engine.conservation import PhysicalCardManifest
 from foursouls.engine.continuation import (
@@ -94,6 +95,8 @@ from foursouls.rulesets.common.turn import (
     on_end_turn,
 )
 
+PlayCardTarget = TypeVar("PlayCardTarget", CharacterTarget, ItemTarget, SoulTarget)
+
 MAX_AUTOMATIC_SEQUENCE_TRANSITIONS = 256
 
 
@@ -169,14 +172,19 @@ class Game:
             for ref in player.souls:
                 self.register_play_card("soul", SoulTarget(player_id, ref))
 
-    def register_play_card(
-        self, zone: str, target: CharacterTarget | ItemTarget | SoulTarget
-    ):
+    def register_play_card(self, zone: str, target: PlayCardTarget) -> PlayCardTarget:
         source = self.zone_identities.active_source(target.card_ref, zone=zone)
         if source is None:
             source = self.zone_identities.enter(
                 target.card_ref, zone=zone, target=target
             )
+            card_id = target.card_ref.card_id
+            if isinstance(target, ItemTarget) and card_id is not None:
+                definition = TREASURE_REGISTRY.get(card_id)
+                if definition is not None:
+                    self.event_dispatcher.register_source(
+                        source, definition.abilities, target.player_id
+                    )
         bound = replace(target, zone_entry_id=source.zone_entry_id)
         if self.zone_identities.resolve(source.zone_entry_id) != bound:
             raise ValueError(

@@ -278,3 +278,20 @@ CURSED_PSY_HORF:
         - {type: triggering_player}
       effects:
         - {type: deal_damage, amount: 1}
+
+# Base Game V2: https://foursouls.com/cards/b2-cursed_gaper/
+CURSED_GAPER:
+  base_hp: 2
+  evade: 4
+  attack: 1
+  reward_coin: 3
+  abilities:
+    - ability_id: cursed_gaper_monster_attack
+      kind: triggered
+      trigger: {type: event, event_type: RollFinalized}
+      conditions:
+        - {type: roll_equals, value: 4}
+      targets:
+        - {type: all_monsters, stage: resolution}
+      effects:
+        - {type: modify_monster_group_stats, attack_delta: 1}

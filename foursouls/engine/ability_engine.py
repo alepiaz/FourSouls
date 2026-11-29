@@ -10,7 +10,11 @@ from foursouls.engine.condition_evaluator import (
 )
 from foursouls.engine.effect_registry import EffectRegistry
 from foursouls.engine.events import DecisionCompleted, Event
-from foursouls.engine.printed_sequence import PrintedSequence, ResolutionChoice
+from foursouls.engine.printed_sequence import (
+    PrintedSequence,
+    ResolutionChoice,
+    ResolutionGroup,
+)
 from foursouls.engine.target_resolver import (
     TargetResolutionError,
     TargetResolver,
@@ -19,9 +23,9 @@ from foursouls.model.abilities import (
     AbilityContext,
     AbilityInstance,
     AbilityKind,
+    AllMonstersSelector,
     ChoiceSelector,
 )
-from foursouls.model.refs import PlayerId
 from foursouls.model.commands import ChooseTarget, DeclineDecision
 from foursouls.model.decisions import (
     BindingStage,
@@ -30,8 +34,10 @@ from foursouls.model.decisions import (
     DecisionResult,
     PendingDecision,
 )
-from foursouls.model.target import AnyTarget, RollTarget
+from foursouls.model.effects import Effect
+from foursouls.model.refs import PlayerId
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
+from foursouls.model.target import AnyTarget, RollTarget
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -252,18 +258,7 @@ class AbilityEngine:
         ):
             return None
 
-        definitions = pending.ability.definition.effects
-        choices = tuple(
-            ResolutionChoice(selector)
-            for selector in pending.ability.definition.targets
-            if isinstance(selector, ChoiceSelector)
-            and selector.stage is BindingStage.RESOLUTION
-        )
-        effect = (
-            self.effect_registry.build(definitions[0], pending.context, game)
-            if len(definitions) == 1 and not choices
-            else PrintedSequence((*choices, *definitions))
-        )
+        effect = self._build_trigger_effect(pending, game)
         self.trigger_queue.pop()
         pending.ability.record_use(game.state.turn_number)
 
@@ -284,9 +279,29 @@ class AbilityEngine:
             metadata=metadata,
             effect=effect,
             context=context,
-            label=f"{label}:0" if len(definitions) == 1 else label,
+            label=f"{label}:0"
+            if len(pending.ability.definition.effects) == 1
+            else label,
         )
         return pending
+
+    def _build_trigger_effect(
+        self, pending: PendingTrigger, game: Game
+    ) -> Effect | PrintedSequence:
+        definitions = pending.ability.definition.effects
+        bindings = tuple(
+            ResolutionChoice(selector)
+            if isinstance(selector, ChoiceSelector)
+            else ResolutionGroup(selector)
+            for selector in pending.ability.definition.targets
+            if isinstance(selector, (ChoiceSelector, AllMonstersSelector))
+            and selector.stage is BindingStage.RESOLUTION
+        )
+        return (
+            self.effect_registry.build(definitions[0], pending.context, game)
+            if len(definitions) == 1 and not bindings
+            else PrintedSequence((*bindings, *definitions))
+        )
 
     @staticmethod
     def _complete(
