@@ -92,6 +92,7 @@ def build_demo_game(
     player_ids: Optional[List[str]] = None,
     *,
     seed: int = 0,
+    check_conservation: bool = False,
 ) -> Game:
     """
     Build a fully initialized game ready for the first step.
@@ -102,6 +103,8 @@ def build_demo_game(
         Display names for each player.  Defaults to ``["P1", "P2"]``.
     seed:
         RNG seed for reproducibility.
+    check_conservation:
+        Enable physical-card assertions at setup and every completed command.
     """
     if player_ids is None:
         player_ids = ["P1", "P2"]
@@ -131,6 +134,7 @@ def build_demo_game(
         starting_hand_size=3,
         shop_size=2,
         monster_slot_count=2,
+        check_conservation=check_conservation,
     )
 
 

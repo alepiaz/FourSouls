@@ -54,6 +54,7 @@ def _card_game(monster_id=CLOTTY, *, loot_ids=(LOOT_COIN,) * 7, monster_ids=None
         ],
         rng=RNG(seed=0),
         monster_slot_count=1,
+        check_conservation=True,
     )
     assert game.state.phase == Phase.START
     for _ in players:

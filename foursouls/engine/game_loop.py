@@ -5,6 +5,7 @@ from typing import Optional
 
 from foursouls.engine.ability_engine import AbilityEngine
 from foursouls.engine.duration import DurationManager
+from foursouls.engine.conservation import PhysicalCardManifest
 from foursouls.engine.event_dispatcher import EventDispatcher
 from foursouls.engine.events import (
     AllPlayersPassed,
@@ -74,6 +75,7 @@ class Game:
     durations: DurationManager = field(default_factory=DurationManager)
     # Opt-in for deliberately incomplete test fixtures, not production profiles.
     allow_synthetic_cards: bool = field(default=False, kw_only=True)
+    physical_manifest: Optional[PhysicalCardManifest] = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         if not self.state.turn_order:
@@ -84,6 +86,11 @@ class Game:
             )
         self.priority = PriorityManager(self.state.turn_order)
         self.priority.reset_to(self.state.active_player_id)
+
+    def assert_card_conservation(self) -> None:
+        """Check the optional real-profile manifest at a stable boundary."""
+        if self.physical_manifest is not None:
+            self.physical_manifest.assert_game(self)
 
     def legal_commands(self) -> list[Command]:
         return self.ruleset.legal_commands(self)
@@ -252,4 +259,5 @@ class Game:
         else:
             raise NotImplementedError(f"Unsupported command: {command}")
 
+        self.assert_card_conservation()
         return StepResult(events=tuple(self.log.events))

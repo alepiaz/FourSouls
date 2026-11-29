@@ -6,6 +6,7 @@ from foursouls.cards.characters import get_character_def
 from foursouls.cards.validation import validate_card_id, validate_card_ref
 
 from foursouls.rulesets.common.combat import place_monster_card
+from foursouls.engine.conservation import PhysicalCardManifest, player_locations
 from foursouls.engine.events import GameSetupCompleted
 from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
@@ -55,6 +56,29 @@ def _validate_setup_cards(
                               allow_synthetic_cards=allow_synthetic_cards)
 
 
+def _planned_starting_eternals(state: GameState, *, allow_synthetic_cards: bool):
+    """Derive generated physical refs from character definitions, before dealing."""
+    for index, player_id in enumerate(state.turn_order):
+        char = state.get_player(player_id).character
+        if char is None or char.card_ref.card_id is None:
+            continue
+        definition = get_character_def(
+            char.card_ref.card_id, allow_synthetic_cards=allow_synthetic_cards,
+        )
+        if definition.starting_eternal is not None:
+            yield player_id, CardRef(InstanceId(f"eternal-{index}"), definition.starting_eternal)
+
+
+def _setup_manifest(state, loot_cards, treasure_cards, monster_cards):
+    locations = list(player_locations(state))
+    for name, cards in (("loot_deck", loot_cards), ("treasure_deck", treasure_cards),
+                        ("monster_deck", monster_cards)):
+        locations.extend((f"{name}[{index}]", ref) for index, ref in enumerate(cards))
+    locations.extend((f"{pid}.generated_eternal", ref) for pid, ref in
+                     _planned_starting_eternals(state, allow_synthetic_cards=False))
+    return PhysicalCardManifest.from_locations(locations)
+
+
 def _assign_starting_eternals(game: Game) -> None:
     """
     For each player whose character has a `starting_eternal` CardId defined,
@@ -64,27 +88,12 @@ def _assign_starting_eternals(game: Game) -> None:
     from foursouls.cards.treasures import TREASURE_REGISTRY
     from foursouls.rulesets.common.items import fire_on_enters_play
 
-    for i, player_id in enumerate(game.state.turn_order):
+    for player_id, ref in _planned_starting_eternals(
+        game.state, allow_synthetic_cards=game.allow_synthetic_cards,
+    ):
         player = game.state.get_player(player_id)
-        char = player.character
-        if char is None or char.card_ref.card_id is None:
-            continue
-
-        char_def = get_character_def(
-            char.card_ref.card_id, allow_synthetic_cards=game.allow_synthetic_cards,
-        )
-        if char_def.starting_eternal is None:
-            continue
-
-        eternal_card_id = char_def.starting_eternal
-        defn = TREASURE_REGISTRY[eternal_card_id]
-        recharge_on = defn.recharge_on
-
-        item = ItemInPlay(
-            card_ref=CardRef(InstanceId(f"eternal-{i}"), eternal_card_id),
-            eternal=True,
-            recharge_on=recharge_on,
-        )
+        defn = TREASURE_REGISTRY[ref.card_id]
+        item = ItemInPlay(card_ref=ref, eternal=True, recharge_on=defn.recharge_on)
         item.counters.update(defn.starting_counters)
 
         player.items.append(item)
@@ -107,6 +116,7 @@ def setup_game(
     monster_slot_count: int = 2,
     starter_id: Optional[PlayerId] = None,
     allow_synthetic_cards: bool = False,
+    check_conservation: bool = False,
 ) -> Game:
     """
     Shuffle decks, deal starting hands, fill shop and monster slots.
@@ -115,6 +125,10 @@ def setup_game(
     """
     _validate_setup_cards(state, loot_cards, treasure_cards, monster_cards,
                           allow_synthetic_cards=allow_synthetic_cards)
+    if check_conservation and allow_synthetic_cards:
+        raise ValueError("physical conservation requires a real card profile")
+    manifest = (_setup_manifest(state, loot_cards, treasure_cards, monster_cards)
+                if check_conservation else None)
     loot_deck, loot_discard = _make_deck(loot_cards)
     treasure_deck, treasure_discard = _make_deck(treasure_cards)
     monster_deck, monster_discard = _make_deck(monster_cards)
@@ -155,7 +169,8 @@ def setup_game(
     )
 
     game = Game(state=state, zones=zones, rng=rng,
-                allow_synthetic_cards=allow_synthetic_cards)
+                allow_synthetic_cards=allow_synthetic_cards,
+                physical_manifest=manifest)
 
     # Assign starting Eternal items from each player's character definition.
     _assign_starting_eternals(game)
@@ -177,4 +192,5 @@ def setup_game(
         monster_slot_count=monster_slot_count,
     ))
 
+    game.assert_card_conservation()
     return game

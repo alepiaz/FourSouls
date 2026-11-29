@@ -160,6 +160,7 @@ def _ordered_game(monkeypatch, card_ids, *, start=True):
         monster_cards=list(reversed(refs)),
         rng=RNG(seed=0),
         monster_slot_count=1,
+        check_conservation=True,
     )
     if start:
         for _ in range(2):

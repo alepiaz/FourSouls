@@ -34,6 +34,10 @@ class Stack:
     def empty(self) -> bool:
         return not self._items
 
+    def items(self) -> tuple[StackItem, ...]:
+        """Read-only stack snapshot, bottom to top."""
+        return tuple(self._items)
+
     def top(self) -> Optional[StackItem]:
         return self._items[-1] if self._items else None
 
