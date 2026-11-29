@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests.roll_support import pass_die, roll_and_pass
 from foursouls.cards.characters import ISAAC, MAGDALENE
 from foursouls.cards.loot import BOMB_BANG, BUTTER_BEAN, DIME, GOLD_BOMB_BANG_BANG, LOOT_COIN
 from foursouls.cards.monsters import (
@@ -90,7 +91,7 @@ def test_clotty_takes_two_hits_and_pays_four_cents_once(monkeypatch):
     opponent_cents = opponent.cents
 
     _step(game, AttackMonster(slot_index=0))
-    first = _step(game, RollCombat()).events
+    first = roll_and_pass(game).events
     assert monster.current_hp == 1
     assert game.combat is not None
     assert game.zones.monster_slots.get(0) is monster
@@ -99,7 +100,7 @@ def test_clotty_takes_two_hits_and_pays_four_cents_once(monkeypatch):
     assert not any(isinstance(e, (MonsterDied, CoinsGained, SoulGranted))
                    for e in first)
 
-    second = _step(game, RollCombat()).events
+    second = roll_and_pass(game).events
     assert game.combat is None
     assert RollCombat() not in game.legal_commands()
     assert attacker.cents == cents_before + 4
@@ -126,7 +127,7 @@ def test_clotty_miss_deals_one_damage_after_priority_passes(monkeypatch):
     assert monster is not None
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 2)
     _step(game, AttackMonster(slot_index=0))
-    _step(game, RollCombat())
+    roll_and_pass(game)
     assert attacker.hp == 2
     assert monster.current_hp == 2
     assert not game.stack.empty()
@@ -171,7 +172,7 @@ def test_basic_monster_threshold_kill_and_reward(
 
     _step(game, AttackMonster(slot_index=0))
     for remaining in range(hp - 1, -1, -1):
-        events = _step(game, RollCombat()).events
+        events = roll_and_pass(game).events
         assert monster.current_hp == remaining
         if remaining:
             assert game.combat is not None
@@ -210,7 +211,7 @@ def test_basic_monster_miss_damage(monkeypatch, card_id, evade, attack):
     initial_hp = monster.current_hp
     monkeypatch.setattr(RNG, "roll_d6", lambda self: evade - 1)
     _step(game, AttackMonster(slot_index=0))
-    _step(game, RollCombat())
+    roll_and_pass(game)
     assert attacker.hp == 2
     assert monster.current_hp == initial_hp
     _step(game, PassPriority())
@@ -351,10 +352,10 @@ def test_monstro_combat_kill_has_unique_soul_destination(monkeypatch, covered):
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 4)
     before, other_before = player.cents, opponent.cents
     for hp in (3, 2, 1):
-        _step(game, RollCombat())
+        roll_and_pass(game)
         assert boss.current_hp == hp
         assert not player.souls and player.cents == before
-    events = _step(game, RollCombat()).events
+    events = roll_and_pass(game).events
     _assert_unique_boss_destination(game, boss.card_ref, player, opponent, events, before)
     assert game.combat is None
     assert opponent.cents == other_before
@@ -417,7 +418,7 @@ def test_bony_trigger_captures_source_incarnation_and_controller(monkeypatch):
     monster = game.zones.monster_slots.get(0)
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
     _step(game, AttackMonster(0))
-    _step(game, RollCombat())
+    roll_and_pass(game)
 
     trigger, = game.stack.matching(kind=StackKind.TRIGGERED_ABILITY)
     assert trigger.controller_id == player.player_id
@@ -552,12 +553,17 @@ def _run_integrated_demo(monkeypatch):
     events = act(p1, AttackMonster(0))
     assert any(isinstance(e, CombatEntered) and e.attacker_id == p1 for e in events)
     first = act(p1, RollCombat())
+    assert not any(isinstance(e, CombatRollResult) for e in first)
+    act(p1, PassPriority())
+    first = act(p2, PassPriority())
     result = next(e for e in first if isinstance(e, CombatRollResult))
     assert (result.attacker_id, result.roll, result.is_hit) == (p1, 3, True)
     assert clotty.current_hp == 1 and game.combat is not None
     assert player.cents == before + 10
     assert not game.zones.monster_discard.cards
-    second = act(p1, RollCombat())
+    act(p1, RollCombat())
+    act(p1, PassPriority())
+    second = act(p2, PassPriority())
     relevant = [e for e in second if isinstance(
         e, (CombatRollResult, MonsterDied, CoinsGained, EventEntered, StackItemPushed),
     )]
@@ -633,7 +639,7 @@ def test_mega_fatty_reward_with_bounded_supply(monkeypatch, available):
     before = list(player.hand)
     _step(game, AttackMonster(0))
     for _ in range(3):
-        events = _step(game, RollCombat()).events
+        events = roll_and_pass(game).events
     assert player.hand == before + expected
     assert len(game.zones.loot_deck) == max(0, available - 2)
     assert player.souls == [boss] and not opponent.souls
@@ -711,6 +717,7 @@ def test_event_cleanup_after_mama_mega_kills_active_attacker(monkeypatch, replac
         _step(game, PassPriority())
         assert game.stack.top().stack_id == second.stack_id
         _step(game, PassPriority())
+        pass_die(game)
         assert game.zones.monster_discard.cards == [refs[-2], refs[-3], refs[1]]
         assert game.zones.monster_slots.get(1).card_ref == refs[0]
         assert game.stack.empty()

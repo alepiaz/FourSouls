@@ -1,0 +1,227 @@
+"""Public-command acceptance for respondable D6 rolls."""
+from dataclasses import FrozenInstanceError
+
+import pytest
+
+from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, BUTTER_BEAN, DICE_SHARD, LOOT_COIN
+from foursouls.cards.monsters import CLOTTY, FLY
+from foursouls.cards.treasures import GODHEAD, LUCKY_FOOT, THE_D6
+from foursouls.engine.dice import modify_roll
+from foursouls.engine.events import CombatRollResult, EffectFizzled, RollCancelled, RollFinalized, RollModified
+from foursouls.engine.rng import RNG
+from foursouls.model.abilities import AbilityDefinition, AbilityInstance
+from foursouls.model.commands import ActivateItem, AttackMonster, ChooseTarget, PassPriority, PlayLoot, RollCombat
+from foursouls.model.game_state import GameState
+from foursouls.model.player_state import PlayerState
+from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.rolls import RollCategory, RollOperation
+from foursouls.model.stack_metadata import StackKind
+from foursouls.model.target import RollTarget, StackItemTarget
+from foursouls.rulesets.common.setup import setup_game
+
+A, B = PlayerId("A"), PlayerId("B")
+
+
+def ref(instance, card):
+    return CardRef(InstanceId(instance), card)
+
+
+def setup(monkeypatch, values, *, loot=(), a_items=(), b_items=(), monster=CLOTTY):
+    a, b = PlayerState(A, 5, 5), PlayerState(B, 5, 5)
+    a.hand.extend(loot)
+    for player, items in ((a, a_items), (b, b_items)):
+        for item in items:
+            player.gain_treasure(item, eternal=item.card_id == THE_D6)
+    game = setup_game(
+        GameState.from_players([a, b]),
+        loot_cards=[ref(f"coin-{n}", LOOT_COIN) for n in range(10)],
+        monster_cards=[ref("defender", monster)], treasure_cards=[],
+        rng=RNG(seed=0), check_conservation=True,
+    )
+    cycle(game)
+    if values is not None:
+        faces = iter(values)
+        monkeypatch.setattr(RNG, "roll_d6", lambda _: next(faces))
+    return game, a, b
+
+
+def cycle(game):
+    return tuple(
+        event for _ in game.state.turn_order
+        for event in game.step(PassPriority(), actor=game.acting_seat).events
+    )
+
+
+def test_attack_reroll_preserves_identity_owner_and_final_only_observer(monkeypatch):
+    d6 = ref("d6", THE_D6)
+    lucky = ref("foot", LUCKY_FOOT)
+    game, a, _ = setup(monkeypatch, [1, 5], b_items=(d6, lucky))
+    monster = game.zones.monster_slots.get(0)
+    source = game.zone_identities.active_source(monster.card_ref, zone="monster_slot")
+    observer = AbilityInstance("final:fixture", AbilityDefinition.model_validate({
+        "ability_id": "final",
+        "kind": "triggered",
+        "trigger": {"type": "event", "event_type": "RollFinalized"},
+        "conditions": [{"type": "roll_equals", "value": 5}],
+        "effects": [{"type": "grant_deck_attack"}],
+    }), source, A)
+    game.event_dispatcher.subscribe(RollFinalized, observer)
+    game.step(AttackMonster(0), actor=A)
+    events = game.step(RollCombat(), actor=A).events
+    original, = game.pending_rolls()
+    assert original.category is RollCategory.ATTACK and original.value == 1
+    assert game.stack.top().metadata.kind is StackKind.DIE_ROLL
+    assert not any(isinstance(e, (RollFinalized, CombatRollResult)) for e in events)
+    assert monster.current_hp == 2 and observer.uses == 0
+    with pytest.raises(FrozenInstanceError):
+        original.value = 4
+    assert RollCombat() not in game.legal_commands()
+    game.step(PassPriority(), actor=A)
+    reroll = ActivateItem(d6.instance_id, RollTarget(original.stack_id))
+    assert reroll in game.legal_commands(actor=B)
+    assert ActivateItem(lucky.instance_id, RollTarget(original.stack_id)) not in game.legal_commands(actor=B)
+    game.step(reroll, actor=B)
+    events = cycle(game)
+    changed, = game.pending_rolls()
+    assert (changed.stack_id, changed.controller, changed.initial_value, changed.value) == (
+        original.stack_id, A, 1, 5,
+    )
+    assert any(isinstance(e, RollModified) and e.actor == B for e in events)
+    assert not any(isinstance(e, RollFinalized) for e in events)
+    assert game.priority.current() == A and observer.uses == 0
+    events = cycle(game)
+    result, = [e for e in events if isinstance(e, RollFinalized)]
+    assert (result.stack_id, result.roller, result.value) == (original.stack_id, A, 5)
+    assert monster.current_hp == 1 and a.hp == 5
+    assert observer.uses == 1
+    assert game.stack.top().context.roller_id == A
+    assert not modify_roll(game, original.stack_id, RollOperation.SET, A, 6)
+    assert not game.pending_rolls()
+    assert not any(isinstance(e, RollFinalized) for e in cycle(game))
+    game.assert_card_conservation()
+
+
+@pytest.mark.parametrize(("item_id", "value", "choices"), [(LUCKY_FOOT, 2, (0, 1, 2)), (GODHEAD, 6, (1, 6))])
+def test_roll_control_chooses_value_on_resolution_and_resumes_physical_loot(
+    monkeypatch, item_id, value, choices,
+):
+    rune, item = ref("rune", BLANK_RUNE), ref("controller", item_id)
+    game, a, b = setup(monkeypatch, [5], loot=(rune,), a_items=(item,))
+    game.step(PlayLoot(rune), actor=A)
+    cause_id = game.stack.top().stack_id
+    cycle(game)
+    die, = game.pending_rolls()
+    assert die.cause_stack_id == cause_id and die.category is RollCategory.NON_ATTACK
+    assert rune not in a.hand and rune not in game.zones.loot_discard.cards
+    game.assert_card_conservation()
+    game.step(ActivateItem(item.instance_id, RollTarget(die.stack_id)), actor=A)
+    assert game.pending_decision is None
+    cycle(game)
+    choice = game.pending_decision
+    assert choice.owner_id == A
+    assert choice.candidates == tuple(RollTarget(die.stack_id, number) for number in choices)
+    snapshot = (game.execution_frames(), game.pending_rolls(), tuple(game.log.events))
+    with pytest.raises(ValueError):
+        game.step(ChooseTarget(choice.decision_id, RollTarget(die.stack_id, 9)), actor=A)
+    assert snapshot == (game.execution_frames(), game.pending_rolls(), tuple(game.log.events))
+    game.step(ChooseTarget(choice.decision_id, RollTarget(die.stack_id, value)), actor=A)
+    assert game.pending_rolls()[0].value == 6
+    before = a.cents, b.cents
+    events = cycle(game)
+    assert [e.value for e in events if isinstance(e, RollFinalized)] == [6]
+    assert (a.cents, b.cents) == (before[0] + 6, before[1] + 6)
+    assert game.zones.loot_discard.cards.count(rune) == 1
+    assert not game.pending_rolls() and not game.execution_frames()
+    game.assert_card_conservation()
+
+
+def test_dice_shard_rerolls_loot_die_and_butter_bean_cannot_target_it(monkeypatch):
+    rune, shard, bean = ref("rune", BLANK_RUNE), ref("shard", DICE_SHARD), ref("bean", BUTTER_BEAN)
+    game, a, b = setup(monkeypatch, [1, 4], loot=(rune, shard, bean))
+    game.state.turn_flags.loot_plays_allowed = 3
+    game.step(PlayLoot(rune), actor=A)
+    cycle(game)
+    roll, = game.pending_rolls()
+    assert PlayLoot(bean, StackItemTarget(roll.stack_id)) not in game.legal_commands(actor=A)
+    game.step(PlayLoot(shard, RollTarget(roll.stack_id)), actor=A)
+    cycle(game)
+    assert game.pending_rolls()[0].value == 4
+    before = a.cents, b.cents
+    cycle(game)
+    assert (a.cents, b.cents) == (before[0] + 4, before[1] + 4)
+    assert game.zones.loot_discard.cards.count(shard) == game.zones.loot_discard.cards.count(rune) == 1
+    game.assert_card_conservation()
+
+
+def test_cancelled_source_never_rolls_and_defeated_attack_target_invalidates_die(monkeypatch):
+    rune, bean, bomb = ref("rune", BLANK_RUNE), ref("bean", BUTTER_BEAN), ref("bomb", BOMB_BANG)
+    d6 = ref("d6", THE_D6)
+    game, _, _ = setup(monkeypatch, [4], loot=(rune, bean, bomb), a_items=(d6,), monster=FLY)
+    game.state.turn_flags.loot_plays_allowed = 3
+    game.step(PlayLoot(rune), actor=A)
+    game.step(PlayLoot(bean, StackItemTarget(game.stack.top().stack_id)), actor=A)
+    cycle(game)
+    assert not game.pending_rolls()
+    game.step(AttackMonster(0), actor=A)
+    game.step(RollCombat(), actor=A)
+    roll, = game.pending_rolls()
+    assert roll.value == 4
+    game.step(ActivateItem(d6.instance_id, RollTarget(roll.stack_id)), actor=A)
+    modifier_id = game.stack.top().stack_id
+    game.step(PlayLoot(bomb, game.monster_target(0)), actor=A)
+    cycle(game)
+    assert not game.pending_rolls()
+    assert [e.stack_id for e in cycle(game) if isinstance(e, EffectFizzled)] == [modifier_id]
+    events = cycle(game)
+    assert [e.stack_id for e in events if isinstance(e, RollCancelled)] == [roll.stack_id]
+    assert not any(isinstance(e, (CombatRollResult, RollFinalized)) for e in events)
+    assert any(isinstance(e, EffectFizzled) and e.stack_id == roll.stack_id for e in events)
+    game.assert_card_conservation()
+
+
+def test_shared_flip_and_signed_add_clamp_without_consuming_rng(monkeypatch):
+    game, _, _ = setup(monkeypatch, [2])
+    game.step(AttackMonster(0), actor=A)
+    game.step(RollCombat(), actor=A)
+    roll, = game.pending_rolls()
+    assert modify_roll(game, roll.stack_id, RollOperation.FLIP, B)
+    assert game.pending_rolls()[0].value == 5
+    assert modify_roll(game, roll.stack_id, RollOperation.ADD, B, -20)
+    assert game.pending_rolls()[0].value == 1
+    assert modify_roll(game, roll.stack_id, RollOperation.ADD, B, 20)
+    assert game.pending_rolls()[0].value == 6
+    events = cycle(game)
+    assert [e.value for e in events if isinstance(e, RollFinalized)] == [6]
+
+
+def test_recorded_seeded_roll_and_decision_replay(monkeypatch):
+    from foursouls.diagnostics import _digest, _summary
+
+    godhead = ref("godhead", GODHEAD)
+    first, _, _ = setup(monkeypatch, None, a_items=(godhead,))
+    commands = []
+    trace = []
+
+    def send(command):
+        actor = first.acting_seat
+        commands.append((actor, command))
+        result = first.step(command, actor=actor)
+        trace.append((result.events, _digest(_summary(first))))
+
+    send(AttackMonster(0))
+    send(RollCombat())
+    die, = first.pending_rolls()
+    send(ActivateItem(godhead.instance_id, RollTarget(die.stack_id)))
+    send(PassPriority())
+    send(PassPriority())
+    decision = first.pending_decision
+    send(ChooseTarget(decision.decision_id, RollTarget(die.stack_id, 6)))
+    send(PassPriority())
+    send(PassPriority())
+
+    replay, _, _ = setup(monkeypatch, None, a_items=(godhead,))
+    for (actor, command), (events, digest) in zip(commands, trace, strict=True):
+        assert replay.acting_seat == actor
+        assert replay.step(command, actor=actor).events == events
+        assert _digest(_summary(replay)) == digest
+    assert not replay.pending_rolls() and not replay.execution_frames()

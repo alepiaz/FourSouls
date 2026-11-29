@@ -1,6 +1,7 @@
 """Sprint 13 end-to-end regression tests against real registered cards."""
 import pytest
 
+from tests.roll_support import roll_and_pass
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.monsters import (
     GAPER, BIG_SPIDER, FLY, HEADLESS_HORSEMAN, CARRION_QUEEN,
@@ -42,7 +43,7 @@ def test_real_death_grants_deck_only_attack(monkeypatch, card_id, forced, option
     killed.current_hp = 1
     g.zones.monster_slots.set(0, killed)
     g.step(AttackMonster(0))
-    g.step(RollCombat())
+    roll_and_pass(g)
     _resolve(g)
     flags = g.state.turn_flags
     assert flags.attack_used
@@ -63,7 +64,7 @@ def test_real_death_grants_deck_only_attack(monkeypatch, card_id, forced, option
     assert g.combat.from_deck
     assert EndTurn() not in g.legal_commands()
     assert flags.forced_deck_attacks == flags.optional_deck_attacks == 0
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.zones.monster_slots.get(1) is covered
     assert g.combat is None
 
@@ -106,7 +107,7 @@ def test_carrion_queen_real_combat(monkeypatch, roll, damage):
     g.zones.monster_slots.set(0, queen)
     monkeypatch.setattr(RNG, "roll_d6", lambda self: roll)
     g.step(AttackMonster(0))
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert queen.current_hp == queen.base_hp - damage
 
 
@@ -116,7 +117,7 @@ def test_gaper_not_triggered_by_non_roll_kill_after_six(monkeypatch):
     monster = make_monster_in_play(_ref("gaper", GAPER))
     g.zones.monster_slots.set(0, monster)
     g.step(AttackMonster(0))
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert monster.current_hp == 1
     g.push_to_stack(controller_id=g.state.active_player_id, metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
                     effect=DealDamageToMonsterEffect(0, 1, g.zones.monster_slots))
@@ -136,7 +137,7 @@ def test_cover_resets_transient_state(monkeypatch):
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
     g.step(AttackMonsterDeck())
     g.step(PlaceRevealedMonster(0))
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.zones.monster_slots.get(0) is covered
     assert covered.current_hp == covered.base_hp
     assert covered.prevent_damage == covered.evade_bonus == covered.attack_bonus == 0

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from foursouls.engine.events import (
     CharacterActivated, CombatRollResult, DamageDealt, DamageWouldBeDealt,
-    Event, ItemActivated, MonsterDied, MonsterDeathWouldOccur,
+    Event, ItemActivated, MonsterDied, MonsterDeathWouldOccur, RollFinalized,
 )
 from foursouls.model.decisions import BindingStage, DecisionResult
 from foursouls.model.refs import CardRef, PlayerId
@@ -333,6 +333,8 @@ class AbilityContext:
         triggering_player = None
         if isinstance(event, (ItemActivated, CharacterActivated)):
             triggering_player = event.player_id
+        elif isinstance(event, RollFinalized):
+            triggering_player = event.roller
         elif isinstance(event, (CombatRollResult, MonsterDied, MonsterDeathWouldOccur)):
             triggering_player = event.attacker_id
         elif isinstance(event, (DamageDealt, DamageWouldBeDealt)):
@@ -348,5 +350,5 @@ class AbilityContext:
             active_player_id=active_player_id,
             priority_holder_id=priority_holder_id,
             triggering_player_id=triggering_player,
-            roller_id=event.attacker_id if isinstance(event, CombatRollResult) else None,
+            roller_id=(triggering_player if isinstance(event, (CombatRollResult, RollFinalized)) else None),
         )

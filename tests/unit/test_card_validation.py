@@ -106,12 +106,12 @@ def test_bad_configured_starting_eternal_rejected_before_dealing(monkeypatch, ba
     assert state == before and rng._r.getstate() == rng_before
 
 
-def test_registered_stub_is_not_an_unknown_card():
+def test_registered_roll_control_card_is_loaded():
     inputs = _inputs()
     inputs["treasure_cards"] = [_ref("lucky", LUCKY_FOOT)]
     game = setup_game(_state(), **inputs, rng=RNG(seed=0))
     assert game.zones.shop_slots.get(0).card_id == LUCKY_FOOT
-    assert TREASURE_REGISTRY[LUCKY_FOOT].make_tap_effect is None
+    assert TREASURE_REGISTRY[LUCKY_FOOT].make_tap_effect is not None
     assert game.state.get_player(PlayerId("P1")).items[0].card_ref.card_id == THE_D6
     assert not game.allow_synthetic_cards
 

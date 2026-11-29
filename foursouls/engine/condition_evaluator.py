@@ -9,6 +9,7 @@ from foursouls.engine.events import (
     MonsterDied,
     MonsterDeathWouldOccur,
     MonsterEnteredActiveSlot,
+    RollFinalized,
 )
 from foursouls.model.abilities import (
     AbilityContext,
@@ -62,33 +63,16 @@ class ConditionEvaluator:
         if isinstance(condition, AlwaysCondition):
             return True
 
-        if isinstance(condition, RollEqualsCondition):
-            return (
-                isinstance(
-                    event,
-                    (CombatRollResult, DamageWouldBeDealt, MonsterDied),
-                )
-                and (
-                    event.kill_roll
-                    if isinstance(event, MonsterDied)
-                    else event.roll
-                )
-                == condition.value
-            )
-
-        if isinstance(condition, RollInCondition):
-            return (
-                isinstance(
-                    event,
-                    (CombatRollResult, DamageWouldBeDealt, MonsterDied),
-                )
-                and (
-                    event.kill_roll
-                    if isinstance(event, MonsterDied)
-                    else event.roll
-                )
-                in condition.values
-            )
+        if isinstance(condition, (RollEqualsCondition, RollInCondition)):
+            if isinstance(event, RollFinalized):
+                roll = event.value
+            elif isinstance(event, MonsterDied):
+                roll = event.kill_roll
+            elif isinstance(event, (CombatRollResult, DamageWouldBeDealt)):
+                roll = event.roll
+            else:
+                return False
+            return roll == condition.value if isinstance(condition, RollEqualsCondition) else roll in condition.values
 
         if isinstance(condition, PositiveDamageCondition):
             return (

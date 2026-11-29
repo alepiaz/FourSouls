@@ -19,6 +19,7 @@ TECH_X          = CardId("TECH_X")
 MAGIC_MUSHROOM  = CardId("MAGIC_MUSHROOM")
 MEAT_BANG       = CardId("MEAT!")
 LUCKY_FOOT      = CardId("LUCKY_FOOT")
+GODHEAD         = CardId("GODHEAD")
 LIL_BATTERY     = CardId("LIL_BATTERY")
 
 # Starting Eternals
@@ -51,6 +52,8 @@ class TreasureDef:
       None              — no target; emit a single ActivateItem
       "player"          — emit one ActivateItem per player
       "player_or_monster" — emit one per player + one per occupied non-event slot
+      "roll"            — emit one per pending die
+      "non_attack_roll" — emit one per pending non-attack die
 
     make_tap_effect(target, game) → Effect: produces the Effect pushed onto
       the stack when the item is activated. None means the tap is a no-op stub.

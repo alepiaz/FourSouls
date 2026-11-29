@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import agents.combat_bot as combat_bot
 from agents.pass_bot import choose_command as pass_command
+from tests.roll_support import roll_and_pass
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.engine.events import CoinsGained, CombatRollResult, MonsterDied, PlayerDied, SoulGranted
 from foursouls.engine.game_loop import Game
@@ -244,7 +245,7 @@ def test_win_attack_used_true_after_kill():
     assert not g.state.turn_flags.attack_used   # precondition
 
     g.step(AttackMonster(slot_index=0))
-    g.step(RollCombat())   # monster dies
+    roll_and_pass(g)   # monster dies
 
     assert g.state.turn_flags.attack_used
 
@@ -272,7 +273,7 @@ def test_death_combat_cleared_on_player_death():
     _advance_to_action(g)
 
     g.step(AttackMonster(slot_index=0))
-    g.step(RollCombat())    # miss → CombatMissDamageEffect on stack
+    roll_and_pass(g)    # miss → CombatMissDamageEffect on stack
     g.step(PassPriority())  # resolves → hp 1→0 → player dies
 
     assert g.combat is None
@@ -332,7 +333,7 @@ def test_death_attack_used_true_after_death():
     _advance_to_action(g)
 
     g.step(AttackMonster(slot_index=0))
-    g.step(RollCombat())   # player dies
+    roll_and_pass(g)   # player dies
 
     assert g.state.turn_flags.attack_used
 
@@ -343,7 +344,7 @@ def test_death_end_turn_legal_after_player_death():
     _advance_to_action(g)
     # Drive only through combat (AttackMonster + RollCombat), stop before EndTurn.
     g.step(AttackMonster(slot_index=0))
-    g.step(RollCombat())    # miss → CombatMissDamageEffect on stack
+    roll_and_pass(g)    # miss → CombatMissDamageEffect on stack
     g.step(PassPriority())  # resolves → hp 1→0 → player dies
 
     assert EndTurn() in legal_commands(g)
@@ -486,7 +487,7 @@ def test_sprint4_integration_full_death_flow():
     # Drive only the combat (attack + one roll + resolve); stop before EndTurn.
     combat_events: list = []
     combat_events.extend(g.step(AttackMonster(slot_index=0)).events)
-    combat_events.extend(g.step(RollCombat()).events)   # miss → CombatMissDamageEffect on stack
+    combat_events.extend(roll_and_pass(g).events)   # miss → CombatMissDamageEffect on stack
     # Pass priority for both players to resolve the effect
     for _ in range(2):
         combat_events.extend(g.step(PassPriority()).events)
@@ -621,21 +622,21 @@ def test_roll_combat_illegal_when_stack_not_empty():
 def test_hit_reduces_monster_hp_by_1():
     g = _combat_game(monster_hp=3, evade=1)
     hp_before = g.zones.monster_slots.get(0).current_hp
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.zones.monster_slots.get(0).current_hp == hp_before - 1
 
 
 def test_hit_does_not_damage_player():
     g = _combat_game(player_hp=5, evade=1)
     hp_before = g.state.get_player(PlayerId("P1")).hp
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.state.get_player(PlayerId("P1")).hp == hp_before
 
 
 def test_miss_reduces_player_hp_by_1():
     g = _combat_game(player_hp=5, evade=7)
     hp_before = g.state.get_player(PlayerId("P1")).hp
-    g.step(RollCombat())
+    roll_and_pass(g)
     g.step(PassPriority())   # resolve CombatMissDamageEffect
     assert g.state.get_player(PlayerId("P1")).hp == hp_before - 1
 
@@ -643,20 +644,20 @@ def test_miss_reduces_player_hp_by_1():
 def test_miss_does_not_damage_monster():
     g = _combat_game(monster_hp=3, evade=7)
     hp_before = g.zones.monster_slots.get(0).current_hp
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.zones.monster_slots.get(0).current_hp == hp_before
 
 
 def test_roll_emits_combat_roll_result_event():
     g = _combat_game(evade=1)
-    events = g.step(RollCombat()).events
+    events = roll_and_pass(g).events
     roll_events = [e for e in events if isinstance(e, CombatRollResult)]
     assert len(roll_events) == 1
 
 
 def test_roll_result_event_hit_fields():
     g = _combat_game(evade=1)
-    events = g.step(RollCombat()).events
+    events = roll_and_pass(g).events
     ev = next(e for e in events if isinstance(e, CombatRollResult))
     assert ev.is_hit is True
     assert ev.attacker_id == PlayerId("P1")
@@ -667,7 +668,7 @@ def test_roll_result_event_hit_fields():
 
 def test_roll_result_event_miss_fields():
     g = _combat_game(evade=7)
-    events = g.step(RollCombat()).events
+    events = roll_and_pass(g).events
     ev = next(e for e in events if isinstance(e, CombatRollResult))
     assert ev.is_hit is False
     assert 1 <= ev.roll <= 6
@@ -676,30 +677,30 @@ def test_roll_result_event_miss_fields():
 
 def test_two_hits_reduce_monster_hp_by_2():
     g = _combat_game(monster_hp=5, evade=1)
-    g.step(RollCombat())
-    g.step(RollCombat())
+    roll_and_pass(g)
+    roll_and_pass(g)
     assert g.zones.monster_slots.get(0).current_hp == 5 - 2
 
 
 def test_two_misses_reduce_player_hp_by_2():
     g = _combat_game(player_hp=5, evade=7)
-    g.step(RollCombat())
+    roll_and_pass(g)
     g.step(PassPriority())   # resolve first miss
-    g.step(RollCombat())
+    roll_and_pass(g)
     g.step(PassPriority())   # resolve second miss
     assert g.state.get_player(PlayerId("P1")).hp == 5 - 2
 
 
 def test_combat_state_persists_after_roll():
     g = _combat_game(monster_hp=5, evade=1)
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.combat is not None
     assert g.combat.is_active
 
 
 def test_roll_legal_after_previous_roll():
     g = _combat_game(monster_hp=5, evade=1)
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert RollCombat() in legal_commands(g)
 
 
@@ -710,7 +711,7 @@ def test_alternating_hit_miss_sequence():
     monster_hp_before = g.zones.monster_slots.get(0).current_hp
 
     for _ in range(4):
-        events = g.step(RollCombat()).events
+        events = roll_and_pass(g).events
         ev = next(e for e in events if isinstance(e, CombatRollResult))
         if not ev.is_hit:
             g.step(PassPriority())   # resolve CombatMissDamageEffect
@@ -726,13 +727,13 @@ def test_alternating_hit_miss_sequence():
 
 def test_priority_resets_to_attacker_after_roll():
     g = _combat_game(n_players=2)
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.priority.current() == PlayerId("P1")
 
 
 def test_player_hp_never_goes_below_zero():
     g = _combat_game(player_hp=1, evade=7)
-    g.step(RollCombat())   # miss → CombatMissDamageEffect on stack
+    roll_and_pass(g)   # miss → CombatMissDamageEffect on stack
     g.step(PassPriority()) # resolves → hp 1 → 0, player dies, combat ends
     assert g.state.get_player(PlayerId("P1")).hp == 0
     assert g.combat is None
@@ -740,5 +741,5 @@ def test_player_hp_never_goes_below_zero():
 
 def test_monster_hp_never_goes_below_zero():
     g = _combat_game(monster_hp=1, evade=1)
-    g.step(RollCombat())   # hp 1 → 0 → monster dies, slot cleared
+    roll_and_pass(g)   # hp 1 → 0 → monster dies, slot cleared
     assert g.zones.monster_slots.get(0) is None

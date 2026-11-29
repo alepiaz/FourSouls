@@ -19,6 +19,7 @@ Scenarios
 """
 from __future__ import annotations
 
+from tests.roll_support import roll_and_pass
 from foursouls.cards.monsters import HORF, make_monster_in_play
 from foursouls.cli.app import build_demo_game
 from foursouls.engine.events import CombatRollResult, DamageDealt
@@ -81,12 +82,12 @@ def test_hit_deals_attack_plus_bonus_damage():
     # Monster with evade=1 (always hit), high HP so it survives
     _plant_monster(g, base_hp=10, evade=1, attack=1)
 
-    from foursouls.model.commands import AttackMonster, RollCombat
+    from foursouls.model.commands import AttackMonster
 
     # Attack
     g.step(AttackMonster(slot_index=0))
     # Roll
-    result = g.step(RollCombat())
+    result = roll_and_pass(g)
 
     damage_events = [e for e in result.events if isinstance(e, DamageDealt)]
     roll_events = [e for e in result.events if isinstance(e, CombatRollResult)]
@@ -127,10 +128,10 @@ def test_miss_deals_monster_attack_damage(monkeypatch):
     # Monster with evade=6 and attack=3; the controlled roll of 2 misses.
     _plant_monster(g, base_hp=10, evade=6, attack=3)
 
-    from foursouls.model.commands import AttackMonster, PassPriority, RollCombat
+    from foursouls.model.commands import AttackMonster, PassPriority
 
     g.step(AttackMonster(slot_index=0))
-    roll_result = g.step(RollCombat())
+    roll_result = roll_and_pass(g)
     # Resolve CombatMissDamageEffect — 2-player game requires 2 passes
     for _ in range(2):
         g.step(PassPriority())
@@ -168,10 +169,10 @@ def test_horf_miss_deals_2_damage(monkeypatch):
         0, make_monster_in_play(CardRef(InstanceId("horf-test"), HORF))
     )
 
-    from foursouls.model.commands import AttackMonster, PassPriority, RollCombat
+    from foursouls.model.commands import AttackMonster, PassPriority
 
     g.step(AttackMonster(slot_index=0))
-    roll_result = g.step(RollCombat())
+    roll_result = roll_and_pass(g)
     all_events = list(roll_result.events)
     for _ in range(2):
         all_events.extend(g.step(PassPriority()).events)
@@ -198,10 +199,10 @@ def test_zero_damage_hit_skips_damage_event():
 
     _plant_monster(g, base_hp=5, evade=1, attack=1)  # evade=1: always hit
 
-    from foursouls.model.commands import AttackMonster, RollCombat
+    from foursouls.model.commands import AttackMonster
 
     g.step(AttackMonster(slot_index=0))
-    result = g.step(RollCombat())
+    result = roll_and_pass(g)
 
     roll_events = [e for e in result.events if isinstance(e, CombatRollResult)]
     assert roll_events

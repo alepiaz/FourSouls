@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING, Optional
 from foursouls.cards.loot import make_loot_effect
 from foursouls.cards.validation import validate_card_ref
 from foursouls.engine.events import LootPlayed
+from foursouls.engine.printed_sequence import PrintedSequence
+from foursouls.model.abilities import AbilityContext, AbilitySource
 from foursouls.model.refs import CardRef
 from foursouls.model.target import AnyTarget
 from foursouls.rulesets.common.effects import PlayLootEffect
@@ -73,5 +75,9 @@ def on_play_loot(game: Game, card_ref: CardRef, target: Optional[AnyTarget] = No
         metadata=StackMetadata(StackKind.LOOT_PLAY, StackSourceKind.LOOT, card_ref),
         effect=effect,
         label=f"PlayLoot:{card_ref.card_id}",
+        context=AbilityContext(
+            f"{card_ref.instance_id}:loot", AbilitySource(card_ref, "loot", str(card_ref.instance_id)),
+            player_id, ability_id="loot", payer_id=player_id,
+        ) if isinstance(inner, PrintedSequence) else None,
     )
     game.priority.reset_to(active_id)

@@ -136,6 +136,8 @@ Completed milestone IDs are retained below. The ranges here keep the original pl
 
 R15.1–2 add a roll stack kind and resumable consumers in `engine/stack.py`, `game_loop.py`, `common/combat.py` and `common/effects.py` after early R16/R23 contracts. R15.3 supports roll branches, flip, set and add; R15.4 wires The D6 and Lucky Foot, R15.5 Dice Shard and Godhead. R15.6–7 remain optional packs. R15.8 requires attack and non-attack responses, reroll by original controller, category-restricted Lucky Foot, bounds 1–6, source cancellation, final-only observer and unchanged seeded replay. Reserve the pre-final and continuous-modifier stages; Sacred Heart/Bum-Bo! require those later providers. Integrate Cursed Gaper once R23 group selection and per-beneficiary expiry are available, independently of full R25 statics.
 
+R15.1–5 and R15.8 are implemented and tested. [Dice lifecycle, consumers and replay evidence](IMPL_STATUS.md#r15-dice-on-stack-and-roll-control).
+
 ### Sprint 16 — Cancel / response stack interaction
 
 Pull R16.1 stack-kind metadata ahead of R15 and implement it in parallel with R20.1 identity. R16.2 consumes the early R23.2 continuation contract; the R23.2 integration slice follows it. Use the shared execution contracts above. Expose tap/paid item IDs and explicit costs here for The Bone, Battery Bum and No!; compound payments wait for R21. R16.3 wires No!, R16.4 filters Butter Bean targets, R16.5–6 remain optional. R16.7 exit: cancel a paid item ability without refunding it, reject a roll as a Butter Bean target, discard one canceled physical loot and zero synthetic copies. Metadata has no dependency on decisions; sequence/cancellation integration requires early R23 decisions for mode/target choice.

@@ -13,9 +13,10 @@ R6.3: When a player kills their 4th soul monster:
 """
 from __future__ import annotations
 
+from tests.roll_support import roll_and_pass
 from foursouls.engine.events import GameWon
 from foursouls.engine.rng import RNG
-from foursouls.model.commands import AttackMonster, PassPriority, RollCombat
+from foursouls.model.commands import AttackMonster, PassPriority
 from foursouls.model.game_state import GameState
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.player_state import PlayerState
@@ -99,7 +100,7 @@ def test_killing_4th_soul_sets_game_over():
     ))
 
     result = g.step(AttackMonster(slot_index=0))
-    result = g.step(RollCombat())  # evade=1, always hits → monster dies
+    result = roll_and_pass(g)  # evade=1, always hits → monster dies
 
     assert game_won_in(result), "GameWon not emitted"
     assert g.game_over is True
@@ -120,7 +121,7 @@ def test_killing_non_winning_soul_does_not_set_game_over():
     ))
 
     g.step(AttackMonster(slot_index=0))
-    g.step(RollCombat())
+    roll_and_pass(g)
 
     assert g.game_over is False
     assert len(g.state.get_player(PlayerId("P1")).souls) == 1
@@ -144,7 +145,7 @@ def test_killing_non_soul_monster_never_sets_game_over():
     ))
 
     g.step(AttackMonster(slot_index=0))
-    g.step(RollCombat())
+    roll_and_pass(g)
 
     assert g.game_over is False
 

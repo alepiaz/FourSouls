@@ -80,7 +80,9 @@ def on_activate_item(game: Game, instance_id: InstanceId, target: Optional[AnyTa
     item.tap()
     inner = defn.make_tap_effect(target, game)
 
-    if defn.tap_requires_source_destruction:
+    if isinstance(inner, PrintedSequence):
+        effect = inner
+    elif defn.tap_requires_source_destruction:
         destroy_source = DestroyItemEffect(
             acting_id, item.card_ref, game.zones.treasure_discard,
             target=source_target, zone_identities=game.zone_identities,

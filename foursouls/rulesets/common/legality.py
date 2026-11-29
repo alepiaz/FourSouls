@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, List
 
-from foursouls.cards.loot import allows_monster_target, allows_stack_target, requires_target
+from foursouls.cards.loot import allows_monster_target, allows_roll_target, allows_stack_target, requires_target
 from foursouls.cards.treasures import TREASURE_REGISTRY
+from foursouls.engine.dice import attack_roll_is_live
 from foursouls.model.commands import ActivateCharacterAbility, ActivateItem, AttackMonster, AttackMonsterDeck, PlaceRevealedMonster, BuyShop, Command, EndTurn, PassPriority, PlayLoot, RollCombat
 from foursouls.model.phase import Phase
-from foursouls.model.target import MonsterTarget, PlayerTarget, StackItemTarget
+from foursouls.model.rolls import RollCategory
+from foursouls.model.target import MonsterTarget, PlayerTarget, RollTarget, StackItemTarget
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -63,7 +65,8 @@ def legal_commands(game: Game) -> List[Command]:
     if char is not None and not char.is_tapped:
         cmds.append(ActivateCharacterAbility())
 
-    if state.phase == Phase.ACTION:
+    rolls = game.pending_rolls()
+    if state.phase == Phase.ACTION or rolls:
         active = state.get_player(state.active_player_id)
         flags = state.turn_flags
 
@@ -75,6 +78,10 @@ def legal_commands(game: Game) -> List[Command]:
             from foursouls.model.refs import CardRef as _CardRef
             ref = card_ref  # type: ignore[assignment]
             card_id = ref.card_id
+            if allows_roll_target(card_id):
+                return [PlayLoot(card_ref=ref, target=RollTarget(roll.stack_id)) for roll in rolls]
+            if state.phase is not Phase.ACTION:
+                return []
             plays: list = []
             if card_id is None or not requires_target(card_id):
                 plays.append(PlayLoot(card_ref=ref))
@@ -120,7 +127,13 @@ def legal_commands(game: Game) -> List[Command]:
                     continue
                 iid = item.card_ref.instance_id
                 ttype = defn.tap_target_type
-                if ttype == "player_or_monster":
+                if ttype in ("roll", "non_attack_roll"):
+                    for roll in rolls:
+                        if ttype == "roll" or roll.category is RollCategory.NON_ATTACK:
+                            cmds.append(ActivateItem(instance_id=iid, target=RollTarget(roll.stack_id)))
+                elif state.phase is not Phase.ACTION:
+                    continue
+                elif ttype == "player_or_monster":
                     for pid in state.turn_order:
                         cmds.append(ActivateItem(instance_id=iid, target=PlayerTarget(player_id=pid)))
                     for idx in game.zones.monster_slots.filled_indices():
@@ -134,7 +147,7 @@ def legal_commands(game: Game) -> List[Command]:
                     cmds.append(ActivateItem(instance_id=iid))
 
         # The remaining actions require a clear stack.
-        if is_active_holder and stack.empty():
+        if is_active_holder and state.phase is Phase.ACTION and stack.empty():
             if not flags.purchase_used and game.zones is not None:
                 for idx in game.zones.shop_slots.filled_indices():
                     if active.cents >= TREASURE_COST:
@@ -157,7 +170,7 @@ def legal_commands(game: Game) -> List[Command]:
                 cmds.append(AttackMonsterDeck())
 
             # RollCombat: legal only while combat is active.
-            if game.combat is not None and game.combat.is_active:
+            if game.combat is not None and attack_roll_is_live(game, game.combat):
                 cmds.append(RollCombat())
 
     return cmds

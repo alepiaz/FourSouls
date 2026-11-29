@@ -38,7 +38,7 @@ from foursouls.model.commands import (
 )
 from foursouls.model.decisions import PendingDecision
 from foursouls.model.refs import PlayerId
-from foursouls.model.target import AnyTarget, ItemTarget, MonsterTarget, PlayerTarget, SoulTarget
+from foursouls.model.target import AnyTarget, ItemTarget, MonsterTarget, PlayerTarget, RollTarget, SoulTarget
 from foursouls.rulesets.common.legality import TREASURE_COST
 
 if TYPE_CHECKING:
@@ -117,6 +117,13 @@ def _target_label(game: Game, target: Optional[AnyTarget]) -> str:
         return ""
     if isinstance(target, PlayerTarget):
         return f" \u2192 {target.player_id}"
+    if isinstance(target, RollTarget):
+        roll = next((die for die in game.pending_rolls() if die.stack_id == target.stack_id), None)
+        if target.value is not None:
+            return f" {target.value} for roll #{target.stack_id}"
+        if roll is not None:
+            return f" → {roll.roller}'s {roll.category.value.replace('_', '-')} roll #{roll.stack_id} ({roll.value})"
+        return f" → roll #{target.stack_id}"
     if isinstance(target, (ItemTarget, SoulTarget)):
         return f" → {target.card_ref.card_id} ({target.player_id})"
     if isinstance(target, MonsterTarget):
@@ -136,6 +143,8 @@ def _target_key_suffix(target: Optional[AnyTarget]) -> str:
         return ""
     if isinstance(target, PlayerTarget):
         return f":p:{target.player_id}"
+    if isinstance(target, RollTarget):
+        return f":roll:{target.stack_id}"
     if isinstance(target, (ItemTarget, SoulTarget)):
         return f":{target.player_id}:{target.zone_entry_id or target.card_ref.instance_id}"
     if isinstance(target, MonsterTarget):

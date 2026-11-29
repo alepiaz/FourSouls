@@ -16,6 +16,7 @@ Scenarios
 """
 from __future__ import annotations
 
+from tests.roll_support import pass_die, roll_and_pass
 from foursouls.cards.loot import BUTTER_BEAN, LOOT_COIN
 from foursouls.cards.monsters import (
     BONY, CURSED_CHEST, FLY, WE_NEED_TO_GO_DEEPER, make_monster_in_play,
@@ -121,12 +122,12 @@ def test_event_entered_emitted_on_refill():
     )
 
     # Kill it: attack + repeated rolls until dead
-    from foursouls.model.commands import AttackMonster, RollCombat
+    from foursouls.model.commands import AttackMonster
     g.step(AttackMonster(slot_index=0))
 
     all_events = []
     for _ in range(20):
-        result = g.step(RollCombat())
+        result = roll_and_pass(g)
         all_events.extend(result.events)
         from foursouls.engine.events import MonsterDied
         if any(isinstance(e, MonsterDied) for e in result.events):
@@ -172,7 +173,7 @@ def _ordered_game(monkeypatch, card_ids, *, start=True):
 def _kill_fly(g, monkeypatch):
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
     g.step(AttackMonster(0))
-    return g.step(RollCombat()).events
+    return roll_and_pass(g).events
 
 
 def _pass_round(g):
@@ -185,6 +186,8 @@ def test_event_slot_cleared_after_resolution_empty_supply(monkeypatch):
     _kill_fly(g, monkeypatch)
     assert g.zones.monster_slots.get(0).card_ref == event
     _pass_round(g)
+    assert g.zones.monster_slots.get(0).card_ref == event
+    pass_die(g)
     assert g.zones.monster_slots.get(0) is None
     assert g.zones.monster_discard.cards == [fly, event]
     assert g.zones.monster_deck.empty()
@@ -237,8 +240,10 @@ def test_consecutive_events_have_separate_priority_windows(monkeypatch):
     assert AttackMonster(0) not in g.legal_commands()
     g.step(PassPriority())
     assert g.stack.top().stack_id == second_stack_id
-    events = g.step(PassPriority()).events
-    assert [e.stack_id for e in events if isinstance(e, StackItemResolved)] == [second_stack_id]
+    g.step(PassPriority())
+    die_id = g.stack.top().stack_id
+    events = pass_die(g).events
+    assert [e.stack_id for e in events if isinstance(e, StackItemResolved)] == [die_id, second_stack_id]
     assert g.zones.monster_slots.get(0).card_ref == replacement
     assert g.zones.monster_discard.cards == [fly, first, second]
     assert g.zones.monster_deck.empty()
@@ -257,7 +262,8 @@ def test_covered_event_restores_occupant_without_drawing(monkeypatch):
     g.step(PlaceRevealedMonster(0))
     assert g.zones.monster_slots.get(0).card_ref == event
     assert not g.zone_identities.is_active(old_entry)
-    events = _pass_round(g)
+    _pass_round(g)
+    events = pass_die(g).events
     assert g.zones.monster_slots.get(0) is covered
     assert covered.card_ref == bony
     assert covered.zone_entry_id != old_entry

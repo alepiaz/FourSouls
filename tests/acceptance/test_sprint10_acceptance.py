@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests.roll_support import pass_die, roll_and_pass
 from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, GOLD_BOMB_BANG_BANG, SOUL_HEART
 from foursouls.cards.monsters import CURSED_CHEST, WE_NEED_TO_GO_DEEPER
 from foursouls.cli.app import build_demo_game
@@ -209,11 +210,9 @@ def test_combat_miss_consumes_shield():
         ),
     )
     g.step(AttackMonster(slot_index=0))
-
-    from foursouls.model.commands import RollCombat
     from foursouls.engine.rng import RNG as _RNG
     g.rng = _RNG(seed=99)   # deterministic roll
-    g.step(RollCombat())
+    roll_and_pass(g)
 
     # Shield should have absorbed the miss damage; HP unchanged
     assert p1.hp == p1.max_hp or p1.prevent_damage < 10  # either absorbed or HP lost
@@ -242,6 +241,7 @@ def test_blank_rune_roll1_all_players_gain_1_cent():
 
     g.step(PlayLoot(card_ref=blank))
     _resolve(g)
+    pass_die(g)
 
     assert p1.cents == c1 + 1
     assert p2.cents == c2 + 1
@@ -257,6 +257,7 @@ def test_blank_rune_roll3_all_players_take_3_damage():
 
     g.step(PlayLoot(card_ref=blank))
     _resolve(g)
+    pass_die(g)
 
     assert p1.hp == h1 - 3
     assert p2.hp == h2 - 3
@@ -272,6 +273,7 @@ def test_blank_rune_roll2_all_players_draw_2_loot():
 
     g.step(PlayLoot(card_ref=blank))
     _resolve(g)
+    pass_die(g)
 
     # P1: blank rune removed from hand (-1), then draws 2 → net +1
     # P2: only draws 2 → net +2
@@ -284,7 +286,7 @@ def test_cursed_chest_roll1_deals_1_damage():
     while g.state.phase != Phase.ACTION:
         g.step(pass_command(g))
 
-    # Set RNG before place_monster_card so LootRollEffect captures the seeded RNG
+    # Seed the shared roller before the event resolves.
     g.rng = RNG(seed=_seed_for_roll(None, 1))
     chest_ref = CardRef(InstanceId("chest-1"), CURSED_CHEST)
     place_monster_card(g, 0, chest_ref)
@@ -293,6 +295,7 @@ def test_cursed_chest_roll1_deals_1_damage():
     hp_before = p1.hp
 
     _resolve(g)
+    pass_die(g)
 
     assert p1.hp == hp_before - 1
 
@@ -302,7 +305,7 @@ def test_cursed_chest_roll6_is_noop():
     while g.state.phase != Phase.ACTION:
         g.step(pass_command(g))
 
-    # Set RNG before place_monster_card so LootRollEffect captures the seeded RNG
+    # Seed the shared roller before the event resolves.
     g.rng = RNG(seed=_seed_for_roll(None, 6))
     chest_ref = CardRef(InstanceId("chest-6"), CURSED_CHEST)
     place_monster_card(g, 0, chest_ref)

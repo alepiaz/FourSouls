@@ -174,7 +174,9 @@ def run(game: Optional[Game] = None) -> None:
         # START/END phases where player input is never meaningful.
         pass_action = next((a for a in actions if isinstance(a.command, PassPriority)), None)
         if pass_action is not None and (
-            len(actions) == 1 or game.state.phase in (Phase.START, Phase.END)
+            len(actions) == 1 or (
+                game.state.phase in (Phase.START, Phase.END) and not game.pending_rolls()
+            )
         ):
             result = game.step(pass_action.command, actor=acting_player_id)
             if result.events:
@@ -209,6 +211,7 @@ def run(game: Optional[Game] = None) -> None:
         # of the acting player seeing a useless "Pass" prompt first.
         if (not isinstance(chosen.command, PassPriority)
                 and game.pending_decision is None
+                and not game.pending_rolls()
                 and not game.stack.empty()
                 and game.priority.current() == acting_player_id):
             result2 = game.step(PassPriority(), actor=acting_player_id)

@@ -62,6 +62,18 @@ class StackItemTarget:
     stack_id: int
 
 
+@dataclass(frozen=True, slots=True)
+class RollTarget:
+    stack_id: int
+    value: int | None = None
+
+    def __post_init__(self) -> None:
+        if type(self.stack_id) is not int or self.stack_id < 1:
+            raise ValueError("roll target requires a positive stack ID")
+        if self.value is not None and type(self.value) is not int:
+            raise ValueError("roll target value must be an integer")
+
+
 AnyTarget = Union[
     PlayerTarget,
     MonsterTarget,
@@ -69,4 +81,5 @@ AnyTarget = Union[
     ItemTarget,
     CharacterTarget,
     StackItemTarget,
+    RollTarget,
 ]

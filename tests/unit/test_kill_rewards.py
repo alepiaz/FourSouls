@@ -25,13 +25,14 @@ Covers:
 """
 from __future__ import annotations
 
+from tests.roll_support import roll_and_pass
 from foursouls.cards.monsters import FLY, GAPER, HORF, make_monster_in_play
 from foursouls.engine.events import CoinsGained, SoulGranted
 from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
 from foursouls.engine.rng import RNG
 from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
-from foursouls.model.commands import AttackMonster, RollCombat
+from foursouls.model.commands import AttackMonster
 from foursouls.model.game_state import GameState
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
@@ -94,7 +95,7 @@ def _kill(g: Game) -> list:
     """Roll until combat ends; return events from the killing roll."""
     events = []
     while g.combat is not None:
-        events = g.step(RollCombat()).events
+        events = roll_and_pass(g).events
     return events
 
 
@@ -147,7 +148,7 @@ def test_reward_granted_exactly_once_per_kill():
     g = _game(m)
     all_events: list = []
     while g.combat is not None:
-        all_events.extend(g.step(RollCombat()).events)
+        all_events.extend(roll_and_pass(g).events)
     reward_events = [e for e in all_events if isinstance(e, CoinsGained)]
     assert len(reward_events) == 1
 
@@ -192,7 +193,7 @@ def test_soul_granted_exactly_once_per_soul_kill():
     g = _game(m)
     all_events: list = []
     while g.combat is not None:
-        all_events.extend(g.step(RollCombat()).events)
+        all_events.extend(roll_and_pass(g).events)
     soul_events = [e for e in all_events if isinstance(e, SoulGranted)]
     assert len(soul_events) == 1
 
