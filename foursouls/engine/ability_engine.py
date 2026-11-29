@@ -142,30 +142,57 @@ class AbilityEngine:
             commands.append(DeclineDecision(decision.decision_id))
         return commands
 
-    def answer(
-        self, command: ChooseTarget | DeclineDecision, actor: PlayerId, game: "Game",
-    ) -> None:
-        pending = self.trigger_queue.peek()
-        decision = pending.choice if pending is not None else None
-        if (decision is None or decision.decision_id != command.decision_id
-                or decision.stage is not BindingStage.PRE_STACK):
+    def resolution_decision(
+        self, selector: ChoiceSelector, context: AbilityContext, game: "Game", *, stack_id: int,
+        selected_targets: tuple[AnyTarget, ...] | None = None,
+    ) -> PendingDecision:
+        """Bind a resolution choice on the current board using the shared decision ID space."""
+        binding_context = context if selected_targets is None else replace(
+            context, selected_targets=selected_targets,
+        )
+        resolution = TargetResolver(game.zone_identities).resolve(
+            selector, binding_context, game, stage=BindingStage.RESOLUTION,
+        )
+        if resolution.chooser_id is None:
+            raise TargetResolutionError("resolution selector did not produce a choice")
+        return self._new_decision(
+            context, selector, resolution.chooser_id, resolution.candidates, stack_id=stack_id,
+        )
+
+    def validate_decision_response(
+        self, decision: PendingDecision, command: ChooseTarget | DeclineDecision,
+        actor: PlayerId, game: "Game",
+    ) -> DecisionResult:
+        if decision.decision_id != command.decision_id:
             raise TargetResolutionError("decision is no longer pending")
         if actor != decision.owner_id:
             raise TargetResolutionError("wrong player attempted target choice")
         if command not in self.decision_commands(decision, game):
             raise TargetResolutionError("decision response is no longer legal")
+        if isinstance(command, DeclineDecision):
+            return DecisionResult(decision.decision_id, actor, DecisionOutcome.DECLINED)
+        return DecisionResult(decision.decision_id, actor, DecisionOutcome.SELECTED, command.target)
+
+    def answer(
+        self, command: ChooseTarget | DeclineDecision, actor: PlayerId, game: "Game",
+    ) -> None:
+        pending = self.trigger_queue.peek()
+        decision = pending.choice if pending is not None else None
+        if decision is None or decision.stage is not BindingStage.PRE_STACK:
+            raise TargetResolutionError("decision is no longer pending")
+        result = self.validate_decision_response(decision, command, actor, game)
 
         game.log.clear()
 
-        if isinstance(command, DeclineDecision):
-            self._complete(pending, decision, DecisionOutcome.DECLINED, game)
+        self._complete(pending, decision, result, game)
+        if result.outcome is DecisionOutcome.DECLINED:
             self.trigger_queue.pop()
             return
 
-        self._complete(pending, decision, DecisionOutcome.SELECTED, game, command.target)
+        assert result.target is not None
         pending.context = replace(
             pending.context,
-            selected_targets=pending.context.selected_targets + (command.target,),
+            selected_targets=pending.context.selected_targets + (result.target,),
         )
         pending.next_selector_index += 1
 
@@ -206,16 +233,27 @@ class AbilityEngine:
 
     @staticmethod
     def _complete(
-        pending: PendingTrigger, decision: PendingDecision, outcome: DecisionOutcome,
-        game: "Game", target: AnyTarget | None = None,
+        pending: PendingTrigger, decision: PendingDecision, result: DecisionResult, game: "Game",
     ) -> None:
-        result = DecisionResult(decision.decision_id, decision.owner_id, outcome, target)
         pending.context = replace(
             decision.context,
             decision_results=decision.context.decision_results + (result,),
         )
         pending.choice = None
         game.log.append(DecisionCompleted(result))
+
+    def _new_decision(
+        self, context: AbilityContext, selector: ChoiceSelector, owner_id: PlayerId,
+        candidates: tuple[AnyTarget, ...], *, trigger_id: int | None = None,
+        stack_id: int | None = None,
+    ) -> PendingDecision:
+        decision = PendingDecision(
+            self._next_decision_id, owner_id, DecisionKind.TARGET, selector.stage,
+            candidates, selector.optional, replace(context, decision_owner_id=owner_id),
+            trigger_id=trigger_id, stack_id=stack_id,
+        )
+        self._next_decision_id += 1
+        return decision
 
     def _advance_targets(self, pending: PendingTrigger, game: "Game", *, allow_choice: bool) -> bool:
         if pending.choice is not None:
@@ -229,19 +267,16 @@ class AbilityEngine:
             resolution = resolver.resolve(selector, pending.context, game)
             if resolution.requires_choice:
                 assert isinstance(selector, ChoiceSelector)
-                decision = PendingDecision(
-                    decision_id=self._next_decision_id,
-                    owner_id=resolution.chooser_id,
-                    kind=DecisionKind.TARGET,
-                    stage=BindingStage.PRE_STACK,
-                    candidates=resolution.candidates,
-                    optional=selector.optional,
-                    context=replace(pending.context, decision_owner_id=resolution.chooser_id),
+                assert resolution.chooser_id is not None
+                decision = self._new_decision(
+                    pending.context, selector, resolution.chooser_id, resolution.candidates,
                     trigger_id=pending.pending_id,
                 )
-                self._next_decision_id += 1
                 if not decision.candidates:
-                    self._complete(pending, decision, DecisionOutcome.NO_ELIGIBLE_TARGET, game)
+                    result = DecisionResult(
+                        decision.decision_id, decision.owner_id, DecisionOutcome.NO_ELIGIBLE_TARGET,
+                    )
+                    self._complete(pending, decision, result, game)
                     return False
                 pending.choice = decision
                 return True

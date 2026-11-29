@@ -5,6 +5,13 @@ from dataclasses import dataclass, field
 from foursouls.model.refs import PlayerId
 
 
+@dataclass(frozen=True, slots=True)
+class PrioritySnapshot:
+    player_order: tuple[PlayerId, ...]
+    current_index: int
+    passed: tuple[PlayerId, ...]
+
+
 @dataclass(slots=True)
 class PriorityManager:
     """
@@ -29,6 +36,21 @@ class PriorityManager:
 
     def current(self) -> PlayerId:
         return self.player_order[self.current_index]
+
+    def snapshot(self) -> PrioritySnapshot:
+        return PrioritySnapshot(
+            tuple(self.player_order), self.current_index,
+            tuple(player for player in self.player_order if player in self.passed),
+        )
+
+    def restore(self, snapshot: PrioritySnapshot) -> None:
+        if (snapshot.player_order != tuple(self.player_order)
+                or not 0 <= snapshot.current_index < len(self.player_order)
+                or any(player not in self.player_order for player in snapshot.passed)):
+            raise ValueError("invalid priority snapshot for this turn order")
+        self.current_index = snapshot.current_index
+        self.passed.clear()
+        self.passed.update(snapshot.passed)
 
     def reset_to(self, player_id: PlayerId) -> None:
         if player_id not in self.player_order:
