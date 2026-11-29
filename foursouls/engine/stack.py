@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from foursouls.model.abilities import AbilityContext
 from foursouls.model.effects import Effect
 from foursouls.model.refs import PlayerId
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 
+if TYPE_CHECKING:
+    from foursouls.engine.printed_sequence import PrintedSequence
 
 @dataclass(frozen=True, slots=True)
 class StackItem:
@@ -15,7 +17,7 @@ class StackItem:
     stack_id: int
     controller_id: PlayerId
     metadata: StackMetadata
-    effect: Effect
+    effect: Effect | PrintedSequence
     label: str = ""
     context: AbilityContext | None = None
 
@@ -49,7 +51,8 @@ class Stack:
         return self._items[-1] if self._items else None
 
     def push(
-        self, *, controller_id: PlayerId, metadata: StackMetadata, effect: Effect, label: str = "",
+        self, *, controller_id: PlayerId, metadata: StackMetadata,
+        effect: Effect | PrintedSequence, label: str = "",
         context: AbilityContext | None = None,
     ) -> StackItem:
         item = StackItem(
@@ -72,6 +75,12 @@ class Stack:
     def contains(self, stack_id: int) -> bool:
         """Return True if an item with this stack_id is still on the stack."""
         return any(item.stack_id == stack_id for item in self._items)
+
+    def can_cancel(self, stack_id: int) -> bool:
+        return any(
+            item.stack_id == stack_id and item.metadata.is_cancellation_unit
+            for item in self._items
+        )
 
     def remove(self, stack_id: int) -> Optional[StackItem]:
         """Remove and return the item with this stack_id; return None if not found."""

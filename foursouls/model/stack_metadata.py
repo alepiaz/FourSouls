@@ -82,3 +82,8 @@ class StackMetadata:
     def holds_physical_card(self) -> bool:
         """Only played loot occupies the stack as an authoritative card location."""
         return self.kind is StackKind.LOOT_PLAY
+
+    @property
+    def is_cancellation_unit(self) -> bool:
+        """Structural eligibility. Individual cancellation cards may narrow this."""
+        return self.kind is StackKind.LOOT_PLAY or self.is_ability

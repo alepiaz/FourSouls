@@ -92,7 +92,8 @@ def legal_commands(game: Game) -> List[Command]:
             # Stack item targets (Butter Bean)
             if allows_stack_target(card_id):
                 for item in game.stack.items():
-                    plays.append(PlayLoot(card_ref=ref, target=StackItemTarget(stack_id=item.stack_id)))
+                    if item.metadata.is_cancellation_unit:
+                        plays.append(PlayLoot(card_ref=ref, target=StackItemTarget(stack_id=item.stack_id)))
             return plays
 
         # Active player's on-turn loot plays.
