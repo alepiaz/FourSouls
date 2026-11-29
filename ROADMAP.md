@@ -13,6 +13,8 @@ Two or more seats can run a seeded CLI demo, draw/play loot, activate selected i
 
 ## Next playable milestone
 
+**Demo Pack delivery evidence (PR #9, implementation `7c6511d`, 2026-11-29):** all nine tasks implemented; [CI](https://github.com/alepiaz/FourSouls/actions/runs/46224900700) passed on Python 3.11 and 3.12 (681 passed, 1 skipped each). The fixed panel completed 20/20 games, 0 caps/errors/divergences, 14,767 commands per run. Two runs per interpreter produced identical ordered traces and final-state digests, also matching across interpreters. No cap investigation remains for this panel. See [recorded diagnostic evidence](IMPL_STATUS.md#demo-pack-diagnostic-results). Pending PR review/merge; no claim of full printed-card certification or million-game readiness.
+
 **A corrected V2 demo pack and a board that refills after ordinary events.** Deliver four new demo entries, repair Clotty, and remove a reproduced cause of stalled CPU games. The content and correctness lanes can start on merged Sprint 14. Publish only when the exit gate below passes. P0 = correctness/termination or a hard prerequisite; P1 = next integration work; P2 = eligible independent content or research infrastructure; P3 = deferred optimization. Priorities apply to tasks, not whole sprints. This milestone has its own name (V2 demo pack); the historical optional R14.5 insertion and the completed Sprint 14.5 keep their meanings.
 
 | Order | Developer task and files | Acceptance |

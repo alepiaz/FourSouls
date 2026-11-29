@@ -69,6 +69,46 @@ The baseline uses one seeded `RNG` per game. Draw order, chooser responses, trig
 
 A Python 3.12 baseline ran `build_demo_game(seed=s)` with `combat_bot.choose_command(game)` each step, seeds 0–19, default two seats and a 4,000-command cap per seed. Two runs each produced 13 wins, seven caps and 38,101 commands, taking about 0.41 s each locally. All seven capped boards had empty face-up slots with cards still in the monster deck. Event cleanup removes the top and restores a covered occupant, but lacks an empty-slot refill; the combat bot prefers EndTurn to an optional deck attack. This is a reproducible demo limitation. Wall time depends on host and these games are unsuitable for win-rate estimates.
 
+#### Demo Pack diagnostic results
+
+Implementation `7c6511db1d343769cff4ebc4a7d8bab0f6446a4b`, [PR #9 CI run 46224900700](https://github.com/alepiaz/FourSouls/actions/runs/46224900700), 2026-11-29. Run `python -m foursouls.diagnostics --output diagnostic-report`. Default two seats, unchanged combat bot, current 40/35/12 mixed-edition deck profile, seeds 0–19, 4,000 commands maximum per game. Conservation checks are enabled throughout; CI uploads exact deck manifests, per-seed summaries and failure/cap traces.
+
+| Metric | Historical baseline | Demo Pack (each run) |
+|---|---:|---:|
+| Winners | 13 | 20 |
+| Caps | 7 | 0 |
+| Errors | 0 | 0 |
+| Commands | 38,101 | 14,767 |
+| Replay divergences | 0 observed in historical aggregate | 0 in ordered traces and final digests |
+
+Both Python versions ran the panel twice. Per-seed commands, winners, trace hashes and final-state hashes match across all four panels. Full regression suite: 681 passed, 1 skipped on each interpreter. No ordinary-event vacancy with eligible supply or conservation failure was detected. The prior hand-limit deletion bug was fixed by transferring excess loot into discard. The legacy deterministic choice of excess cards is retained; full discard-choice timing belongs to the later decision/movement work.
+
+| Seed | Commands | Winner |
+|---:|---:|---|
+| 0 | 516 | P2 |
+| 1 | 1367 | P1 |
+| 2 | 761 | P1 |
+| 3 | 564 | P1 |
+| 4 | 750 | P1 |
+| 5 | 619 | P2 |
+| 6 | 420 | P1 |
+| 7 | 1125 | P1 |
+| 8 | 811 | P2 |
+| 9 | 1675 | P2 |
+| 10 | 1074 | P2 |
+| 11 | 469 | P1 |
+| 12 | 661 | P1 |
+| 13 | 750 | P2 |
+| 14 | 599 | P2 |
+| 15 | 989 | P1 |
+| 16 | 611 | P1 |
+| 17 | 241 | P2 |
+| 18 | 395 | P2 |
+| 19 | 370 | P2 |
+
+Limitations: seed 14 ends with a Cursed Chest effect still stacked after victory; the physical event remains in its slot, so conservation holds and the terminal state is reproducible. This uses the current immediate victory boundary; R24.3 owns general victory/death timing. The diagnostic does not drain effects after game over or infer a defect merely from a terminal nonempty stack. Deck recycling (R20.1), fully observable gain/death operations (R24), viewer-safe policy comparisons (R17/R19) and full catalog verification (R26) remain out of scope. The changed card distribution prevents a controlled attribution of the command-count reduction to any single fix; the result is not a throughput or win-rate estimate. No local regression run (GitHub clone DNS unavailable); validation is from CI.
+
+
 After correctness gates, at R15/R17/R18 compare median commands/s, games/s, cap rate and peak memory on the same seed panel, machine, Python and log policy; retain raw counts and replay mismatches. Cap results separately from wins. Profile `Game.emit` (currently scans every slot to sync) and per-command action/observation construction. Prefer registration on enter/exit and event-type indexed dispatch; compare to current idempotent sync under identical traces before removing the scan. Project only the acting seat on demand. Stream aggregate records for million-game runs, retain detailed logs only for selected seeds. Stop a performance optimization if ordered events or outcomes diverge.
 
 ## Historical rule-by-rule assessment
