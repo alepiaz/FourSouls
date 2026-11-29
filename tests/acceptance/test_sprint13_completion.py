@@ -1,6 +1,7 @@
 """Sprint 13 end-to-end regression tests against real registered cards."""
 import pytest
 
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.monsters import (
     GAPER, BIG_SPIDER, FLY, HEADLESS_HORSEMAN, CARRION_QUEEN,
     CURSED_CHEST, make_monster_in_play,
@@ -87,7 +88,7 @@ def test_horseman_prevents_death_outside_combat():
     horseman = make_monster_in_play(_ref("horseman", HEADLESS_HORSEMAN))
     g.zones.monster_slots.set(0, horseman)
     for i in range(2):
-        g.push_to_stack(controller_id=g.state.active_player_id, source="test",
+        g.push_to_stack(controller_id=g.state.active_player_id, metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
                         effect=DealDamageToMonsterEffect(0, 3, g.zones.monster_slots))
         _resolve(g)
         if i == 0:
@@ -117,7 +118,7 @@ def test_gaper_not_triggered_by_non_roll_kill_after_six(monkeypatch):
     g.step(AttackMonster(0))
     g.step(RollCombat())
     assert monster.current_hp == 1
-    g.push_to_stack(controller_id=g.state.active_player_id, source="test",
+    g.push_to_stack(controller_id=g.state.active_player_id, metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
                     effect=DealDamageToMonsterEffect(0, 1, g.zones.monster_slots))
     _resolve(g)
     assert g.state.turn_flags.forced_deck_attacks == 0
@@ -151,7 +152,7 @@ def test_event_remains_until_its_own_effect_resolves(monkeypatch):
     g.step(AttackMonsterDeck())
     g.step(PlaceRevealedMonster(0))
     from foursouls.rulesets.common.effects import AoDamageEffect
-    g.push_to_stack(controller_id=g.state.active_player_id, source="test",
+    g.push_to_stack(controller_id=g.state.active_player_id, metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
                     effect=AoDamageEffect(0, g.zones.monster_slots))
     for _ in g.state.turn_order:
         g.step(PassPriority())

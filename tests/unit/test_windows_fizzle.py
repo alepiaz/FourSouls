@@ -13,6 +13,7 @@ test_loot_play.py and test_activated_abilities.py:
      (or not) cannot undo the tap.
 """
 from agents.pass_bot import choose_command
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.loot import BOMB_BANG, LOOT_COIN
 from foursouls.model.target import PlayerTarget
 from foursouls.engine.events import EffectFizzled, StackItemResolved
@@ -159,7 +160,7 @@ class TestFizzle:
         )
         g.push_to_stack(
             controller_id=active_id,
-            source=card_ref,
+            metadata=StackMetadata(StackKind.LOOT_PLAY, StackSourceKind.LOOT, card_ref),
             effect=effect,
             label=f"PlayLoot:{card_ref.card_id}",
         )

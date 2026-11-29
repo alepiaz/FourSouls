@@ -8,6 +8,7 @@ living spec. The final test is the integration target from the Sprint 2 design:
   → plays second loot → ends turn → next player starts with character recharged.
 """
 from agents.pass_bot import choose_command
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.loot import LOOT_COIN
 from foursouls.engine.events import EffectFizzled
 from foursouls.engine.rng import RNG
@@ -175,7 +176,7 @@ def test_loot_effect_can_fizzle_if_target_invalid():
     p1.hand.remove(coin)
     g.state.turn_flags.loot_plays_used += 1
     fizzling = PlayLootEffect(card_ref=coin, inner=AlwaysFizzleEffect(), loot_discard=g.zones.loot_discard)
-    g.push_to_stack(controller_id=PlayerId("P1"), source=coin, effect=fizzling, label="PlayLoot:test")
+    g.push_to_stack(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.LOOT_PLAY, StackSourceKind.LOOT, coin), effect=fizzling, label="PlayLoot:test")
     g.priority.reset_to(PlayerId("P1"))
 
     g.step(PassPriority())

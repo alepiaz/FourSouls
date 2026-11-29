@@ -6,6 +6,7 @@ from foursouls.engine.events import ActivePlayerChanged, CardDiscarded, ItemActi
 from foursouls.model.phase import Phase
 from foursouls.rulesets.common.effects import DrawLoot1Effect, GrantExtraLootPlayEffect
 from foursouls.rulesets.common.items import fire_on_start_of_turn
+from foursouls.model.stack_metadata import ActivationMode, StackKind, StackMetadata, StackSourceKind
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -48,7 +49,7 @@ def enter_start_phase(game: Game) -> None:
     )
     game.push_to_stack(
         controller_id=active_id,
-        source="turn:start_phase",
+        metadata=StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES),
         effect=effect,
         label="Loot1",
     )
@@ -65,11 +66,17 @@ def on_activate_character_ability(game: Game) -> None:
     """
     active_id = game.state.active_player_id
     acting_id = game.priority.current()
-    game.state.get_player(acting_id).character.tap()
+    character = game.state.get_player(acting_id).character
+    character_source = game.zone_identities.active_source(character.card_ref, zone="character")
+    character.tap()
     effect = GrantExtraLootPlayEffect(player_id=acting_id)
     game.push_to_stack(
         controller_id=acting_id,
-        source="character:tap_ability",
+        metadata=StackMetadata(
+            StackKind.ACTIVATED_ABILITY, StackSourceKind.CHARACTER, character.card_ref,
+            zone_entry_id=character_source.zone_entry_id if character_source else None,
+            ability_id="tap", activation_mode=ActivationMode.TAP,
+        ),
         effect=effect,
         label="GrantExtraLootPlay",
     )

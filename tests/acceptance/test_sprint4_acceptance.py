@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import agents.combat_bot as combat_bot
 from agents.pass_bot import choose_command as pass_command
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.engine.events import CoinsGained, CombatRollResult, MonsterDied, PlayerDied, SoulGranted
 from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
@@ -613,7 +614,7 @@ def test_roll_combat_illegal_outside_action_phase():
 def test_roll_combat_illegal_when_stack_not_empty():
     from foursouls.model.effects import AppendMarkerEffect
     g = _combat_game()
-    g.stack.push(controller_id=PlayerId("P1"), source="test", effect=AppendMarkerEffect("x"))
+    g.stack.push(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES), effect=AppendMarkerEffect("x"))
     assert RollCombat() not in legal_commands(g)
 
 

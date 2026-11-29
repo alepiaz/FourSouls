@@ -1,3 +1,4 @@
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.engine.events import AllPlayersPassed, EffectFizzled, PriorityPassed, StackItemResolved
 from foursouls.engine.game_loop import Game
 from foursouls.model.commands import PassPriority
@@ -17,7 +18,7 @@ def _game_two_players_active_p1() -> Game:
 def test_pass_pass_resolves_one_item():
     g = _game_two_players_active_p1()
 
-    g.push_to_stack(controller_id=PlayerId("P1"), source="test", effect=AppendMarkerEffect("A"), label="A")
+    g.push_to_stack(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES), effect=AppendMarkerEffect("A"), label="A")
 
     e1 = g.step(PassPriority()).events
     assert any(isinstance(e, PriorityPassed) for e in e1)
@@ -31,8 +32,8 @@ def test_pass_pass_resolves_one_item():
 def test_resolves_lifo_order_two_items():
     g = _game_two_players_active_p1()
 
-    g.push_to_stack(controller_id=PlayerId("P1"), source="test", effect=AppendMarkerEffect("A"), label="A")
-    g.push_to_stack(controller_id=PlayerId("P1"), source="test", effect=AppendMarkerEffect("B"), label="B")
+    g.push_to_stack(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES), effect=AppendMarkerEffect("A"), label="A")
+    g.push_to_stack(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES), effect=AppendMarkerEffect("B"), label="B")
 
     # First resolution cycle resolves B
     g.step(PassPriority())
@@ -48,7 +49,7 @@ def test_resolves_lifo_order_two_items():
 def test_effect_fizzles_emits_event():
     g = _game_two_players_active_p1()
 
-    g.push_to_stack(controller_id=PlayerId("P1"), source="test", effect=AlwaysFizzleEffect(), label="F")
+    g.push_to_stack(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES), effect=AlwaysFizzleEffect(), label="F")
 
     g.step(PassPriority())
     events = g.step(PassPriority()).events

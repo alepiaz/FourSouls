@@ -1,0 +1,84 @@
+from dataclasses import dataclass
+from enum import StrEnum
+
+from foursouls.model.refs import CardRef
+
+
+class StackKind(StrEnum):
+    LOOT_PLAY = "loot_play"
+    ACTIVATED_ABILITY = "activated_ability"
+    TRIGGERED_ABILITY = "triggered_ability"
+    MONSTER_EVENT = "monster_event"
+    DIE_ROLL = "die_roll"
+    COMBAT_DAMAGE = "combat_damage"
+    DEATH = "death"
+    SYSTEM = "system"
+    SYNTHETIC_TEST = "synthetic_test"
+
+
+class StackSourceKind(StrEnum):
+    LOOT = "loot"
+    ITEM = "item"
+    CHARACTER = "character"
+    MONSTER = "monster"
+    RULES = "rules"
+
+
+class ActivationMode(StrEnum):
+    TAP = "tap"
+    PAID = "paid"
+
+
+@dataclass(frozen=True, slots=True)
+class StackMetadata:
+    """Source snapshot captured at enqueue time. A source ref is provenance."""
+
+    kind: StackKind
+    source_kind: StackSourceKind
+    source_ref: CardRef | None = None
+    zone_entry_id: str | None = None
+    ability_id: str | None = None
+    ability_instance_id: str | None = None
+    activation_mode: ActivationMode | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.kind, StackKind) or not isinstance(self.source_kind, StackSourceKind):
+            raise TypeError("stack kind and source kind must be enum members")
+        for identifier in (self.zone_entry_id, self.ability_id, self.ability_instance_id):
+            if identifier is not None and (not isinstance(identifier, str) or not identifier):
+                raise ValueError("stack metadata identifiers must be nonempty strings")
+        if self.source_kind is StackSourceKind.RULES:
+            if self.source_ref is not None:
+                raise ValueError("rules sources cannot carry a card reference")
+        elif not isinstance(self.source_ref, CardRef):
+            raise ValueError("card sources require a physical CardRef")
+        if self.zone_entry_id is not None and self.source_ref is None:
+            raise ValueError("zone identity requires a card source")
+        if self.kind is StackKind.LOOT_PLAY and self.source_kind is not StackSourceKind.LOOT:
+            raise ValueError("a loot play requires a loot card source")
+        if self.kind is StackKind.MONSTER_EVENT and self.source_kind is not StackSourceKind.MONSTER:
+            raise ValueError("a monster event requires a monster card source")
+        if self.kind in (StackKind.SYSTEM, StackKind.SYNTHETIC_TEST) and self.source_ref is not None:
+            raise ValueError("system and test entries require a rules source")
+        if self.is_ability != (self.ability_id is not None):
+            raise ValueError("ability IDs are required and reserved for ability entries")
+        if self.is_ability and self.source_ref is None:
+            raise ValueError("ability entries require a card source")
+        if self.ability_instance_id is not None and not self.is_ability:
+            raise ValueError("ability instance IDs require an ability entry")
+        if self.activation_mode is not None and (
+            self.kind is not StackKind.ACTIVATED_ABILITY
+            or not isinstance(self.activation_mode, ActivationMode)
+        ):
+            raise ValueError("activation mode requires an activated ability")
+
+    @property
+    def is_ability(self) -> bool:
+        return self.kind in (
+            StackKind.ACTIVATED_ABILITY, StackKind.TRIGGERED_ABILITY, StackKind.MONSTER_EVENT,
+        )
+
+    @property
+    def holds_physical_card(self) -> bool:
+        """Only played loot occupies the stack as an authoritative card location."""
+        return self.kind is StackKind.LOOT_PLAY

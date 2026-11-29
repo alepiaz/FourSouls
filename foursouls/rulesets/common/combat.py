@@ -29,6 +29,7 @@ from foursouls.model.combat_state import CombatState
 from foursouls.model.refs import CardRef
 from foursouls.model.target import MonsterTarget
 from foursouls.rulesets.common.effects import CombatMissDamageEffect
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -169,7 +170,10 @@ def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover:
         ))
         game.push_to_stack(
             controller_id=game.state.active_player_id,
-            source=f"event:{card_ref.card_id}",
+            metadata=StackMetadata(
+                StackKind.MONSTER_EVENT, StackSourceKind.MONSTER, card_ref,
+                zone_entry_id=monster.zone_entry_id, ability_id="event",
+            ),
             effect=wrapped,
             label=card_name,
         )
@@ -348,7 +352,10 @@ def resolve_roll(game: Game) -> None:
         if damage > 0:
             game.push_to_stack(
                 controller_id=combat.attacker_id,
-                source="combat:miss",
+                metadata=StackMetadata(
+                    StackKind.COMBAT_DAMAGE, StackSourceKind.MONSTER, monster.card_ref,
+                    zone_entry_id=monster.zone_entry_id,
+                ),
                 effect=CombatMissDamageEffect(
                     attacker_id=combat.attacker_id,
                     amount=damage,

@@ -89,7 +89,7 @@ def legal_commands(game: Game) -> List[Command]:
                         plays.append(PlayLoot(card_ref=ref, target=MonsterTarget(slot_index=idx)))
             # Stack item targets (Butter Bean)
             if allows_stack_target(card_id):
-                for item in game.stack._items:
+                for item in game.stack.items():
                     plays.append(PlayLoot(card_ref=ref, target=StackItemTarget(stack_id=item.stack_id)))
             return plays
 

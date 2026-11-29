@@ -8,6 +8,7 @@ from foursouls.engine.events import LootPlayed
 from foursouls.model.refs import CardRef
 from foursouls.model.target import AnyTarget
 from foursouls.rulesets.common.effects import PlayLootEffect
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -69,7 +70,7 @@ def on_play_loot(game: Game, card_ref: CardRef, target: Optional[AnyTarget] = No
 
     game.push_to_stack(
         controller_id=player_id,
-        source=card_ref,
+        metadata=StackMetadata(StackKind.LOOT_PLAY, StackSourceKind.LOOT, card_ref),
         effect=effect,
         label=f"PlayLoot:{card_ref.card_id}",
     )

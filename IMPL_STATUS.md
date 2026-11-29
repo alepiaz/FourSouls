@@ -23,7 +23,7 @@ The [roadmap's shared execution contracts](ROADMAP.md#shared-execution-contracts
 - Physical boss duplication is a current defect, not a hypothetical limitation: `_do_resolve_monster_death` unconditionally adds the dead ref to monster discard and also appends it to souls when `has_soul`. Minimal routing and a demo conservation assertion belong in the next pack; the complete death/holding/destination transaction stays R24.3.
 - Monster and character registry lookups silently fall back. The loot factory already rejects unknown IDs; production input validation must run before mutation. Keep named synthetic test fixtures explicit. This is distinct from edition/physical catalog reconciliation at R26.
 - Reward draw checks only nonempty supply; `DeckZone.draw(n)` raises on insufficient cards after death has begun. R20 owns public bounded draw/recycle and origin movement; R24 consumes those operations, rather than reimplementing them.
-- `AbilityEngine.observe` writes the runtime controller and captures a context; `resolve_next` still uses the mutable instance controller. All selectors are advanced before the stack, and each built effect becomes its own stack entry. Existing context/selector/queue tests establish only narrower behavior. The early R20.1 identity and R16.1 metadata slices can run in parallel; R23.1 captures owner/decision/context, R23.2 defines continuation, R16.2 implements one printed sequence, then R23.2 integrates the public path. This preserves existing schemas and registries.
+- `AbilityEngine.observe` still writes the runtime controller and captures a context. R16.1 consumes that context at stack push. Selectors still advance before the stack and each built effect gets its own entry. R23.1 owns the broader owner/decision/context contract. R23.2 defines continuation and R16.2 implements one printed sequence before public continuation integration.
 - Current commands lack an explicit pending-decision response. `Game.step` checks command membership without an independent actor argument, and raw Game is still passed to bots. The R17 viewer boundary consumes R23.1's owner/options contract; priority completion waits for integrated timing. CLI currently renders the active hand. No claim of intentional cheating by existing policies.
 - Log append is not dispatch. Existing combat replacement/prevention, duration and forced attack components are useful but not universal. R23 owns timing, temporary beneficiary deltas and obligation sequencing; R24 owns semantic resource/damage/death transactions and committed events; R25 owns derived live stats/eligibility. The full replay and research contracts stay R18/R19.
 
@@ -116,6 +116,26 @@ After correctness gates, at R15/R17/R18 compare median commands/s, games/s, cap 
 ### Local onboarding verification
 
 On Windows with Python 3.12.14, the merged Demo Pack revision `7c8454ad` passed 690 tests with one existing empty Sprint 10 parameter set skipped. The fixed panel completed all 20 seeds per repetition in 14,767 commands (241–1,675 per game), with 10 wins per seat and zero caps, runtime errors, conservation failures, or replay divergences. Every per-seed command count and winner matched the table above. The diagnostic invocation took about 11 seconds including both repetitions, conservation checks, replay comparison, and report generation. Python 3.11 coverage is recorded in the final review CI above.
+
+### R16.1 stack metadata
+
+`StackItem` retains its monotonic per-game ID and frozen controller. `StackMetadata` separates semantic kind from source category and captures the immutable card ref, optional existing zone incarnation, and ability identity. Card refs and incarnations remain available as source snapshots after departure. Legacy single abilities use definition-local IDs (`tap` and `event`). YAML triggers use their declared and runtime instance IDs. Activation mode distinguishes tap from paid. The current activation paths use tap.
+
+| Producer | Kind and source | Controller and ability | Physical location |
+|---|---|---|---|
+| `loot.on_play_loot` | `LOOT_PLAY`, loot ref | Acting player | Loot held by the stack wrapper |
+| `items.on_activate_item` | `ACTIVATED_ABILITY`, item ref and existing incarnation if registered | Acting player, `tap` | Item stays in play until rules move it |
+| Character activation in `turn` | `ACTIVATED_ABILITY`, character ref and existing incarnation if registered | Acting player, `tap` | Character stays in play |
+| `AbilityEngine.resolve_next` | `TRIGGERED_ABILITY`, captured card and incarnation | Context controller, declared and runtime ability IDs | Synthetic effect |
+| `combat.place_monster_card` | `MONSTER_EVENT`, monster ref | Active player, `event` | Event is in its slot. The stack holds its wrapper. |
+| Combat miss in `combat.resolve_roll` | `COMBAT_DAMAGE`, defender ref and existing incarnation if registered | Attacker, as before | Synthetic damage |
+| Start phase in `turn` | `SYSTEM`, rules source | Active player | Synthetic draw instruction |
+
+`Stack.matching(kind=..., source_kind=...)` returns a tuple in bottom-to-top order. `is_ability` includes activated, triggered, and monster-event abilities. `holds_physical_card` identifies played loot. These queries use metadata independently of labels and effect classes. Butter Bean retains its existing eligibility and cleanup. Dice and death kinds are reserved for their roadmap slices. Direct synthetic fixtures opt into `SYNTHETIC_TEST`.
+
+R20.1 can supply further incarnation data through the existing registry. R23.1 still owns full producer-side capture and decision authorization. R16.2 owns one entry per printed sequence.
+
+Local Python 3.12.14 verification passed 697 tests with the existing empty parameter set skipped. The fixed panel completed 20 games per repetition, with 14,767 commands, 10 wins per seat, and zero caps, errors, conservation failures, or replay divergences. All per-seed winners, command totals, and command histograms matched the Demo Pack. Projecting the new metadata out of diagnostic snapshots reproduced all 20 original ordered command/event trace hashes and final-state hashes.
 
 ## Historical rule-by-rule assessment
 

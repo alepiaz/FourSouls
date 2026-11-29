@@ -22,6 +22,7 @@ from foursouls.model.abilities import (
 )
 from foursouls.model.refs import PlayerId
 from foursouls.model.target import AnyTarget
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -183,10 +184,20 @@ class AbilityEngine:
         self.trigger_queue.pop()
         pending.ability.record_use(game.state.turn_number)
 
+        context = pending.context
+        metadata = StackMetadata(
+            StackKind.TRIGGERED_ABILITY,
+            StackSourceKind.MONSTER if context.source.zone == "monster_slot"
+            else StackSourceKind(context.source.zone),
+            context.source.card_ref,
+            zone_entry_id=context.source.zone_entry_id,
+            ability_id=pending.ability.definition.ability_id,
+            ability_instance_id=context.ability_instance_id,
+        )
         for index, effect in reversed(tuple(enumerate(effects))):
             game.push_to_stack(
-                controller_id=pending.ability.controller_id,
-                source=pending.ability.source.card_ref,
+                controller_id=context.controller_id,
+                metadata=metadata,
                 effect=effect,
                 label=(
                     f"Ability:{pending.ability.definition.ability_id}:{index}"

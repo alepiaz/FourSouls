@@ -28,6 +28,7 @@ from foursouls.model.commands import ActivateCharacterAbility, ActivateItem, Att
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, PlayerId
+from foursouls.model.stack_metadata import StackMetadata
 from foursouls.rulesets.base_rules import BaseRuleset
 from foursouls.rulesets.common.combat import check_all_monster_deaths_out_of_combat, check_combat_attacker_death, check_combat_defender_death, enter_combat, reveal_deck_attack, place_revealed_monster, resolve_roll
 from foursouls.rulesets.common.combat import service_pending_monster_refills
@@ -133,8 +134,10 @@ class Game:
         self.durations.expire_zone_entry(zone_entry_id)
         return self.zone_identities.leave(zone_entry_id)
 
-    def push_to_stack(self, *, controller_id: PlayerId, source: object, effect: Effect, label: str = "") -> StackItem:
-        item = self.stack.push(controller_id=controller_id, source=source, effect=effect, label=label)
+    def push_to_stack(
+        self, *, controller_id: PlayerId, metadata: StackMetadata, effect: Effect, label: str = "",
+    ) -> StackItem:
+        item = self.stack.push(controller_id=controller_id, metadata=metadata, effect=effect, label=label)
         self.log.append(StackItemPushed(stack_id=item.stack_id, controller_id=item.controller_id, label=item.label))
         return item
 

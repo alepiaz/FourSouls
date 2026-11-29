@@ -68,7 +68,8 @@ def _summary(game):
         "pending_refills": sorted(game.pending_monster_refills),
         "pending_triggers": len(game.ability_engine.trigger_queue),
         "stack": [{"id": item.stack_id, "controller": item.controller_id,
-                   "label": item.label, "effect": type(item.effect).__name__}
+                   "label": item.label, "effect": type(item.effect).__name__,
+                   "metadata": asdict(item.metadata)}
                   for item in game.stack.items()],
         "combat": asdict(game.combat) if game.combat is not None else None,
         "legal": [asdict(cmd) for cmd in game.legal_commands()],

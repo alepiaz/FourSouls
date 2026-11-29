@@ -106,6 +106,8 @@ flowchart TD
 
 ## Shared execution contracts
 
+See [R16.1 implementation status](IMPL_STATUS.md#r161-stack-metadata) for the producer mapping, typed queries, and local verification. R20.1 and R23 retain their existing responsibilities.
+
 These are forward contracts, not claims that the current kernel implements them. Each has a single implementation owner; consumers extend it rather than creating a second system.
 
 | Owner | Required contract and measurable first integration |
