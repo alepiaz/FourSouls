@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 from foursouls.engine.ability_engine import AbilityEngine
@@ -29,6 +29,7 @@ from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, PlayerId
 from foursouls.model.stack_metadata import StackMetadata
+from foursouls.model.target import CharacterTarget, ItemTarget, MonsterTarget, SoulTarget
 from foursouls.rulesets.base_rules import BaseRuleset
 from foursouls.rulesets.common.combat import check_all_monster_deaths_out_of_combat, check_combat_attacker_death, check_combat_defender_death, enter_combat, reveal_deck_attack, place_revealed_monster, resolve_roll
 from foursouls.rulesets.common.combat import service_pending_monster_refills
@@ -87,6 +88,37 @@ class Game:
             )
         self.priority = PriorityManager(self.state.turn_order)
         self.priority.reset_to(self.state.active_player_id)
+        for player_id in self.state.turn_order:
+            player = self.state.get_player(player_id)
+            if player.character is not None:
+                ref = player.character.card_ref
+                self.register_play_card("character", CharacterTarget(player_id, ref))
+            for item in player.items:
+                self.register_play_card("item", ItemTarget(player_id, item.card_ref))
+            for ref in player.souls:
+                self.register_play_card("soul", SoulTarget(player_id, ref))
+
+    def register_play_card(self, zone: str, target: CharacterTarget | ItemTarget | SoulTarget):
+        source = self.zone_identities.active_source(target.card_ref, zone=zone)
+        if source is None:
+            source = self.zone_identities.enter(target.card_ref, zone=zone, target=target)
+        bound = replace(target, zone_entry_id=source.zone_entry_id)
+        if self.zone_identities.resolve(source.zone_entry_id) != bound:
+            raise ValueError("registered card location differs from its current controller")
+        return bound
+
+    def retire_play_card(self, card_ref: CardRef, zone: str) -> None:
+        source = self.zone_identities.active_source(card_ref, zone=zone)
+        if source is not None:
+            self.leave_zone_entry(source.zone_entry_id)
+
+    def monster_target(self, slot_index: int) -> MonsterTarget:
+        monster = self.zones.monster_slots.get(slot_index)
+        if monster.zone_entry_id is None:
+            # Low-level fixtures may populate slots directly.
+            from foursouls.rulesets.common.combat import register_monster_abilities
+            register_monster_abilities(self, slot_index, monster)
+        return MonsterTarget(slot_index, monster.card_ref, monster.zone_entry_id)
 
     def assert_card_conservation(self) -> None:
         """Check the optional real-profile manifest at a stable boundary."""
@@ -153,6 +185,17 @@ class Game:
         self.log.clear()
 
         legal = self.legal_commands()
+        if isinstance(command, (ActivateItem, PlayLoot)) and isinstance(command.target, MonsterTarget):
+            if command.target.zone_entry_id is None:
+                # Slot-only callers request the current occupant at submission.
+                # A previously offered, bound command never rebinds.
+                for option in legal:
+                    if (type(option) is type(command)
+                            and isinstance(option.target, MonsterTarget)
+                            and option.target.slot_index == command.target.slot_index
+                            and replace(option, target=command.target) == command):
+                        command = option
+                        break
         if command not in legal:
             raise ValueError(f"Illegal command: {command}")
 

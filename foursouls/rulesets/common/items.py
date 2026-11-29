@@ -6,7 +6,7 @@ from foursouls.cards.validation import validate_card_ref
 from foursouls.engine.events import ItemActivated
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.refs import PlayerId
-from foursouls.model.target import AnyTarget
+from foursouls.model.target import AnyTarget, ItemTarget
 from foursouls.model.stack_metadata import ActivationMode, StackKind, StackMetadata, StackSourceKind
 
 if TYPE_CHECKING:
@@ -19,6 +19,7 @@ def fire_on_enters_play(game: Game, player_id: PlayerId, item: ItemInPlay) -> No
     from foursouls.cards.treasures import TREASURE_REGISTRY
     validate_card_ref(item.card_ref, "treasure", location=f"{player_id}.item entry",
                       allow_synthetic_cards=game.allow_synthetic_cards)
+    game.register_play_card("item", ItemTarget(player_id, item.card_ref))
     card_id = item.card_ref.card_id
     if card_id is None:
         return
@@ -80,6 +81,9 @@ def on_activate_item(game: Game, instance_id: InstanceId, target: Optional[AnyTa
         is_one_use=defn.is_one_use,
         treasure_discard=game.zones.treasure_discard,
         log=game.log,
+        on_remove=lambda ref: game.retire_play_card(ref, "item"),
+        source_entry_id=item_source.zone_entry_id if item_source else None,
+        zone_identities=game.zone_identities,
     )
 
     game.push_to_stack(

@@ -7,10 +7,11 @@ R20.1 will extend these same checks to new movement/holding locations.
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Iterable, Iterator
 
 from foursouls.model.refs import CardRef, InstanceId
+from foursouls.model.target import CharacterTarget, ItemTarget, MonsterTarget, SoulTarget
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -107,3 +108,30 @@ class PhysicalCardManifest:
                         )
         if problems:
             raise CardConservationError("physical card conservation: " + "; ".join(problems))
+        _assert_active_bindings(game)
+
+
+def _assert_active_bindings(game: Game) -> None:
+    expected = set()
+    if game.zones is not None:
+        for index, monster in enumerate(game.zones.monster_slots.slots):
+            if monster is None:
+                continue
+            if monster.zone_entry_id is None:
+                raise CardConservationError(f"missing incarnation for {monster.card_ref} in slot {index}")
+            expected.add(("monster_slot", MonsterTarget(index, monster.card_ref, monster.zone_entry_id)))
+    for pid, player in game.state.players.items():
+        if player.character is not None:
+            expected.add(("character", CharacterTarget(pid, player.character.card_ref)))
+        expected.update(("item", ItemTarget(pid, item.card_ref)) for item in player.items)
+        expected.update(("soul", SoulTarget(pid, ref)) for ref in player.souls)
+
+    actual = {
+        (source.zone, target if isinstance(target, MonsterTarget) else replace(target, zone_entry_id=None))
+        for source, target in game.zone_identities.active_bindings()
+    }
+    if actual != expected:
+        raise CardConservationError(
+            f"active identity mismatch: missing {sorted(map(str, expected - actual))}, "
+            f"unexpected {sorted(map(str, actual - expected))}"
+        )

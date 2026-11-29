@@ -7,10 +7,12 @@ from foursouls.engine.zones import DeckZone, DiscardZone
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.target import ItemTarget, MonsterTarget, SoulTarget
 
 if TYPE_CHECKING:
     from foursouls.engine.log import EventLog
     from foursouls.engine.stack import Stack
+    from foursouls.engine.zone_identity import ZoneIdentityRegistry
     from foursouls.model.combat_state import CombatState
 
 
@@ -94,13 +96,16 @@ class DealDamageToMonsterEffect:
     amount: int
     monster_slots: object   # SlotsZone[MonsterInPlay]
     damage_type: str = "ability"   # "combat" | "ability"
+    target: MonsterTarget | None = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
-        return self.monster_slots.get(self.slot_index) is not None  # type: ignore[union-attr]
+        return (self.target or MonsterTarget(self.slot_index)).matches(
+            self.monster_slots.get(self.slot_index)
+        )
 
     def apply(self, ctx: GameState) -> None:  # noqa: ARG002
         monster = self.monster_slots.get(self.slot_index)  # type: ignore[union-attr]
-        if monster is not None:
+        if (self.target or MonsterTarget(self.slot_index)).matches(monster):
             monster.take_damage(self.amount)  # take_damage handles prevent_damage absorption
 
 
@@ -249,12 +254,23 @@ class ModifyMonsterAttackEffect:
 class DestroySoulEffect:
     player_id: PlayerId
     card_ref: CardRef
+    target: SoulTarget | None = None
+    zone_identities: ZoneIdentityRegistry | None = None
+    on_remove: Callable[[CardRef], None] | None = None
 
     def validate(self, ctx: GameState) -> bool:
-        return self.card_ref in ctx.get_player(self.player_id).souls
+        return self.card_ref in ctx.get_player(self.player_id).souls and (
+            self.target is None or self.target.zone_entry_id is None
+            or self.zone_identities.matches(
+                self.card_ref, zone="soul", target=self.target, zone_entry_id=self.target.zone_entry_id,
+            )
+        )
 
     def apply(self, ctx: GameState) -> None:
-        ctx.get_player(self.player_id).souls.remove(self.card_ref)
+        if self.validate(ctx):
+            ctx.get_player(self.player_id).souls.remove(self.card_ref)
+            if self.on_remove is not None:
+                self.on_remove(self.card_ref)
 
 
 @dataclass(slots=True)
@@ -262,10 +278,12 @@ class DestroyMonsterEffect:
     monster_slots: object
     slot_index: int
     monster: object
+    target: MonsterTarget | None = None
 
     def validate(self, ctx: GameState) -> bool:
         return (
             self.monster_slots.get(self.slot_index) is self.monster
+            and (self.target is None or self.target.matches(self.monster))
             and self.monster.is_alive()
         )
 
@@ -283,10 +301,12 @@ class ModifyMonsterStatsEffect:
     duration_manager: object = None
     zone_entry_id: str = ""
     expires_turn: int = 0
+    target: MonsterTarget | None = None
 
     def validate(self, ctx: GameState) -> bool:
         return (
             self.monster_slots.get(self.slot_index) is self.monster
+            and (self.target is None or self.target.matches(self.monster))
             and self.monster.is_alive()
         )
 
@@ -309,11 +329,14 @@ class HealMonsterEffect:
     slot_index: int
     monster: object
     amount: int
+    target: MonsterTarget | None = None
 
     def validate(self, ctx: GameState) -> bool:
         # Death-prevention replacements heal from 0 HP while the same source
         # still occupies its slot.
-        return self.monster_slots.get(self.slot_index) is self.monster
+        return self.monster_slots.get(self.slot_index) is self.monster and (
+            self.target is None or self.target.matches(self.monster)
+        )
 
     def apply(self, ctx: GameState) -> None:
         self.monster.current_hp = min(
@@ -329,13 +352,16 @@ class PreventDamageToMonsterEffect:
     slot_index: int
     amount: int
     monster_slots: object  # SlotsZone[MonsterInPlay]
+    target: MonsterTarget | None = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
-        return self.monster_slots.get(self.slot_index) is not None  # type: ignore[union-attr]
+        return (self.target or MonsterTarget(self.slot_index)).matches(
+            self.monster_slots.get(self.slot_index)
+        )
 
     def apply(self, ctx: GameState) -> None:  # noqa: ARG002
         monster = self.monster_slots.get(self.slot_index)  # type: ignore[union-attr]
-        if monster is not None:
+        if (self.target or MonsterTarget(self.slot_index)).matches(monster):
             monster.prevent_damage += self.amount
 
 
@@ -436,6 +462,7 @@ class EventCardEffect:
     monster_discard: object  # DiscardZone[CardRef]
     on_uncover: object = None
     on_vacant: Optional[Callable[[int], None]] = None
+    on_remove: Callable[[], None] | None = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True  # event resolution never cancels
@@ -448,6 +475,8 @@ class EventCardEffect:
     def discard(self) -> None:
         occupant = self.monster_slots.get(self.slot_index)
         removed = occupant is not None and occupant.card_ref == self.card_ref
+        if removed and self.on_remove is not None:
+            self.on_remove()
         uncovered = self.monster_slots.remove_top(self.slot_index) if removed else None
         if self.card_ref not in self.monster_discard.cards:
             self.monster_discard.add(self.card_ref)
@@ -532,6 +561,9 @@ class TreasureActivateEffect:
     is_one_use: bool
     treasure_discard: DiscardZone
     log: Optional[EventLog] = field(default=None)
+    on_remove: Callable[[CardRef], None] | None = None
+    source_entry_id: str | None = None
+    zone_identities: ZoneIdentityRegistry | None = None
 
     def validate(self, ctx: GameState) -> bool:
         return self.inner.validate(ctx)
@@ -545,8 +577,17 @@ class TreasureActivateEffect:
                 (i for i in player.items if i.card_ref.instance_id == self.instance_id),
                 None,
             )
-            if item is not None:
+            if item is not None and (
+                self.source_entry_id is None
+                or self.zone_identities.matches(
+                    item.card_ref, zone="item",
+                    target=ItemTarget(self.player_id, item.card_ref, self.source_entry_id),
+                    zone_entry_id=self.source_entry_id,
+                )
+            ):
                 player.items.remove(item)
+                if self.on_remove is not None:
+                    self.on_remove(item.card_ref)
                 self.treasure_discard.add(item.card_ref)
                 if self.log is not None:
                     self.log.append(CardDiscarded(
@@ -562,8 +603,16 @@ class DestroyItemEffect:
     player_id: PlayerId
     card_ref: CardRef
     treasure_discard: DiscardZone
+    target: ItemTarget | None = None
+    zone_identities: ZoneIdentityRegistry | None = None
+    on_remove: Callable[[CardRef], None] | None = None
 
     def _target(self, ctx: GameState):
+        if self.target is not None and self.target.zone_entry_id is not None:
+            if not self.zone_identities.matches(
+                self.card_ref, zone="item", target=self.target, zone_entry_id=self.target.zone_entry_id,
+            ):
+                return None
         return next(
             (item for item in ctx.get_player(self.player_id).items
              if item.card_ref == self.card_ref and not item.eternal),
@@ -577,6 +626,8 @@ class DestroyItemEffect:
         item = self._target(ctx)
         if item is not None:
             ctx.get_player(self.player_id).items.remove(item)
+            if self.on_remove is not None:
+                self.on_remove(item.card_ref)
             self.treasure_discard.add(item.card_ref)
 
 
@@ -585,6 +636,7 @@ class ForceAttackEffect:
     slot_index: int
     card_ref: CardRef
     monster_slots: object
+    target: MonsterTarget | None = None
 
     def validate(self, ctx: GameState) -> bool:
         monster = self.monster_slots.get(self.slot_index)
@@ -592,6 +644,7 @@ class ForceAttackEffect:
             ctx.get_player(ctx.active_player_id).is_alive()
             and monster is not None
             and monster.card_ref == self.card_ref
+            and (self.target is None or self.target.matches(monster))
             and not monster.is_event
             and monster.is_alive()
         )
@@ -599,3 +652,4 @@ class ForceAttackEffect:
     def apply(self, ctx: GameState) -> None:
         ctx.turn_flags.forced_attack_slot = self.slot_index
         ctx.turn_flags.forced_attack_card = self.card_ref
+        ctx.turn_flags.forced_attack_entry_id = self.target.zone_entry_id if self.target else None

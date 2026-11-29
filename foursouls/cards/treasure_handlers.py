@@ -28,6 +28,7 @@ def _make_prevent_damage_to_target(amount):
         return PreventDamageToMonsterEffect(
             slot_index=target.slot_index, amount=amount,
             monster_slots=game.zones.monster_slots,
+            target=target,
         )
     return make_tap_effect
 

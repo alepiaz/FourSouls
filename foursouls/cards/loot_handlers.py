@@ -28,7 +28,9 @@ def _make_deal_damage_to_target(amount):
         from foursouls.rulesets.common.effects import DealDamageEffect, DealDamageToMonsterEffect
         if isinstance(target, PlayerTarget):
             return DealDamageEffect(player_id=target.player_id, amount=amount, damage_type="ability")
-        return DealDamageToMonsterEffect(slot_index=target.slot_index, amount=amount, monster_slots=monster_slots)
+        return DealDamageToMonsterEffect(
+            slot_index=target.slot_index, amount=amount, monster_slots=monster_slots, target=target,
+        )
     return make_effect
 
 
@@ -38,7 +40,9 @@ def _make_prevent_damage_to_target(amount):
         from foursouls.rulesets.common.effects import PreventDamageEffect, PreventDamageToMonsterEffect
         if isinstance(target, PlayerTarget):
             return PreventDamageEffect(player_id=target.player_id, amount=amount)
-        return PreventDamageToMonsterEffect(slot_index=target.slot_index, amount=amount, monster_slots=monster_slots)
+        return PreventDamageToMonsterEffect(
+            slot_index=target.slot_index, amount=amount, monster_slots=monster_slots, target=target,
+        )
     return make_effect
 
 

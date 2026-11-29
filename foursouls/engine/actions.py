@@ -130,7 +130,7 @@ def _target_key_suffix(target: Optional[AnyTarget]) -> str:
     if isinstance(target, PlayerTarget):
         return f":p:{target.player_id}"
     if isinstance(target, MonsterTarget):
-        return f":m:{target.slot_index}"
+        return f":m:{target.slot_index}:{target.zone_entry_id}"
     return ""
 
 

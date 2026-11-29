@@ -27,7 +27,7 @@ from foursouls.model.abilities import AbilityInstance
 from foursouls.model.phase import Phase
 from foursouls.model.combat_state import CombatState
 from foursouls.model.refs import CardRef
-from foursouls.model.target import MonsterTarget
+from foursouls.model.target import ItemTarget, MonsterTarget, SoulTarget
 from foursouls.rulesets.common.effects import CombatMissDamageEffect
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 
@@ -52,8 +52,6 @@ _MONSTER_ABILITY_EVENT_TYPES = {
 
 def register_monster_abilities(game: Game, slot_index: int, monster) -> None:
     """Register one face-up monster incarnation with the shared dispatcher."""
-    if monster.is_event or not monster.abilities:
-        return
     if (
         monster.zone_entry_id is not None
         and game.zone_identities.is_active(monster.zone_entry_id)
@@ -131,10 +129,11 @@ def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover:
     validate_card_ref(card_ref, "monster", location=f"monster_slot[{slot_index}]",
                       allow_synthetic_cards=game.allow_synthetic_cards)
     monster = make_monster_in_play(card_ref, allow_synthetic_cards=game.allow_synthetic_cards)
+    previous = game.zones.monster_slots.get(slot_index)
+    if previous is not None:
+        unregister_monster_abilities(game, previous)
     if cover:
-        previous = game.zones.monster_slots.get(slot_index)
         if previous is not None:
-            unregister_monster_abilities(game, previous)
             # Covered objects leave play; transient state does not carry over.
             previous.current_hp = previous.base_hp
             previous.prevent_damage = 0
@@ -161,6 +160,7 @@ def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover:
                 uncovered,
             ),
             on_vacant=game.pending_monster_refills.add,
+            on_remove=lambda: unregister_monster_abilities(game, monster),
         )
         card_name = str(card_ref.card_id or "event")
         game.log.append(EventEntered(
@@ -264,9 +264,12 @@ def enter_combat(game: Game, slot_index: int, *, from_deck: bool = False) -> Non
     attacker_id = game.state.active_player_id
     if not from_deck:
         flags = game.state.turn_flags
-        if flags.forced_attack_slot == slot_index and flags.forced_attack_card == monster.card_ref:
+        if (flags.forced_attack_slot == slot_index and flags.forced_attack_card == monster.card_ref
+                and (flags.forced_attack_entry_id is None
+                     or flags.forced_attack_entry_id == monster.zone_entry_id)):
             flags.forced_attack_slot = None
             flags.forced_attack_card = None
+            flags.forced_attack_entry_id = None
         else:
             flags.attack_used = True
 
@@ -331,6 +334,7 @@ def resolve_roll(game: Game) -> None:
                     reason="combat_hit",
                     damage_type="combat",
                     target_card_ref=monster.card_ref,
+                    target_zone_entry_id=monster.zone_entry_id,
                 )
             )
             game.activate_next_trigger()
@@ -524,6 +528,7 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
         drawn = game.zones.treasure_deck.draw(min(dead_monster.reward_treasure, len(game.zones.treasure_deck)))
         for card_ref in drawn:
             attacker.gain_treasure(card_ref)
+            game.register_play_card("item", ItemTarget(attacker_id, card_ref))
             game.log.append(CardDrawn(
                 player_id=attacker_id,  # type: ignore[arg-type]
                 card_ref=card_ref,
@@ -535,16 +540,18 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
                 deck="treasure", requested=dead_monster.reward_treasure, drawn=len(drawn),
             ))
 
+    unregister_monster_abilities(game, dead_monster)
+
     # Grant soul if the monster carries one.
     if dead_monster.has_soul:
         attacker.souls.append(dead_monster.card_ref)
+        game.register_play_card("soul", SoulTarget(attacker_id, dead_monster.card_ref))
         game.log.append(SoulGranted(
             player_id=attacker_id,  # type: ignore[arg-type]
             card_ref=dead_monster.card_ref,
             card_name=monster_name,
         ))
 
-    unregister_monster_abilities(game, dead_monster)
     if uncovered is not None:
         activate_monster_in_slot(game, slot_index, uncovered)
     else:
@@ -672,6 +679,7 @@ def resolve_player_death(game: Game) -> None:
     if destroyable:
         item_to_destroy = destroyable[0]
         player.items.remove(item_to_destroy)
+        game.retire_play_card(item_to_destroy.card_ref, "item")
         item_destroyed = item_to_destroy.card_ref
         game.zones.treasure_discard.add(item_destroyed)
 

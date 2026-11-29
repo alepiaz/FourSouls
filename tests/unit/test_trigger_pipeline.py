@@ -114,20 +114,20 @@ def test_wizoob_two_stage_choice_preserves_choice_ownership():
     )
     assert pending.choice.chooser_id == PlayerId("B")
     assert pending.choice.candidates == (
-        SoulTarget(PlayerId("B"), soul),
+        SoulTarget(PlayerId("B"), soul, "soul:soul:1"),
     )
 
     with pytest.raises(TargetResolutionError, match="wrong player"):
         game.ability_engine.choose_target(
             pending.pending_id,
-            SoulTarget(PlayerId("B"), soul),
+            pending.choice.candidates[0],
             PlayerId("A"),
             game,
         )
 
     game.ability_engine.choose_target(
         pending.pending_id,
-        SoulTarget(PlayerId("B"), soul),
+        pending.choice.candidates[0],
         PlayerId("B"),
         game,
     )

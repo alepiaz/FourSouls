@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Union
+from typing import TYPE_CHECKING, Union
 
 from .refs import CardRef, PlayerId
+
+if TYPE_CHECKING:
+    from .monster_in_play import MonsterInPlay
 
 
 @dataclass(frozen=True, slots=True)
@@ -13,19 +16,45 @@ class PlayerTarget:
 
 @dataclass(frozen=True, slots=True)
 class MonsterTarget:
+    """Bound card target, or a legacy slot request to bind on command submission."""
     slot_index: int
+    card_ref: CardRef | None = None
+    zone_entry_id: str | None = None
+
+    def __post_init__(self) -> None:
+        if (self.card_ref is None) != (self.zone_entry_id is None):
+            raise ValueError("a bound monster target requires both identities")
+
+    def matches(self, monster: MonsterInPlay | None) -> bool:
+        return (
+            monster is not None
+            and not monster.is_event
+            and (
+                self.zone_entry_id is None
+                or (monster.card_ref == self.card_ref and monster.zone_entry_id == self.zone_entry_id)
+            )
+        )
 
 
 @dataclass(frozen=True, slots=True)
 class SoulTarget:
     player_id: PlayerId
     card_ref: CardRef
+    zone_entry_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class ItemTarget:
     player_id: PlayerId
     card_ref: CardRef
+    zone_entry_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CharacterTarget:
+    player_id: PlayerId
+    card_ref: CardRef
+    zone_entry_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,5 +67,6 @@ AnyTarget = Union[
     MonsterTarget,
     SoulTarget,
     ItemTarget,
+    CharacterTarget,
     StackItemTarget,
 ]

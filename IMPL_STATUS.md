@@ -137,6 +137,24 @@ R20.1 can supply further incarnation data through the existing registry. R23.1 s
 
 Local Python 3.12.14 verification passed 697 tests with the existing empty parameter set skipped. The fixed panel completed 20 games per repetition, with 14,767 commands, 10 wins per seat, and zero caps, errors, conservation failures, or replay divergences. All per-seed winners, command totals, and command histograms matched the Demo Pack. Projecting the new metadata out of diagnostic snapshots reproduced all 20 original ordered command/event trace hashes and final-state hashes.
 
+### R20.1 identity
+
+`CardRef.card_id` identifies a definition and `CardRef.instance_id` identifies its physical copy. The existing registry stores the source and location for each live incarnation and rejects mismatched zone or definition lookups. Re-entering advances the physical copy's deterministic generation. Registry entries and stack source snapshots are references and do not own physical cards.
+
+| Path | Incarnation lifecycle |
+|---|---|
+| Setup and starter items | Register characters, existing items and souls, generated starting items, and face-up monsters and events. |
+| Deck attack, placement, refill and uncover | Bind the face-up card, including ability-free monsters. Cover and removal retire the old identity, subscriptions, and transient modifiers. Uncover binds a fresh incarnation of the same card. Pending reveals and covered cards have physical locations without active bindings. |
+| Monster and player death, event cleanup | Retire defeated or discarded objects. Register boss souls and reward items. Canceled and resolved events share the same retirement and restoration path. |
+| Shop and item effects | Buying moves the existing physical ref into the registered item area. Item destruction and one-use cleanup retire the source. Shop slots remain purchase locations. |
+| Hand, stack and discards | Existing containers and cleanup own loot moves. Stack metadata records provenance. The configurable conservation check verifies physical copies and active bindings at command boundaries. |
+
+Public monster-target actions carry the physical ref, incarnation, and expected slot in both the command and action identity. Existing callers can submit a bare slot to select its current occupant at command submission. Bound commands and stacked effects never rebind. Item and soul selectors bind the selected player's location and incarnation. Source-dependent effects check their original presence. A queued ability with an independent valid target can still resolve after its source leaves.
+
+R16.1 uses the same registry snapshots. R23.1 can consume bound targets without waiting for piles. Existing event-time monster synchronization remains as a fallback for direct fixture writes. No current production transfer changes an in-play item's controller. Transfer rules, general pile origin and movement, shared draws, and recycling remain separate work. The existing soul destruction probe routes the supported boss soul back to monster discard. Other soul origins belong to movement and their card milestones.
+
+Local Python 3.12.14 verification passed 700 tests with one existing skip. The fixed panel completed all 20 games in 14,767 commands per repetition with zero caps, errors, conservation failures, or replay divergences. All per-seed winners, command totals, and command histograms matched R16.1. Diagnostic payloads now include additional incarnation data.
+
 ## Historical rule-by-rule assessment
 
 The following detailed checklist predates the completed audit. Retain it for rule quotations, earlier estimates and stable section links. For current support use the pinned map above, especially for covered slots, triggers, deck recycling, damage and death. Some older checkmarks describe the demo behavior rather than the printed V2 rule.

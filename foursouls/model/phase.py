@@ -20,6 +20,7 @@ class TurnFlags:
     attack_used: bool = False
     forced_attack_slot: int | None = None
     forced_attack_card: CardRef | None = None
+    forced_attack_entry_id: str | None = None
     forced_deck_attacks: int = 0
     optional_deck_attacks: int = 0
     purchase_used: bool = False
@@ -34,6 +35,7 @@ class TurnFlags:
         self.attack_used = False
         self.forced_attack_slot = None
         self.forced_attack_card = None
+        self.forced_attack_entry_id = None
         self.forced_deck_attacks = 0
         self.optional_deck_attacks = 0
         self.purchase_used = False

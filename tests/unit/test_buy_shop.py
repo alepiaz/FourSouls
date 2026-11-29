@@ -99,6 +99,9 @@ def test_buy_adds_treasure_to_player_area():
 
     p1 = g.state.get_player(PlayerId("P1"))
     assert any(i.card_ref == card for i in p1.treasures)
+    source = g.zone_identities.active_source(card, zone="item")
+    assert source is not None
+    assert g.zone_identities.resolve(source.zone_entry_id).player_id == p1.player_id
 
 
 def test_bought_card_matches_slot_content():
