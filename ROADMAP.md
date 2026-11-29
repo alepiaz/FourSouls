@@ -46,7 +46,7 @@ Sprint and release IDs remain ownership keys, not a serial schedule. Parenthetic
 | V2 Demo Pack (P0) | Merged Sprint 14 | Corrected playable baseline and diagnostic harness. |
 | R20.1 (identity, P0) and R16.1 (metadata, P0), in parallel | Demo exit; agree ref/entry types first | Deterministic physical/zone identity and typed entry metadata, no new timing rules. |
 | R23.1 (decision/context, P0) | R20.1 identity, R16.1 metadata | Authorized public decision interface, immutable captured controller, binding stage. |
-| R23.2 (continuation contract, P0) | R23.1 | Suspend/resume protocol and rule-defined interruption contract. |
+| R23.2 (continuation contract, P0) | R23.1 | Implemented and contract-tested. [Execution frame and R16.2 adapter interface](IMPL_STATUS.md#r232-execution-continuation-contract). |
 | R16.2 (sequence, P0) | R23.2 contract | One printed ability per cancelable entry; concrete sequence adapter consumes continuation protocol. |
 | R23.2 (integration, P0) | R16.2 sequence | Public-command vertical slice with multiple owners, stale rejection and exact resumption; no real roll dependency (scripted child interruption first). |
 | R17.1–3 (viewer boundary, P1) | R23.1, R16.1 | Viewer DTO, actor/decision options and private events; complete suspension projection after R23.2 integration. Can begin before roll/death work. |

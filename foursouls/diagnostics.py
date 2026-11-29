@@ -11,12 +11,16 @@ import os
 from pathlib import Path
 import platform
 import subprocess
+from typing import TYPE_CHECKING
 
 from agents.combat_bot import choose_command
 from foursouls.cli.app import _loot_deck, _monster_deck, _treasure_deck, build_demo_game
 from foursouls.engine.conservation import physical_locations
 from foursouls.engine.events import GameWon, MonsterDied, SoulGranted
 from foursouls.model.commands import AttackMonster, AttackMonsterDeck, EndTurn, RollCombat
+
+if TYPE_CHECKING:
+    from foursouls.engine.continuation import Continuation
 
 SEEDS = tuple(range(20))
 CAP = 4000
@@ -50,10 +54,12 @@ def _monster(monster):
     }
 
 
-def _summary(game):
+def _summary(game, *, continuation: Continuation | None = None):
     zones = game.zones
     decision = game.pending_decision
     return {
+        **({"execution": [asdict(frame) for frame in continuation.frames()]}
+           if continuation is not None else {}),
         **({"pending_decision": asdict(decision)} if decision is not None else {}),
         "turn": game.state.turn_number, "phase": game.state.phase.value,
         "active": game.state.active_player_id, "priority": game.priority.current(),
