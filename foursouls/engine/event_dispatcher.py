@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import TypeVar
 
 from foursouls.engine.events import DebugEvent, Event
-from foursouls.model.abilities import AbilityContext, AbilityInstance
+from foursouls.model.abilities import AbilityContext, AbilityInstance, AbilityKind, ChoiceSelector
 from foursouls.model.decisions import BindingStage
 
 
@@ -50,9 +50,14 @@ class EventDispatcher:
                 f"ability expects {trigger.event_type}, not {event_type.__name__}"
             )
 
-        if any(getattr(selector, "stage", None) is BindingStage.RESOLUTION
-               for selector in ability.definition.targets):
-            raise ValueError("resolution-time selectors require an execution continuation")
+        resolving = False
+        for selector in ability.definition.targets:
+            if getattr(selector, "stage", None) is BindingStage.RESOLUTION:
+                if ability.definition.kind is not AbilityKind.TRIGGERED or not isinstance(selector, ChoiceSelector):
+                    raise ValueError("resolution binding currently supports triggered choices")
+                resolving = True
+            elif resolving:
+                raise ValueError("placement bindings must precede resolution choices")
 
         subscriptions = self._subscriptions.setdefault(event_type, [])
         if any(item.ability.instance_id == ability.instance_id for item in subscriptions):
