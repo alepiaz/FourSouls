@@ -18,47 +18,76 @@ if TYPE_CHECKING:
 def _make_gain_cents(amount):
     def make_effect(controller_id, *, target=None, **_) -> "Effect":
         from foursouls.rulesets.common.effects import GainCentsEffect
+
         return GainCentsEffect(player_id=controller_id, amount=amount)
+
     return make_effect
 
 
 def _make_deal_damage_to_target(amount):
     def make_effect(controller_id, *, target, monster_slots=None, **_) -> "Effect":
         from foursouls.model.target import PlayerTarget
-        from foursouls.rulesets.common.effects import DealDamageEffect, DealDamageToMonsterEffect
-        if isinstance(target, PlayerTarget):
-            return DealDamageEffect(player_id=target.player_id, amount=amount, damage_type="ability")
-        return DealDamageToMonsterEffect(
-            slot_index=target.slot_index, amount=amount, monster_slots=monster_slots, target=target,
+        from foursouls.rulesets.common.effects import (
+            DealDamageEffect,
+            DealDamageToMonsterEffect,
         )
+
+        if isinstance(target, PlayerTarget):
+            return DealDamageEffect(
+                player_id=target.player_id, amount=amount, damage_type="ability"
+            )
+        return DealDamageToMonsterEffect(
+            slot_index=target.slot_index,
+            amount=amount,
+            monster_slots=monster_slots,
+            target=target,
+        )
+
     return make_effect
 
 
 def _make_prevent_damage_to_target(amount):
     def make_effect(controller_id, *, target, monster_slots=None, **_) -> "Effect":
         from foursouls.model.target import PlayerTarget
-        from foursouls.rulesets.common.effects import PreventDamageEffect, PreventDamageToMonsterEffect
+        from foursouls.rulesets.common.effects import (
+            PreventDamageEffect,
+            PreventDamageToMonsterEffect,
+        )
+
         if isinstance(target, PlayerTarget):
             return PreventDamageEffect(player_id=target.player_id, amount=amount)
         return PreventDamageToMonsterEffect(
-            slot_index=target.slot_index, amount=amount, monster_slots=monster_slots, target=target,
+            slot_index=target.slot_index,
+            amount=amount,
+            monster_slots=monster_slots,
+            target=target,
         )
+
     return make_effect
 
 
 def _make_cancel_stack_item():
     def make_effect(controller_id, *, target, stack, log=None, **_) -> "Effect":
         from foursouls.rulesets.common.effects import CancelStackItemEffect
-        return CancelStackItemEffect(target_stack_id=target.stack_id, stack=stack, log=log)
+
+        return CancelStackItemEffect(
+            target_stack_id=target.stack_id, stack=stack, log=log
+        )
+
     return make_effect
 
 
-def _resolve_inline_loot_effect(cfg: dict, *, loot_deck=None, log=None, **_) -> "Effect":
+def _resolve_inline_loot_effect(
+    cfg: dict, *, loot_deck=None, log=None, **_
+) -> "Effect":
     cfg = dict(cfg)
     effect_type = cfg.pop("type")
     from foursouls.rulesets.common.effects import (
-        AllPlayersGainCentsEffect, AllPlayersDrawLootEffect, AllPlayersTakeDamageEffect,
+        AllPlayersGainCentsEffect,
+        AllPlayersDrawLootEffect,
+        AllPlayersTakeDamageEffect,
     )
+
     if effect_type == "all_gain_cents":
         return AllPlayersGainCentsEffect(**cfg)
     if effect_type == "all_draw_loot":
@@ -71,11 +100,15 @@ def _resolve_inline_loot_effect(cfg: dict, *, loot_deck=None, log=None, **_) -> 
 def _make_roll_branches(branches: dict):
     def make_effect(controller_id, *, rng, loot_deck=None, log=None, **_) -> "Effect":
         from foursouls.engine.dice import RollBranches
+
         resolved = {
-            roll_val: _resolve_inline_loot_effect(branch_cfg, loot_deck=loot_deck, log=log)
+            roll_val: _resolve_inline_loot_effect(
+                branch_cfg, loot_deck=loot_deck, log=log
+            )
             for roll_val, branch_cfg in branches.items()
         }
         return RollBranches((), resolved)
+
     return make_effect
 
 
@@ -83,17 +116,19 @@ def _make_reroll():
     def make_effect(controller_id, *, target, **_):
         from foursouls.engine.dice import RollControl
         from foursouls.model.rolls import RollOperation
+
         return RollControl((), target, RollOperation.REROLL)
+
     return make_effect
 
 
 LOOT_EFFECT_REGISTRY = {
-    "gain_cents":               _make_gain_cents,
-    "deal_damage_to_target":    _make_deal_damage_to_target,
+    "gain_cents": _make_gain_cents,
+    "deal_damage_to_target": _make_deal_damage_to_target,
     "prevent_damage_to_target": _make_prevent_damage_to_target,
-    "cancel_stack_item":        _make_cancel_stack_item,
-    "roll_branches":            _make_roll_branches,
-    "reroll":                   _make_reroll,
+    "cancel_stack_item": _make_cancel_stack_item,
+    "roll_branches": _make_roll_branches,
+    "reroll": _make_reroll,
 }
 
 

@@ -1,11 +1,18 @@
 """Map one printed stack entry to the shared continuation driver."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from foursouls.engine.continuation import (
-    Complete, Continuation, ExecutionFrame, InstructionRunner, InterruptionResult, Stop, StopReason,
+    Complete,
+    Continuation,
+    ExecutionFrame,
+    InstructionRunner,
+    InterruptionResult,
+    Stop,
+    StopReason,
     WaitForDecision,
 )
 from foursouls.engine.target_resolver import TargetResolver
@@ -49,22 +56,32 @@ class PrintedSequence:
         if item.effect is not self:
             raise ValueError("sequence does not belong to this stack entry")
         return Continuation(
-            item, self.instruction_keys, game.priority.snapshot(),
+            item,
+            self.instruction_keys,
+            game.priority.snapshot(),
         )
 
     def advance(
-        self, execution: Continuation, stack_id: int, game: Game,
-        *, run: InstructionRunner | None = None,
+        self,
+        execution: Continuation,
+        stack_id: int,
+        game: Game,
+        *,
+        run: InstructionRunner | None = None,
     ) -> ExecutionFrame:
         """Drive the captured sequence with the registry or a rules instruction adapter."""
-        def dispatch(frame: ExecutionFrame, key: str, response: InterruptionResult | None):
+
+        def dispatch(
+            frame: ExecutionFrame, key: str, response: InterruptionResult | None
+        ):
             if frame.cursor == 0 and response is None:
                 # Explicit pre-stack choices are targets of the whole ability. Captured
                 # roles and source references are checked by the instructions that use them.
                 resolver = TargetResolver(game.zone_identities)
                 for result in frame.context.decision_results:
                     if result.outcome is DecisionOutcome.SELECTED and (
-                        result.target is None or not resolver.is_eligible(result.target, game)
+                        result.target is None
+                        or not resolver.is_eligible(result.target, game)
                     ):
                         return Stop(StopReason.INVALID)
             if run is not None:
@@ -75,7 +92,9 @@ class PrintedSequence:
                 if isinstance(self.definitions[received.cursor], ResolutionChoice):
                     result = received.result
                     if not isinstance(result, DecisionResult):
-                        raise ValueError("a resolution choice requires a decision result")
+                        raise ValueError(
+                            "a resolution choice requires a decision result"
+                        )
                     if result.outcome is not DecisionOutcome.SELECTED:
                         return Complete(False)
                     assert result.target is not None
@@ -83,12 +102,19 @@ class PrintedSequence:
             if isinstance(definition, ResolutionChoice):
                 if response is not None:
                     return Complete(True)
-                return WaitForDecision(game.ability_engine.resolution_decision(
-                    definition.selector, frame.context, game, stack_id=stack_id,
-                    selected_targets=targets,
-                ))
+                return WaitForDecision(
+                    game.ability_engine.resolution_decision(
+                        definition.selector,
+                        frame.context,
+                        game,
+                        stack_id=stack_id,
+                        selected_targets=targets,
+                    )
+                )
             if response is not None:
-                raise ValueError("resuming an interruption requires its instruction adapter")
+                raise ValueError(
+                    "resuming an interruption requires its instruction adapter"
+                )
             if isinstance(definition, PreparedInstruction):
                 if definition.requires_previous_success and (
                     not frame.completed or frame.completed[-1].value is not True
@@ -97,9 +123,14 @@ class PrintedSequence:
                 effect = definition.effect
             else:
                 context = replace(frame.context, selected_targets=targets)
-                effect = game.ability_engine.effect_registry.build(definition, context, game)
+                effect = game.ability_engine.effect_registry.build(
+                    definition, context, game
+                )
             if not effect.validate(game.state):
-                if isinstance(definition, PreparedInstruction) and definition.invalid_is_noop:
+                if (
+                    isinstance(definition, PreparedInstruction)
+                    and definition.invalid_is_noop
+                ):
                     return Complete(False)
                 return Stop(StopReason.INVALID)
             effect.apply(game.state)

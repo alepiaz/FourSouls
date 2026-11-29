@@ -3,6 +3,7 @@
 Registration is independent of implementation completeness. Synthetic fixture
 mode permits unregistered/missing IDs, but never a known wrong-category ID.
 """
+
 from __future__ import annotations
 
 from typing import Literal
@@ -60,7 +61,8 @@ def validate_card_ref(
     allow_synthetic_cards: bool = False,
 ) -> None:
     validate_card_id(
-        ref.card_id, category,
+        ref.card_id,
+        category,
         location=f"{location} (instance {ref.instance_id})",
         allow_synthetic_cards=allow_synthetic_cards,
     )

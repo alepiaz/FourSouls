@@ -6,6 +6,7 @@ Covers:
 - empty vs occupied slot behavior is deterministic
 - player treasure area can receive bought cards
 """
+
 from __future__ import annotations
 
 import pytest
@@ -21,6 +22,7 @@ from foursouls.rulesets.common.setup import setup_game
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _ref(name: str) -> CardRef:
     return CardRef(InstanceId(name))
@@ -39,6 +41,7 @@ def _two_player_state() -> GameState:
 # ---------------------------------------------------------------------------
 # SlotsZone — shop slot primitives
 # ---------------------------------------------------------------------------
+
 
 class TestShopSlotPrimitives:
     def test_new_slot_zone_is_fully_empty(self):
@@ -98,6 +101,7 @@ class TestShopSlotPrimitives:
 # setup_game — shop slots after setup
 # ---------------------------------------------------------------------------
 
+
 class TestShopSetupState:
     def test_shop_slots_filled_after_setup(self):
         g = setup_game(
@@ -150,8 +154,12 @@ class TestShopSetupState:
             treasure_cards=_make_cards("treasure", 10),
             monster_cards=_make_cards("monster", 10),
         )
-        g1 = setup_game(_two_player_state(), **kwargs, rng=RNG(seed=7), allow_synthetic_cards=True)
-        g2 = setup_game(_two_player_state(), **kwargs, rng=RNG(seed=7), allow_synthetic_cards=True)
+        g1 = setup_game(
+            _two_player_state(), **kwargs, rng=RNG(seed=7), allow_synthetic_cards=True
+        )
+        g2 = setup_game(
+            _two_player_state(), **kwargs, rng=RNG(seed=7), allow_synthetic_cards=True
+        )
         for i in range(2):
             assert g1.zones.shop_slots.get(i) == g2.zones.shop_slots.get(i)
 
@@ -159,6 +167,7 @@ class TestShopSetupState:
 # ---------------------------------------------------------------------------
 # PlayerState — treasure area
 # ---------------------------------------------------------------------------
+
 
 class TestPlayerTreasureArea:
     def _player(self) -> PlayerState:

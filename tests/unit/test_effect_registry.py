@@ -57,9 +57,11 @@ def test_damage_type_belongs_only_to_damage_definition():
 
 def test_registry_builds_bloat_damage_for_resolved_player_target():
     game = _game()
-    definition = make_monster_in_play(
-        CardRef(InstanceId("bloat"), THE_BLOAT)
-    ).abilities[0].effects[0]
+    definition = (
+        make_monster_in_play(CardRef(InstanceId("bloat"), THE_BLOAT))
+        .abilities[0]
+        .effects[0]
+    )
     context = _context(
         CardRef(InstanceId("bloat"), THE_BLOAT),
         (PlayerTarget(PlayerId("B")),),
@@ -138,9 +140,7 @@ def test_end_of_turn_source_stat_effect_is_atomic():
     assert monster.evade_bonus == -1
     assert game.durations.active_count() == 1
 
-    assert game.durations.expire_end_of_turn(
-        game.state.turn_number
-    ) == 1
+    assert game.durations.expire_end_of_turn(game.state.turn_number) == 1
     assert monster.attack_bonus == 0
     assert monster.evade_bonus == 0
     assert game.durations.active_count() == 0
@@ -170,9 +170,7 @@ def test_zone_exit_expires_only_that_entry_modifiers():
         )
         effect.apply(game.state)
 
-    assert game.durations.expire_zone_entry(
-        "first:entry-1"
-    ) == 1
+    assert game.durations.expire_zone_entry("first:entry-1") == 1
     assert first.attack_bonus == 0
     assert second.attack_bonus == 1
     assert game.durations.active_count() == 1

@@ -6,14 +6,21 @@ R11.2 — ActivateItem command; TreasureActivateEffect; Mama Mega and Yum Heart
 R11.3 — Starting Eternal items at setup; damage_cap (Dry Baby);
          on_enters_play passive hook (Meat!); The D6 / Lucky Foot stubs.
 """
+
 from __future__ import annotations
 
 import pytest
 
-from foursouls.cards.characters import CAIN, EVE, ISAAC, MAGDALENE
+from foursouls.cards.characters import EVE, ISAAC, MAGDALENE
 from foursouls.cards.treasures import (
-    DRY_BABY, LUCKY_FOOT, MAMA_MEGA, MEAT_BANG,
-    SLEIGHT_OF_HAND, THE_CURSE, THE_D6, YUM_HEART,
+    DRY_BABY,
+    LUCKY_FOOT,
+    MAMA_MEGA,
+    MEAT_BANG,
+    SLEIGHT_OF_HAND,
+    THE_CURSE,
+    THE_D6,
+    YUM_HEART,
 )
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import ActivateItem, EndTurn, PassPriority
@@ -36,12 +43,18 @@ from agents.pass_bot import choose_command as pass_command
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _ref(name: str, card_id: CardId | None = None) -> CardRef:
     return CardRef(InstanceId(name), card_id)
 
 
-def _item(name: str, card_id: CardId, *, eternal: bool = False,
-          recharge_on: str = "start_of_turn") -> ItemInPlay:
+def _item(
+    name: str,
+    card_id: CardId,
+    *,
+    eternal: bool = False,
+    recharge_on: str = "start_of_turn",
+) -> ItemInPlay:
     return ItemInPlay(
         card_ref=_ref(name, card_id),
         eternal=eternal,
@@ -86,6 +99,7 @@ def _resolve(g: Game) -> None:
 # R11.2 — ActivateItem legality
 # ---------------------------------------------------------------------------
 
+
 def test_activate_item_not_legal_without_tap_items():
     g = _game_at_action()
     cmds = g.legal_commands()
@@ -111,7 +125,7 @@ def test_activate_item_legal_for_yum_heart_per_target():
     player_targets = [c for c in ai if isinstance(c.target, PlayerTarget)]
     monster_targets = [c for c in ai if isinstance(c.target, MonsterTarget)]
 
-    assert len(player_targets) == 2   # P1 and P2
+    assert len(player_targets) == 2  # P1 and P2
     assert len(monster_targets) >= 1  # at least one monster slot occupied
 
 
@@ -126,6 +140,7 @@ def test_tapped_item_not_legal():
 # ---------------------------------------------------------------------------
 # R11.2 — Mama Mega: one-use AoD
 # ---------------------------------------------------------------------------
+
 
 def test_mama_mega_deals_3_damage_to_all_players():
     mama = _item("mama-d", MAMA_MEGA)
@@ -147,13 +162,16 @@ def test_mama_mega_deals_3_damage_to_all_monsters():
 
     slots = g.zones.monster_slots
     # Snapshot (ref, hp) pairs before the effect.
-    before = {idx: (slots.get(idx).card_ref, slots.get(idx).current_hp)
-              for idx in slots.filled_indices()}
+    before = {
+        idx: (slots.get(idx).card_ref, slots.get(idx).current_hp)
+        for idx in slots.filled_indices()
+    }
 
     g.step(ActivateItem(instance_id=InstanceId("mama-m")))
     _resolve(g)
 
     from foursouls.engine.events import MonsterDied
+
     died_refs = {e.card_ref for e in g.log.events if isinstance(e, MonsterDied)}
 
     for idx, (ref, hp) in before.items():
@@ -164,9 +182,7 @@ def test_mama_mega_deals_3_damage_to_all_monsters():
             assert ref in g.zones.monster_discard.cards, (
                 f"slot {idx}: expected monster {ref} in discard after Mama Mega kill"
             )
-            assert ref in died_refs, (
-                f"slot {idx}: expected MonsterDied event for {ref}"
-            )
+            assert ref in died_refs, f"slot {idx}: expected MonsterDied event for {ref}"
         else:
             # Monster survived; HP should be reduced.
             assert slots.get(idx) is not None
@@ -204,9 +220,11 @@ def test_mama_mega_tapped_after_activation_then_destroyed():
 # R11.2 — Yum Heart: targeted prevent-damage
 # ---------------------------------------------------------------------------
 
+
 def test_yum_heart_prevents_player_damage():
     yum = _item("yum-p", YUM_HEART, eternal=True, recharge_on="end_of_turn")
     from foursouls.cards.loot import BOMB_BANG
+
     bomb = _ref("bomb-y", BOMB_BANG)
 
     g = _game_at_action(items_p1=[yum])
@@ -218,7 +236,12 @@ def test_yum_heart_prevents_player_damage():
 
     # Activate Yum Heart targeting P2
     from foursouls.model.commands import PlayLoot
-    g.step(ActivateItem(instance_id=InstanceId("yum-p"), target=PlayerTarget(PlayerId("P2"))))
+
+    g.step(
+        ActivateItem(
+            instance_id=InstanceId("yum-p"), target=PlayerTarget(PlayerId("P2"))
+        )
+    )
     _resolve(g)
     assert p2.prevent_damage == 1
 
@@ -233,6 +256,7 @@ def test_yum_heart_prevents_player_damage():
 def test_yum_heart_prevents_monster_damage():
     yum = _item("yum-m", YUM_HEART, eternal=True, recharge_on="end_of_turn")
     from foursouls.cards.loot import BOMB_BANG
+
     bomb = _ref("bomb-ym", BOMB_BANG)
 
     g = _game_at_action(items_p1=[yum])
@@ -244,7 +268,12 @@ def test_yum_heart_prevents_monster_damage():
     hp_before = monster.current_hp
 
     from foursouls.model.commands import PlayLoot
-    g.step(ActivateItem(instance_id=InstanceId("yum-m"), target=MonsterTarget(slot_index=0)))
+
+    g.step(
+        ActivateItem(
+            instance_id=InstanceId("yum-m"), target=MonsterTarget(slot_index=0)
+        )
+    )
     _resolve(g)
     assert monster.prevent_damage == 1
 
@@ -259,13 +288,18 @@ def test_yum_heart_tapped_after_activation():
     yum = _item("yum-tap", YUM_HEART, eternal=True, recharge_on="end_of_turn")
     g = _game_at_action(items_p1=[yum])
 
-    g.step(ActivateItem(instance_id=InstanceId("yum-tap"), target=PlayerTarget(PlayerId("P1"))))
+    g.step(
+        ActivateItem(
+            instance_id=InstanceId("yum-tap"), target=PlayerTarget(PlayerId("P1"))
+        )
+    )
     assert yum.is_tapped
 
 
 # ---------------------------------------------------------------------------
 # R11.2 — Recharge timing
 # ---------------------------------------------------------------------------
+
 
 def test_end_of_turn_item_recharges_at_end_of_turn():
     yum = _item("yum-r", YUM_HEART, eternal=True, recharge_on="end_of_turn")
@@ -283,6 +317,7 @@ def test_start_of_turn_item_recharges_at_start_of_turn():
     (when P1's turn comes around again). We test that it is untapped after two full
     EndTurns bring us back to P1's ACTION phase."""
     from foursouls.cards.treasures import MAMA_MEGA  # any start_of_turn card ID
+
     item = _item("s-item", MAMA_MEGA, recharge_on="start_of_turn")
     item.tap()
     g = _game_at_action(items_p1=[item])
@@ -307,9 +342,11 @@ def test_start_of_turn_item_recharges_at_start_of_turn():
 # R11.3 — Starting Eternal items
 # ---------------------------------------------------------------------------
 
+
 def _demo_game_at_action(player_ids=("P1", "P2")):
     """build_demo_game (real characters) advanced to ACTION phase."""
     from foursouls.cli.app import build_demo_game
+
     g = build_demo_game(list(player_ids), seed=0)
     while g.state.phase != Phase.ACTION:
         g.step(pass_command(g))
@@ -345,8 +382,8 @@ def test_starting_eternal_has_correct_recharge():
 
 
 def test_cain_starts_with_sleight_of_hand():
-    from foursouls.cards.characters import CAIN, get_character_def
     from foursouls.cli.app import build_demo_game
+
     # Build a 3-player game; P3 → Cain (index 2 in pool)
     g = build_demo_game(["P1", "P2", "P3"], seed=0)
     while g.state.phase != Phase.ACTION:
@@ -359,6 +396,7 @@ def test_cain_starts_with_sleight_of_hand():
 # R11.3 — damage_cap (Dry Baby)
 # ---------------------------------------------------------------------------
 
+
 def test_damage_cap_limits_hit_damage():
     g = _game_at_action()
     p1 = g.state.get_player(PlayerId("P1"))
@@ -366,9 +404,11 @@ def test_damage_cap_limits_hit_damage():
     hp_before = p1.hp
 
     from foursouls.cards.loot import GOLD_BOMB_BANG_BANG
+
     bomb = _ref("gbomb", GOLD_BOMB_BANG_BANG)
     g.state.get_player(PlayerId("P1")).hand.append(bomb)
     from foursouls.model.commands import PlayLoot
+
     g.step(PlayLoot(card_ref=bomb, target=PlayerTarget(PlayerId("P1"))))
     _resolve(g)
 
@@ -379,13 +419,15 @@ def test_damage_cap_limits_hit_damage():
 def test_zero_damage_cap_means_no_cap():
     g = _game_at_action()
     p1 = g.state.get_player(PlayerId("P1"))
-    p1.damage_cap = 0   # no cap
+    p1.damage_cap = 0  # no cap
     hp_before = p1.hp
 
     from foursouls.cards.loot import GOLD_BOMB_BANG_BANG
+
     bomb = _ref("gbomb2", GOLD_BOMB_BANG_BANG)
     g.state.get_player(PlayerId("P1")).hand.append(bomb)
     from foursouls.model.commands import PlayLoot
+
     g.step(PlayLoot(card_ref=bomb, target=PlayerTarget(PlayerId("P1"))))
     _resolve(g)
 
@@ -400,6 +442,7 @@ def test_dry_baby_bought_sets_damage_cap():
     g.zones.shop_slots.set(0, dry_ref)
 
     from foursouls.model.commands import BuyShop
+
     g.step(BuyShop(slot_index=0))
 
     assert p1.damage_cap == 1
@@ -408,6 +451,7 @@ def test_dry_baby_bought_sets_damage_cap():
 # ---------------------------------------------------------------------------
 # R11.3 — on_enters_play passive hook (Meat!)
 # ---------------------------------------------------------------------------
+
 
 def test_meat_bought_increments_attack_bonus():
     g = _game_at_action()
@@ -418,6 +462,7 @@ def test_meat_bought_increments_attack_bonus():
     g.zones.shop_slots.set(0, meat_ref)
 
     from foursouls.model.commands import BuyShop
+
     g.step(BuyShop(slot_index=0))
 
     assert p1.attack_bonus == bonus_before + 1
@@ -431,8 +476,9 @@ def test_meat_stacks_on_second_purchase():
     g.zones.shop_slots.set(1, _ref("meat-b", MEAT_BANG))
 
     from foursouls.model.commands import BuyShop
+
     g.step(BuyShop(slot_index=0))
-    g.state.turn_flags.purchase_used = False   # reset to allow second buy
+    g.state.turn_flags.purchase_used = False  # reset to allow second buy
     g.step(BuyShop(slot_index=1))
 
     assert p1.attack_bonus == 2

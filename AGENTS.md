@@ -21,6 +21,7 @@ Build a rules-faithful, deterministic card engine that can support large-scale s
 - Use real YAML fixtures where practical and cover behavior through `setup_game()`, `Game.get_legal_actions()`, and `Game.step()`. Add focused unit, integration, public-command acceptance, invalid-command, failure-path, replay, and conservation coverage as the change warrants. Preserve legitimate regression tests.
 - Use Python 3.11 or 3.12. Install with `python -m pip install -e ".[dev]"`. Run focused tests first, then `python -m pytest`. Run `python -m foursouls.diagnostics --output diagnostic-report` for changes affecting gameplay or the simulation path. Keep the fixed panel at seeds 0–19, two seats, default demo profile, combat policy, and a 4,000-command cap. Review errors, caps, conservation, and replay evidence. Use `python -m foursouls.cli` when the interactive path is relevant.
 - Review the complete diff and update the existing roadmap, implementation status, effect inventory, or changelog where warranted. Mark milestones complete only after their exit criteria are met. Report executed checks, local versus CI results, deviations, and unverified steps.
+- Apply [CODE_REVIEW.md](CODE_REVIEW.md) to code reviews and run the relevant [QG1 quality checks](CODE_QUALITY.md#reproduce-and-verify). Record the disposition of critical findings and explain any proposed change to the quality ratchet in the PR.
 
 ## Git and review
 

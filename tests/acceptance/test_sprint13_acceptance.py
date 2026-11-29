@@ -1,4 +1,5 @@
 """Sprint 13 behavior expressed through the Sprint 13.5 ability runtime."""
+
 from __future__ import annotations
 
 import pytest

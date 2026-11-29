@@ -20,6 +20,7 @@ The five tests exercise every stopping point in the following action sequence:
     A taps + BB → SH            (test 4: BB cancels SH; Bomb kills Fly; miss damage fizzles)
     C taps + BB → BB_A          (test 5: BB_C cancels BB_A; SH restored; miss damage kills A)
 """
+
 from __future__ import annotations
 
 from tests.roll_support import roll_and_pass
@@ -69,7 +70,7 @@ def _fly(name: str = "fly") -> MonsterInPlay:
         card_ref=_ref(name),
         base_hp=1,
         current_hp=1,
-        evade=7,       # any d6 roll (1–6) is a miss
+        evade=7,  # any d6 roll (1–6) is a miss
         attack=1,
         reward_coin=0,
         has_soul=False,
@@ -137,6 +138,7 @@ def _attack_and_roll(g: Game) -> None:
 # Test 1 — No response: miss damage resolves and kills A
 # ---------------------------------------------------------------------------
 
+
 def test_miss_damage_applies_if_no_response():
     """CombatMissDamageEffect resolves normally when no one responds."""
     g, fly = _base_game()
@@ -155,6 +157,7 @@ def test_miss_damage_applies_if_no_response():
 # ---------------------------------------------------------------------------
 # Test 2 — Bomb kills Fly first; miss damage fizzles; A survives
 # ---------------------------------------------------------------------------
+
 
 def test_bomb_kills_fly_and_miss_damage_fizzles():
     """
@@ -177,7 +180,9 @@ def test_bomb_kills_fly_and_miss_damage_fizzles():
     _resolve3(g)
 
     assert g.combat is None, "Fly should have died; combat cleared"
-    assert g.zones.monster_slots.get(0) is None, "Fly's slot should be empty (empty deck)"
+    assert g.zones.monster_slots.get(0) is None, (
+        "Fly's slot should be empty (empty deck)"
+    )
 
     # All pass → CombatMissDamageEffect.validate() → False → fizzled
     fizzle_events = _resolve3(g)
@@ -191,6 +196,7 @@ def test_bomb_kills_fly_and_miss_damage_fizzles():
 # ---------------------------------------------------------------------------
 # Test 3 — B's Soul Heart shields Fly; Bomb absorbed; miss damage kills A
 # ---------------------------------------------------------------------------
+
 
 def test_soul_heart_on_fly_absorbs_bomb_then_miss_damage_kills_a():
     """
@@ -222,7 +228,7 @@ def test_soul_heart_on_fly_absorbs_bomb_then_miss_damage_kills_a():
 
     # B plays Soul Heart targeting the Fly.  Stack: [CombatMissDamage, Bomb→Fly, SH→Fly]
     # (A has priority after SH is pushed — priority resets to active player)
-    g.step(PassPriority())   # A passes → B has priority
+    g.step(PassPriority())  # A passes → B has priority
     g.step(PlayLoot(card_ref=soul_heart, target=MonsterTarget(slot_index=0)))
 
     # All pass → SH(Fly) resolves: Fly.prevent_damage = 1
@@ -244,6 +250,7 @@ def test_soul_heart_on_fly_absorbs_bomb_then_miss_damage_kills_a():
 # ---------------------------------------------------------------------------
 # Test 4 — A's Butter Bean cancels SH; Bomb kills Fly; miss damage fizzles
 # ---------------------------------------------------------------------------
+
 
 def test_butter_bean_cancels_soul_heart_then_bomb_kills_fly():
     """
@@ -269,18 +276,20 @@ def test_butter_bean_cancels_soul_heart_then_bomb_kills_fly():
     # A passes → B gets extra loot, plays SH → Stack: [CombatMissDamage, Bomb, SH(Fly)]
     g.step(PassPriority())
     g.step(ActivateCharacterAbility())  # B taps
-    _resolve3(g)                         # GrantExtraLoot(B) resolves
+    _resolve3(g)  # GrantExtraLoot(B) resolves
 
-    g.step(PassPriority())   # A passes → B has priority
+    g.step(PassPriority())  # A passes → B has priority
     g.step(PlayLoot(card_ref=soul_heart, target=MonsterTarget(slot_index=0)))
-    sh_stack_id = g.stack.top().stack_id   # capture SH's stack ID before responding
+    sh_stack_id = g.stack.top().stack_id  # capture SH's stack ID before responding
 
     # A taps → gets extra loot.  Stack: [CombatMissDamage, Bomb, SH, GrantExtraLoot(A)]
     g.step(ActivateCharacterAbility())
-    _resolve3(g)   # GrantExtraLoot(A) resolves; A gets 1 extra loot play
+    _resolve3(g)  # GrantExtraLoot(A) resolves; A gets 1 extra loot play
 
     # A plays Butter Bean targeting SH.  Stack: [CombatMissDamage, Bomb, SH, BB_A]
-    g.step(PlayLoot(card_ref=butter_bean_a, target=StackItemTarget(stack_id=sh_stack_id)))
+    g.step(
+        PlayLoot(card_ref=butter_bean_a, target=StackItemTarget(stack_id=sh_stack_id))
+    )
 
     # All pass → BB_A resolves: SH cancelled and removed from stack
     cancel_events = _resolve3(g)
@@ -303,6 +312,7 @@ def test_butter_bean_cancels_soul_heart_then_bomb_kills_fly():
 # ---------------------------------------------------------------------------
 # Test 5 — C's Butter Bean cancels A's BB; SH restored; miss damage kills A
 # ---------------------------------------------------------------------------
+
 
 def test_counter_butter_bean_restores_soul_heart_and_a_dies():
     """
@@ -330,29 +340,33 @@ def test_counter_butter_bean_restores_soul_heart_and_a_dies():
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
 
     # B taps + SH → Fly
-    g.step(PassPriority())               # A → B
-    g.step(ActivateCharacterAbility())   # B taps
-    _resolve3(g)                          # GrantExtraLoot(B) resolves
-    g.step(PassPriority())               # A → B
+    g.step(PassPriority())  # A → B
+    g.step(ActivateCharacterAbility())  # B taps
+    _resolve3(g)  # GrantExtraLoot(B) resolves
+    g.step(PassPriority())  # A → B
     g.step(PlayLoot(card_ref=soul_heart, target=MonsterTarget(slot_index=0)))
     sh_stack_id = g.stack.top().stack_id
 
     # A taps + BB → SH
-    g.step(ActivateCharacterAbility())   # A taps
-    _resolve3(g)                          # GrantExtraLoot(A) resolves
-    g.step(PlayLoot(card_ref=butter_bean_a, target=StackItemTarget(stack_id=sh_stack_id)))
+    g.step(ActivateCharacterAbility())  # A taps
+    _resolve3(g)  # GrantExtraLoot(A) resolves
+    g.step(
+        PlayLoot(card_ref=butter_bean_a, target=StackItemTarget(stack_id=sh_stack_id))
+    )
     bb_a_stack_id = g.stack.top().stack_id
 
     # A passes, B passes → C has priority
-    g.step(PassPriority())   # A → B
-    g.step(PassPriority())   # B → C
+    g.step(PassPriority())  # A → B
+    g.step(PassPriority())  # B → C
 
     # C taps + BB → BB_A
-    g.step(ActivateCharacterAbility())   # C taps
-    _resolve3(g)                          # GrantExtraLoot(C) resolves
-    g.step(PassPriority())               # A → B
-    g.step(PassPriority())               # B → C
-    g.step(PlayLoot(card_ref=butter_bean_c, target=StackItemTarget(stack_id=bb_a_stack_id)))
+    g.step(ActivateCharacterAbility())  # C taps
+    _resolve3(g)  # GrantExtraLoot(C) resolves
+    g.step(PassPriority())  # A → B
+    g.step(PassPriority())  # B → C
+    g.step(
+        PlayLoot(card_ref=butter_bean_c, target=StackItemTarget(stack_id=bb_a_stack_id))
+    )
 
     # --- All players pass: resolve top → bottom ---
 

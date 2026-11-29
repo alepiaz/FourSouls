@@ -4,6 +4,7 @@ Only owning locations count. Stack sources/targets, combat references, event
 wrappers and subscription identities are aliases, not physical card copies.
 R20.1 will extend these same checks to new movement/holding locations.
 """
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -11,7 +12,12 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Iterable, Iterator
 
 from foursouls.model.refs import CardRef, InstanceId
-from foursouls.model.target import CharacterTarget, ItemTarget, MonsterTarget, SoulTarget
+from foursouls.model.target import (
+    CharacterTarget,
+    ItemTarget,
+    MonsterTarget,
+    SoulTarget,
+)
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -44,8 +50,14 @@ def physical_locations(game: Game) -> Iterator[LocatedCard]:
     yield from player_locations(game.state)
     zones = game.zones
     if zones is not None:
-        for name in ("loot_deck", "loot_discard", "treasure_deck",
-                     "treasure_discard", "monster_deck", "monster_discard"):
+        for name in (
+            "loot_deck",
+            "loot_discard",
+            "treasure_deck",
+            "treasure_discard",
+            "monster_deck",
+            "monster_discard",
+        ):
             for index, ref in enumerate(getattr(zones, name).cards):
                 yield f"{name}[{index}]", ref
         for index, ref in enumerate(zones.shop_slots.slots):
@@ -107,7 +119,9 @@ class PhysicalCardManifest:
                             f"{expected[iid].card_id!r} -> {ref.card_id!r}"
                         )
         if problems:
-            raise CardConservationError("physical card conservation: " + "; ".join(problems))
+            raise CardConservationError(
+                "physical card conservation: " + "; ".join(problems)
+            )
         _assert_active_bindings(game)
 
 
@@ -118,16 +132,30 @@ def _assert_active_bindings(game: Game) -> None:
             if monster is None:
                 continue
             if monster.zone_entry_id is None:
-                raise CardConservationError(f"missing incarnation for {monster.card_ref} in slot {index}")
-            expected.add(("monster_slot", MonsterTarget(index, monster.card_ref, monster.zone_entry_id)))
+                raise CardConservationError(
+                    f"missing incarnation for {monster.card_ref} in slot {index}"
+                )
+            expected.add(
+                (
+                    "monster_slot",
+                    MonsterTarget(index, monster.card_ref, monster.zone_entry_id),
+                )
+            )
     for pid, player in game.state.players.items():
         if player.character is not None:
             expected.add(("character", CharacterTarget(pid, player.character.card_ref)))
-        expected.update(("item", ItemTarget(pid, item.card_ref)) for item in player.items)
+        expected.update(
+            ("item", ItemTarget(pid, item.card_ref)) for item in player.items
+        )
         expected.update(("soul", SoulTarget(pid, ref)) for ref in player.souls)
 
     actual = {
-        (source.zone, target if isinstance(target, MonsterTarget) else replace(target, zone_entry_id=None))
+        (
+            source.zone,
+            target
+            if isinstance(target, MonsterTarget)
+            else replace(target, zone_entry_id=None),
+        )
         for source, target in game.zone_identities.active_bindings()
     }
     if actual != expected:

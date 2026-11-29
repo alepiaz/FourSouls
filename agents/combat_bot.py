@@ -2,7 +2,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from foursouls.model.commands import AttackMonsterDeck, PlaceRevealedMonster, AttackMonster, Command, EndTurn, PassPriority, RollCombat
+from foursouls.model.commands import (
+    AttackMonsterDeck,
+    PlaceRevealedMonster,
+    AttackMonster,
+    Command,
+    EndTurn,
+    PassPriority,
+    RollCombat,
+)
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -28,7 +36,10 @@ def choose_command(game: Game) -> Command:
     for cmd in cmds:
         if isinstance(cmd, PlaceRevealedMonster):
             return cmd
-        if isinstance(cmd, AttackMonsterDeck) and game.state.turn_flags.forced_deck_attacks:
+        if (
+            isinstance(cmd, AttackMonsterDeck)
+            and game.state.turn_flags.forced_deck_attacks
+        ):
             return cmd
 
     for cmd in cmds:

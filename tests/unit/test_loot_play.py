@@ -1,6 +1,7 @@
 """
 Tests for S2.5: PlayLoot dispatch, GainCentsEffect, DealDamageEffect, discard.
 """
+
 from agents.pass_bot import choose_command
 from foursouls.cards.loot import BOMB_BANG, LOOT_COIN
 from foursouls.model.target import PlayerTarget
@@ -43,6 +44,7 @@ def _game_at_action(extra_loot: list[CardRef] = ()):
 
 # ── GainCentsEffect ───────────────────────────────────────────────────────────
 
+
 def test_play_coin_grants_one_cent():
     coin = _ref("coin-a", LOOT_COIN)
     g = _game_at_action(extra_loot=[coin])
@@ -56,8 +58,8 @@ def test_play_coin_grants_one_cent():
     assert p1.cents == 1
 
 
-
 # ── DealDamageEffect (targeted) ───────────────────────────────────────────────
+
 
 def test_play_bomb_deals_one_damage_to_target_player():
     bomb = _ref("bomb-a", BOMB_BANG)
@@ -87,6 +89,7 @@ def test_bomb_self_target():
 
 def test_bomb_deals_damage_to_monster():
     from foursouls.model.target import MonsterTarget
+
     bomb = _ref("bomb-m", BOMB_BANG)
     g = _game_at_action(extra_loot=[bomb])
     monster = g.zones.monster_slots.get(0)
@@ -101,6 +104,7 @@ def test_bomb_deals_damage_to_monster():
 
 
 # ── Hand / discard mechanics ──────────────────────────────────────────────────
+
 
 def test_card_removed_from_hand_on_play():
     coin = _ref("coin-c", LOOT_COIN)
@@ -130,6 +134,7 @@ def test_card_appears_in_loot_discard_after_resolution():
 
 
 # ── Quota tracking ────────────────────────────────────────────────────────────
+
 
 def test_loot_plays_used_increments_on_play():
     coin = _ref("coin-e", LOOT_COIN)

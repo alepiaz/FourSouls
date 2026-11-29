@@ -11,25 +11,26 @@ from foursouls.model.refs import CardId
 
 # ── Card ID constants ─────────────────────────────────────────────────────────
 
-DRY_BABY        = CardId("DRY_BABY")
-EYE_OF_GREED    = CardId("EYE_OF_GREED")
-THE_DEAD_CAT    = CardId("THE_DEAD_CAT")
-MAMA_MEGA       = CardId("MAMA_MEGA")
-TECH_X          = CardId("TECH_X")
-MAGIC_MUSHROOM  = CardId("MAGIC_MUSHROOM")
-MEAT_BANG       = CardId("MEAT!")
-LUCKY_FOOT      = CardId("LUCKY_FOOT")
-GODHEAD         = CardId("GODHEAD")
-LIL_BATTERY     = CardId("LIL_BATTERY")
+DRY_BABY = CardId("DRY_BABY")
+EYE_OF_GREED = CardId("EYE_OF_GREED")
+THE_DEAD_CAT = CardId("THE_DEAD_CAT")
+MAMA_MEGA = CardId("MAMA_MEGA")
+TECH_X = CardId("TECH_X")
+MAGIC_MUSHROOM = CardId("MAGIC_MUSHROOM")
+MEAT_BANG = CardId("MEAT!")
+LUCKY_FOOT = CardId("LUCKY_FOOT")
+GODHEAD = CardId("GODHEAD")
+LIL_BATTERY = CardId("LIL_BATTERY")
 
 # Starting Eternals
-THE_D6          = CardId("THE_D6")
-YUM_HEART       = CardId("YUM_HEART")
+THE_D6 = CardId("THE_D6")
+YUM_HEART = CardId("YUM_HEART")
 SLEIGHT_OF_HAND = CardId("SLEIGHT_OF_HAND")
-THE_CURSE       = CardId("THE_CURSE")
+THE_CURSE = CardId("THE_CURSE")
 
 
 # ── Blueprint ─────────────────────────────────────────────────────────────────
+
 
 @dataclass(slots=True)
 class TreasureDef:
@@ -78,6 +79,7 @@ class TreasureDef:
 
 # ── YAML schema (Pydantic) ────────────────────────────────────────────────────
 
+
 class _TreasureEffect(BaseModel):
     model_config = ConfigDict(extra="allow")
     type: str
@@ -107,6 +109,7 @@ class _TreasureEntry(BaseModel):
 
 # ── Registry loader ───────────────────────────────────────────────────────────
 
+
 def _load_registry() -> Dict[CardId, TreasureDef]:
     from foursouls.cards.treasure_handlers import build_tap_effect, build_lifecycle_hook
 
@@ -128,11 +131,27 @@ def _load_registry() -> Dict[CardId, TreasureDef]:
             tap_target_type=entry.tap_target_type,
             tap_requires_source_destruction=entry.tap_requires_source_destruction,
             tap_effect_description=entry.tap_effect_description,
-            make_tap_effect=build_tap_effect(entry.tap_effect.model_dump()) if entry.tap_effect else None,
-            on_enters_play=build_lifecycle_hook("on_enters_play", entry.on_enters_play.model_dump()) if entry.on_enters_play else None,
-            on_start_of_turn=build_lifecycle_hook("on_start_of_turn", entry.on_start_of_turn.model_dump()) if entry.on_start_of_turn else None,
-            on_roll=build_lifecycle_hook("on_roll", entry.on_roll.model_dump()) if entry.on_roll else None,
-            on_character_tap=build_lifecycle_hook("on_character_tap", entry.on_character_tap.model_dump()) if entry.on_character_tap else None,
+            make_tap_effect=build_tap_effect(entry.tap_effect.model_dump())
+            if entry.tap_effect
+            else None,
+            on_enters_play=build_lifecycle_hook(
+                "on_enters_play", entry.on_enters_play.model_dump()
+            )
+            if entry.on_enters_play
+            else None,
+            on_start_of_turn=build_lifecycle_hook(
+                "on_start_of_turn", entry.on_start_of_turn.model_dump()
+            )
+            if entry.on_start_of_turn
+            else None,
+            on_roll=build_lifecycle_hook("on_roll", entry.on_roll.model_dump())
+            if entry.on_roll
+            else None,
+            on_character_tap=build_lifecycle_hook(
+                "on_character_tap", entry.on_character_tap.model_dump()
+            )
+            if entry.on_character_tap
+            else None,
             starting_counters=entry.starting_counters,
         )
 

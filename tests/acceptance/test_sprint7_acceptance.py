@@ -3,6 +3,7 @@ Sprint 7 acceptance — correct player death penalty.
 Covers R7.1 (eternal flag), R7.2 (death penalty), R7.3 (active-player death →
 END phase), and R7.4 (died_this_turn guard).
 """
+
 from __future__ import annotations
 
 import agents.combat_bot as combat_bot
@@ -36,6 +37,7 @@ from foursouls.rulesets.common.setup import setup_game
 # Shared helpers
 # ---------------------------------------------------------------------------
 
+
 def _ref(name: str) -> CardRef:
     return CardRef(InstanceId(name))
 
@@ -66,14 +68,16 @@ def _game(
     evade=7 → first roll is always a miss; player_hp=1 → player dies.
     """
     players = [
-        PlayerState(player_id=PlayerId(f"P{i+1}"), max_hp=player_hp, hp=player_hp)
+        PlayerState(player_id=PlayerId(f"P{i + 1}"), max_hp=player_hp, hp=player_hp)
         for i in range(n_players)
     ]
     p1 = players[0]
     p1.cents = cents
     if items is not None:
         for it in items:
-            p1.items.append(it if isinstance(it, ItemInPlay) else ItemInPlay(card_ref=it))
+            p1.items.append(
+                it if isinstance(it, ItemInPlay) else ItemInPlay(card_ref=it)
+            )
     if hand is not None:
         p1.hand.extend(hand)
 
@@ -122,6 +126,7 @@ def _die(g: Game):
 # R7.1 — Eternal flag on ItemInPlay; starting items are eternal
 # ---------------------------------------------------------------------------
 
+
 def test_eternal_defaults_to_false():
     item = ItemInPlay(card_ref=CardRef(InstanceId("x")))
     assert item.eternal is False
@@ -156,6 +161,7 @@ def test_non_starting_item_is_not_eternal():
 # ---------------------------------------------------------------------------
 # R7.2 — Death penalty applied in resolve_player_death; DeathPenaltyPaid event
 # ---------------------------------------------------------------------------
+
 
 def test_both_events_emitted():
     result = _die(_game())
@@ -301,6 +307,7 @@ def test_full_penalty_all_four_steps():
 # R7.3 — Active-player death: cancel combat → advance to END phase
 # ---------------------------------------------------------------------------
 
+
 def test_phase_is_end_after_active_player_death():
     g = _game()
     _die(g)
@@ -310,8 +317,9 @@ def test_phase_is_end_after_active_player_death():
 def test_phase_changed_event_action_to_end():
     result = _die(_game())
     phase_events = [e for e in result.events if isinstance(e, PhaseChanged)]
-    assert any(e.old_phase == Phase.ACTION and e.new_phase == Phase.END
-               for e in phase_events)
+    assert any(
+        e.old_phase == Phase.ACTION and e.new_phase == Phase.END for e in phase_events
+    )
 
 
 def test_end_turn_legal_in_end_phase():
@@ -375,8 +383,9 @@ def test_phase_changed_end_to_start_on_end_turn():
     result = g.step(EndTurn())
 
     phase_evts = [e for e in result.events if isinstance(e, PhaseChanged)]
-    assert any(e.old_phase == Phase.END and e.new_phase == Phase.START
-               for e in phase_evts)
+    assert any(
+        e.old_phase == Phase.END and e.new_phase == Phase.START for e in phase_evts
+    )
 
 
 def test_turn_number_increments_after_end_phase_end_turn():
@@ -444,6 +453,7 @@ def test_combat_bot_drives_active_death_full_flow():
 # R7.4 — died_this_turn guard; a player can only die once per turn
 # ---------------------------------------------------------------------------
 
+
 def test_died_this_turn_defaults_false():
     g = _game()
     assert g.state.turn_flags.died_this_turn is False
@@ -478,7 +488,7 @@ def test_guard_suppresses_second_death_trigger():
     """
     g = _game(player_hp=2)
     roll_and_pass(g)
-    g.step(PassPriority())   # hp 2→1
+    g.step(PassPriority())  # hp 2→1
     assert g.state.get_player(PlayerId("P1")).hp == 1
     assert g.combat is not None
 
@@ -487,7 +497,10 @@ def test_guard_suppresses_second_death_trigger():
     roll = roll_and_pass(g)
     damage = g.step(PassPriority())
     assert g.state.get_player(PlayerId("P1")).hp == 0
-    assert not any(isinstance(e, (PlayerDied, DeathPenaltyPaid)) for e in roll.events + damage.events)
+    assert not any(
+        isinstance(e, (PlayerDied, DeathPenaltyPaid))
+        for e in roll.events + damage.events
+    )
 
 
 def test_died_this_turn_resets_on_new_turn():
@@ -511,8 +524,8 @@ def test_died_this_turn_resets_on_new_turn():
 
     g.step(AttackMonster(slot_index=0))
     roll_and_pass(g)
-    g.step(PassPriority())   # P1 passes
-    g.step(PassPriority())   # P2 passes → effect resolves → P1 dies
+    g.step(PassPriority())  # P1 passes
+    g.step(PassPriority())  # P2 passes → effect resolves → P1 dies
     assert g.state.turn_flags.died_this_turn is True
 
     g.step(pass_command(g))
@@ -555,8 +568,8 @@ def test_sprint7_acceptance_died_this_turn_lifecycle():
 
     g.step(AttackMonster(slot_index=0))
     roll_and_pass(g)
-    g.step(PassPriority())   # P1 passes
-    g.step(PassPriority())   # P2 passes → effect resolves → P1 dies
+    g.step(PassPriority())  # P1 passes
+    g.step(PassPriority())  # P2 passes → effect resolves → P1 dies
 
     assert g.state.get_player(PlayerId("P1")).hp == 0
     assert g.state.turn_flags.died_this_turn is True

@@ -15,6 +15,7 @@ class RNG:
     Engine code should use this instead of `random` directly so tests and
     simulations are deterministic.
     """
+
     seed: Optional[int] = None
     _r: random.Random = field(init=False)
 

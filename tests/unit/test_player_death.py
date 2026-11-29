@@ -16,6 +16,7 @@ Covers:
 - player death does not double-trigger when hp already 0 on a subsequent miss (no second event)
 - multi-miss path: player survives several misses then dies on the last one
 """
+
 from __future__ import annotations
 
 import pytest
@@ -38,6 +39,7 @@ from foursouls.rulesets.common.legality import legal_commands
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _monster(name: str = "m-0", *, hp: int = 5, evade: int = 7) -> MonsterInPlay:
     """Default: high evade → always misses → player takes all damage."""
@@ -101,6 +103,7 @@ def _game(*, player_hp: int = 1, monster_hp: int = 5, evade: int = 7) -> Game:
 # Combat exits on player death
 # ---------------------------------------------------------------------------
 
+
 def test_player_death_clears_combat():
     g = _game(player_hp=1)
     _roll_miss(g)
@@ -116,6 +119,7 @@ def test_roll_combat_illegal_after_player_death():
 # ---------------------------------------------------------------------------
 # Monster survives
 # ---------------------------------------------------------------------------
+
 
 def test_monster_hp_unchanged_when_player_dies():
     g = _game(player_hp=1, monster_hp=5, evade=7)
@@ -136,6 +140,7 @@ def test_monster_slot_occupied_after_player_death():
 # Attack remains spent
 # ---------------------------------------------------------------------------
 
+
 def test_attack_used_true_after_player_death():
     g = _game(player_hp=1)
     _roll_miss(g)
@@ -145,6 +150,7 @@ def test_attack_used_true_after_player_death():
 # ---------------------------------------------------------------------------
 # PlayerDied event
 # ---------------------------------------------------------------------------
+
 
 def test_player_died_event_emitted():
     g = _game(player_hp=1)
@@ -162,7 +168,7 @@ def test_player_died_event_fields():
 
 
 def test_no_player_died_event_on_surviving_player():
-    g = _game(player_hp=5, evade=7)   # survives the first miss
+    g = _game(player_hp=5, evade=7)  # survives the first miss
     # R14.1: roll step pushes miss damage; no PlayerDied yet
     events = roll_and_pass(g).events
     assert not any(isinstance(e, PlayerDied) for e in events)
@@ -175,10 +181,11 @@ def test_no_player_died_event_on_surviving_player():
 # No double-trigger
 # ---------------------------------------------------------------------------
 
+
 def test_player_death_emits_exactly_one_event():
     """Even if hp is already 0, a second roll must not be possible."""
     g = _game(player_hp=1)
-    events = _roll_miss(g)   # hp 1 → 0, combat ends
+    events = _roll_miss(g)  # hp 1 → 0, combat ends
     assert len([e for e in events if isinstance(e, PlayerDied)]) == 1
     # Combat is gone; cannot roll again
     assert g.combat is None
@@ -187,6 +194,7 @@ def test_player_death_emits_exactly_one_event():
 # ---------------------------------------------------------------------------
 # Post-death state is stable
 # ---------------------------------------------------------------------------
+
 
 def test_end_turn_legal_after_player_death():
     g = _game(player_hp=1)
@@ -217,6 +225,7 @@ def test_player_hp_is_zero_after_death():
 # Multi-miss path: player survives N-1 misses then dies on the last one
 # ---------------------------------------------------------------------------
 
+
 def test_player_dies_after_multiple_misses():
     g = _game(player_hp=3, evade=7)  # 3 misses needed
 
@@ -228,7 +237,7 @@ def test_player_dies_after_multiple_misses():
     assert g.state.get_player(PlayerId("P1")).hp == 1
     assert g.combat is not None
 
-    events = _roll_miss(g)    # killing miss
+    events = _roll_miss(g)  # killing miss
     assert g.state.get_player(PlayerId("P1")).hp == 0
     assert g.combat is None
     assert any(isinstance(e, PlayerDied) for e in events)

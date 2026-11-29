@@ -1,0 +1,110 @@
+"""Run focused mutation scenarios on an isolated copy of the gameplay sources."""
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+REPORT = ROOT / "reports" / "mutations"
+COMBAT = "foursouls/rulesets/common/combat.py"
+TESTS = (
+    "tests/acceptance/test_dice_on_stack.py",
+    "tests/acceptance/test_player_decisions.py",
+    "tests/unit/test_continuation.py",
+    "tests/unit/test_kill_rewards.py",
+    "tests/unit/test_conservation.py",
+    "tests/unit/test_game_pass_window.py",
+)
+MUTATIONS = {
+    "reverse_hit": (COMBAT, "roll >= effective_evade", "roll < effective_evade"),
+    "skip_live_target_check": (
+        "foursouls/engine/ability_engine.py",
+        "            if resolver.is_eligible(target, game)\n",
+        "",
+    ),
+    "wrong_reward": (
+        COMBAT,
+        "attacker.cents += dead_monster.reward_coin",
+        "attacker.cents += dead_monster.reward_coin + 1",
+    ),
+    "skip_actor_check": (
+        "foursouls/engine/game_loop.py",
+        "actor is not None and actor != self.acting_seat\n        ):",
+        "False\n        ):",
+    ),
+    "repeat_child_result": (
+        "foursouls/engine/continuation.py",
+        "not isinstance(parent.waiting, WaitForChild)\n"
+        "            or parent.waiting.stack_id != child_id\n"
+        "            or child is None",
+        "child is None",
+    ),
+    "lose_dead_monster": (
+        COMBAT,
+        "game.zones.monster_discard.add(dead_monster.card_ref)",
+        "pass",
+    ),
+    "duplicate_final_roll": (
+        "foursouls/engine/dice.py",
+        "            if self.combat is not None:\n",
+        "            game.emit(RollFinalized(stack_id, roll.roller, roll.controller, "
+        "roll.category, roll.final_value, cause_stack_id=roll.cause_stack_id, "
+        "source_ref=frame.metadata.source_ref))\n"
+        "            if self.combat is not None:\n",
+    ),
+}
+
+
+def test_scenario(workspace, name):
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "pytest", *TESTS],
+        cwd=workspace,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=90,
+        check=False,
+    )
+    (REPORT / f"{name}.log").write_bytes(result.stdout)
+    return result.returncode
+
+
+def main():
+    REPORT.mkdir(parents=True, exist_ok=True)
+    outcomes = {}
+    with TemporaryDirectory(dir=REPORT) as directory:
+        workspace = Path(directory)
+        for folder in ("foursouls", "agents", "tests"):
+            shutil.copytree(
+                ROOT / folder,
+                workspace / folder,
+                ignore=shutil.ignore_patterns("__pycache__"),
+            )
+        shutil.copyfile(ROOT / "pyproject.toml", workspace / "pyproject.toml")
+        if test_scenario(workspace, "clean") != 0:
+            raise SystemExit("Clean control failed")
+        for name, (filename, original, mutated) in MUTATIONS.items():
+            path = workspace / filename
+            source = path.read_text(encoding="utf-8")
+            if source.count(original) != 1:
+                raise SystemExit(f"Refresh the {name} mutation for {filename}")
+            try:
+                replacement = source.replace(original, mutated)
+                compile(replacement, filename, "exec")
+                path.write_text(replacement, encoding="utf-8")
+                code = test_scenario(workspace, name)
+            finally:
+                path.write_text(source, encoding="utf-8")
+            outcomes[name] = {0: "survived", 1: "killed"}.get(code, f"error ({code})")
+            print(f"{name}: {outcomes[name]}", flush=True)
+    (REPORT / "outcomes.json").write_text(
+        json.dumps(outcomes, indent=2) + "\n", encoding="utf-8"
+    )
+    if any(value != "killed" for value in outcomes.values()):
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

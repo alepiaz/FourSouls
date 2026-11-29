@@ -14,6 +14,7 @@ Covers:
 - RollCombat illegal after monster dies (combat over)
 - killing blow: multiple rounds until death
 """
+
 from __future__ import annotations
 
 import pytest
@@ -39,6 +40,7 @@ from foursouls.rulesets.common.legality import legal_commands
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _monster(name: str, *, hp: int = 1, evade: int = 1) -> MonsterInPlay:
     """hp=1, evade=1 → dies on the first roll by default."""
@@ -87,7 +89,7 @@ def _game(
 ) -> Game:
     """Return a Game already in combat against slot 0."""
     if monsters is None:
-        monsters = [_monster("m-0")]   # 1 hp, evade 1 → dies first roll
+        monsters = [_monster("m-0")]  # 1 hp, evade 1 → dies first roll
     p1 = PlayerState(player_id=PlayerId("P1"), max_hp=player_hp, hp=player_hp)
     gs = GameState.from_players([p1], active_player_id=PlayerId("P1"))
     gs.phase = Phase.ACTION
@@ -106,6 +108,7 @@ def _kill(g: Game) -> None:
 # Slot cleared on death
 # ---------------------------------------------------------------------------
 
+
 def test_dead_monster_slot_is_none_no_deck():
     g = _game()
     roll_and_pass(g)
@@ -122,6 +125,7 @@ def test_slot_cleared_on_multi_hp_monster_death():
 # Combat ends
 # ---------------------------------------------------------------------------
 
+
 def test_combat_none_after_monster_death():
     g = _game()
     roll_and_pass(g)
@@ -137,6 +141,7 @@ def test_roll_combat_illegal_after_monster_death():
 # ---------------------------------------------------------------------------
 # Event
 # ---------------------------------------------------------------------------
+
 
 def test_monster_died_event_emitted():
     g = _game()
@@ -157,13 +162,14 @@ def test_monster_died_event_fields():
 
 def test_no_monster_died_event_on_surviving_monster():
     g = _game(monsters=[_monster("m-0", hp=3, evade=1)])
-    events = roll_and_pass(g).events    # hp 3 → 2, still alive
+    events = roll_and_pass(g).events  # hp 3 → 2, still alive
     assert not any(isinstance(e, MonsterDied) for e in events)
 
 
 # ---------------------------------------------------------------------------
 # Discard
 # ---------------------------------------------------------------------------
+
 
 def test_dead_monster_card_ref_in_monster_discard():
     m = _monster("m-disc")
@@ -180,6 +186,7 @@ def test_discard_empty_before_kill():
 # ---------------------------------------------------------------------------
 # Slot refill from deck
 # ---------------------------------------------------------------------------
+
 
 def test_slot_refills_when_deck_has_cards():
     deck = _deck_refs(3)
@@ -227,6 +234,7 @@ def test_refill_card_comes_from_deck():
 # Empty-deck path
 # ---------------------------------------------------------------------------
 
+
 def test_empty_deck_leaves_slot_empty():
     g = _game(deck=[])
     roll_and_pass(g)
@@ -235,12 +243,13 @@ def test_empty_deck_leaves_slot_empty():
 
 def test_empty_deck_does_not_raise():
     g = _game(deck=[])
-    roll_and_pass(g)   # must not raise
+    roll_and_pass(g)  # must not raise
 
 
 # ---------------------------------------------------------------------------
 # Neighboring slots unchanged
 # ---------------------------------------------------------------------------
+
 
 def test_neighboring_slot_unchanged_after_kill_no_refill():
     neighbor = _monster("m-neighbor", hp=2, evade=1)
@@ -260,6 +269,7 @@ def test_neighboring_slot_unchanged_after_kill_with_refill():
 # ---------------------------------------------------------------------------
 # Deterministic refill
 # ---------------------------------------------------------------------------
+
 
 def test_refill_deterministic_same_seed():
     def _run(seed: int) -> CardRef:
@@ -282,6 +292,7 @@ def test_refill_deterministic_same_seed():
 
 def test_refill_varies_by_seed():
     """Different seeds produce different deck orderings (statistically certain with 5 cards)."""
+
     def _run(seed: int) -> CardRef:
         deck = _deck_refs(5)
         # Physical instance IDs distinguish copies of a registered definition.
@@ -311,6 +322,7 @@ def test_refill_varies_by_seed():
 # Full kill sequence (multi-hp monster)
 # ---------------------------------------------------------------------------
 
+
 def test_full_kill_sequence_multi_hp():
     """hp=3, evade=1: takes 3 rolls to kill, combat ends on the third."""
     g = _game(monsters=[_monster("m-tough", hp=3, evade=1)])
@@ -324,7 +336,7 @@ def test_full_kill_sequence_multi_hp():
     assert g.zones.monster_slots.get(0).current_hp == 1
     assert g.combat is not None
 
-    roll_and_pass(g)    # killing blow
+    roll_and_pass(g)  # killing blow
     assert g.combat is None
     assert g.zones.monster_slots.get(0) is None
 
@@ -332,6 +344,7 @@ def test_full_kill_sequence_multi_hp():
 # ---------------------------------------------------------------------------
 # Non-roll damage kills combat monster (Bomb! regression)
 # ---------------------------------------------------------------------------
+
 
 def _game_with_bomb(monster_hp: int = 1) -> tuple:
     """Return (game, bomb_ref) with P1 in combat against a monster, bomb in hand."""
@@ -356,7 +369,7 @@ def test_bomb_kills_combat_monster_ends_combat():
     assert g.combat is not None
 
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
-    g.step(PassPriority())   # P1 passes → stack resolves (single-player game)
+    g.step(PassPriority())  # P1 passes → stack resolves (single-player game)
 
     assert g.combat is None
 
@@ -384,6 +397,7 @@ def test_bomb_kills_combat_monster_emits_monster_died():
 def test_roll_combat_illegal_after_bomb_kill():
     """RollCombat must not be legal after Bomb! ends the combat."""
     from foursouls.rulesets.common.legality import legal_commands
+
     g, bomb = _game_with_bomb(monster_hp=1)
 
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))

@@ -12,19 +12,46 @@ Programmatic usage::
     game = build_demo_game(["Alice", "Bob"], seed=42)
     run(game)
 """
+
 from __future__ import annotations
 
 from typing import List, Optional
 
 from foursouls.cards.characters import CAIN, EVE, ISAAC, MAGDALENE, get_character_def
 from foursouls.cards.loot import (
-    BLANK_RUNE, BOMB_BANG, BUTTER_BEAN, FOUR_CENTS, GOLD_BOMB_BANG_BANG,
-    DIME, LOOT_COIN, NICKEL, SOUL_HEART, THREE_CENTS, TWO_CENTS,
+    BLANK_RUNE,
+    BOMB_BANG,
+    BUTTER_BEAN,
+    FOUR_CENTS,
+    GOLD_BOMB_BANG_BANG,
+    DIME,
+    LOOT_COIN,
+    NICKEL,
+    SOUL_HEART,
+    THREE_CENTS,
+    TWO_CENTS,
 )
 from foursouls.cards.monsters import (
-    ATTACK_FLY, BIG_SPIDER, BONY, BOOM_FLY, CARRION_QUEEN, CLOTTY, CURSED_CHEST,
-    DINGA, FLY, GAPER, HEADLESS_HORSEMAN, HORF, MEGA_FATTY, MONSTRO, MULLIBOIL,
-    DIP, PALE_FATTY, RED_HOST, SPIDER, WE_NEED_TO_GO_DEEPER,
+    ATTACK_FLY,
+    BIG_SPIDER,
+    BONY,
+    BOOM_FLY,
+    CARRION_QUEEN,
+    CLOTTY,
+    CURSED_CHEST,
+    DINGA,
+    FLY,
+    GAPER,
+    HEADLESS_HORSEMAN,
+    HORF,
+    MEGA_FATTY,
+    MONSTRO,
+    MULLIBOIL,
+    DIP,
+    PALE_FATTY,
+    RED_HOST,
+    SPIDER,
+    WE_NEED_TO_GO_DEEPER,
 )
 from foursouls.cards.treasures import DRY_BABY, MAMA_MEGA, MEAT_BANG
 from foursouls.cli.controller import (
@@ -49,6 +76,7 @@ from foursouls.rulesets.common.setup import setup_game
 
 # ─── Deck builders ────────────────────────────────────────────────────────────
 
+
 def _make_deck(prefix: str, pool: list[tuple]) -> List[CardRef]:
     """Build distinct runtime cards from an explicit demo distribution."""
     return [
@@ -61,12 +89,22 @@ def _make_deck(prefix: str, pool: list[tuple]) -> List[CardRef]:
 
 def _loot_deck() -> List[CardRef]:
     """40-card demo deck covering all implemented loot definitions."""
-    return _make_deck("loot", [
-        (LOOT_COIN, 11), (DIME, 1), (TWO_CENTS, 6), (THREE_CENTS, 4),
-        (FOUR_CENTS, 3), (NICKEL, 2), (BOMB_BANG, 4),
-        (GOLD_BOMB_BANG_BANG, 1), (SOUL_HEART, 3),
-        (BLANK_RUNE, 2), (BUTTER_BEAN, 3),
-    ])
+    return _make_deck(
+        "loot",
+        [
+            (LOOT_COIN, 11),
+            (DIME, 1),
+            (TWO_CENTS, 6),
+            (THREE_CENTS, 4),
+            (FOUR_CENTS, 3),
+            (NICKEL, 2),
+            (BOMB_BANG, 4),
+            (GOLD_BOMB_BANG_BANG, 1),
+            (SOUL_HEART, 3),
+            (BLANK_RUNE, 2),
+            (BUTTER_BEAN, 3),
+        ],
+    )
 
 
 def _treasure_deck() -> List[CardRef]:
@@ -76,17 +114,35 @@ def _treasure_deck() -> List[CardRef]:
 
 def _monster_deck() -> List[CardRef]:
     """35-card demo pool (nine soul-bearing copies); not an official distribution."""
-    return _make_deck("monster", [
-        (FLY, 2), (DIP, 1), (BONY, 1), (GAPER, 2), (RED_HOST, 1),
-        (SPIDER, 2), (PALE_FATTY, 1), (HORF, 2),
-        (DINGA, 2), (ATTACK_FLY, 2), (BOOM_FLY, 2),
-        (CLOTTY, 2), (MULLIBOIL, 2), (BIG_SPIDER, 2),
-        (MONSTRO, 2), (MEGA_FATTY, 1), (CARRION_QUEEN, 3), (HEADLESS_HORSEMAN, 3),
-        (CURSED_CHEST, 1), (WE_NEED_TO_GO_DEEPER, 1),
-    ])
+    return _make_deck(
+        "monster",
+        [
+            (FLY, 2),
+            (DIP, 1),
+            (BONY, 1),
+            (GAPER, 2),
+            (RED_HOST, 1),
+            (SPIDER, 2),
+            (PALE_FATTY, 1),
+            (HORF, 2),
+            (DINGA, 2),
+            (ATTACK_FLY, 2),
+            (BOOM_FLY, 2),
+            (CLOTTY, 2),
+            (MULLIBOIL, 2),
+            (BIG_SPIDER, 2),
+            (MONSTRO, 2),
+            (MEGA_FATTY, 1),
+            (CARRION_QUEEN, 3),
+            (HEADLESS_HORSEMAN, 3),
+            (CURSED_CHEST, 1),
+            (WE_NEED_TO_GO_DEEPER, 1),
+        ],
+    )
 
 
 # ─── Game factory ─────────────────────────────────────────────────────────────
+
 
 def build_demo_game(
     player_ids: Optional[List[str]] = None,
@@ -121,7 +177,9 @@ def build_demo_game(
             hp=char_def.base_hp,
             attack=char_def.attack,
         )
-        p.character = ItemInPlay(card_ref=CardRef(InstanceId(f"char-{i}"), char_card_id), eternal=True)
+        p.character = ItemInPlay(
+            card_ref=CardRef(InstanceId(f"char-{i}"), char_card_id), eternal=True
+        )
         players.append(p)
     state = GameState.from_players(players)
 
@@ -139,6 +197,7 @@ def build_demo_game(
 
 
 # ─── Main game loop ───────────────────────────────────────────────────────────
+
 
 def run(game: Optional[Game] = None) -> None:
     """
@@ -172,10 +231,14 @@ def run(game: Optional[Game] = None) -> None:
 
         # Auto-pass when PassPriority is the only legal move, or during
         # START/END phases where player input is never meaningful.
-        pass_action = next((a for a in actions if isinstance(a.command, PassPriority)), None)
+        pass_action = next(
+            (a for a in actions if isinstance(a.command, PassPriority)), None
+        )
         if pass_action is not None and (
-            len(actions) == 1 or (
-                game.state.phase in (Phase.START, Phase.END) and not game.pending_rolls()
+            len(actions) == 1
+            or (
+                game.state.phase in (Phase.START, Phase.END)
+                and not game.pending_rolls()
             )
         ):
             result = game.step(pass_action.command, actor=acting_player_id)
@@ -209,11 +272,13 @@ def run(game: Optional[Game] = None) -> None:
         # ActivateItem) the engine resets priority to the acting player. Auto-pass
         # for them so the opponent immediately receives the response window instead
         # of the acting player seeing a useless "Pass" prompt first.
-        if (not isinstance(chosen.command, PassPriority)
-                and game.pending_decision is None
-                and not game.pending_rolls()
-                and not game.stack.empty()
-                and game.priority.current() == acting_player_id):
+        if (
+            not isinstance(chosen.command, PassPriority)
+            and game.pending_decision is None
+            and not game.pending_rolls()
+            and not game.stack.empty()
+            and game.priority.current() == acting_player_id
+        ):
             result2 = game.step(PassPriority(), actor=acting_player_id)
             if result2.events:
                 print()
@@ -227,6 +292,7 @@ def run(game: Optional[Game] = None) -> None:
 
 
 # ─── Entry point ──────────────────────────────────────────────────────────────
+
 
 def main() -> None:
     """Console-script entry point."""

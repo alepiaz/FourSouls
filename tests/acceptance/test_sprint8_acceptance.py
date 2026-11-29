@@ -17,6 +17,7 @@ Scenarios
 
 6. DamageDealt.damage_type == "combat" for combat damage.
 """
+
 from __future__ import annotations
 
 from tests.roll_support import roll_and_pass
@@ -54,6 +55,7 @@ def _plant_monster(g, *, base_hp, evade, attack, has_soul=False) -> None:
 def _step_until(g, predicate, limit=100):
     """Step the game until predicate(events) is True. Returns all collected events."""
     from foursouls.rulesets.common.legality import get_legal_actions
+
     all_events = []
     for _ in range(limit):
         actions = get_legal_actions(g)
@@ -69,6 +71,7 @@ def _step_until(g, predicate, limit=100):
 # ---------------------------------------------------------------------------
 # Test 1: hit damage = attack + attack_bonus
 # ---------------------------------------------------------------------------
+
 
 def test_hit_deals_attack_plus_bonus_damage():
     """On a guaranteed hit, monster takes attack + attack_bonus damage."""
@@ -115,6 +118,7 @@ def test_hit_deals_attack_plus_bonus_damage():
 # Test 2: miss damage = monster.attack
 # ---------------------------------------------------------------------------
 
+
 def test_miss_deals_monster_attack_damage(monkeypatch):
     """On a guaranteed miss, player loses monster.attack HP."""
     # Isolate the combat roll from randomness consumed by deck setup.
@@ -149,9 +153,11 @@ def test_miss_deals_monster_attack_damage(monkeypatch):
 # Test 3: HORF has attack=1 and a roll-2 miss trigger
 # ---------------------------------------------------------------------------
 
+
 def test_horf_attack_is_1():
     """HORF has ATK 1 per the official card."""
     from foursouls.model.refs import CardRef, InstanceId
+
     horf = make_monster_in_play(CardRef(InstanceId("horf-1"), HORF))
     assert horf.attack == 1
 
@@ -187,6 +193,7 @@ def test_horf_miss_deals_2_damage(monkeypatch):
 # ---------------------------------------------------------------------------
 # Test 4: zero-damage hit skips DamageDealt
 # ---------------------------------------------------------------------------
+
 
 def test_zero_damage_hit_skips_damage_event():
     """A hit with attack=0 does not emit DamageDealt and does not change monster HP."""

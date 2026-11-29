@@ -5,7 +5,11 @@ from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId
 from foursouls.rulesets.common.combat import place_monster_card
-from foursouls.rulesets.common.effects import DestroyItemEffect, ForceAttackEffect, HealEffect
+from foursouls.rulesets.common.effects import (
+    DestroyItemEffect,
+    ForceAttackEffect,
+    HealEffect,
+)
 
 
 def test_heal_caps_hp_and_fizzles_on_dead_player():

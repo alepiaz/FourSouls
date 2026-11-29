@@ -12,13 +12,15 @@ class MonsterInPlay:
     card_ref: CardRef
     base_hp: int
     current_hp: int
-    evade: int          # minimum roll value needed to hit
+    evade: int  # minimum roll value needed to hit
     has_soul: bool
     reward_coin: int = 0
-    attack: int = 1           # damage dealt to attacker on miss
-    reward_loot: int = 0      # loot cards drawn by attacker on kill (e.g. Spider)
-    reward_treasure: int = 0  # treasure cards drawn by attacker on kill (e.g. Headless Horseman)
-    prevent_damage: int = 0      # damage shield; consumed before HP loss; resets at EndTurn
+    attack: int = 1  # damage dealt to attacker on miss
+    reward_loot: int = 0  # loot cards drawn by attacker on kill (e.g. Spider)
+    reward_treasure: int = (
+        0  # treasure cards drawn by attacker on kill (e.g. Headless Horseman)
+    )
+    prevent_damage: int = 0  # damage shield; consumed before HP loss; resets at EndTurn
     is_boss: bool = False
     is_event: bool = False
     abilities: tuple[object, ...] = ()

@@ -9,6 +9,7 @@ The final test is the integration target from the Sprint 3 design doc:
   → next player starts with fresh purchase availability
   → next player ends turn → P1 starts again with purchase available
 """
+
 from __future__ import annotations
 
 
@@ -28,6 +29,7 @@ from foursouls.rulesets.common.setup import setup_game
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _coin(name: str) -> CardRef:
     return CardRef(InstanceId(name), LOOT_COIN)
@@ -81,6 +83,7 @@ def _resolve_stack(g) -> None:
 # Acceptance tests
 # ---------------------------------------------------------------------------
 
+
 def test_buy_legal_once_player_has_enough_cents():
     """BuyShop appears in legal commands only after player accumulates enough cents."""
     g = _new_game(starting_cents=TREASURE_COST - 1, p1_coins=1)
@@ -90,7 +93,9 @@ def test_buy_legal_once_player_has_enough_cents():
     assert not any(isinstance(c, BuyShop) for c in g.legal_commands())
 
     # Play a coin to reach TREASURE_COST
-    coin = next(c for c in g.state.get_player(PlayerId("P1")).hand if c.card_id == LOOT_COIN)
+    coin = next(
+        c for c in g.state.get_player(PlayerId("P1")).hand if c.card_id == LOOT_COIN
+    )
     g.step(PlayLoot(card_ref=coin))
     _resolve_stack(g)
 
@@ -119,7 +124,9 @@ def test_buy_removes_treasure_from_shop():
 
     g.step(BuyShop(slot_index=slot))
 
-    assert original_card not in [g.zones.shop_slots.get(i) for i in range(g.zones.shop_slots.size)]
+    assert original_card not in [
+        g.zones.shop_slots.get(i) for i in range(g.zones.shop_slots.size)
+    ]
     p1 = g.state.get_player(PlayerId("P1"))
     assert any(i.card_ref == original_card for i in p1.treasures)
 
@@ -146,7 +153,9 @@ def test_buy_leaves_slot_empty_when_deck_exhausted():
     g = setup_game(
         state,
         loot_cards=_make_loot_cards(40),
-        treasure_cards=_make_treasure_cards(2),   # exactly fills 2 slots, deck empty after
+        treasure_cards=_make_treasure_cards(
+            2
+        ),  # exactly fills 2 slots, deck empty after
         monster_cards=_make_monster_cards(10),
         rng=RNG(seed=0),
         allow_synthetic_cards=True,
@@ -186,10 +195,10 @@ def test_end_turn_after_buy_still_heals_and_advances():
 
     g.step(EndTurn())
 
-    assert p1.hp == p1.max_hp                          # healed
+    assert p1.hp == p1.max_hp  # healed
     assert g.state.active_player_id == PlayerId("P2")  # advanced
-    assert g.state.turn_number == old_turn + 1          # incremented
-    assert g.state.turn_flags.loot_plays_used == 0      # flags reset
+    assert g.state.turn_number == old_turn + 1  # incremented
+    assert g.state.turn_flags.loot_plays_used == 0  # flags reset
 
 
 def test_p1_can_buy_again_on_second_turn():
@@ -256,6 +265,7 @@ def test_buy_does_not_interfere_with_remaining_loot_plays():
 # Integration target
 # ---------------------------------------------------------------------------
 
+
 def test_sprint3_integration_full_flow():
     """
     Integration target:
@@ -311,10 +321,15 @@ def test_sprint3_integration_full_flow():
     g.step(BuyShop(slot_index=slot))
 
     assert g.state.get_player(PlayerId("P1")).cents == 0
-    assert any(i.card_ref == shop_card_before for i in g.state.get_player(PlayerId("P1")).treasures)
+    assert any(
+        i.card_ref == shop_card_before
+        for i in g.state.get_player(PlayerId("P1")).treasures
+    )
     assert shop_card_before not in [g.zones.shop_slots.get(i) for i in range(2)]
-    assert g.zones.shop_slots.is_occupied(slot)                        # refilled
-    assert len(g.zones.treasure_deck) == deck_size_after_setup - 1     # one drawn for refill
+    assert g.zones.shop_slots.is_occupied(slot)  # refilled
+    assert (
+        len(g.zones.treasure_deck) == deck_size_after_setup - 1
+    )  # one drawn for refill
     assert g.state.turn_flags.purchase_used
 
     # ── Cannot buy again ──
@@ -339,6 +354,7 @@ def test_sprint3_integration_full_flow():
 # ---------------------------------------------------------------------------
 # Acceptance slice — economy_bot driven
 # ---------------------------------------------------------------------------
+
 
 def test_sprint3_acceptance_economy_bot():
     """
@@ -397,8 +413,8 @@ def test_sprint3_acceptance_economy_bot():
 
     # Shop integrity
     filled = g.zones.shop_slots.filled_indices()
-    assert len(filled) == 2                                               # all 2 slots occupied
-    assert len(g.zones.treasure_deck) == deck_size_after_setup - 1       # one refill draw
+    assert len(filled) == 2  # all 2 slots occupied
+    assert len(g.zones.treasure_deck) == deck_size_after_setup - 1  # one refill draw
 
     # Turn advanced correctly
     assert g.state.active_player_id == PlayerId("P2")

@@ -56,9 +56,8 @@ _MONSTER_ABILITY_EVENT_TYPES = {
 
 def register_monster_abilities(game: Game, slot_index: int, monster) -> None:
     """Register one face-up monster incarnation with the shared dispatcher."""
-    if (
-        monster.zone_entry_id is not None
-        and game.zone_identities.is_active(monster.zone_entry_id)
+    if monster.zone_entry_id is not None and game.zone_identities.is_active(
+        monster.zone_entry_id
     ):
         return
 
@@ -88,9 +87,7 @@ def register_monster_abilities(game: Game, slot_index: int, monster) -> None:
                 f"unsupported monster ability event: {trigger.event_type}"
             ) from exc
         ability = AbilityInstance(
-            instance_id=(
-                f"{source.zone_entry_id}:{index}:{definition.ability_id}"
-            ),
+            instance_id=(f"{source.zone_entry_id}:{index}:{definition.ability_id}"),
             definition=definition,
             source=source,
             controller_id=game.state.active_player_id,
@@ -119,7 +116,9 @@ def activate_monster_in_slot(game: Game, slot_index: int, monster) -> None:
         game.activate_next_trigger()
 
 
-def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover: bool = False) -> None:
+def place_monster_card(
+    game: Game, slot_index: int, card_ref: CardRef, *, cover: bool = False
+) -> None:
     """
     Place a card into a monster slot.
 
@@ -130,9 +129,15 @@ def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover:
     """
     from foursouls.rulesets.common.effects import EventCardEffect
 
-    validate_card_ref(card_ref, "monster", location=f"monster_slot[{slot_index}]",
-                      allow_synthetic_cards=game.allow_synthetic_cards)
-    monster = make_monster_in_play(card_ref, allow_synthetic_cards=game.allow_synthetic_cards)
+    validate_card_ref(
+        card_ref,
+        "monster",
+        location=f"monster_slot[{slot_index}]",
+        allow_synthetic_cards=game.allow_synthetic_cards,
+    )
+    monster = make_monster_in_play(
+        card_ref, allow_synthetic_cards=game.allow_synthetic_cards
+    )
     previous = game.zones.monster_slots.get(slot_index)
     if previous is not None:
         unregister_monster_abilities(game, previous)
@@ -151,7 +156,9 @@ def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover:
 
     if monster.is_event:
         defn = get_monster_def(card_ref.card_id)
-        inner = defn.event_effect(game) if defn.event_effect is not None else _NoOpEffect()
+        inner = (
+            defn.event_effect(game) if defn.event_effect is not None else _NoOpEffect()
+        )
         wrapped = EventCardEffect(
             card_ref=card_ref,
             slot_index=slot_index,
@@ -167,23 +174,29 @@ def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover:
             on_remove=lambda: unregister_monster_abilities(game, monster),
         )
         card_name = str(card_ref.card_id or "event")
-        game.log.append(EventEntered(
-            slot_index=slot_index,
-            card_ref=card_ref,
-            card_name=card_name,
-        ))
+        game.log.append(
+            EventEntered(
+                slot_index=slot_index,
+                card_ref=card_ref,
+                card_name=card_name,
+            )
+        )
         game.push_to_stack(
             controller_id=game.state.active_player_id,
             metadata=StackMetadata(
-                StackKind.MONSTER_EVENT, StackSourceKind.MONSTER, card_ref,
-                zone_entry_id=monster.zone_entry_id, ability_id="event",
+                StackKind.MONSTER_EVENT,
+                StackSourceKind.MONSTER,
+                card_ref,
+                zone_entry_id=monster.zone_entry_id,
+                ability_id="event",
             ),
             effect=wrapped,
             label=card_name,
             context=AbilityContext(
                 f"{monster.zone_entry_id}:event",
                 game.zone_identities.active_source(card_ref, zone="monster_slot"),
-                game.state.active_player_id, ability_id="event",
+                game.state.active_player_id,
+                ability_id="event",
             ),
         )
 
@@ -199,8 +212,12 @@ def refill_vacant_monster_slot(game: Game, slot_index: int) -> bool:
         return False
     if zones.monster_deck.empty():
         return False
-    validate_card_ref(zones.monster_deck.peek(), "monster", location="monster_deck refill",
-                      allow_synthetic_cards=game.allow_synthetic_cards)
+    validate_card_ref(
+        zones.monster_deck.peek(),
+        "monster",
+        location="monster_deck refill",
+        allow_synthetic_cards=game.allow_synthetic_cards,
+    )
     place_monster_card(game, slot_index, zones.monster_deck.draw(1)[0])
     return True
 
@@ -215,16 +232,22 @@ def service_pending_monster_refills(game: Game) -> None:
 
 class _NoOpEffect:
     """Fallback effect for event cards with no defined effect."""
+
     def validate(self, ctx) -> bool:  # noqa: ARG002
         return True
+
     def apply(self, ctx) -> None:
         pass
 
 
 def reveal_deck_attack(game: Game) -> None:
     """Consume the appropriate attack allowance and reveal the top card."""
-    validate_card_ref(game.zones.monster_deck.peek(), "monster", location="monster_deck reveal",
-                      allow_synthetic_cards=game.allow_synthetic_cards)
+    validate_card_ref(
+        game.zones.monster_deck.peek(),
+        "monster",
+        location="monster_deck reveal",
+        allow_synthetic_cards=game.allow_synthetic_cards,
+    )
     flags = game.state.turn_flags
     if flags.forced_deck_attacks:
         flags.forced_deck_attacks -= 1
@@ -239,8 +262,12 @@ def place_revealed_monster(game: Game, slot_index: int) -> None:
     """Place the already revealed card; events end the attack without combat."""
     ref = game.pending_deck_attack
     assert ref is not None
-    validate_card_ref(ref, "monster", location="pending_deck_attack",
-                      allow_synthetic_cards=game.allow_synthetic_cards)
+    validate_card_ref(
+        ref,
+        "monster",
+        location="pending_deck_attack",
+        allow_synthetic_cards=game.allow_synthetic_cards,
+    )
     game.pending_deck_attack = None
     place_monster_card(game, slot_index, ref, cover=True)
     monster = game.zones.monster_slots.get(slot_index)
@@ -273,9 +300,14 @@ def enter_combat(game: Game, slot_index: int, *, from_deck: bool = False) -> Non
     attacker_id = game.state.active_player_id
     if not from_deck:
         flags = game.state.turn_flags
-        if (flags.forced_attack_slot == slot_index and flags.forced_attack_card == monster.card_ref
-                and (flags.forced_attack_entry_id is None
-                     or flags.forced_attack_entry_id == monster.zone_entry_id)):
+        if (
+            flags.forced_attack_slot == slot_index
+            and flags.forced_attack_card == monster.card_ref
+            and (
+                flags.forced_attack_entry_id is None
+                or flags.forced_attack_entry_id == monster.zone_entry_id
+            )
+        ):
             flags.forced_attack_slot = None
             flags.forced_attack_card = None
             flags.forced_attack_entry_id = None
@@ -291,14 +323,16 @@ def enter_combat(game: Game, slot_index: int, *, from_deck: bool = False) -> Non
     )
 
     monster_name = str(monster.card_ref.card_id or "unknown")
-    game.log.append(CombatEntered(
-        attacker_id=attacker_id,
-        defender_slot=slot_index,
-        monster_id=monster.card_ref.card_id,
-        monster_name=monster_name,
-        monster_hp=monster.current_hp,
-        monster_evade=monster.evade,
-    ))
+    game.log.append(
+        CombatEntered(
+            attacker_id=attacker_id,
+            defender_slot=slot_index,
+            monster_id=monster.card_ref.card_id,
+            monster_name=monster_name,
+            monster_hp=monster.current_hp,
+            monster_evade=monster.evade,
+        )
+    )
     game.priority.reset_to(attacker_id)
 
 
@@ -312,10 +346,19 @@ def resolve_roll(game: Game) -> None:
     target = game.monster_target(combat.defender_slot)
     source = game.zone_identities.active_source(target.card_ref, zone="monster_slot")
     assert source is not None
-    place_roll(game, AbilityContext(
-        f"{target.zone_entry_id}:attack", source, combat.attacker_id,
-        source_target=target, roller_id=combat.attacker_id,
-    ), roller=combat.attacker_id, category=RollCategory.ATTACK, combat=combat)
+    place_roll(
+        game,
+        AbilityContext(
+            f"{target.zone_entry_id}:attack",
+            source,
+            combat.attacker_id,
+            source_target=target,
+            roller_id=combat.attacker_id,
+        ),
+        roller=combat.attacker_id,
+        category=RollCategory.ATTACK,
+        combat=combat,
+    )
     game.priority.reset_to(combat.attacker_id)
 
 
@@ -379,7 +422,9 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
             game.push_to_stack(
                 controller_id=combat.attacker_id,
                 metadata=StackMetadata(
-                    StackKind.COMBAT_DAMAGE, StackSourceKind.MONSTER, monster.card_ref,
+                    StackKind.COMBAT_DAMAGE,
+                    StackSourceKind.MONSTER,
+                    monster.card_ref,
                     zone_entry_id=monster.zone_entry_id,
                 ),
                 effect=CombatMissDamageEffect(
@@ -463,7 +508,9 @@ def check_combat_defender_death(game: Game, *, kill_roll: int = 0) -> bool:
     return False
 
 
-def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, kill_roll: int) -> None:
+def _do_resolve_monster_death(
+    game: Game, slot_index: int, attacker_id: object, kill_roll: int
+) -> None:
     """
     Shared core for monster-death resolution.
 
@@ -488,13 +535,22 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
     ):
         if count:
             for ref in deck.cards[-count:]:
-                validate_card_ref(ref, category, location=f"{category}_deck monster reward",
-                                  allow_synthetic_cards=game.allow_synthetic_cards)
-    if (not game.zones.monster_slots.covered[slot_index]
-            and not game.zones.monster_deck.empty()):
-        validate_card_ref(game.zones.monster_deck.peek(), "monster",
-                          location="monster_deck refill",
-                          allow_synthetic_cards=game.allow_synthetic_cards)
+                validate_card_ref(
+                    ref,
+                    category,
+                    location=f"{category}_deck monster reward",
+                    allow_synthetic_cards=game.allow_synthetic_cards,
+                )
+    if (
+        not game.zones.monster_slots.covered[slot_index]
+        and not game.zones.monster_deck.empty()
+    ):
+        validate_card_ref(
+            game.zones.monster_deck.peek(),
+            "monster",
+            location="monster_deck refill",
+            allow_synthetic_cards=game.allow_synthetic_cards,
+        )
 
     # A defeated physical card has one destination: discard OR soul area.
     # Keep the existing reward timing; R24.3 owns staged death resolution.
@@ -521,46 +577,68 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
 
     # Grant cent reward (always, even if 0 — keeps the path uniform).
     attacker.cents += dead_monster.reward_coin
-    game.log.append(CoinsGained(
-        player_id=attacker_id,  # type: ignore[arg-type]
-        cents=dead_monster.reward_coin,
-        reason="monster_kill",
-    ))
+    game.log.append(
+        CoinsGained(
+            player_id=attacker_id,  # type: ignore[arg-type]
+            cents=dead_monster.reward_coin,
+            reason="monster_kill",
+        )
+    )
 
     # Grant loot reward (e.g. Spider: draw 1 loot on kill).
     if dead_monster.reward_loot > 0:
         from foursouls.engine.events import CardDrawn
-        drawn = game.zones.loot_deck.draw(min(dead_monster.reward_loot, len(game.zones.loot_deck)))
+
+        drawn = game.zones.loot_deck.draw(
+            min(dead_monster.reward_loot, len(game.zones.loot_deck))
+        )
         attacker.hand.extend(drawn)
         for card_ref in drawn:
-            game.log.append(CardDrawn(
-                player_id=attacker_id,  # type: ignore[arg-type]
-                card_ref=card_ref,
-                source="monster_kill_loot",
-            ))
+            game.log.append(
+                CardDrawn(
+                    player_id=attacker_id,  # type: ignore[arg-type]
+                    card_ref=card_ref,
+                    source="monster_kill_loot",
+                )
+            )
         if len(drawn) < dead_monster.reward_loot:
-            game.log.append(RewardDrawShortfall(
-                player_id=attacker_id, source_card_ref=dead_monster.card_ref,
-                deck="loot", requested=dead_monster.reward_loot, drawn=len(drawn),
-            ))
+            game.log.append(
+                RewardDrawShortfall(
+                    player_id=attacker_id,
+                    source_card_ref=dead_monster.card_ref,
+                    deck="loot",
+                    requested=dead_monster.reward_loot,
+                    drawn=len(drawn),
+                )
+            )
 
     # Grant treasure reward (e.g. Headless Horseman: draw 1 treasure on kill).
     if dead_monster.reward_treasure > 0:
         from foursouls.engine.events import CardDrawn
-        drawn = game.zones.treasure_deck.draw(min(dead_monster.reward_treasure, len(game.zones.treasure_deck)))
+
+        drawn = game.zones.treasure_deck.draw(
+            min(dead_monster.reward_treasure, len(game.zones.treasure_deck))
+        )
         for card_ref in drawn:
             attacker.gain_treasure(card_ref)
             game.register_play_card("item", ItemTarget(attacker_id, card_ref))
-            game.log.append(CardDrawn(
-                player_id=attacker_id,  # type: ignore[arg-type]
-                card_ref=card_ref,
-                source="monster_kill_treasure",
-            ))
+            game.log.append(
+                CardDrawn(
+                    player_id=attacker_id,  # type: ignore[arg-type]
+                    card_ref=card_ref,
+                    source="monster_kill_treasure",
+                )
+            )
         if len(drawn) < dead_monster.reward_treasure:
-            game.log.append(RewardDrawShortfall(
-                player_id=attacker_id, source_card_ref=dead_monster.card_ref,
-                deck="treasure", requested=dead_monster.reward_treasure, drawn=len(drawn),
-            ))
+            game.log.append(
+                RewardDrawShortfall(
+                    player_id=attacker_id,
+                    source_card_ref=dead_monster.card_ref,
+                    deck="treasure",
+                    requested=dead_monster.reward_treasure,
+                    drawn=len(drawn),
+                )
+            )
 
     unregister_monster_abilities(game, dead_monster)
 
@@ -568,11 +646,13 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
     if dead_monster.has_soul:
         attacker.souls.append(dead_monster.card_ref)
         game.register_play_card("soul", SoulTarget(attacker_id, dead_monster.card_ref))
-        game.log.append(SoulGranted(
-            player_id=attacker_id,  # type: ignore[arg-type]
-            card_ref=dead_monster.card_ref,
-            card_name=monster_name,
-        ))
+        game.log.append(
+            SoulGranted(
+                player_id=attacker_id,  # type: ignore[arg-type]
+                card_ref=dead_monster.card_ref,
+                card_name=monster_name,
+            )
+        )
 
     if uncovered is not None:
         activate_monster_in_slot(game, slot_index, uncovered)
@@ -581,10 +661,12 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
 
     # Check win condition
     if len(attacker.souls) >= SOULS_TO_WIN:
-        game.log.append(GameWon(
-            player_id=attacker_id,  # type: ignore[arg-type]
-            soul_count=len(attacker.souls),
-        ))
+        game.log.append(
+            GameWon(
+                player_id=attacker_id,  # type: ignore[arg-type]
+                soul_count=len(attacker.souls),
+            )
+        )
         game.game_over = True
 
 
@@ -607,8 +689,12 @@ def resolve_monster_death(game: Game, *, kill_roll: int | None = None) -> None:
     assert game.zones is not None
 
     combat = game.combat
-    _do_resolve_monster_death(game, combat.defender_slot, combat.attacker_id,
-                              combat.last_combat_roll if kill_roll is None else kill_roll)
+    _do_resolve_monster_death(
+        game,
+        combat.defender_slot,
+        combat.attacker_id,
+        combat.last_combat_roll if kill_roll is None else kill_roll,
+    )
     # Signal any pending CombatMissDamageEffect on the stack to fizzle (R14.1).
     game.combat.is_active = False
     game.combat = None
@@ -643,7 +729,8 @@ def check_all_monster_deaths_out_of_combat(game: Game) -> None:
 
     # Snapshot the indices first; slots may be refilled during iteration.
     dead_slots = [
-        idx for idx in game.zones.monster_slots.filled_indices()
+        idx
+        for idx in game.zones.monster_slots.filled_indices()
         if (
             # Skip the active combat defender — handled by check_combat_defender_death
             (game.combat is None or idx != game.combat.defender_slot)
@@ -656,8 +743,12 @@ def check_all_monster_deaths_out_of_combat(game: Game) -> None:
     for idx in dead_slots:
         # Re-check: the slot may have been refilled by an earlier death in this loop.
         monster = game.zones.monster_slots.get(idx)
-        if (monster is not None and not monster.is_event and not monster.is_alive()
-                and not _prevent_monster_death(game, idx, kill_roll=0)):
+        if (
+            monster is not None
+            and not monster.is_event
+            and not monster.is_alive()
+            and not _prevent_monster_death(game, idx, kill_roll=0)
+        ):
             resolve_monster_death_out_of_combat(game, idx)
 
 
@@ -685,13 +776,17 @@ def resolve_player_death(game: Game) -> None:
     slot_index = combat.defender_slot
 
     monster = game.zones.monster_slots.get(slot_index)
-    monster_name = str(monster.card_ref.card_id or "unknown") if monster is not None else "unknown"
+    monster_name = (
+        str(monster.card_ref.card_id or "unknown") if monster is not None else "unknown"
+    )
 
-    game.log.append(PlayerDied(
-        player_id=attacker_id,
-        slot_index=slot_index,
-        monster_name=monster_name,
-    ))
+    game.log.append(
+        PlayerDied(
+            player_id=attacker_id,
+            slot_index=slot_index,
+            monster_name=monster_name,
+        )
+    )
 
     player = game.state.get_player(attacker_id)
 
@@ -721,13 +816,15 @@ def resolve_player_death(game: Game) -> None:
         player.character.untap()
         items_deactivated += 1
 
-    game.log.append(DeathPenaltyPaid(
-        player_id=attacker_id,
-        item_destroyed=item_destroyed,
-        loot_discarded=loot_discarded,
-        cents_lost=cents_lost,
-        items_deactivated=items_deactivated,
-    ))
+    game.log.append(
+        DeathPenaltyPaid(
+            player_id=attacker_id,
+            item_destroyed=item_destroyed,
+            loot_discarded=loot_discarded,
+            cents_lost=cents_lost,
+            items_deactivated=items_deactivated,
+        )
+    )
 
     game.state.turn_flags.died_this_turn = True
     game.combat = None
@@ -740,14 +837,20 @@ def resolve_player_death(game: Game) -> None:
             item = game.stack.pop()
             if isinstance(item.effect, DiceSequence):
                 item.effect.cancel(game, "active_player_death")
-            from foursouls.rulesets.common.effects import EventCardEffect, PlayLootEffect
+            from foursouls.rulesets.common.effects import (
+                EventCardEffect,
+                PlayLootEffect,
+            )
+
             if isinstance(item.effect, (PlayLootEffect, EventCardEffect)):
                 item.effect.discard()
-            game.log.append(EffectFizzled(
-                stack_id=item.stack_id,
-                reason="active_player_death",
-                label=item.label,
-            ))
+            game.log.append(
+                EffectFizzled(
+                    stack_id=item.stack_id,
+                    reason="active_player_death",
+                    label=item.label,
+                )
+            )
         game.log.append(PhaseChanged(old_phase=Phase.ACTION, new_phase=Phase.END))
         game.state.phase = Phase.END
 

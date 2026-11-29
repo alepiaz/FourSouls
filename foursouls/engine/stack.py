@@ -11,9 +11,11 @@ from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSource
 if TYPE_CHECKING:
     from foursouls.engine.printed_sequence import PrintedSequence
 
+
 @dataclass(frozen=True, slots=True)
 class StackItem:
     """One pending effect with immutable identity, controller and provenance."""
+
     stack_id: int
     controller_id: PlayerId
     metadata: StackMetadata
@@ -38,11 +40,15 @@ class Stack:
         return tuple(self._items)
 
     def matching(
-        self, *, kind: StackKind | None = None, source_kind: StackSourceKind | None = None,
+        self,
+        *,
+        kind: StackKind | None = None,
+        source_kind: StackSourceKind | None = None,
     ) -> tuple[StackItem, ...]:
         """Return semantic matches bottom to top, without applying targeting rules."""
         return tuple(
-            item for item in self._items
+            item
+            for item in self._items
             if (kind is None or item.metadata.kind is kind)
             and (source_kind is None or item.metadata.source_kind is source_kind)
         )
@@ -51,8 +57,12 @@ class Stack:
         return self._items[-1] if self._items else None
 
     def push(
-        self, *, controller_id: PlayerId, metadata: StackMetadata,
-        effect: Effect | PrintedSequence, label: str = "",
+        self,
+        *,
+        controller_id: PlayerId,
+        metadata: StackMetadata,
+        effect: Effect | PrintedSequence,
+        label: str = "",
         context: AbilityContext | None = None,
     ) -> StackItem:
         item = StackItem(

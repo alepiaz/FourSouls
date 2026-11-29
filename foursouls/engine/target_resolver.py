@@ -58,8 +58,16 @@ class TargetResolver:
 
     @staticmethod
     def binding_stage(selector: TargetSelectorDefinition) -> BindingStage:
-        if isinstance(selector, (SourceSelector, ControllerSelector, ActivePlayerSelector,
-                                 TriggerTargetSelector, TriggeringPlayerSelector)):
+        if isinstance(
+            selector,
+            (
+                SourceSelector,
+                ControllerSelector,
+                ActivePlayerSelector,
+                TriggerTargetSelector,
+                TriggeringPlayerSelector,
+            ),
+        ):
             return BindingStage.CAPTURED
         if isinstance(selector, (ChoiceSelector, AllMonstersSelector)):
             return selector.stage
@@ -71,21 +79,34 @@ class TargetResolver:
             return target.player_id in game.state.turn_order
         if isinstance(target, RollTarget):
             from foursouls.engine.dice import pending_roll
+
             return pending_roll(game, target.stack_id) is not None
         if isinstance(target, MonsterTarget):
-            monster = game.zones.monster_slots.get(target.slot_index) if game.zones is not None else None
+            monster = (
+                game.zones.monster_slots.get(target.slot_index)
+                if game.zones is not None
+                else None
+            )
             return (
                 target.zone_entry_id is not None
                 and self.zone_identities.resolve(target.zone_entry_id) == target
-                and monster is not None and target.matches(monster) and monster.is_alive()
+                and monster is not None
+                and target.matches(monster)
+                and monster.is_alive()
             )
         if isinstance(target, (ItemTarget, SoulTarget)):
-            if target.zone_entry_id is None or self.zone_identities.resolve(target.zone_entry_id) != target:
+            if (
+                target.zone_entry_id is None
+                or self.zone_identities.resolve(target.zone_entry_id) != target
+            ):
                 return False
             player = game.state.get_player(target.player_id)
             if isinstance(target, SoulTarget):
                 return target.card_ref in player.souls
-            return any(item.card_ref == target.card_ref and not item.eternal for item in player.items)
+            return any(
+                item.card_ref == target.card_ref and not item.eternal
+                for item in player.items
+            )
         return False
 
     def resolve(
@@ -102,31 +123,35 @@ class TargetResolver:
         if isinstance(selector, SourceSelector):
             if context.source_target is not None:
                 return TargetResolution(selected=(context.source_target,))
-            source = self.zone_identities.active_source(context.source.card_ref, zone=context.source.zone)
+            source = self.zone_identities.active_source(
+                context.source.card_ref, zone=context.source.zone
+            )
             if source != context.source:
                 raise TargetResolutionError("ability source is no longer active")
             target = self.zone_identities.resolve(context.source.zone_entry_id)
             return TargetResolution(selected=(target,))
 
         if isinstance(selector, ControllerSelector):
-            return TargetResolution(
-                selected=(PlayerTarget(context.controller_id),)
-            )
+            return TargetResolution(selected=(PlayerTarget(context.controller_id),))
 
         if isinstance(selector, ActivePlayerSelector):
             if context.active_player_id is None:
-                raise TargetResolutionError("ability context has no captured active player")
+                raise TargetResolutionError(
+                    "ability context has no captured active player"
+                )
             return TargetResolution(selected=(PlayerTarget(context.active_player_id),))
 
         if isinstance(selector, TriggeringPlayerSelector):
             return TargetResolution(
-                selected=(PlayerTarget(context.triggering_player_id or _triggering_player(context)),)
+                selected=(
+                    PlayerTarget(
+                        context.triggering_player_id or _triggering_player(context)
+                    ),
+                )
             )
 
         if isinstance(selector, TriggerTargetSelector):
-            return TargetResolution(
-                selected=(_trigger_target(context),)
-            )
+            return TargetResolution(selected=(_trigger_target(context),))
 
         if isinstance(selector, RandomOtherPlayerSelector):
             candidates = [
@@ -136,15 +161,12 @@ class TargetResolver:
             ]
             if not candidates:
                 raise TargetResolutionError("no other player is available")
-            return TargetResolution(
-                selected=(game.rng.choice(candidates),)
-            )
+            return TargetResolution(selected=(game.rng.choice(candidates),))
 
         if isinstance(selector, ChosenPlayerSelector):
             return TargetResolution(
                 candidates=tuple(
-                    PlayerTarget(player_id)
-                    for player_id in game.state.turn_order
+                    PlayerTarget(player_id) for player_id in game.state.turn_order
                 ),
                 chooser_id=context.controller_id,
             )
@@ -162,19 +184,23 @@ class TargetResolver:
             )
 
         if isinstance(selector, ChosenMonsterSelector):
-            candidates = () if game.zones is None else tuple(
-                game.monster_target(index)
-                for index in game.zones.monster_slots.filled_indices()
-                if not game.zones.monster_slots.get(index).is_event
-                and game.zones.monster_slots.get(index).is_alive()
+            candidates = (
+                ()
+                if game.zones is None
+                else tuple(
+                    game.monster_target(index)
+                    for index in game.zones.monster_slots.filled_indices()
+                    if not game.zones.monster_slots.get(index).is_event
+                    and game.zones.monster_slots.get(index).is_alive()
+                )
             )
-            return TargetResolution(candidates=candidates, chooser_id=context.controller_id)
+            return TargetResolution(
+                candidates=candidates, chooser_id=context.controller_id
+            )
 
         if isinstance(selector, ChosenSoulSelector):
             try:
-                player_target = context.selected_targets[
-                    selector.player_target_index
-                ]
+                player_target = context.selected_targets[selector.player_target_index]
             except IndexError as exc:
                 raise TargetResolutionError(
                     "chosen_soul requires a resolved player target"
@@ -186,7 +212,9 @@ class TargetResolver:
             player = game.state.get_player(player_target.player_id)
             return TargetResolution(
                 candidates=tuple(
-                    game.register_play_card("soul", SoulTarget(player_target.player_id, card_ref))
+                    game.register_play_card(
+                        "soul", SoulTarget(player_target.player_id, card_ref)
+                    )
                     for card_ref in player.souls
                 ),
                 chooser_id=player_target.player_id,
@@ -226,11 +254,16 @@ def _trigger_target(context: AbilityContext) -> AnyTarget:
         if event.target_player_id is not None:
             return PlayerTarget(event.target_player_id)
         if event.target_monster_slot is not None:
-            if event.target_card_ref is not None and event.target_zone_entry_id is not None:
+            if (
+                event.target_card_ref is not None
+                and event.target_zone_entry_id is not None
+            ):
                 return MonsterTarget(
-                    event.target_monster_slot, event.target_card_ref, event.target_zone_entry_id,
+                    event.target_monster_slot,
+                    event.target_card_ref,
+                    event.target_zone_entry_id,
                 )
-            raise TargetResolutionError("monster damage event has no captured incarnation")
-    raise TargetResolutionError(
-        f"{type(event).__name__} has no supported target"
-    )
+            raise TargetResolutionError(
+                "monster damage event has no captured incarnation"
+            )
+    raise TargetResolutionError(f"{type(event).__name__} has no supported target")

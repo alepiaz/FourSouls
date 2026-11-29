@@ -44,7 +44,9 @@ def test_the_bloat_composes_zone_entry_and_death_triggers():
         "MonsterEnteredActiveSlot",
         "MonsterDied",
     ]
-    assert all(definition.targets[0].type == "random_other_player" for definition in restored)
+    assert all(
+        definition.targets[0].type == "random_other_player" for definition in restored
+    )
     assert all(definition.effects[0].amount == 2 for definition in restored)
 
 

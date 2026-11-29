@@ -11,6 +11,7 @@ InstanceId = NewType("InstanceId", str)
 @dataclass(frozen=True, slots=True)
 class CardRef:
     """Reference to a specific card instance in the game."""
+
     instance_id: InstanceId
     card_id: Optional[CardId] = None  # None for placeholder/unknown cards
 

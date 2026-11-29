@@ -10,6 +10,7 @@ Responsibilities
 A future GUI can replace this module while keeping render.py and the
 engine action API untouched.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional, Sequence
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
 
 # ─── Display ─────────────────────────────────────────────────────────────────
 
+
 def display_board(game: "Game", actions: "Sequence[LegalAction]") -> None:
     """Print the full board to stdout."""
     print(render_board(game, actions))
@@ -37,6 +39,7 @@ def display_events(events: "Sequence[Event]") -> None:
 
 
 # ─── Input parsing ────────────────────────────────────────────────────────────
+
 
 def prompt_action(actions: "Sequence[LegalAction]") -> Optional["LegalAction"]:
     """
@@ -75,6 +78,7 @@ def prompt_action(actions: "Sequence[LegalAction]") -> Optional["LegalAction"]:
 
 
 # ─── Setup prompts ────────────────────────────────────────────────────────────
+
 
 def prompt_num_players(min_: int = 1, max_: int = 4) -> int:
     """Ask how many players will play (validated)."""

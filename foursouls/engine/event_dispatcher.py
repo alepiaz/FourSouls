@@ -4,7 +4,12 @@ from dataclasses import dataclass, field
 from typing import TypeVar
 
 from foursouls.engine.events import DebugEvent, Event
-from foursouls.model.abilities import AbilityContext, AbilityInstance, AbilityKind, ChoiceSelector
+from foursouls.model.abilities import (
+    AbilityContext,
+    AbilityInstance,
+    AbilityKind,
+    ChoiceSelector,
+)
 from foursouls.model.decisions import BindingStage
 
 
@@ -53,14 +58,21 @@ class EventDispatcher:
         resolving = False
         for selector in ability.definition.targets:
             if getattr(selector, "stage", None) is BindingStage.RESOLUTION:
-                if ability.definition.kind is not AbilityKind.TRIGGERED or not isinstance(selector, ChoiceSelector):
-                    raise ValueError("resolution binding currently supports triggered choices")
+                if (
+                    ability.definition.kind is not AbilityKind.TRIGGERED
+                    or not isinstance(selector, ChoiceSelector)
+                ):
+                    raise ValueError(
+                        "resolution binding currently supports triggered choices"
+                    )
                 resolving = True
             elif resolving:
                 raise ValueError("placement bindings must precede resolution choices")
 
         subscriptions = self._subscriptions.setdefault(event_type, [])
-        if any(item.ability.instance_id == ability.instance_id for item in subscriptions):
+        if any(
+            item.ability.instance_id == ability.instance_id for item in subscriptions
+        ):
             raise ValueError(
                 f"ability instance {ability.instance_id!r} is already subscribed "
                 f"to {event_type.__name__}"
@@ -95,9 +107,7 @@ class EventDispatcher:
         removed = 0
         for event_type, subscriptions in tuple(self._subscriptions.items()):
             remaining = [
-                item
-                for item in subscriptions
-                if item.zone_entry_id != zone_entry_id
+                item for item in subscriptions if item.zone_entry_id != zone_entry_id
             ]
             removed += len(subscriptions) - len(remaining)
             if remaining:

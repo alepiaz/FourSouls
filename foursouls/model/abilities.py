@@ -7,8 +7,15 @@ from typing import Annotated, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from foursouls.engine.events import (
-    CharacterActivated, CombatRollResult, DamageDealt, DamageWouldBeDealt,
-    Event, ItemActivated, MonsterDied, MonsterDeathWouldOccur, RollFinalized,
+    CharacterActivated,
+    CombatRollResult,
+    DamageDealt,
+    DamageWouldBeDealt,
+    Event,
+    ItemActivated,
+    MonsterDied,
+    MonsterDeathWouldOccur,
+    RollFinalized,
 )
 from foursouls.model.decisions import BindingStage, DecisionResult
 from foursouls.model.refs import CardRef, PlayerId
@@ -55,15 +62,11 @@ class SourceInZoneCondition(_StrictDefinition):
 
 
 class EventSourceIsAbilitySourceCondition(_StrictDefinition):
-    type: Literal["event_source_is_ability_source"] = (
-        "event_source_is_ability_source"
-    )
+    type: Literal["event_source_is_ability_source"] = "event_source_is_ability_source"
 
 
 class EventTargetIsAbilitySourceCondition(_StrictDefinition):
-    type: Literal["event_target_is_ability_source"] = (
-        "event_target_is_ability_source"
-    )
+    type: Literal["event_target_is_ability_source"] = "event_target_is_ability_source"
 
 
 ConditionDefinition = Annotated[
@@ -105,7 +108,9 @@ class RandomOtherPlayerSelector(_StrictDefinition):
 
 
 class ChoiceSelector(_StrictDefinition):
-    stage: Literal[BindingStage.PRE_STACK, BindingStage.RESOLUTION] = BindingStage.PRE_STACK
+    stage: Literal[BindingStage.PRE_STACK, BindingStage.RESOLUTION] = (
+        BindingStage.PRE_STACK
+    )
     optional: bool = False
 
 
@@ -128,7 +133,9 @@ class ChosenSoulSelector(ChoiceSelector):
 
 class AllMonstersSelector(_StrictDefinition):
     type: Literal["all_monsters"] = "all_monsters"
-    stage: Literal[BindingStage.PRE_STACK, BindingStage.RESOLUTION] = BindingStage.PRE_STACK
+    stage: Literal[BindingStage.PRE_STACK, BindingStage.RESOLUTION] = (
+        BindingStage.PRE_STACK
+    )
 
 
 TargetSelectorDefinition = Annotated[
@@ -253,7 +260,10 @@ class AbilityDefinition(_StrictDefinition):
     @model_validator(mode="after")
     def validate_shape(self) -> "AbilityDefinition":
         has_trigger = self.trigger is not None
-        if self.kind in {AbilityKind.TRIGGERED, AbilityKind.REPLACEMENT} and not has_trigger:
+        if (
+            self.kind in {AbilityKind.TRIGGERED, AbilityKind.REPLACEMENT}
+            and not has_trigger
+        ):
             raise ValueError(f"{self.kind.value} abilities require a trigger")
         if self.kind in {AbilityKind.ACTIVATED, AbilityKind.STATIC} and has_trigger:
             raise ValueError(f"{self.kind.value} abilities cannot declare a trigger")
@@ -290,7 +300,11 @@ class AbilityInstance:
         if not self.can_use(turn_number):
             raise ValueError("ability usage limit reached")
         limit = self.definition.usage_limit
-        if limit is not None and limit.reset == "each_turn" and self.last_used_turn != turn_number:
+        if (
+            limit is not None
+            and limit.reset == "each_turn"
+            and self.last_used_turn != turn_number
+        ):
             self.uses = 0
         self.uses += 1
         self.last_used_turn = turn_number
@@ -350,5 +364,9 @@ class AbilityContext:
             active_player_id=active_player_id,
             priority_holder_id=priority_holder_id,
             triggering_player_id=triggering_player,
-            roller_id=(triggering_player if isinstance(event, (CombatRollResult, RollFinalized)) else None),
+            roller_id=(
+                triggering_player
+                if isinstance(event, (CombatRollResult, RollFinalized))
+                else None
+            ),
         )

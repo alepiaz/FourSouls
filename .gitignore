@@ -11,6 +11,7 @@ build/
 
 # Virtual environments
 .venv/
+.qg-venv/
 venv/
 env/
 

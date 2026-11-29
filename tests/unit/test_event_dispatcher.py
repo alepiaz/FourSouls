@@ -88,7 +88,5 @@ def test_game_emit_records_and_dispatches_event_once():
 
     contexts = game.emit(event)
 
-    assert [context.ability_instance_id for context in contexts] == [
-        "game-listener"
-    ]
+    assert [context.ability_instance_id for context in contexts] == ["game-listener"]
     assert sum(logged is event for logged in game.log.events) == 1

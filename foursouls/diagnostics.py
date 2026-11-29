@@ -1,4 +1,5 @@
 """Bounded deterministic Demo Pack diagnostics; not the R18 research runner."""
+
 from __future__ import annotations
 
 import argparse
@@ -17,7 +18,12 @@ from agents.combat_bot import choose_command
 from foursouls.cli.app import _loot_deck, _monster_deck, _treasure_deck, build_demo_game
 from foursouls.engine.conservation import physical_locations
 from foursouls.engine.events import GameWon, MonsterDied, SoulGranted
-from foursouls.model.commands import AttackMonster, AttackMonsterDeck, EndTurn, RollCombat
+from foursouls.model.commands import (
+    AttackMonster,
+    AttackMonsterDeck,
+    EndTurn,
+    RollCombat,
+)
 
 if TYPE_CHECKING:
     from foursouls.engine.continuation import Continuation
@@ -28,9 +34,12 @@ HISTORICAL = {"wins": 13, "caps": 7, "errors": 0, "commands": 38101}
 
 
 def _json(value):
-    return json.dumps(value, sort_keys=True, separators=(",", ":"),
-                      default=lambda obj: obj.value if isinstance(obj, Enum)
-                      else _unsupported(obj))
+    return json.dumps(
+        value,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=lambda obj: obj.value if isinstance(obj, Enum) else _unsupported(obj),
+    )
 
 
 def _unsupported(obj):
@@ -46,41 +55,72 @@ def _monster(monster):
         return None
     # No callbacks, memory addresses or mutable registry objects in a digest.
     return {
-        "ref": asdict(monster.card_ref), "hp": monster.current_hp,
-        "max_hp": monster.base_hp, "evade": monster.evade + monster.evade_bonus,
+        "ref": asdict(monster.card_ref),
+        "hp": monster.current_hp,
+        "max_hp": monster.base_hp,
+        "evade": monster.evade + monster.evade_bonus,
         "attack": monster.attack + monster.attack_bonus,
-        "prevent_damage": monster.prevent_damage, "event": monster.is_event,
-        "soul": monster.has_soul, "entry": monster.zone_entry_id,
+        "prevent_damage": monster.prevent_damage,
+        "event": monster.is_event,
+        "soul": monster.has_soul,
+        "entry": monster.zone_entry_id,
     }
 
 
 def _summary(game, *, continuation: Continuation | None = None):
     zones = game.zones
     decision = game.pending_decision
-    frames = continuation.frames() if continuation is not None else game.execution_frames()
+    frames = (
+        continuation.frames() if continuation is not None else game.execution_frames()
+    )
     rolls = game.pending_rolls()
     return {
         **({"execution": [asdict(frame) for frame in frames]} if frames else {}),
         **({"rolls": [asdict(roll) for roll in rolls]} if rolls else {}),
         **({"pending_decision": asdict(decision)} if decision is not None else {}),
-        "turn": game.state.turn_number, "phase": game.state.phase.value,
-        "active": game.state.active_player_id, "priority": game.priority.current(),
-        "passed": sorted(game.priority.passed), "game_over": game.game_over,
+        "turn": game.state.turn_number,
+        "phase": game.state.phase.value,
+        "active": game.state.active_player_id,
+        "priority": game.priority.current(),
+        "passed": sorted(game.priority.passed),
+        "game_over": game.game_over,
         "flags": asdict(game.state.turn_flags),
-        "players": [asdict(game.state.get_player(pid)) for pid in game.state.turn_order],
+        "players": [
+            asdict(game.state.get_player(pid)) for pid in game.state.turn_order
+        ],
         "board": [_monster(m) for m in zones.monster_slots.slots],
-        "covered": [[_monster(m) for m in pile] for pile in zones.monster_slots.covered],
-        "deck_sizes": {name: len(getattr(zones, name)) for name in
-                       ("loot_deck", "treasure_deck", "monster_deck",
-                        "loot_discard", "treasure_discard", "monster_discard")},
-        "physical_locations": [(loc, asdict(ref)) for loc, ref in physical_locations(game)],
-        "pending_reveal": asdict(game.pending_deck_attack) if game.pending_deck_attack else None,
+        "covered": [
+            [_monster(m) for m in pile] for pile in zones.monster_slots.covered
+        ],
+        "deck_sizes": {
+            name: len(getattr(zones, name))
+            for name in (
+                "loot_deck",
+                "treasure_deck",
+                "monster_deck",
+                "loot_discard",
+                "treasure_discard",
+                "monster_discard",
+            )
+        },
+        "physical_locations": [
+            (loc, asdict(ref)) for loc, ref in physical_locations(game)
+        ],
+        "pending_reveal": asdict(game.pending_deck_attack)
+        if game.pending_deck_attack
+        else None,
         "pending_refills": sorted(game.pending_monster_refills),
         "pending_triggers": len(game.ability_engine.trigger_queue),
-        "stack": [{"id": item.stack_id, "controller": item.controller_id,
-                   "label": item.label, "effect": type(item.effect).__name__,
-                   "metadata": asdict(item.metadata)}
-                  for item in game.stack.items()],
+        "stack": [
+            {
+                "id": item.stack_id,
+                "controller": item.controller_id,
+                "label": item.label,
+                "effect": type(item.effect).__name__,
+                "metadata": asdict(item.metadata),
+            }
+            for item in game.stack.items()
+        ],
         "combat": asdict(game.combat) if game.combat is not None else None,
         "legal": [asdict(cmd) for cmd in game.legal_commands()],
     }
@@ -123,8 +163,12 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
     completed = 0
     try:
         game = build_demo_game(seed=seed, check_conservation=True)
-        trace.append({"setup": [asdict(e) for e in game.log.events],
-                      "state": _digest(_summary(game))})
+        trace.append(
+            {
+                "setup": [asdict(e) for e in game.log.events],
+                "state": _digest(_summary(game)),
+            }
+        )
         _check_board(game)
         for index in range(1, cap + 1):
             if game.game_over:
@@ -139,7 +183,9 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
                 attempted["decision"] = asdict(game.pending_decision)
             if cmd not in legal:
                 raise AssertionError(f"policy selected illegal command: {cmd}")
-            if isinstance(cmd, EndTurn) and any(isinstance(c, AttackMonsterDeck) for c in legal):
+            if isinstance(cmd, EndTurn) and any(
+                isinstance(c, AttackMonsterDeck) for c in legal
+            ):
                 declined_deck += 1
                 last_declined_deck = index
             result = game.step(cmd, actor=actor)
@@ -154,14 +200,21 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
                     last_death = index
                 elif isinstance(event, SoulGranted):
                     last_soul = index
-            if any(isinstance(cmd, t) for t in (AttackMonster, AttackMonsterDeck, RollCombat)):
+            if any(
+                isinstance(cmd, t)
+                for t in (AttackMonster, AttackMonsterDeck, RollCombat)
+            ):
                 last_progress = index
             _check_board(game)
         if game.game_over and winner is None:
             raise AssertionError("game_over without GameWon")
     except Exception as exc:
-        error = {"type": type(exc).__name__, "message": str(exc),
-                 "attempted": attempted, "command_index": completed + (attempted is not None)}
+        error = {
+            "type": type(exc).__name__,
+            "message": str(exc),
+            "attempted": attempted,
+            "command_index": completed + (attempted is not None),
+        }
     final = None
     if game is not None:
         try:
@@ -172,37 +225,72 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
             final = None
             summary_error = {"type": type(exc).__name__, "message": str(exc)}
             if error is None:
-                error = {**summary_error, "attempted": attempted,
-                         "command_index": completed, "stage": "final_summary"}
+                error = {
+                    **summary_error,
+                    "attempted": attempted,
+                    "command_index": completed,
+                    "stage": "final_summary",
+                }
             else:
                 error["summary_error"] = summary_error
     status = "error" if error is not None else "win" if winner is not None else "cap"
     reason = None
     owner = None
     if status == "cap":
-        tail = Counter(row["command"]["kind"] for row in trace[-200:] if "command" in row)
-        if final["deck_sizes"]["monster_deck"] == 0 and all(m is None for m in final["board"]):
+        tail = Counter(
+            row["command"]["kind"] for row in trace[-200:] if "command" in row
+        )
+        if final["deck_sizes"]["monster_deck"] == 0 and all(
+            m is None for m in final["board"]
+        ):
             reason, owner = "exhausted_monster_supply", "R20.1 deck recycling"
-        elif last_declined_deck is not None and last_declined_deck > completed - 200 and not (
-            tail["ATTACK_MONSTER"] or tail["ATTACK_MONSTER_DECK"] or tail["ROLL_COMBAT"]
+        elif (
+            last_declined_deck is not None
+            and last_declined_deck > completed - 200
+            and not (
+                tail["ATTACK_MONSTER"]
+                or tail["ATTACK_MONSTER_DECK"]
+                or tail["ROLL_COMBAT"]
+            )
         ):
             reason, owner = "policy_declines_optional_deck_attack", "R19 combat policy"
-        elif tail["ROLL_COMBAT"] or tail["ATTACK_MONSTER"] or tail["ATTACK_MONSTER_DECK"]:
-            reason, owner = "continued_combat_at_cap_review_required", "Demo cap review / R19"
+        elif (
+            tail["ROLL_COMBAT"] or tail["ATTACK_MONSTER"] or tail["ATTACK_MONSTER_DECK"]
+        ):
+            reason, owner = (
+                "continued_combat_at_cap_review_required",
+                "Demo cap review / R19",
+            )
         else:
             reason, owner = "unexplained_no_combat_progress", "Demo referee review"
-        cap_evidence = {"tail_commands": dict(tail), "last_monster_death": last_death,
-                        "last_soul_grant": last_soul, "last_combat_command": last_progress,
-                        "declined_deck_attacks": declined_deck,
-                        "last_declined_deck": last_declined_deck}
+        cap_evidence = {
+            "tail_commands": dict(tail),
+            "last_monster_death": last_death,
+            "last_soul_grant": last_soul,
+            "last_combat_command": last_progress,
+            "declined_deck_attacks": declined_deck,
+            "last_declined_deck": last_declined_deck,
+        }
     else:
         cap_evidence = None
-    return Run({
-        "seed": seed, "cap": cap, "commands": completed, "outcome": status,
-        "winner": winner, "error": error, "cap_reason": reason, "owner": owner,
-        "cap_evidence": cap_evidence, "command_counts": dict(counts),
-        "trace_sha256": _digest(trace), "final_sha256": _digest(final), "final": final,
-    }, trace)
+    return Run(
+        {
+            "seed": seed,
+            "cap": cap,
+            "commands": completed,
+            "outcome": status,
+            "winner": winner,
+            "error": error,
+            "cap_reason": reason,
+            "owner": owner,
+            "cap_evidence": cap_evidence,
+            "command_counts": dict(counts),
+            "trace_sha256": _digest(trace),
+            "final_sha256": _digest(final),
+            "final": final,
+        },
+        trace,
+    )
 
 
 def first_divergence(first: Run, second: Run):
@@ -211,8 +299,11 @@ def first_divergence(first: Run, second: Run):
             return {"boundary": index, "first": left, "second": right}
     if len(first.trace) != len(second.trace):
         index = min(len(first.trace), len(second.trace))
-        return {"boundary": index, "first": first.trace[index:index + 1],
-                "second": second.trace[index:index + 1]}
+        return {
+            "boundary": index,
+            "first": first.trace[index : index + 1],
+            "second": second.trace[index : index + 1],
+        }
     if _json(first.summary) != _json(second.summary):
         return {"boundary": "final", "first": first.summary, "second": second.summary}
     return None
@@ -222,8 +313,9 @@ def _revision():
     if os.environ.get("GITHUB_SHA"):
         return os.environ["GITHUB_SHA"]
     try:
-        return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True,
-                                       stderr=subprocess.DEVNULL).strip()
+        return subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL
+        ).strip()
     except (OSError, subprocess.CalledProcessError):
         return "unavailable"
 
@@ -231,13 +323,22 @@ def _revision():
 def run_panel(seeds=SEEDS, cap=CAP, *, output: Path):
     output.mkdir(parents=True, exist_ok=True)
     profile = {
-        "revision": _revision(), "python": platform.python_version(),
-        "seats": ["P1", "P2"], "policy": "agents.combat_bot.choose_command",
-        "profile": "mixed-edition-demo", "conservation": True,
-        "seeds": list(seeds), "cap": cap,
-        "decks": {name: [asdict(ref) for ref in cards] for name, cards in
-                  (("loot", _loot_deck()), ("treasure", _treasure_deck()),
-                   ("monster", _monster_deck()))},
+        "revision": _revision(),
+        "python": platform.python_version(),
+        "seats": ["P1", "P2"],
+        "policy": "agents.combat_bot.choose_command",
+        "profile": "mixed-edition-demo",
+        "conservation": True,
+        "seeds": list(seeds),
+        "cap": cap,
+        "decks": {
+            name: [asdict(ref) for ref in cards]
+            for name, cards in (
+                ("loot", _loot_deck()),
+                ("treasure", _treasure_deck()),
+                ("monster", _monster_deck()),
+            )
+        },
     }
     results, divergences = [], []
     for seed in profile["seeds"]:
@@ -248,10 +349,17 @@ def run_panel(seeds=SEEDS, cap=CAP, *, output: Path):
         if divergence is not None:
             divergences.append({"seed": seed, **divergence})
         if row["outcome"] != "win" or divergence is not None:
-            (output / f"seed-{seed}.json").write_text(_json({
-                "profile": profile, "first": asdict(first), "second": asdict(second),
-                "divergence": divergence,
-            }), encoding="utf-8")
+            (output / f"seed-{seed}.json").write_text(
+                _json(
+                    {
+                        "profile": profile,
+                        "first": asdict(first),
+                        "second": asdict(second),
+                        "divergence": divergence,
+                    }
+                ),
+                encoding="utf-8",
+            )
         # Compact CI evidence: full board details remain in the uploaded report.
         compact = {key: val for key, val in row.items() if key != "final"}
         if row["final"] is not None:
@@ -268,26 +376,41 @@ def run_panel(seeds=SEEDS, cap=CAP, *, output: Path):
         "errors": sum(r["outcome"] == "error" for r in results),
         "commands": sum(r["commands"] for r in results),
     }
-    report = {"profile": profile, "totals": totals, "results": results,
-              "divergences": divergences, "historical": None}
+    report = {
+        "profile": profile,
+        "totals": totals,
+        "results": results,
+        "divergences": divergences,
+        "historical": None,
+    }
     if tuple(profile["seeds"]) == SEEDS and cap == CAP:
         report["historical"] = HISTORICAL
         report["delta"] = {k: totals[k] - HISTORICAL[k] for k in totals}
     (output / "report.json").write_text(_json(report), encoding="utf-8")
-    print("DEMO_TOTALS " + _json({**totals, "divergences": len(divergences),
-                                 "delta": report.get("delta")}), flush=True)
+    print(
+        "DEMO_TOTALS "
+        + _json(
+            {**totals, "divergences": len(divergences), "delta": report.get("delta")}
+        ),
+        flush=True,
+    )
     return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--seed", type=int, action="append", help="repeat for multiple seeds")
+    parser.add_argument(
+        "--seed", type=int, action="append", help="repeat for multiple seeds"
+    )
     parser.add_argument("--cap", type=int, default=CAP)
     parser.add_argument("--output", type=Path, default=Path("diagnostic-report"))
     args = parser.parse_args()
-    report = run_panel(args.seed if args.seed is not None else SEEDS,
-                       args.cap, output=args.output)
-    blocked = any(r["cap_reason"] == "unexplained_no_combat_progress" for r in report["results"])
+    report = run_panel(
+        args.seed if args.seed is not None else SEEDS, args.cap, output=args.output
+    )
+    blocked = any(
+        r["cap_reason"] == "unexplained_no_combat_progress" for r in report["results"]
+    )
     return int(bool(report["totals"]["errors"] or report["divergences"] or blocked))
 
 

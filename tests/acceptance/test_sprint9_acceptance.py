@@ -14,22 +14,34 @@ Scenarios
 4. On resolution, uncover a previous occupant or refill the vacant slot.
    Empty supply leaves it vacant; consecutive events each get a priority round.
 """
+
 from __future__ import annotations
 
 from tests.roll_support import pass_die, roll_and_pass
 from foursouls.cards.loot import BUTTER_BEAN, LOOT_COIN
 from foursouls.cards.monsters import (
-    BONY, CURSED_CHEST, FLY, WE_NEED_TO_GO_DEEPER, make_monster_in_play,
+    BONY,
+    CURSED_CHEST,
+    FLY,
+    WE_NEED_TO_GO_DEEPER,
+    make_monster_in_play,
 )
 from foursouls.cli.app import build_demo_game
 from foursouls.engine.events import (
-    EventEntered, MonsterEnteredActiveSlot, StackItemCancelled,
-    StackItemPushed, StackItemResolved,
+    EventEntered,
+    MonsterEnteredActiveSlot,
+    StackItemCancelled,
+    StackItemPushed,
+    StackItemResolved,
 )
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
-    AttackMonster, AttackMonsterDeck, PassPriority, PlaceRevealedMonster,
-    PlayLoot, RollCombat,
+    AttackMonster,
+    AttackMonsterDeck,
+    PassPriority,
+    PlaceRevealedMonster,
+    PlayLoot,
+    RollCombat,
 )
 from foursouls.model.game_state import GameState
 from foursouls.model.player_state import PlayerState
@@ -45,6 +57,7 @@ from agents.pass_bot import choose_command as pass_command
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _advance_to_action(g) -> None:
     while g.state.phase != Phase.ACTION:
@@ -78,6 +91,7 @@ def _collect_all_events(g, *, steps=200):
 # R9.1: event slots are not legal attack targets
 # ---------------------------------------------------------------------------
 
+
 def test_event_slot_not_attackable():
     """AttackMonster is not offered for a slot containing an event card."""
     g = build_demo_game(["P1", "P2"], seed=0)
@@ -93,6 +107,7 @@ def test_event_slot_not_attackable():
 # ---------------------------------------------------------------------------
 # R9.2: EventEntered + stack push when event enters via place_monster_card
 # ---------------------------------------------------------------------------
+
 
 def test_event_entered_emitted_on_refill():
     """
@@ -123,6 +138,7 @@ def test_event_entered_emitted_on_refill():
 
     # Kill it: attack + repeated rolls until dead
     from foursouls.model.commands import AttackMonster
+
     g.step(AttackMonster(slot_index=0))
 
     all_events = []
@@ -130,6 +146,7 @@ def test_event_entered_emitted_on_refill():
         result = roll_and_pass(g)
         all_events.extend(result.events)
         from foursouls.engine.events import MonsterDied
+
         if any(isinstance(e, MonsterDied) for e in result.events):
             break
 
@@ -139,24 +156,32 @@ def test_event_entered_emitted_on_refill():
     assert entered[0].card_ref.card_id == CURSED_CHEST
 
     pushed = [e for e in all_events if isinstance(e, StackItemPushed)]
-    assert any("CURSED_CHEST" in e.label for e in pushed), "Event trigger not pushed to stack"
+    assert any("CURSED_CHEST" in e.label for e in pushed), (
+        "Event trigger not pushed to stack"
+    )
 
 
 # ---------------------------------------------------------------------------
 # R9.2: Restore or refill after event resolution
 # ---------------------------------------------------------------------------
 
+
 def _ordered_game(monkeypatch, card_ids, *, start=True):
     """One-slot fixture, using real YAML cards and setup, in explicit draw order."""
     monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
-    refs = [CardRef(InstanceId(f"monster-{i}"), card_id)
-            for i, card_id in enumerate(card_ids)]
-    players = [PlayerState(player_id=PlayerId(pid), max_hp=2, hp=2)
-               for pid in ("P1", "P2")]
+    refs = [
+        CardRef(InstanceId(f"monster-{i}"), card_id)
+        for i, card_id in enumerate(card_ids)
+    ]
+    players = [
+        PlayerState(player_id=PlayerId(pid), max_hp=2, hp=2) for pid in ("P1", "P2")
+    ]
     g = setup_game(
         GameState.from_players(players),
-        loot_cards=[CardRef(InstanceId(f"loot-{i}"), card_id)
-                    for i, card_id in enumerate([LOOT_COIN] * 6 + [BUTTER_BEAN])],
+        loot_cards=[
+            CardRef(InstanceId(f"loot-{i}"), card_id)
+            for i, card_id in enumerate([LOOT_COIN] * 6 + [BUTTER_BEAN])
+        ],
         treasure_cards=[],
         monster_cards=list(reversed(refs)),
         rng=RNG(seed=0),
@@ -199,7 +224,8 @@ def test_event_slot_cleared_after_resolution_empty_supply(monkeypatch):
 
 def test_event_slot_refilled_after_resolution_available_supply(monkeypatch):
     g, (fly, event, replacement) = _ordered_game(
-        monkeypatch, [FLY, WE_NEED_TO_GO_DEEPER, BONY],
+        monkeypatch,
+        [FLY, WE_NEED_TO_GO_DEEPER, BONY],
     )
     _kill_fly(g, monkeypatch)
     assert g.zones.monster_slots.get(0).card_ref == event
@@ -212,15 +238,24 @@ def test_event_slot_refilled_after_resolution_available_supply(monkeypatch):
     monster = g.zones.monster_slots.get(0)
     assert monster.card_ref == replacement
     assert g.zone_identities.is_active(monster.zone_entry_id)
-    assert len([e for e in events if isinstance(e, MonsterEnteredActiveSlot)
-                and e.card_ref == replacement]) == 1
+    assert (
+        len(
+            [
+                e
+                for e in events
+                if isinstance(e, MonsterEnteredActiveSlot) and e.card_ref == replacement
+            ]
+        )
+        == 1
+    )
     assert AttackMonster(0) in g.legal_commands()
     assert g.stack.empty() and not g.pending_monster_refills
 
 
 def test_consecutive_events_have_separate_priority_windows(monkeypatch):
     g, (fly, first, second, replacement) = _ordered_game(
-        monkeypatch, [FLY, WE_NEED_TO_GO_DEEPER, CURSED_CHEST, BONY],
+        monkeypatch,
+        [FLY, WE_NEED_TO_GO_DEEPER, CURSED_CHEST, BONY],
     )
     initial = _kill_fly(g, monkeypatch)
     assert [e.card_ref for e in initial if isinstance(e, EventEntered)] == [first]
@@ -228,7 +263,9 @@ def test_consecutive_events_have_separate_priority_windows(monkeypatch):
     g.step(PassPriority())
     assert g.stack.top().stack_id == first_stack_id
     events = g.step(PassPriority()).events
-    assert [e.stack_id for e in events if isinstance(e, StackItemResolved)] == [first_stack_id]
+    assert [e.stack_id for e in events if isinstance(e, StackItemResolved)] == [
+        first_stack_id
+    ]
     assert [e.card_ref for e in events if isinstance(e, EventEntered)] == [second]
     assert g.zones.monster_slots.get(0).card_ref == second
     assert g.zones.monster_discard.cards == [fly, first]
@@ -243,7 +280,10 @@ def test_consecutive_events_have_separate_priority_windows(monkeypatch):
     g.step(PassPriority())
     die_id = g.stack.top().stack_id
     events = pass_die(g).events
-    assert [e.stack_id for e in events if isinstance(e, StackItemResolved)] == [die_id, second_stack_id]
+    assert [e.stack_id for e in events if isinstance(e, StackItemResolved)] == [
+        die_id,
+        second_stack_id,
+    ]
     assert g.zones.monster_slots.get(0).card_ref == replacement
     assert g.zones.monster_discard.cards == [fly, first, second]
     assert g.zones.monster_deck.empty()
@@ -253,7 +293,8 @@ def test_consecutive_events_have_separate_priority_windows(monkeypatch):
 
 def test_covered_event_restores_occupant_without_drawing(monkeypatch):
     g, (bony, event, replacement) = _ordered_game(
-        monkeypatch, [BONY, CURSED_CHEST, FLY],
+        monkeypatch,
+        [BONY, CURSED_CHEST, FLY],
     )
     covered = g.zones.monster_slots.get(0)
     old_entry = covered.zone_entry_id
@@ -270,13 +311,17 @@ def test_covered_event_restores_occupant_without_drawing(monkeypatch):
     assert g.zone_identities.is_active(covered.zone_entry_id)
     assert g.zones.monster_deck.cards == [replacement]
     assert g.zones.monster_discard.cards == [event]
-    assert [e.card_ref for e in events if isinstance(e, MonsterEnteredActiveSlot)] == [bony]
+    assert [e.card_ref for e in events if isinstance(e, MonsterEnteredActiveSlot)] == [
+        bony
+    ]
     assert not g.pending_monster_refills
 
 
 def test_setup_event_refills_before_action(monkeypatch):
     g, (event, replacement) = _ordered_game(
-        monkeypatch, [WE_NEED_TO_GO_DEEPER, FLY], start=False,
+        monkeypatch,
+        [WE_NEED_TO_GO_DEEPER, FLY],
+        start=False,
     )
     assert g.state.phase == Phase.START
     # Start-of-turn loot is above the setup event.
@@ -294,7 +339,8 @@ def test_cancelled_event_refills_without_resolving_inner_effect(monkeypatch):
     # Current generic cancellation allows event stack items. Preserve that
     # cleanup path here; official cancel-target restrictions belong to R16.
     g, (fly, event, replacement) = _ordered_game(
-        monkeypatch, [FLY, WE_NEED_TO_GO_DEEPER, BONY],
+        monkeypatch,
+        [FLY, WE_NEED_TO_GO_DEEPER, BONY],
     )
     _kill_fly(g, monkeypatch)
     p1 = g.state.get_player(PlayerId("P1"))
@@ -313,6 +359,7 @@ def test_cancelled_event_refills_without_resolving_inner_effect(monkeypatch):
 # ---------------------------------------------------------------------------
 # R9.4: Events in the real deck don't break the game
 # ---------------------------------------------------------------------------
+
 
 def test_game_with_event_cards_completes():
     """

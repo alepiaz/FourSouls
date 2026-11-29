@@ -22,7 +22,7 @@ class DrawLoot1Effect:
     """Draw 1 card from the loot deck into the target player's hand."""
 
     player_id: PlayerId
-    loot_deck: DeckZone   # mutable reference; mutated on apply
+    loot_deck: DeckZone  # mutable reference; mutated on apply
     log: Optional[EventLog] = field(default=None)
 
     def validate(self, ctx: GameState) -> bool:
@@ -30,15 +30,18 @@ class DrawLoot1Effect:
 
     def apply(self, ctx: GameState) -> None:
         from foursouls.engine.events import CardDrawn
+
         drawn = self.loot_deck.draw(1)
         ctx.get_player(self.player_id).hand.extend(drawn)
         if self.log is not None:
             for card_ref in drawn:
-                self.log.append(CardDrawn(
-                    player_id=self.player_id,
-                    card_ref=card_ref,
-                    source="loot_deck",
-                ))
+                self.log.append(
+                    CardDrawn(
+                        player_id=self.player_id,
+                        card_ref=card_ref,
+                        source="loot_deck",
+                    )
+                )
 
 
 @dataclass(slots=True)
@@ -74,7 +77,7 @@ class DealDamageEffect:
 
     player_id: PlayerId
     amount: int
-    damage_type: str = "ability"   # "combat" | "ability"
+    damage_type: str = "ability"  # "combat" | "ability"
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
@@ -95,8 +98,8 @@ class DealDamageToMonsterEffect:
 
     slot_index: int
     amount: int
-    monster_slots: object   # SlotsZone[MonsterInPlay]
-    damage_type: str = "ability"   # "combat" | "ability"
+    monster_slots: object  # SlotsZone[MonsterInPlay]
+    damage_type: str = "ability"  # "combat" | "ability"
     target: MonsterTarget | None = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
@@ -107,7 +110,9 @@ class DealDamageToMonsterEffect:
     def apply(self, ctx: GameState) -> None:  # noqa: ARG002
         monster = self.monster_slots.get(self.slot_index)  # type: ignore[union-attr]
         if (self.target or MonsterTarget(self.slot_index)).matches(monster):
-            monster.take_damage(self.amount)  # take_damage handles prevent_damage absorption
+            monster.take_damage(
+                self.amount
+            )  # take_damage handles prevent_damage absorption
 
 
 @dataclass(slots=True)
@@ -138,6 +143,7 @@ class ResetAttackEffect:
 @dataclass(slots=True)
 class GrantDeckAttackEffect:
     """Grant a separate additional attack restricted to the monster deck."""
+
     required: bool = False
 
     def validate(self, ctx: GameState) -> bool:
@@ -198,6 +204,7 @@ class AllPlayersDrawLootEffect:
 
     def apply(self, ctx: GameState) -> None:
         from foursouls.engine.events import CardDrawn
+
         for pid in ctx.turn_order:
             n = min(self.count, len(self.loot_deck.cards))
             if n > 0:
@@ -205,7 +212,9 @@ class AllPlayersDrawLootEffect:
                 ctx.get_player(pid).hand.extend(drawn)
                 if self.log is not None:
                     for ref in drawn:
-                        self.log.append(CardDrawn(player_id=pid, card_ref=ref, source="loot_rune"))
+                        self.log.append(
+                            CardDrawn(player_id=pid, card_ref=ref, source="loot_rune")
+                        )
 
 
 @dataclass(slots=True)
@@ -230,7 +239,11 @@ class CombatMissDamageEffect:
 
     def apply(self, ctx: GameState) -> None:
         player = ctx.get_player(self.attacker_id)
-        amount = min(self.amount, player.damage_cap) if player.damage_cap > 0 else self.amount
+        amount = (
+            min(self.amount, player.damage_cap)
+            if player.damage_cap > 0
+            else self.amount
+        )
         absorbed = min(player.prevent_damage, amount)
         player.prevent_damage = max(0, player.prevent_damage - amount)
         self.damage_dealt = amount - absorbed
@@ -245,7 +258,10 @@ class ModifyMonsterAttackEffect:
     amount: int
 
     def validate(self, ctx: GameState) -> bool:
-        return self.monster_slots.get(self.slot_index) is self.monster and self.monster.is_alive()
+        return (
+            self.monster_slots.get(self.slot_index) is self.monster
+            and self.monster.is_alive()
+        )
 
     def apply(self, ctx: GameState) -> None:
         self.monster.attack_bonus += self.amount
@@ -261,9 +277,13 @@ class DestroySoulEffect:
 
     def validate(self, ctx: GameState) -> bool:
         return self.card_ref in ctx.get_player(self.player_id).souls and (
-            self.target is None or self.target.zone_entry_id is None
+            self.target is None
+            or self.target.zone_entry_id is None
             or self.zone_identities.matches(
-                self.card_ref, zone="soul", target=self.target, zone_entry_id=self.target.zone_entry_id,
+                self.card_ref,
+                zone="soul",
+                target=self.target,
+                zone_entry_id=self.target.zone_entry_id,
             )
         )
 
@@ -384,13 +404,18 @@ class CancelStackItemEffect:
 
     def apply(self, ctx: GameState) -> None:  # noqa: ARG002
         from foursouls.engine.events import StackItemCancelled
+
         if not self.validate(ctx):
             return
         item = self.stack.remove(self.target_stack_id)  # type: ignore[union-attr]
-        if item is not None and isinstance(item.effect, (PlayLootEffect, EventCardEffect)):
+        if item is not None and isinstance(
+            item.effect, (PlayLootEffect, EventCardEffect)
+        ):
             item.effect.discard()
         if item is not None and self.log is not None:
-            self.log.append(StackItemCancelled(stack_id=item.stack_id, label=item.label))
+            self.log.append(
+                StackItemCancelled(stack_id=item.stack_id, label=item.label)
+            )
 
 
 @dataclass(slots=True)
@@ -416,15 +441,18 @@ class PlayLootEffect:
 
     def discard(self) -> None:
         from foursouls.engine.events import CardDiscarded
+
         self.loot_discard.add(self.card_ref)
         if self.log is not None and self.player_id is not None:
             card_name = str(self.card_ref.card_id or "unknown")
-            self.log.append(CardDiscarded(
-                player_id=self.player_id,
-                card_id=self.card_ref.card_id,
-                card_name=card_name,
-                zone="loot_discard",
-            ))
+            self.log.append(
+                CardDiscarded(
+                    player_id=self.player_id,
+                    card_id=self.card_ref.card_id,
+                    card_name=card_name,
+                    zone="loot_discard",
+                )
+            )
 
 
 @dataclass(slots=True)
@@ -439,7 +467,7 @@ class EventCardEffect:
     card_ref: CardRef
     slot_index: int
     inner: Effect | PrintedSequence
-    monster_slots: object    # SlotsZone[MonsterInPlay]
+    monster_slots: object  # SlotsZone[MonsterInPlay]
     monster_discard: object  # DiscardZone[CardRef]
     on_uncover: object = None
     on_vacant: Optional[Callable[[int], None]] = None
@@ -502,7 +530,7 @@ class AoDamageEffect:
     """
 
     amount: int
-    monster_slots: object                   # SlotsZone[MonsterInPlay]
+    monster_slots: object  # SlotsZone[MonsterInPlay]
     skip_player_id: Optional[PlayerId] = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
@@ -551,6 +579,7 @@ class TreasureActivateEffect:
 
     def apply(self, ctx: GameState) -> None:
         from foursouls.engine.events import CardDiscarded
+
         self.inner.apply(ctx)
         if self.is_one_use:
             player = ctx.get_player(self.player_id)
@@ -561,8 +590,11 @@ class TreasureActivateEffect:
             if item is not None and (
                 self.source_entry_id is None
                 or self.zone_identities.matches(
-                    item.card_ref, zone="item",
-                    target=ItemTarget(self.player_id, item.card_ref, self.source_entry_id),
+                    item.card_ref,
+                    zone="item",
+                    target=ItemTarget(
+                        self.player_id, item.card_ref, self.source_entry_id
+                    ),
                     zone_entry_id=self.source_entry_id,
                 )
             ):
@@ -571,12 +603,14 @@ class TreasureActivateEffect:
                     self.on_remove(item.card_ref)
                 self.treasure_discard.add(item.card_ref)
                 if self.log is not None:
-                    self.log.append(CardDiscarded(
-                        player_id=self.player_id,
-                        card_id=item.card_ref.card_id,
-                        card_name=str(item.card_ref.card_id or "unknown"),
-                        zone="treasure_discard",
-                    ))
+                    self.log.append(
+                        CardDiscarded(
+                            player_id=self.player_id,
+                            card_id=item.card_ref.card_id,
+                            card_name=str(item.card_ref.card_id or "unknown"),
+                            zone="treasure_discard",
+                        )
+                    )
 
 
 @dataclass(slots=True)
@@ -592,12 +626,18 @@ class DestroyItemEffect:
     def _target(self, ctx: GameState):
         if self.target is not None and self.target.zone_entry_id is not None:
             if not self.zone_identities.matches(
-                self.card_ref, zone="item", target=self.target, zone_entry_id=self.target.zone_entry_id,
+                self.card_ref,
+                zone="item",
+                target=self.target,
+                zone_entry_id=self.target.zone_entry_id,
             ):
                 return None
         return next(
-            (item for item in ctx.get_player(self.player_id).items
-             if item.card_ref == self.card_ref and not item.eternal),
+            (
+                item
+                for item in ctx.get_player(self.player_id).items
+                if item.card_ref == self.card_ref and not item.eternal
+            ),
             None,
         )
 
@@ -613,10 +653,15 @@ class DestroyItemEffect:
             self.treasure_discard.add(item.card_ref)
             if self.log is not None:
                 from foursouls.engine.events import CardDiscarded
-                self.log.append(CardDiscarded(
-                    player_id=self.player_id, card_id=item.card_ref.card_id,
-                    card_name=str(item.card_ref.card_id), zone="treasure_discard",
-                ))
+
+                self.log.append(
+                    CardDiscarded(
+                        player_id=self.player_id,
+                        card_id=item.card_ref.card_id,
+                        card_name=str(item.card_ref.card_id),
+                        zone="treasure_discard",
+                    )
+                )
 
 
 @dataclass(slots=True)
@@ -640,4 +685,6 @@ class ForceAttackEffect:
     def apply(self, ctx: GameState) -> None:
         ctx.turn_flags.forced_attack_slot = self.slot_index
         ctx.turn_flags.forced_attack_card = self.card_ref
-        ctx.turn_flags.forced_attack_entry_id = self.target.zone_entry_id if self.target else None
+        ctx.turn_flags.forced_attack_entry_id = (
+            self.target.zone_entry_id if self.target else None
+        )

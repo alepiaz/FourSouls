@@ -11,6 +11,7 @@ Covers:
 - priority resets to attacker after combat entry
 - combat is None after EndTurn
 """
+
 from __future__ import annotations
 
 from foursouls.cards.monsters import FLY, GAPER, make_monster_in_play
@@ -30,6 +31,7 @@ from foursouls.rulesets.common.legality import legal_commands
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _monster(name: str, card_id=FLY) -> MonsterInPlay:
     return make_monster_in_play(CardRef(InstanceId(name), card_id))
@@ -60,7 +62,7 @@ def _game(
     if monsters is None:
         monsters = [_monster("m-0")]
     players = [
-        PlayerState(player_id=PlayerId(f"P{i+1}"), max_hp=3, hp=3)
+        PlayerState(player_id=PlayerId(f"P{i + 1}"), max_hp=3, hp=3)
         for i in range(n_players)
     ]
     gs = GameState.from_players(players, active_player_id=PlayerId("P1"))
@@ -71,6 +73,7 @@ def _game(
 # ---------------------------------------------------------------------------
 # CombatState structure
 # ---------------------------------------------------------------------------
+
 
 def test_attack_creates_combat_state():
     g = _game()
@@ -110,6 +113,7 @@ def test_combat_is_active_on_entry():
 # Attack quota
 # ---------------------------------------------------------------------------
 
+
 def test_attack_sets_attack_used():
     g = _game()
     g.step(AttackMonster(slot_index=0))
@@ -126,6 +130,7 @@ def test_second_attack_illegal_while_combat_active():
 def test_attack_illegal_combat_active_even_if_attack_not_consumed():
     """If combat is somehow active without attack_used, still illegal."""
     from foursouls.model.combat_state import CombatState
+
     g = _game(monsters=[_monster("m-0"), _monster("m-1")])
     # Manually inject combat without consuming attack
     g.combat = CombatState(
@@ -139,6 +144,7 @@ def test_attack_illegal_combat_active_even_if_attack_not_consumed():
 # ---------------------------------------------------------------------------
 # Event log
 # ---------------------------------------------------------------------------
+
 
 def test_combat_entered_event_emitted():
     g = _game()
@@ -159,6 +165,7 @@ def test_combat_entered_event_has_correct_fields():
 # Priority
 # ---------------------------------------------------------------------------
 
+
 def test_priority_resets_to_attacker_after_combat_entry():
     g = _game(n_players=2)
     g.step(AttackMonster(slot_index=0))
@@ -168,6 +175,7 @@ def test_priority_resets_to_attacker_after_combat_entry():
 # ---------------------------------------------------------------------------
 # No unrelated state mutates
 # ---------------------------------------------------------------------------
+
 
 def test_combat_entry_does_not_change_phase():
     g = _game()
@@ -210,6 +218,7 @@ def test_combat_entry_does_not_mutate_other_flags():
 # Combat cleared on EndTurn
 # ---------------------------------------------------------------------------
 
+
 def test_combat_cleared_after_end_turn():
     from foursouls.engine.rng import RNG
     from foursouls.model.refs import CardRef, InstanceId
@@ -223,11 +232,18 @@ def test_combat_cleared_after_end_turn():
     treasure = [CardRef(InstanceId(f"treasure-{i}")) for i in range(10)]
     monsters = [CardRef(InstanceId(f"monster-{i}")) for i in range(10)]
 
-    g = setup_game(gs, loot_cards=loot, treasure_cards=treasure,
-                   monster_cards=monsters, rng=RNG(seed=0), allow_synthetic_cards=True)
+    g = setup_game(
+        gs,
+        loot_cards=loot,
+        treasure_cards=treasure,
+        monster_cards=monsters,
+        rng=RNG(seed=0),
+        allow_synthetic_cards=True,
+    )
 
     # Advance to ACTION
     from agents.pass_bot import choose_command
+
     while g.state.phase != Phase.ACTION:
         g.step(choose_command(g))
 

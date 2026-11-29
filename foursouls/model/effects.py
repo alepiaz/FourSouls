@@ -14,6 +14,7 @@ class Effect(Protocol):
     validate(): checked at resolution time; if False -> effect fizzles.
     apply(): performs the mutation.
     """
+
     def validate(self, ctx: GameState) -> bool: ...
     def apply(self, ctx: GameState) -> None: ...
 

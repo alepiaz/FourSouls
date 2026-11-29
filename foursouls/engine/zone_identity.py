@@ -4,7 +4,13 @@ from dataclasses import dataclass, field, replace
 
 from foursouls.model.abilities import AbilitySource
 from foursouls.model.refs import CardRef, InstanceId
-from foursouls.model.target import AnyTarget, CharacterTarget, ItemTarget, MonsterTarget, SoulTarget
+from foursouls.model.target import (
+    AnyTarget,
+    CharacterTarget,
+    ItemTarget,
+    MonsterTarget,
+    SoulTarget,
+)
 
 
 @dataclass(slots=True)
@@ -28,7 +34,9 @@ class ZoneIdentityRegistry:
             )
         known = self._known_cards.get(card_ref.instance_id)
         if known is not None and known != card_ref:
-            raise ValueError(f"changed definition for card instance {card_ref.instance_id!r}")
+            raise ValueError(
+                f"changed definition for card instance {card_ref.instance_id!r}"
+            )
 
         generation = self._generation_by_instance.get(card_ref.instance_id, 0) + 1
         self._known_cards[card_ref.instance_id] = card_ref
@@ -53,7 +61,11 @@ class ZoneIdentityRegistry:
         zone: str,
     ) -> AbilitySource | None:
         zone_entry_id = self._active_by_instance.get(card_ref.instance_id)
-        source = self._active_sources.get(zone_entry_id) if zone_entry_id is not None else None
+        source = (
+            self._active_sources.get(zone_entry_id)
+            if zone_entry_id is not None
+            else None
+        )
         if source is not None and source.card_ref == card_ref and source.zone == zone:
             return source
         return None
@@ -66,7 +78,9 @@ class ZoneIdentityRegistry:
         del self._active_by_instance[source.card_ref.instance_id]
         return True
 
-    def matches(self, card_ref: CardRef, *, zone: str, target: AnyTarget, zone_entry_id: str) -> bool:
+    def matches(
+        self, card_ref: CardRef, *, zone: str, target: AnyTarget, zone_entry_id: str
+    ) -> bool:
         source = self.active_source(card_ref, zone=zone)
         return (
             source is not None
@@ -75,8 +89,10 @@ class ZoneIdentityRegistry:
         )
 
     def active_bindings(self) -> tuple[tuple[AbilitySource, AnyTarget], ...]:
-        return tuple((source, self._active_targets[entry_id])
-                     for entry_id, source in self._active_sources.items())
+        return tuple(
+            (source, self._active_targets[entry_id])
+            for entry_id, source in self._active_sources.items()
+        )
 
     def resolve(self, zone_entry_id: str) -> AnyTarget | None:
         return self._active_targets.get(zone_entry_id)

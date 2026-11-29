@@ -2,7 +2,13 @@ from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSource
 from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
 from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
-from foursouls.model.commands import ActivateCharacterAbility, BuyShop, EndTurn, PassPriority, PlayLoot
+from foursouls.model.commands import (
+    ActivateCharacterAbility,
+    BuyShop,
+    EndTurn,
+    PassPriority,
+    PlayLoot,
+)
 from foursouls.model.effects import AppendMarkerEffect
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
@@ -36,7 +42,11 @@ def test_end_turn_legal_in_action_phase_with_empty_stack():
 
 def test_end_turn_illegal_when_stack_not_empty():
     g = _game(Phase.ACTION)
-    g.stack.push(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES), effect=AppendMarkerEffect("x"))
+    g.stack.push(
+        controller_id=PlayerId("P1"),
+        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+        effect=AppendMarkerEffect("x"),
+    )
     cmds = legal_commands(g)
     assert not any(isinstance(c, EndTurn) for c in cmds)
 
@@ -54,6 +64,7 @@ def test_end_turn_legal_in_end_phase():
 
 
 # ── PlayLoot legality ──────────────────────────────────────────────────────────
+
 
 def test_play_loot_legal_for_each_card_in_hand():
     g = _game(Phase.ACTION)
@@ -89,7 +100,11 @@ def test_play_loot_legal_when_stack_not_empty():
     """Loot plays are instant-speed: legal even with items on the stack."""
     g = _game(Phase.ACTION)
     g.state.get_player(PlayerId("P1")).hand = [_card("a")]
-    g.stack.push(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES), effect=AppendMarkerEffect("x"))
+    g.stack.push(
+        controller_id=PlayerId("P1"),
+        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+        effect=AppendMarkerEffect("x"),
+    )
 
     cmds = legal_commands(g)
     assert any(isinstance(c, PlayLoot) for c in cmds)
@@ -105,7 +120,7 @@ def test_play_loot_allowed_count_respects_extra_quota():
     card_a, card_b = _card("a"), _card("b")
     g.state.get_player(PlayerId("P1")).hand = [card_a, card_b]
     g.state.turn_flags.loot_plays_allowed = 2  # granted extra play
-    g.state.turn_flags.loot_plays_used = 1     # used one already
+    g.state.turn_flags.loot_plays_used = 1  # used one already
 
     cmds = legal_commands(g)
     loot_cmds = [c for c in cmds if isinstance(c, PlayLoot)]
@@ -113,6 +128,7 @@ def test_play_loot_allowed_count_respects_extra_quota():
 
 
 # ── ActivateCharacterAbility legality ─────────────────────────────────────────
+
 
 def test_activate_legal_when_character_untapped():
     g = _game(Phase.ACTION)
@@ -138,6 +154,7 @@ def test_activate_illegal_when_character_tapped():
 
 
 # ── BuyShop legality ──────────────────────────────────────────────────────────
+
 
 def _make_zones(shop_cards: list[CardRef | None], *, shop_size: int = 3) -> GameZones:
     """Build a minimal GameZones with the given shop slot contents."""
@@ -188,13 +205,18 @@ def test_buy_illegal_outside_action_phase():
     for phase in (Phase.START, Phase.END):
         g = _game_with_shop(phase=phase)
         cmds = legal_commands(g)
-        assert not any(isinstance(c, BuyShop) for c in cmds), \
+        assert not any(isinstance(c, BuyShop) for c in cmds), (
             f"BuyShop should not be legal in {phase}"
+        )
 
 
 def test_buy_illegal_when_stack_not_empty():
     g = _game_with_shop()
-    g.stack.push(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES), effect=AppendMarkerEffect("x"))
+    g.stack.push(
+        controller_id=PlayerId("P1"),
+        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+        effect=AppendMarkerEffect("x"),
+    )
     cmds = legal_commands(g)
     assert not any(isinstance(c, BuyShop) for c in cmds)
 

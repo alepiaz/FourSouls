@@ -14,6 +14,7 @@ Assertions
   - GameWon event was emitted with P1 as the winner
   - The winning player's soul count equals SOULS_TO_WIN
 """
+
 from __future__ import annotations
 
 import agents.combat_bot as combat_bot
@@ -30,6 +31,7 @@ from foursouls.rulesets.common.combat import SOULS_TO_WIN
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _advance_to_action(g) -> None:
     while g.state.phase != Phase.ACTION:
         g.step(pass_command(g))
@@ -38,6 +40,7 @@ def _advance_to_action(g) -> None:
 # ---------------------------------------------------------------------------
 # Acceptance test
 # ---------------------------------------------------------------------------
+
 
 def test_sprint6_combat_bot_wins_at_four_souls():
     """combat_bot reaches 4 souls → game_over, no legal actions, GameWon emitted."""
@@ -50,14 +53,17 @@ def test_sprint6_combat_bot_wins_at_four_souls():
         p1.souls.append(CardRef(InstanceId(f"pre-soul-{i}")))
 
     # Plant a guaranteed-kill soul monster in slot 0
-    g.zones.monster_slots.set(0, MonsterInPlay(
-        card_ref=CardRef(InstanceId("boss")),
-        base_hp=1,
-        current_hp=1,
-        evade=1,
-        reward_coin=0,
-        has_soul=True,
-    ))
+    g.zones.monster_slots.set(
+        0,
+        MonsterInPlay(
+            card_ref=CardRef(InstanceId("boss")),
+            base_hp=1,
+            current_hp=1,
+            evade=1,
+            reward_coin=0,
+            has_soul=True,
+        ),
+    )
 
     _advance_to_action(g)
 

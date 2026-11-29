@@ -9,6 +9,7 @@ Covers:
 - monster metadata does not appear in player or shop zones
 - real monster definitions (FLY, GAPER, SPIDER) instantiate correctly
 """
+
 from __future__ import annotations
 
 
@@ -29,6 +30,7 @@ from foursouls.rulesets.common.setup import setup_game
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _cards(prefix: str, n: int) -> list[CardRef]:
     return [CardRef(InstanceId(f"{prefix}-{i}")) for i in range(n)]
@@ -57,6 +59,7 @@ def _setup(**kwargs) -> object:
 # ---------------------------------------------------------------------------
 # Unit tests: make_monster_in_play
 # ---------------------------------------------------------------------------
+
 
 def test_fly_stats():
     ref = _monster_card(FLY, "fly-1")
@@ -89,7 +92,7 @@ def test_spider_stats():
 def test_explicit_synthetic_unknown_card_id_uses_default():
     ref = CardRef(InstanceId("stub-0"), CardId("NONEXISTENT"))
     m = make_monster_in_play(ref, allow_synthetic_cards=True)
-    assert m.base_hp >= 1          # default is safe, not zero
+    assert m.base_hp >= 1  # default is safe, not zero
     assert m.current_hp == m.base_hp
 
 
@@ -136,6 +139,7 @@ def test_is_alive_true_above_zero():
 # ---------------------------------------------------------------------------
 # Integration tests: setup_game creates correct monster runtime state
 # ---------------------------------------------------------------------------
+
 
 def test_occupied_slots_contain_monster_in_play_instances():
     g = _setup(monster_cards=_cards("monster", 10), monster_slot_count=2)

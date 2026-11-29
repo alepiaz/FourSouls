@@ -7,6 +7,7 @@ living spec. The final test is the integration target from the Sprint 2 design:
   active player passes to ACTION → plays a loot → taps character for extra loot
   → plays second loot → ends turn → next player starts with character recharged.
 """
+
 from agents.pass_bot import choose_command
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.loot import LOOT_COIN
@@ -29,6 +30,7 @@ from foursouls.rulesets.common.setup import setup_game
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 def _ref(name: str, card_id: CardId) -> CardRef:
     return CardRef(InstanceId(name), card_id)
@@ -61,6 +63,7 @@ def _advance_to_action(g):
 
 # ── Acceptance tests ──────────────────────────────────────────────────────────
 
+
 def test_setup_game_returns_ready_to_play_game():
     """setup_game returns a Game in START phase with Loot1 already on the stack."""
     g = _new_game()
@@ -68,10 +71,7 @@ def test_setup_game_returns_ready_to_play_game():
     assert not g.stack.empty()
     assert g.stack.top().label == "Loot1"
     assert g.state.turn_number == 1
-    assert all(
-        len(g.state.get_player(pid).hand) == 3
-        for pid in g.state.turn_order
-    )
+    assert all(len(g.state.get_player(pid).hand) == 3 for pid in g.state.turn_order)
 
 
 def test_play_loot_legal_in_action_phase():
@@ -175,8 +175,15 @@ def test_loot_effect_can_fizzle_if_target_invalid():
     # Simulate a loot play with an invalid target by injecting a fizzling wrapper
     p1.hand.remove(coin)
     g.state.turn_flags.loot_plays_used += 1
-    fizzling = PlayLootEffect(card_ref=coin, inner=AlwaysFizzleEffect(), loot_discard=g.zones.loot_discard)
-    g.push_to_stack(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.LOOT_PLAY, StackSourceKind.LOOT, coin), effect=fizzling, label="PlayLoot:test")
+    fizzling = PlayLootEffect(
+        card_ref=coin, inner=AlwaysFizzleEffect(), loot_discard=g.zones.loot_discard
+    )
+    g.push_to_stack(
+        controller_id=PlayerId("P1"),
+        metadata=StackMetadata(StackKind.LOOT_PLAY, StackSourceKind.LOOT, coin),
+        effect=fizzling,
+        label="PlayLoot:test",
+    )
     g.priority.reset_to(PlayerId("P1"))
 
     g.step(PassPriority())
@@ -238,6 +245,7 @@ def test_recharge_resets_character_for_next_turn():
 
 
 # ── Integration target ────────────────────────────────────────────────────────
+
 
 def test_sprint2_integration_full_flow():
     """

@@ -6,13 +6,17 @@ R12.2 — ActivateCharacterAbility is legal for the priority holder regardless
          of phase or stack state; cost taps the priority holder's character.
 R12.3 — Regression: existing ability mechanics still work correctly.
 """
+
 from __future__ import annotations
 
 import pytest
 
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.characters import (
-    CAIN, EVE, ISAAC, MAGDALENE,
+    CAIN,
+    EVE,
+    ISAAC,
+    MAGDALENE,
     _DEFAULT,
     get_character_def,
 )
@@ -33,6 +37,7 @@ from agents.pass_bot import choose_command as pass_command
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _char(name: str) -> ItemInPlay:
     return ItemInPlay(card_ref=CardRef(InstanceId(name)))
@@ -68,6 +73,7 @@ def _two_player_game_at_action(*, p1_char: bool = True, p2_char: bool = True) ->
 # R12.1 — Character stat correction
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize("card_id", [ISAAC, MAGDALENE, CAIN, EVE])
 def test_all_base_characters_have_2hp(card_id):
     defn = get_character_def(card_id)
@@ -88,6 +94,7 @@ def test_all_base_characters_have_atk_1(card_id):
 # R12.2 — Ability window: legal regardless of phase / stack state
 # ---------------------------------------------------------------------------
 
+
 def test_ability_legal_in_start_phase():
     """Priority holder's untapped character is legal even in START phase."""
     p1 = PlayerState(player_id=PlayerId("P1"), max_hp=2, hp=2)
@@ -101,12 +108,17 @@ def test_ability_legal_in_start_phase():
 def test_ability_legal_with_non_empty_stack():
     """Priority holder's untapped character is legal even when the stack has items."""
     from foursouls.model.effects import AppendMarkerEffect
+
     p1 = PlayerState(player_id=PlayerId("P1"), max_hp=2, hp=2)
     p1.character = _char("char-p1")
     state = GameState.from_players([p1])
     state.phase = Phase.ACTION
     g = Game(state=state)
-    g.stack.push(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES), effect=AppendMarkerEffect("x"))
+    g.stack.push(
+        controller_id=PlayerId("P1"),
+        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+        effect=AppendMarkerEffect("x"),
+    )
     assert ActivateCharacterAbility() in legal_commands(g)
 
 
@@ -134,11 +146,11 @@ def test_ability_taps_priority_holders_character_not_active_players():
     p1_char = g.state.get_player(PlayerId("P1")).character
     p2_char = g.state.get_player(PlayerId("P2")).character
 
-    g.step(PassPriority())       # P2 holds priority
+    g.step(PassPriority())  # P2 holds priority
     assert g.priority.current() == PlayerId("P2")
     g.step(ActivateCharacterAbility())
 
-    assert p2_char.is_tapped,  "P2's character should be tapped after P2 activates"
+    assert p2_char.is_tapped, "P2's character should be tapped after P2 activates"
     assert not p1_char.is_tapped, "P1's character should be untouched"
 
 
@@ -147,8 +159,8 @@ def test_off_turn_ability_grants_extra_play_to_controller_not_active_player():
     g = _two_player_game_at_action(p1_char=True, p2_char=True)
     initial_allowed = g.state.turn_flags.loot_plays_allowed
 
-    g.step(PassPriority())               # P2 holds priority
-    g.step(ActivateCharacterAbility())   # P2 taps their own character
+    g.step(PassPriority())  # P2 holds priority
+    g.step(ActivateCharacterAbility())  # P2 taps their own character
 
     g.step(PassPriority())  # P1
     g.step(PassPriority())  # P2 → GrantExtraLootPlay resolves
@@ -162,6 +174,7 @@ def test_off_turn_ability_grants_extra_play_to_controller_not_active_player():
 # ---------------------------------------------------------------------------
 # R12.3 — Regression: active-player self-use still works identically
 # ---------------------------------------------------------------------------
+
 
 def test_active_player_ability_taps_own_character():
     g = _two_player_game_at_action()

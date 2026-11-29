@@ -11,6 +11,7 @@ Legality matrix:
 - attack_used becomes True after dispatching AttackMonster
 - attack_used resets to False on EndTurn
 """
+
 from __future__ import annotations
 
 
@@ -32,6 +33,7 @@ from foursouls.rulesets.common.legality import legal_commands
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _monster(name: str) -> MonsterInPlay:
     return make_monster_in_play(CardRef(InstanceId(name)), allow_synthetic_cards=True)
@@ -74,6 +76,7 @@ def _game(
 # Positive cases
 # ---------------------------------------------------------------------------
 
+
 def test_attack_legal_in_action_occupied_slot():
     g = _game()
     cmds = legal_commands(g)
@@ -101,6 +104,7 @@ def test_only_occupied_slots_produce_attack_commands():
 # Negative cases
 # ---------------------------------------------------------------------------
 
+
 def test_attack_illegal_in_start_phase():
     g = _game(phase=Phase.START)
     assert not any(isinstance(c, AttackMonster) for c in legal_commands(g))
@@ -113,7 +117,11 @@ def test_attack_illegal_in_end_phase():
 
 def test_attack_illegal_when_stack_not_empty():
     g = _game()
-    g.stack.push(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES), effect=AppendMarkerEffect("x"))
+    g.stack.push(
+        controller_id=PlayerId("P1"),
+        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+        effect=AppendMarkerEffect("x"),
+    )
     assert not any(isinstance(c, AttackMonster) for c in legal_commands(g))
 
 
@@ -138,6 +146,7 @@ def test_attack_illegal_when_no_zones():
 # ---------------------------------------------------------------------------
 # Dispatch: attack_used flag
 # ---------------------------------------------------------------------------
+
 
 def test_dispatching_attack_sets_attack_used():
     g = _game()

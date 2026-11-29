@@ -1,4 +1,9 @@
-from foursouls.engine.events import AllPlayersPassed, DebugEvent, PriorityPassed, StackItemPushed
+from foursouls.engine.events import (
+    AllPlayersPassed,
+    DebugEvent,
+    PriorityPassed,
+    StackItemPushed,
+)
 from foursouls.engine.log import EventLog
 from foursouls.model.refs import PlayerId
 
@@ -14,7 +19,11 @@ def test_event_log_keeps_order():
     log.append(e2)
     log.append(e3)
 
-    assert [e.name for e in log.events] == ["DebugEvent", "PriorityPassed", "AllPlayersPassed"]
+    assert [e.name for e in log.events] == [
+        "DebugEvent",
+        "PriorityPassed",
+        "AllPlayersPassed",
+    ]
     assert log.last() == e3
 
 
