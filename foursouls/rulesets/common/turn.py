@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from foursouls.engine.events import ActivePlayerChanged, ItemActivated, PhaseChanged, TurnEnded, TurnStarted
+from foursouls.engine.events import ActivePlayerChanged, CardDiscarded, ItemActivated, PhaseChanged, TurnEnded, TurnStarted
 from foursouls.model.phase import Phase
 from foursouls.rulesets.common.effects import DrawLoot1Effect, GrantExtraLootPlayEffect
 from foursouls.rulesets.common.items import fire_on_start_of_turn
@@ -131,9 +131,17 @@ def on_end_turn(game: Game) -> None:
                 monster.evade_bonus = 0
                 monster.attack_bonus = 0
 
-    # Discard down to 10
+    # Preserve physical cards when applying the existing deterministic hand limit.
     if len(active.hand) > 10:
+        assert game.zones is not None
+        excess = active.hand[10:]
+        game.zones.loot_discard.extend(excess)
         del active.hand[10:]
+        for ref in excess:
+            game.log.append(CardDiscarded(
+                player_id=old_active_id, card_id=ref.card_id,
+                card_name=str(ref.card_id or "unknown"), zone="loot_discard",
+            ))
 
     # Recharge: untap end_of_turn items for the player whose turn just ended
     for item in active.items:
