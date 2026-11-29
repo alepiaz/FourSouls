@@ -10,7 +10,7 @@ from foursouls.engine.condition_evaluator import (
 )
 from foursouls.engine.effect_registry import EffectRegistry
 from foursouls.engine.events import DecisionCompleted, Event
-from foursouls.engine.printed_sequence import PrintedSequence
+from foursouls.engine.printed_sequence import PrintedSequence, ResolutionChoice
 from foursouls.engine.target_resolver import (
     TargetResolutionError,
     TargetResolver,
@@ -203,9 +203,13 @@ class AbilityEngine:
             return None
 
         definitions = pending.ability.definition.effects
+        choices = tuple(
+            ResolutionChoice(selector) for selector in pending.ability.definition.targets
+            if isinstance(selector, ChoiceSelector) and selector.stage is BindingStage.RESOLUTION
+        )
         effect = (
             self.effect_registry.build(definitions[0], pending.context, game)
-            if len(definitions) == 1 else PrintedSequence(definitions)
+            if len(definitions) == 1 and not choices else PrintedSequence((*choices, *definitions))
         )
         self.trigger_queue.pop()
         pending.ability.record_use(game.state.turn_number)
@@ -261,6 +265,9 @@ class AbilityEngine:
         selectors = pending.ability.definition.targets
         while pending.next_selector_index < len(selectors):
             selector = selectors[pending.next_selector_index]
+            if resolver.binding_stage(selector) is BindingStage.RESOLUTION:
+                pending.next_selector_index += 1
+                continue
             if isinstance(selector, ChoiceSelector) and not allow_choice:
                 return True
             resolution = resolver.resolve(selector, pending.context, game)

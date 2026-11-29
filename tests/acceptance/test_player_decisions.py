@@ -1,5 +1,5 @@
 """R23.1 public decision and immutable context acceptance."""
-from dataclasses import FrozenInstanceError, asdict
+from dataclasses import FrozenInstanceError, asdict, replace
 
 import pytest
 
@@ -11,12 +11,16 @@ from foursouls.engine.events import (
     StackItemCancelled, StackItemResolved,
 )
 from foursouls.engine.continuation import (
-    ChildResult, Complete, ContinuationError, ExecutionStatus, WaitForChild, WaitForDecision,
+    ChildResult, Complete, ContinuationError, ExecutionStatus, Stop, StopReason,
+    WaitForChild, WaitForDecision,
 )
+from foursouls.engine.printed_sequence import PreparedInstruction, PrintedSequence, ResolutionChoice
 from foursouls.engine.rng import RNG
 from foursouls.rulesets.common.setup import setup_game
 from foursouls.engine.target_resolver import TargetResolutionError, TargetResolver
-from foursouls.model.abilities import AbilityDefinition, AbilityInstance, ChosenPlayerSelector, ChosenSoulSelector
+from foursouls.model.abilities import (
+    AbilityDefinition, AbilityInstance, ChosenPlayerSelector, ChosenSoulSelector, DestroySoulEffect,
+)
 from foursouls.model.commands import ActivateCharacterAbility, ActivateItem, ChooseTarget, DeclineDecision, PassPriority, PlayLoot
 from foursouls.model.decisions import BindingStage, DecisionOutcome
 from foursouls.model.effects import AppendMarkerEffect
@@ -300,7 +304,257 @@ def _snapshot(game):
         tuple(game.log.events), game.rng._r.getstate(), game.stack.items(),
         game.priority.current(), frozenset(game.priority.passed),
         asdict(game.state),
+        game.execution_frames(),
     )
+
+
+def _move_monster_to_souls(game, slot, seat):
+    monster = game.zones.monster_slots.get(slot)
+    unregister_monster_abilities(game, monster)
+    game.zones.monster_slots.remove_top(slot)
+    game.state.get_player(seat).souls.append(monster.card_ref)
+    return game.register_play_card("soul", SoulTarget(seat, monster.card_ref))
+
+
+def test_public_resolution_choice_delegates_to_live_soul_owner_with_stale_rejection():
+    from foursouls.diagnostics import _digest, _summary
+
+    def play():
+        game, mama, slot = _setup()
+        _install(game, slot, selectors=[
+            {"type": "chosen_player"}, {"type": "chosen_soul", "stage": "resolution"},
+        ], effect={"type": "destroy_soul"})
+        _activate_off_turn(game, mama)
+        placement = game.pending_decision
+        assert placement.owner_id == A and placement.stage is BindingStage.PRE_STACK
+        game.step(ChooseTarget(placement.decision_id, PlayerTarget(B)), actor=A)
+        item = game.stack.top()
+        assert game.pending_decision is None
+        first, second = tuple(
+            _move_monster_to_souls(game, candidate_slot, B)
+            for candidate_slot in game.zones.monster_slots.filled_indices()
+        )
+        history = [_digest(_summary(game))]
+        events = _round(game)
+        assert all(not isinstance(event, StackItemResolved) for event in events)
+        pending = game.pending_decision
+        assert pending.owner_id == B and pending.context.controller_id == A
+        assert pending.stack_id == item.stack_id and pending.stage is BindingStage.RESOLUTION
+        assert pending.candidates == (first, second)
+        assert pending.decision_id == placement.decision_id + 1
+        assert game.priority.all_passed()
+        assert game.get_legal_actions(actor=A) == []
+        assert [action.command for action in game.get_legal_actions(actor=B)] == [
+            ChooseTarget(pending.decision_id, target) for target in pending.candidates
+        ]
+        history.append(_digest({"state": _summary(game), "events": [asdict(event) for event in events]}))
+
+        game.retire_play_card(first.card_ref, "soul")
+        game.register_play_card("soul", SoulTarget(B, first.card_ref))
+        snapshot = _snapshot(game)
+        valid = ChooseTarget(pending.decision_id, second)
+        for command, actor in (
+            (valid, A), (valid, None), (PassPriority(), B),
+            (ChooseTarget(placement.decision_id, second), B),
+            (ChooseTarget(pending.decision_id, first), B), (DeclineDecision(pending.decision_id), B),
+        ):
+            with pytest.raises(ValueError):
+                game.step(command, actor=actor)
+            assert _snapshot(game) == snapshot
+        assert [action.command for action in game.get_legal_actions(actor=B)] == [valid]
+        result = game.step(valid, actor=B)
+        assert [event.stack_id for event in result.events if isinstance(event, StackItemResolved)] == [
+            item.stack_id,
+        ]
+        assert game.state.get_player(B).souls == [first.card_ref]
+        assert game.zones.monster_discard.cards.count(second.card_ref) == 1
+        assert game.pending_decision is None and not game.execution_frames()
+        assert game.priority.current() == A and not game.priority.passed
+        snapshot = _snapshot(game)
+        with pytest.raises(ValueError):
+            game.step(valid, actor=B)
+        assert _snapshot(game) == snapshot
+        history.append(_digest({
+            "state": _summary(game), "command": asdict(valid),
+            "events": [asdict(event) for event in result.events],
+        }))
+        game.assert_card_conservation()
+        return history
+
+    assert play() == play()
+
+
+@pytest.mark.parametrize("empty", [True, False])
+def test_resolution_empty_candidates_and_explicit_decline_are_distinct(empty):
+    game, mama, slot = _setup()
+    _install(game, slot, selectors=[
+        {"type": "triggering_player"},
+        {"type": "chosen_soul", "stage": "resolution", "optional": not empty},
+    ], effect={"type": "destroy_soul"})
+    _activate_off_turn(game, mama)
+    item = game.stack.top()
+    if not empty:
+        soul = _move_monster_to_souls(game, slot, B)
+    events = _round(game)
+    outcome = DecisionOutcome.NO_ELIGIBLE_TARGET
+    if not empty:
+        assert game.pending_decision.owner_id == B
+        events = game.step(DeclineDecision(game.pending_decision.decision_id), actor=B).events
+        outcome = DecisionOutcome.DECLINED
+        assert game.state.get_player(B).souls == [soul.card_ref]
+    assert [event.result.outcome for event in events if isinstance(event, DecisionCompleted)] == [outcome]
+    assert [event.stack_id for event in events if isinstance(event, StackItemResolved)] == [item.stack_id]
+    assert game.pending_decision is None and not game.execution_frames()
+    game.assert_card_conservation()
+
+
+@pytest.mark.parametrize(("opens_priority", "removed"), [(False, False), (True, False), (True, True)])
+def test_public_child_decision_delivers_its_result_to_parent_once(opens_priority, removed):
+    game, _, slot = _setup()
+    source = game.zones.monster_slots.get(slot)
+    context = game.capture_activation(
+        game.zone_identities.active_source(source.card_ref, zone="monster_slot"),
+        controller=A, target=game.monster_target(slot),
+    )
+    metadata = StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES)
+
+    class Parent(PrintedSequence):
+        def advance(self, execution, stack_id, game):
+            def run(frame, key, response):
+                if key == "before":
+                    with pytest.raises(ValueError, match="reentrant game command"):
+                        game.step(PassPriority())
+                    game.state.debug_markers.append(key)
+                    return Complete()
+                if response is None:
+                    child = game.push_to_stack(
+                        controller_id=B, metadata=metadata, label="scripted child",
+                        context=replace(frame.context, controller_id=B),
+                        effect=PrintedSequence((
+                            ResolutionChoice(ChosenPlayerSelector(stage=BindingStage.RESOLUTION)),
+                            PreparedInstruction("child", AppendMarkerEffect("child")),
+                        )),
+                    )
+                    return WaitForChild(child.stack_id, opens_priority)
+                assert isinstance(response, ChildResult)
+                assert response.parent_stack_id == stack_id and game.priority.snapshot() == frame.priority
+                if removed:
+                    assert response.outcome == Stop(StopReason.CANCELLED)
+                    game.state.debug_markers.append("cancelled")
+                else:
+                    assert response.outcome == Complete(True)
+                    game.state.debug_markers.append("after")
+                return Complete()
+
+            return super().advance(execution, stack_id, game, run=run)
+
+    root = game.push_to_stack(
+        controller_id=A, metadata=metadata, context=context,
+        effect=Parent(tuple(PreparedInstruction(key, AppendMarkerEffect(key))
+                            for key in ("before", "child_result"))),
+    )
+    events = _round(game)
+    assert not any(isinstance(event, StackItemResolved) for event in events)
+    assert game.state.debug_markers == ["before"]
+    if opens_priority:
+        assert game.pending_decision is None and game.priority.current() == B
+        assert not game.priority.passed
+        if removed:
+            child_entry = game.stack.top()
+
+            class DrainChild:
+                def validate(self, state):
+                    return True
+
+                def apply(self, state):
+                    game.stack.remove(child_entry.stack_id)
+                    game.log.append(EffectFizzled(
+                        stack_id=child_entry.stack_id, reason="fixture_drain", label=child_entry.label,
+                    ))
+
+            game.push_to_stack(
+                controller_id=B, effect=DrainChild(),
+                metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+            )
+            events = _round(game)
+            assert game.state.debug_markers == ["before", "cancelled"]
+            assert not game.execution_frames() and game.pending_decision is None
+            assert sum(isinstance(event, EffectFizzled) and event.stack_id == child_entry.stack_id
+                       for event in events) == 1
+            assert sum(isinstance(event, StackItemResolved) and event.stack_id == root.stack_id
+                       for event in events) == 1
+            game.assert_card_conservation()
+            return
+        _round(game)
+    else:
+        assert game.priority.all_passed()
+    choice = game.pending_decision
+    parent, child = game.execution_frames()
+    assert parent.stack_id == root.stack_id and parent.status is ExecutionStatus.WAITING_CHILD
+    assert child.parent_stack_id == root.stack_id and child.stack_id == choice.stack_id
+    assert choice.owner_id == B
+    command = ChooseTarget(choice.decision_id, PlayerTarget(C))
+    events = game.step(command, actor=B).events
+    assert game.state.debug_markers == ["before", "child", "after"]
+    assert [event.stack_id for event in events if isinstance(event, StackItemResolved)] == [
+        child.stack_id, root.stack_id,
+    ]
+    assert not game.execution_frames() and game.priority.current() == A
+    with pytest.raises(ValueError):
+        game.step(command, actor=B)
+    assert game.state.debug_markers == ["before", "child", "after"]
+    game.assert_card_conservation()
+
+
+def test_consecutive_resolution_decisions_keep_prior_instruction_and_owner():
+    game, _, slot = _setup()
+    source = game.zones.monster_slots.get(slot)
+    source_target = game.monster_target(slot)
+    context = game.capture_activation(
+        game.zone_identities.active_source(source.card_ref, zone="monster_slot"),
+        controller=A, target=source_target,
+    )
+
+    class GrantFixtureSoul:
+        def validate(self, state):
+            return True
+
+        def apply(self, state):
+            _move_monster_to_souls(game, slot, C)
+            state.debug_markers.append("grant")
+
+    stage = BindingStage.RESOLUTION
+    item = game.push_to_stack(
+        controller_id=A, context=context,
+        metadata=StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES),
+        effect=PrintedSequence((
+            PreparedInstruction("grant", GrantFixtureSoul()),
+            ResolutionChoice(ChosenPlayerSelector(stage=stage)),
+            ResolutionChoice(ChosenSoulSelector(stage=stage)),
+            DestroySoulEffect(),
+        )),
+    )
+    _round(game)
+    first = game.pending_decision
+    assert first.owner_id == A and game.state.debug_markers == ["grant"]
+    first_command = ChooseTarget(first.decision_id, PlayerTarget(C))
+    game.step(first_command, actor=A)
+    second = game.pending_decision
+    assert second.owner_id == C and second.context.controller_id == A
+    target, = second.candidates
+    assert target.card_ref == source.card_ref
+    before = _snapshot(game)
+    with pytest.raises(ValueError):
+        game.step(first_command, actor=A)
+    assert _snapshot(game) == before
+    events = game.step(ChooseTarget(second.decision_id, target), actor=C).events
+    assert game.state.debug_markers == ["grant"]
+    assert not game.state.get_player(C).souls
+    assert [event.stack_id for event in events if isinstance(event, StackItemResolved)] == [
+        item.stack_id,
+    ]
+    assert game.pending_decision is None and not game.execution_frames()
+    game.assert_card_conservation()
 
 
 def test_item_activation_opens_authorized_public_choice_then_resolves():
