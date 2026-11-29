@@ -22,18 +22,19 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Dict, List, Optional
 
+from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
     AttackMonster,
     AttackMonsterDeck,
-    PlaceRevealedMonster,
     BuyShop,
     ChooseTarget,
     Command,
     DeclineDecision,
     EndTurn,
     PassPriority,
+    PlaceRevealedMonster,
     PlayLoot,
     RollCombat,
 )
@@ -46,6 +47,7 @@ from foursouls.model.target import (
     PlayerTarget,
     RollTarget,
     SoulTarget,
+    StackItemTarget,
 )
 from foursouls.rulesets.common.legality import TREASURE_COST
 
@@ -131,16 +133,10 @@ def _target_label(game: Game, target: Optional[AnyTarget]) -> str:
         return ""
     if isinstance(target, PlayerTarget):
         return f" \u2192 {target.player_id}"
+    if isinstance(target, StackItemTarget):
+        return _stack_target_label(game, target)
     if isinstance(target, RollTarget):
-        roll = next(
-            (die for die in game.pending_rolls() if die.stack_id == target.stack_id),
-            None,
-        )
-        if target.value is not None:
-            return f" {target.value} for roll #{target.stack_id}"
-        if roll is not None:
-            return f" → {roll.roller}'s {roll.category.value.replace('_', '-')} roll #{roll.stack_id} ({roll.value})"
-        return f" → roll #{target.stack_id}"
+        return _roll_target_label(game, target)
     if isinstance(target, (ItemTarget, SoulTarget)):
         return f" → {target.card_ref.card_id} ({target.player_id})"
     if isinstance(target, MonsterTarget):
@@ -155,12 +151,37 @@ def _target_label(game: Game, target: Optional[AnyTarget]) -> str:
     return ""
 
 
+def _stack_target_label(game: Game, target: StackItemTarget) -> str:
+    item = next(
+        (entry for entry in game.stack.items() if entry.stack_id == target.stack_id),
+        None,
+    )
+    if item is not None:
+        ability = f" / {item.metadata.ability_id}" if item.metadata.ability_id else ""
+        return f" -> #{item.stack_id} {item.label}{ability} ({item.controller_id})"
+    return f" -> #{target.stack_id}"
+
+
+def _roll_target_label(game: Game, target: RollTarget) -> str:
+    roll = next(
+        (die for die in game.pending_rolls() if die.stack_id == target.stack_id),
+        None,
+    )
+    if target.value is not None:
+        return f" {target.value} for roll #{target.stack_id}"
+    if roll is not None:
+        return f" → {roll.roller}'s {roll.category.value.replace('_', '-')} roll #{roll.stack_id} ({roll.value})"
+    return f" → roll #{target.stack_id}"
+
+
 def _target_key_suffix(target: Optional[AnyTarget]) -> str:
     """Return a key fragment that uniquely identifies the target."""
     if target is None:
         return ""
     if isinstance(target, PlayerTarget):
         return f":p:{target.player_id}"
+    if isinstance(target, StackItemTarget):
+        return f":stack:{target.stack_id}"
     if isinstance(target, RollTarget):
         return f":roll:{target.stack_id}"
     if isinstance(target, (ItemTarget, SoulTarget)):
@@ -301,31 +322,50 @@ def _activate_character(game: Game, cmd: ActivateCharacterAbility) -> LegalActio
     )
 
 
-def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
-    from foursouls.cli.render import pretty_name
+def _cost_label(cost: dict) -> str:
+    match cost["type"]:
+        case "pay_cents":
+            return f"{cost['amount']} cents"
+        case "remove_source_counters":
+            return f"{cost['amount']} {cost['counter']} counters"
+        case _:
+            return "tap"
 
-    # Find the item across all players' item lists.
-    item_card_id: Optional[str] = None
-    for pid in game.state.turn_order:
-        for item in game.state.get_player(pid).items:
-            if item.card_ref.instance_id == cmd.instance_id:
-                if item.card_ref.card_id is not None:
-                    item_card_id = str(item.card_ref.card_id)
-                break
-        if item_card_id is not None:
-            break
-    item_name = pretty_name(item_card_id)
+
+def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
+    player = game.state.get_player(game.priority.current())
+    card_id = next(
+        item.card_ref.card_id
+        for item in player.items
+        if item.card_ref.instance_id == cmd.instance_id
+        and item.card_ref.card_id is not None
+    )
+    definition = TREASURE_REGISTRY[card_id]
+    activation = definition.activation(cmd.ability_id)
+    if activation is None:
+        raise ValueError("missing definition for legal item activation")
+    item_name = definition.name
+    costs = tuple(cost.model_dump() for cost in activation.costs)
+    mode = activation.mode
+    detail = (
+        f" / {cmd.ability_id} ({mode}, {', '.join(map(_cost_label, costs))})"
+        if cmd.ability_id
+        else ""
+    )
     target_label = _target_label(game, cmd.target)
     target_key = _target_key_suffix(cmd.target)
     iid = str(cmd.instance_id)
     return LegalAction(
-        key=f"item:{iid}{target_key}",
+        key=f"item:{iid}{':' + cmd.ability_id if cmd.ability_id else ''}{target_key}",
         kind=cmd.kind,
-        description=f"Use {item_name}{target_label}",
+        description=f"Use {item_name}{detail}{target_label}",
         command=cmd,
         metadata={
             "instance_id": iid,
             "item_name": item_name,
+            "ability_id": activation.ability_id,
+            "activation_mode": mode,
+            "costs": costs,
             "target": str(cmd.target) if cmd.target is not None else None,
         },
     )

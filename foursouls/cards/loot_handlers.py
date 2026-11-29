@@ -67,12 +67,12 @@ def _make_prevent_damage_to_target(amount):
 
 
 def _make_cancel_stack_item():
-    def make_effect(controller_id, *, target, stack, log=None, **_) -> "Effect":
-        from foursouls.rulesets.common.effects import CancelStackItemEffect
+    def make_effect(
+        controller_id, *, target, stack, cancellation_scope, log=None, **_
+    ) -> Effect:
+        from foursouls.rulesets.common.effects import build_cancellation_effect
 
-        return CancelStackItemEffect(
-            target_stack_id=target.stack_id, stack=stack, log=log
-        )
+        return build_cancellation_effect(target, stack, log, cancellation_scope)
 
     return make_effect
 
@@ -83,8 +83,8 @@ def _resolve_inline_loot_effect(
     cfg = dict(cfg)
     effect_type = cfg.pop("type")
     from foursouls.rulesets.common.effects import (
-        AllPlayersGainCentsEffect,
         AllPlayersDrawLootEffect,
+        AllPlayersGainCentsEffect,
         AllPlayersTakeDamageEffect,
     )
 

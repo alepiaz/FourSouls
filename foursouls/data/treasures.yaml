@@ -53,6 +53,16 @@ GODHEAD:
   tap_effect_description: "Change the result of a dice roll to a 1 or 6."
   tap_effect: {type: control_roll, operation: set, options: [1, 6]}
 
+"NO!":
+  name: "No!"
+  activations:
+    - ability_id: cancel
+      costs:
+        - type: tap_source
+      cancellation_scope: item_activation
+      effect:
+        type: cancel_stack_item
+
 # ── Stub items (effects implemented in future sprints) ───────────────────────
 
 SLEIGHT_OF_HAND:

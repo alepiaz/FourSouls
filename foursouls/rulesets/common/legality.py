@@ -5,32 +5,31 @@ from typing import TYPE_CHECKING, List
 from foursouls.cards.loot import (
     allows_monster_target,
     allows_roll_target,
-    allows_stack_target,
+    cancellation_scope,
     requires_target,
 )
-from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine.dice import attack_roll_is_live
 from foursouls.model.commands import (
     ActivateCharacterAbility,
-    ActivateItem,
     AttackMonster,
     AttackMonsterDeck,
-    PlaceRevealedMonster,
     BuyShop,
     Command,
     EndTurn,
     PassPriority,
+    PlaceRevealedMonster,
     PlayLoot,
     RollCombat,
 )
 from foursouls.model.phase import Phase
-from foursouls.model.rolls import RollCategory
+from foursouls.model.refs import CardRef
 from foursouls.model.target import (
     MonsterTarget,
     PlayerTarget,
     RollTarget,
     StackItemTarget,
 )
+from foursouls.rulesets.common.items import item_activation_commands
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -107,32 +106,32 @@ def legal_commands(game: Game) -> List[Command]:
         cmds.append(ActivateCharacterAbility())
 
     rolls = game.pending_rolls()
-    if state.phase == Phase.ACTION or rolls:
+    if state.phase == Phase.ACTION or rolls or not stack.empty():
         active = state.get_player(state.active_player_id)
         flags = state.turn_flags
 
         # PlayLoot and ActivateItem are instant-speed: legal whenever the
         # priority holder has priority during ACTION, stack state irrelevant.
 
-        def _loot_play_cmds(hand: list, card_ref: object) -> list:
-            """Return PlayLoot commands for one card_ref, covering all valid targets."""
-            from foursouls.model.refs import CardRef as _CardRef
-
-            ref = card_ref  # type: ignore[assignment]
+        def _loot_play_cmds(ref: CardRef) -> list[PlayLoot]:
+            """Return the legal plays of one specific loot card."""
             card_id = ref.card_id
+            if card_id is None:
+                return [PlayLoot(card_ref=ref)] if state.phase is Phase.ACTION else []
             if allows_roll_target(card_id):
                 return [
                     PlayLoot(card_ref=ref, target=RollTarget(roll.stack_id))
                     for roll in rolls
                 ]
-            if state.phase is not Phase.ACTION:
+            scope = cancellation_scope(card_id)
+            if scope is None and state.phase is not Phase.ACTION:
                 return []
             plays: list = []
-            if card_id is None or not requires_target(card_id):
+            if not requires_target(card_id):
                 plays.append(PlayLoot(card_ref=ref))
                 return plays
             # Player targets
-            if not allows_stack_target(card_id):
+            if scope is None:
                 for pid in state.turn_order:
                     plays.append(
                         PlayLoot(card_ref=ref, target=PlayerTarget(player_id=pid))
@@ -146,21 +145,17 @@ def legal_commands(game: Game) -> List[Command]:
                             PlayLoot(card_ref=ref, target=game.monster_target(idx))
                         )
             # Stack item targets (Butter Bean)
-            if allows_stack_target(card_id):
-                for item in game.stack.items():
-                    if item.metadata.is_cancellation_unit:
-                        plays.append(
-                            PlayLoot(
-                                card_ref=ref,
-                                target=StackItemTarget(stack_id=item.stack_id),
-                            )
-                        )
+            if scope is not None:
+                plays.extend(
+                    PlayLoot(card_ref=ref, target=StackItemTarget(item.stack_id))
+                    for item in game.stack.cancellable(scope)
+                )
             return plays
 
         # Active player's on-turn loot plays.
         if is_active_holder and flags.loot_plays_used < flags.loot_plays_allowed:
             for card_ref in active.hand:
-                cmds.extend(_loot_play_cmds(active.hand, card_ref))
+                cmds.extend(_loot_play_cmds(card_ref))
 
         # Off-turn loot plays granted to the priority holder (e.g. opponent
         # tapped their character on this player's turn).
@@ -169,52 +164,9 @@ def legal_commands(game: Game) -> List[Command]:
             if holder_extra > 0:
                 holder = state.get_player(holder_id)
                 for card_ref in holder.hand:
-                    cmds.extend(_loot_play_cmds(holder.hand, card_ref))
+                    cmds.extend(_loot_play_cmds(card_ref))
 
-        # ActivateItem: instant-speed, legal regardless of stack state.
-        if game.zones is not None:
-            for item in priority_holder.items:
-                if item.is_tapped or item.card_ref.card_id is None:
-                    continue
-                defn = TREASURE_REGISTRY.get(item.card_ref.card_id)
-                if defn is None or defn.make_tap_effect is None:
-                    continue
-                iid = item.card_ref.instance_id
-                ttype = defn.tap_target_type
-                if ttype in ("roll", "non_attack_roll"):
-                    for roll in rolls:
-                        if ttype == "roll" or roll.category is RollCategory.NON_ATTACK:
-                            cmds.append(
-                                ActivateItem(
-                                    instance_id=iid, target=RollTarget(roll.stack_id)
-                                )
-                            )
-                elif state.phase is not Phase.ACTION:
-                    continue
-                elif ttype == "player_or_monster":
-                    for pid in state.turn_order:
-                        cmds.append(
-                            ActivateItem(
-                                instance_id=iid, target=PlayerTarget(player_id=pid)
-                            )
-                        )
-                    for idx in game.zones.monster_slots.filled_indices():
-                        monster = game.zones.monster_slots.get(idx)
-                        if monster is not None and not monster.is_event:
-                            cmds.append(
-                                ActivateItem(
-                                    instance_id=iid, target=game.monster_target(idx)
-                                )
-                            )
-                elif ttype == "player":
-                    for pid in state.turn_order:
-                        cmds.append(
-                            ActivateItem(
-                                instance_id=iid, target=PlayerTarget(player_id=pid)
-                            )
-                        )
-                else:
-                    cmds.append(ActivateItem(instance_id=iid))
+        cmds.extend(item_activation_commands(game, rolls))
 
         # The remaining actions require a clear stack.
         if is_active_holder and state.phase is Phase.ACTION and stack.empty():

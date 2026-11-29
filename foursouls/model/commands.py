@@ -67,6 +67,7 @@ class RollCombat(Command):
 class ActivateItem(Command):
     instance_id: InstanceId
     target: Optional[AnyTarget] = None
+    ability_id: str | None = field(default=None, kw_only=True)
     kind: str = "ACTIVATE_ITEM"
 
 

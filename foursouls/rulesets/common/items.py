@@ -1,18 +1,29 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Optional
+from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
+from foursouls.cards.treasures import TREASURE_REGISTRY, ItemActivation
 from foursouls.cards.validation import validate_card_ref
+from foursouls.engine.cost_engine import CostEngine
 from foursouls.engine.events import ItemActivated
 from foursouls.engine.printed_sequence import PreparedInstruction, PrintedSequence
+from foursouls.model.commands import ActivateItem
 from foursouls.model.item_in_play import ItemInPlay
+from foursouls.model.phase import Phase
 from foursouls.model.refs import PlayerId
-from foursouls.model.target import AnyTarget, ItemTarget
+from foursouls.model.rolls import RollCategory, RollView
 from foursouls.model.stack_metadata import (
-    ActivationMode,
     StackKind,
     StackMetadata,
     StackSourceKind,
+)
+from foursouls.model.target import (
+    AnyTarget,
+    ItemTarget,
+    PlayerTarget,
+    RollTarget,
+    StackItemTarget,
 )
 
 if TYPE_CHECKING:
@@ -53,19 +64,95 @@ def fire_on_start_of_turn(game: Game) -> None:
             defn.on_start_of_turn(game)
 
 
+_COSTS = CostEngine()
+
+
+def _activation_targets(
+    game: Game, activation: ItemActivation, rolls: tuple[RollView, ...]
+) -> Iterator[AnyTarget | None]:
+    if activation.cancellation_scope is not None:
+        for item in game.stack.cancellable(activation.cancellation_scope):
+            yield StackItemTarget(item.stack_id)
+    elif activation.target_type in ("roll", "non_attack_roll"):
+        for roll in rolls:
+            if (
+                activation.target_type == "roll"
+                or roll.category is RollCategory.NON_ATTACK
+            ):
+                yield RollTarget(roll.stack_id)
+    elif game.state.phase is Phase.ACTION:
+        yield from _action_phase_targets(game, activation.target_type)
+
+
+def _action_phase_targets(
+    game: Game, target_type: str | None
+) -> Iterator[AnyTarget | None]:
+    if target_type not in ("player", "player_or_monster"):
+        yield None
+        return
+    yield from (PlayerTarget(pid) for pid in game.state.turn_order)
+    if target_type == "player_or_monster" and game.zones is not None:
+        for idx in game.zones.monster_slots.filled_indices():
+            monster = game.zones.monster_slots.get(idx)
+            if monster is not None and not monster.is_event:
+                yield game.monster_target(idx)
+
+
+def item_activation_commands(
+    game: Game, rolls: tuple[RollView, ...]
+) -> Iterator[ActivateItem]:
+    if game.zones is None:
+        return
+    player = game.state.get_player(game.priority.current())
+    for item in player.items:
+        definition = (
+            TREASURE_REGISTRY.get(item.card_ref.card_id)
+            if item.card_ref.card_id
+            else None
+        )
+        if definition is None:
+            continue
+        for activation in definition.activation_options():
+            if _COSTS.can_pay(player, item, activation.costs):
+                for target in _activation_targets(game, activation, rolls):
+                    yield ActivateItem(
+                        item.card_ref.instance_id,
+                        target,
+                        ability_id=activation.ability_id
+                        if definition.activations
+                        else None,
+                    )
+
+
+def _prepare_activation(
+    game: Game,
+    instance_id: InstanceId,
+    target: AnyTarget | None,
+    ability_id: str | None,
+):
+    player = game.state.get_player(game.priority.current())
+    item = next(
+        (item for item in player.items if item.card_ref.instance_id == instance_id),
+        None,
+    )
+    if item is None or item.card_ref.card_id is None:
+        return None
+    definition = TREASURE_REGISTRY.get(item.card_ref.card_id)
+    activation = definition.activation(ability_id) if definition is not None else None
+    if definition is None or activation is None or game.zones is None:
+        return None
+    inner = activation.make_effect(target, game)
+    _COSTS.pay(player, item, activation.costs)
+    return item, definition, activation, inner
+
+
 def on_activate_item(
-    game: Game, instance_id: InstanceId, target: Optional[AnyTarget]
+    game: Game,
+    instance_id: InstanceId,
+    target: AnyTarget | None,
+    ability_id: str | None = None,
 ) -> None:
-    """
-    Process an ActivateItem command:
-      1. Locate the item in the priority holder's items.
-      2. Look up its TreasureDef in the registry.
-      3. Tap the item and emit ItemActivated.
-      4. Build the inner effect via TreasureDef.make_tap_effect.
-      5. Wrap the effect or construct the explicit source-destruction sequence.
-      6. Push onto the stack; reset priority to the active player.
-    """
-    from foursouls.cards.treasures import TREASURE_REGISTRY
+    """Commit an authorized activation and place its captured execution."""
     from foursouls.rulesets.common.effects import (
         DestroyItemEffect,
         TreasureActivateEffect,
@@ -73,19 +160,11 @@ def on_activate_item(
 
     active_id = game.state.active_player_id
     acting_id = game.priority.current()
-    player = game.state.get_player(acting_id)
-
-    item = next(
-        (i for i in player.items if i.card_ref.instance_id == instance_id),
-        None,
-    )
-    if item is None:
+    prepared = _prepare_activation(game, instance_id, target, ability_id)
+    if prepared is None or game.zones is None:
         return
-
+    item, defn, activation, inner = prepared
     card_id = item.card_ref.card_id
-    defn = TREASURE_REGISTRY.get(card_id) if card_id is not None else None
-    if defn is None or defn.make_tap_effect is None:
-        return
 
     source_target = game.register_play_card(
         "item", ItemTarget(acting_id, item.card_ref)
@@ -97,13 +176,12 @@ def on_activate_item(
         controller=acting_id,
         target=source_target,
         selected_target=target,
+        ability_id=activation.ability_id,
     )
-    item.tap()
-    inner = defn.make_tap_effect(target, game)
 
     if isinstance(inner, PrintedSequence):
         effect = inner
-    elif defn.tap_requires_source_destruction:
+    elif defn.tap_requires_source_destruction and activation.ability_id == "tap":
         destroy_source = DestroyItemEffect(
             acting_id,
             item.card_ref,
@@ -128,7 +206,7 @@ def on_activate_item(
             player_id=acting_id,
             instance_id=instance_id,
             inner=inner,
-            is_one_use=defn.is_one_use,
+            is_one_use=defn.is_one_use and activation.ability_id == "tap",
             treasure_discard=game.zones.treasure_discard,
             log=game.log,
             on_remove=lambda ref: game.retire_play_card(ref, "item"),
@@ -145,7 +223,7 @@ def on_activate_item(
             zone_entry_id=context.source.zone_entry_id,
             ability_id=context.ability_id,
             ability_instance_id=context.ability_instance_id,
-            activation_mode=ActivationMode.TAP,
+            activation_mode=activation.mode,
         ),
         effect=effect,
         context=context,
