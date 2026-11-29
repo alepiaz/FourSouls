@@ -11,6 +11,7 @@ R6.3: When a player kills their 4th soul monster:
 - GameWon event is emitted
 - game.game_over is set to True
 """
+
 from __future__ import annotations
 
 from tests.roll_support import roll_and_pass
@@ -72,6 +73,7 @@ def test_game_over_rejects_any_step():
 # R6.3 — win condition sets game_over
 # ---------------------------------------------------------------------------
 
+
 def _game_at_action():
     """Game in ACTION phase with P1 as active player."""
     g = _game()
@@ -90,14 +92,17 @@ def test_killing_4th_soul_sets_game_over():
         p1.souls.append(CardRef(InstanceId(f"soul-{i}")))
 
     # Place a guaranteed-kill soul monster in slot 0 (hp=1, evade=1 → always hit)
-    g.zones.monster_slots.set(0, MonsterInPlay(
-        card_ref=CardRef(InstanceId("boss")),
-        base_hp=1,
-        current_hp=1,
-        evade=1,
-        reward_coin=0,
-        has_soul=True,
-    ))
+    g.zones.monster_slots.set(
+        0,
+        MonsterInPlay(
+            card_ref=CardRef(InstanceId("boss")),
+            base_hp=1,
+            current_hp=1,
+            evade=1,
+            reward_coin=0,
+            has_soul=True,
+        ),
+    )
 
     result = g.step(AttackMonster(slot_index=0))
     result = roll_and_pass(g)  # evade=1, always hits → monster dies
@@ -111,14 +116,17 @@ def test_killing_non_winning_soul_does_not_set_game_over():
     g = _game_at_action()
 
     # No pre-loaded souls — first kill gives 1 soul, not enough to win
-    g.zones.monster_slots.set(0, MonsterInPlay(
-        card_ref=CardRef(InstanceId("boss")),
-        base_hp=1,
-        current_hp=1,
-        evade=1,
-        reward_coin=0,
-        has_soul=True,
-    ))
+    g.zones.monster_slots.set(
+        0,
+        MonsterInPlay(
+            card_ref=CardRef(InstanceId("boss")),
+            base_hp=1,
+            current_hp=1,
+            evade=1,
+            reward_coin=0,
+            has_soul=True,
+        ),
+    )
 
     g.step(AttackMonster(slot_index=0))
     roll_and_pass(g)
@@ -135,14 +143,17 @@ def test_killing_non_soul_monster_never_sets_game_over():
         p1.souls.append(CardRef(InstanceId(f"soul-{i}")))
 
     # Non-soul monster — killing it should not win even with 3 existing souls
-    g.zones.monster_slots.set(0, MonsterInPlay(
-        card_ref=CardRef(InstanceId("fly")),
-        base_hp=1,
-        current_hp=1,
-        evade=1,
-        reward_coin=0,
-        has_soul=False,
-    ))
+    g.zones.monster_slots.set(
+        0,
+        MonsterInPlay(
+            card_ref=CardRef(InstanceId("fly")),
+            base_hp=1,
+            current_hp=1,
+            evade=1,
+            reward_coin=0,
+            has_soul=False,
+        ),
+    )
 
     g.step(AttackMonster(slot_index=0))
     roll_and_pass(g)

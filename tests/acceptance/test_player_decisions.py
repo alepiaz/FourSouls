@@ -1,4 +1,5 @@
 """R23.1 public decision and immutable context acceptance."""
+
 from dataclasses import FrozenInstanceError, asdict, replace
 
 import pytest
@@ -7,30 +8,63 @@ from foursouls.cards.loot import BUTTER_BEAN, LOOT_COIN
 from foursouls.cards.monsters import CURSED_PSY_HORF, FLY
 from foursouls.cards.treasures import MAMA_MEGA
 from foursouls.engine.events import (
-    CharacterActivated, DecisionCompleted, EffectFizzled, ItemActivated,
-    StackItemCancelled, StackItemResolved,
+    CharacterActivated,
+    DecisionCompleted,
+    EffectFizzled,
+    ItemActivated,
+    StackItemCancelled,
+    StackItemResolved,
 )
 from foursouls.engine.continuation import (
-    ChildResult, Complete, ContinuationError, ExecutionStatus, Stop, StopReason,
-    WaitForChild, WaitForDecision,
+    ChildResult,
+    Complete,
+    ContinuationError,
+    ExecutionStatus,
+    Stop,
+    StopReason,
+    WaitForChild,
+    WaitForDecision,
 )
-from foursouls.engine.printed_sequence import PreparedInstruction, PrintedSequence, ResolutionChoice
+from foursouls.engine.printed_sequence import (
+    PreparedInstruction,
+    PrintedSequence,
+    ResolutionChoice,
+)
 from foursouls.engine.rng import RNG
 from foursouls.rulesets.common.setup import setup_game
 from foursouls.engine.target_resolver import TargetResolutionError, TargetResolver
 from foursouls.model.abilities import (
-    AbilityDefinition, AbilityInstance, ChosenPlayerSelector, ChosenSoulSelector, DestroySoulEffect,
+    AbilityDefinition,
+    AbilityInstance,
+    ChosenPlayerSelector,
+    ChosenSoulSelector,
+    DestroySoulEffect,
 )
-from foursouls.model.commands import ActivateCharacterAbility, ActivateItem, ChooseTarget, DeclineDecision, PassPriority, PlayLoot
+from foursouls.model.commands import (
+    ActivateCharacterAbility,
+    ActivateItem,
+    ChooseTarget,
+    DeclineDecision,
+    PassPriority,
+    PlayLoot,
+)
 from foursouls.model.decisions import BindingStage, DecisionOutcome
 from foursouls.model.effects import AppendMarkerEffect
-from foursouls.model.stack_metadata import ActivationMode, StackKind, StackMetadata, StackSourceKind
+from foursouls.model.stack_metadata import (
+    ActivationMode,
+    StackKind,
+    StackMetadata,
+    StackSourceKind,
+)
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.target import ItemTarget, PlayerTarget, SoulTarget, StackItemTarget
-from foursouls.rulesets.common.combat import place_monster_card, unregister_monster_abilities
+from foursouls.rulesets.common.combat import (
+    place_monster_card,
+    unregister_monster_abilities,
+)
 from foursouls.rulesets.common.effects import CancelStackItemEffect
 
 A, B, C = map(PlayerId, ("A", "B", "C"))
@@ -49,6 +83,7 @@ def _round(game):
 
 def _setup(monster_id=FLY, *, bonus_loot=None):
     from foursouls.cards.characters import ISAAC
+
     a, b, c = (PlayerState(player_id=seat, hp=5, max_hp=5) for seat in (A, B, C))
     if bonus_loot is not None:
         a.hand.append(bonus_loot)
@@ -59,12 +94,17 @@ def _setup(monster_id=FLY, *, bonus_loot=None):
     game = setup_game(
         GameState.from_players([a, b, c]),
         loot_cards=[_ref(f"loot-{i}", LOOT_COIN) for i in range(10)],
-        treasure_cards=[], monster_cards=[source, other],
-        rng=RNG(seed=4), check_conservation=True,
+        treasure_cards=[],
+        monster_cards=[source, other],
+        rng=RNG(seed=4),
+        check_conservation=True,
     )
     _round(game)
-    slot = next(i for i in game.zones.monster_slots.filled_indices()
-                if game.zones.monster_slots.get(i).card_ref == source)
+    slot = next(
+        i
+        for i in game.zones.monster_slots.filled_indices()
+        if game.zones.monster_slots.get(i).card_ref == source
+    )
     return game, mama, slot
 
 
@@ -72,22 +112,30 @@ def _install(game, slot, *, selectors, effect, following=()):
     """Attach a test-only definition to the existing physical monster."""
     monster = game.zones.monster_slots.get(slot)
     unregister_monster_abilities(game, monster)
-    monster.abilities = (AbilityDefinition.model_validate({
-        "ability_id": "decision_fixture",
-        "kind": "triggered",
-        "trigger": {"type": "event", "event_type": "ItemActivated"},
-        "targets": selectors,
-        "effects": [effect, *following],
-    }),)
+    monster.abilities = (
+        AbilityDefinition.model_validate(
+            {
+                "ability_id": "decision_fixture",
+                "kind": "triggered",
+                "trigger": {"type": "event", "event_type": "ItemActivated"},
+                "targets": selectors,
+                "effects": [effect, *following],
+            }
+        ),
+    )
     game.sync_monster_abilities()
     return game.event_dispatcher.subscriptions_for(ItemActivated)[0].ability
 
 
 def test_printed_trigger_finishes_both_instructions_after_one_pass_cycle():
     game, mama, slot = _setup()
-    _install(game, slot, selectors=[{"type": "triggering_player"}],
-             effect={"type": "deal_damage", "amount": 2},
-             following=({"type": "heal", "amount": 1},))
+    _install(
+        game,
+        slot,
+        selectors=[{"type": "triggering_player"}],
+        effect={"type": "deal_damage", "amount": 2},
+        following=({"type": "heal", "amount": 1},),
+    )
     _activate_off_turn(game, mama)
     item, trigger = game.stack.items()
     assert trigger.context.controller_id == A
@@ -96,7 +144,9 @@ def test_printed_trigger_finishes_both_instructions_after_one_pass_cycle():
     events = _round(game)
     assert game.state.get_player(B).hp == 4
     assert game.stack.items() == (item,)
-    assert [event.stack_id for event in events if isinstance(event, StackItemResolved)] == [
+    assert [
+        event.stack_id for event in events if isinstance(event, StackItemResolved)
+    ] == [
         trigger.stack_id,
     ]
     game.assert_card_conservation()
@@ -104,18 +154,25 @@ def test_printed_trigger_finishes_both_instructions_after_one_pass_cycle():
 
 def test_cancelled_printed_trigger_suppresses_all_instructions():
     game, mama, slot = _setup()
-    ability = _install(game, slot, selectors=[{"type": "triggering_player"}],
-                       effect={"type": "deal_damage", "amount": 2},
-                       following=({"type": "grant_deck_attack"},))
+    ability = _install(
+        game,
+        slot,
+        selectors=[{"type": "triggering_player"}],
+        effect={"type": "deal_damage", "amount": 2},
+        following=({"type": "grant_deck_attack"},),
+    )
     _activate_off_turn(game, mama)
     activation, trigger = game.stack.items()
     cancel = CancelStackItemEffect(trigger.stack_id, game.stack, game.log)
     game.push_to_stack(
-        controller_id=A, metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+        controller_id=A,
+        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
         effect=cancel,
     )
     events = _round(game)
-    assert [event.stack_id for event in events if isinstance(event, StackItemCancelled)] == [
+    assert [
+        event.stack_id for event in events if isinstance(event, StackItemCancelled)
+    ] == [
         trigger.stack_id,
     ]
     assert game.stack.items() == (activation,)
@@ -129,9 +186,13 @@ def test_cancelled_printed_trigger_suppresses_all_instructions():
 
 def test_two_occurrences_of_same_printed_ability_have_distinct_stack_ids():
     game, mama, slot = _setup()
-    ability = _install(game, slot, selectors=[{"type": "triggering_player"}],
-                       effect={"type": "deal_damage", "amount": 2},
-                       following=({"type": "heal", "amount": 1},))
+    ability = _install(
+        game,
+        slot,
+        selectors=[{"type": "triggering_player"}],
+        effect={"type": "deal_damage", "amount": 2},
+        following=({"type": "heal", "amount": 1},),
+    )
     _activate_off_turn(game, mama)
     game.emit(ItemActivated(C, "fixture:second-occurrence"))
     assert game.activate_next_trigger()
@@ -150,12 +211,18 @@ def test_two_occurrences_of_same_printed_ability_have_distinct_stack_ids():
 
 def test_invalid_pre_stack_target_fizzles_before_first_instruction():
     game, mama, slot = _setup()
-    _install(game, slot, selectors=[{"type": "chosen_monster"}],
-             effect={"type": "grant_deck_attack"},
-             following=({"type": "force_attack"},))
+    _install(
+        game,
+        slot,
+        selectors=[{"type": "chosen_monster"}],
+        effect={"type": "grant_deck_attack"},
+        following=({"type": "force_attack"},),
+    )
     _activate_off_turn(game, mama)
     decision = game.pending_decision
-    target = next(candidate for candidate in decision.candidates if candidate.slot_index != slot)
+    target = next(
+        candidate for candidate in decision.candidates if candidate.slot_index != slot
+    )
     game.step(ChooseTarget(decision.decision_id, target), actor=A)
     trigger = game.stack.top()
     removed = game.zones.monster_slots.get(target.slot_index)
@@ -175,7 +242,7 @@ def test_invalid_pre_stack_target_fizzles_before_first_instruction():
 def test_activated_item_keeps_controller_but_skips_dependent_effect_after_transfer():
     game, mama, _ = _setup()
     _activate_off_turn(game, mama)
-    entry, = game.stack.items()
+    (entry,) = game.stack.items()
     assert entry.metadata.kind is StackKind.ACTIVATED_ABILITY
     assert entry.metadata.source_kind is StackSourceKind.ITEM
     assert entry.metadata.activation_mode is ActivationMode.TAP
@@ -191,8 +258,10 @@ def test_activated_item_keeps_controller_but_skips_dependent_effect_after_transf
     assert entry.controller_id == original.controller_id == B
 
     events = _round(game)
-    assert any(isinstance(event, StackItemResolved) and event.stack_id == entry.stack_id
-               for event in events)
+    assert any(
+        isinstance(event, StackItemResolved) and event.stack_id == entry.stack_id
+        for event in events
+    )
     assert game.state.get_player(A).hp == game.state.get_player(B).hp == 5
     assert item in game.state.get_player(A).items and item.is_tapped
     game.assert_card_conservation()
@@ -201,10 +270,15 @@ def test_activated_item_keeps_controller_but_skips_dependent_effect_after_transf
 def test_yaml_one_use_item_resolves_as_one_activation():
     game, mama, _ = _setup()
     _activate_off_turn(game, mama)
-    entry, = game.stack.items()
-    assert tuple(effect.type for effect in entry.effect.definitions) == ("destroy_source", "tap_effect")
+    (entry,) = game.stack.items()
+    assert tuple(effect.type for effect in entry.effect.definitions) == (
+        "destroy_source",
+        "tap_effect",
+    )
     events = _round(game)
-    assert [event.stack_id for event in events if isinstance(event, StackItemResolved)] == [
+    assert [
+        event.stack_id for event in events if isinstance(event, StackItemResolved)
+    ] == [
         entry.stack_id,
     ]
     assert game.state.get_player(A).hp == game.state.get_player(B).hp == 2
@@ -216,17 +290,22 @@ def test_butter_bean_cancels_entire_one_use_activation_without_refund():
     bean = _ref("bean", BUTTER_BEAN)
     game, mama, _ = _setup(bonus_loot=bean)
     _activate_off_turn(game, mama)
-    activation, = game.stack.items()
+    (activation,) = game.stack.items()
     cancel = PlayLoot(bean, StackItemTarget(activation.stack_id))
     assert cancel in [action.command for action in game.get_legal_actions(actor=A)]
     game.step(cancel, actor=A)
     events = _round(game)
-    assert [event.stack_id for event in events if isinstance(event, StackItemCancelled)] == [
+    assert [
+        event.stack_id for event in events if isinstance(event, StackItemCancelled)
+    ] == [
         activation.stack_id,
     ]
     assert game.stack.empty()
     assert game.state.get_player(B).hp == 5
-    assert any(item.card_ref == mama and item.is_tapped for item in game.state.get_player(B).items)
+    assert any(
+        item.card_ref == mama and item.is_tapped
+        for item in game.state.get_player(B).items
+    )
     assert not game.zones.treasure_discard.cards
     assert game.zones.loot_discard.cards.count(bean) == 1
     assert game.state.turn_flags.loot_plays_used == 1
@@ -235,16 +314,21 @@ def test_butter_bean_cancels_entire_one_use_activation_without_refund():
 
 def test_sequence_adapter_returns_waits_and_resumes_the_same_instruction():
     game, mama, slot = _setup()
-    _install(game, slot, selectors=[{"type": "triggering_player"}],
-             effect={"type": "deal_damage", "amount": 2},
-             following=({"type": "heal", "amount": 1}, {"type": "grant_deck_attack"}))
+    _install(
+        game,
+        slot,
+        selectors=[{"type": "triggering_player"}],
+        effect={"type": "deal_damage", "amount": 2},
+        following=({"type": "heal", "amount": 1}, {"type": "grant_deck_attack"}),
+    )
     _activate_off_turn(game, mama)
     item = game.stack.pop()
     sequence = item.effect
     execution = sequence.start(item, game)
     entry = item.stack_id
     child = game.stack.push(
-        controller_id=A, effect=AppendMarkerEffect("unused"),
+        controller_id=A,
+        effect=AppendMarkerEffect("unused"),
         metadata=StackMetadata(StackKind.DIE_ROLL, StackSourceKind.RULES),
     )
     assert not game.stack.can_cancel(child.stack_id)
@@ -259,10 +343,14 @@ def test_sequence_adapter_returns_waits_and_resumes_the_same_instruction():
                 sequence.advance(execution, entry, game, run=run)
             return Complete("first")
         if key == "heal" and response is None:
-            return WaitForDecision(game.ability_engine.resolution_decision(
-                ChosenPlayerSelector(stage=BindingStage.RESOLUTION), frame.context, game,
-                stack_id=entry,
-            ))
+            return WaitForDecision(
+                game.ability_engine.resolution_decision(
+                    ChosenPlayerSelector(stage=BindingStage.RESOLUTION),
+                    frame.context,
+                    game,
+                    stack_id=entry,
+                )
+            )
         if key == "heal" and not isinstance(response, ChildResult):
             return WaitForChild(child.stack_id, opens_priority=False)
         if key == "heal":
@@ -276,11 +364,19 @@ def test_sequence_adapter_returns_waits_and_resumes_the_same_instruction():
     assert waiting.status is ExecutionStatus.WAITING_DECISION and waiting.cursor == 1
     decision = waiting.waiting.decision
     result = game.ability_engine.validate_decision_response(
-        decision, ChooseTarget(decision.decision_id, PlayerTarget(B)), A, game,
+        decision,
+        ChooseTarget(decision.decision_id, PlayerTarget(B)),
+        A,
+        game,
     )
     execution.receive_decision(entry, result)
-    assert sequence.advance(execution, entry, game, run=run).status is ExecutionStatus.WAITING_CHILD
-    child_frame = execution.start_child(entry, child, ("scripted-roll",), game.priority.snapshot())
+    assert (
+        sequence.advance(execution, entry, game, run=run).status
+        is ExecutionStatus.WAITING_CHILD
+    )
+    child_frame = execution.start_child(
+        entry, child, ("scripted-roll",), game.priority.snapshot()
+    )
     assert child_frame.parent_stack_id == entry
     execution.advance(child.stack_id, lambda *_: Complete(4))
     execution.receive_child(entry, child.stack_id)
@@ -299,10 +395,15 @@ def _activate_off_turn(game, mama):
 def _snapshot(game):
     pending = game.ability_engine.trigger_queue.peek()
     return (
-        game.pending_decision, pending.next_selector_index if pending else None,
-        pending.ability.uses if pending else None, game.ability_engine._next_decision_id,
-        tuple(game.log.events), game.rng._r.getstate(), game.stack.items(),
-        game.priority.current(), frozenset(game.priority.passed),
+        game.pending_decision,
+        pending.next_selector_index if pending else None,
+        pending.ability.uses if pending else None,
+        game.ability_engine._next_decision_id,
+        tuple(game.log.events),
+        game.rng._r.getstate(),
+        game.stack.items(),
+        game.priority.current(),
+        frozenset(game.priority.passed),
         asdict(game.state),
         game.execution_frames(),
     )
@@ -321,9 +422,15 @@ def test_public_resolution_choice_delegates_to_live_soul_owner_with_stale_reject
 
     def play():
         game, mama, slot = _setup()
-        _install(game, slot, selectors=[
-            {"type": "chosen_player"}, {"type": "chosen_soul", "stage": "resolution"},
-        ], effect={"type": "destroy_soul"})
+        _install(
+            game,
+            slot,
+            selectors=[
+                {"type": "chosen_player"},
+                {"type": "chosen_soul", "stage": "resolution"},
+            ],
+            effect={"type": "destroy_soul"},
+        )
         _activate_off_turn(game, mama)
         placement = game.pending_decision
         assert placement.owner_id == A and placement.stage is BindingStage.PRE_STACK
@@ -339,7 +446,10 @@ def test_public_resolution_choice_delegates_to_live_soul_owner_with_stale_reject
         assert all(not isinstance(event, StackItemResolved) for event in events)
         pending = game.pending_decision
         assert pending.owner_id == B and pending.context.controller_id == A
-        assert pending.stack_id == item.stack_id and pending.stage is BindingStage.RESOLUTION
+        assert (
+            pending.stack_id == item.stack_id
+            and pending.stage is BindingStage.RESOLUTION
+        )
         assert pending.candidates == (first, second)
         assert pending.decision_id == placement.decision_id + 1
         assert game.priority.all_passed()
@@ -347,23 +457,34 @@ def test_public_resolution_choice_delegates_to_live_soul_owner_with_stale_reject
         assert [action.command for action in game.get_legal_actions(actor=B)] == [
             ChooseTarget(pending.decision_id, target) for target in pending.candidates
         ]
-        history.append(_digest({"state": _summary(game), "events": [asdict(event) for event in events]}))
+        history.append(
+            _digest(
+                {"state": _summary(game), "events": [asdict(event) for event in events]}
+            )
+        )
 
         game.retire_play_card(first.card_ref, "soul")
         game.register_play_card("soul", SoulTarget(B, first.card_ref))
         snapshot = _snapshot(game)
         valid = ChooseTarget(pending.decision_id, second)
         for command, actor in (
-            (valid, A), (valid, None), (PassPriority(), B),
+            (valid, A),
+            (valid, None),
+            (PassPriority(), B),
             (ChooseTarget(placement.decision_id, second), B),
-            (ChooseTarget(pending.decision_id, first), B), (DeclineDecision(pending.decision_id), B),
+            (ChooseTarget(pending.decision_id, first), B),
+            (DeclineDecision(pending.decision_id), B),
         ):
             with pytest.raises(ValueError):
                 game.step(command, actor=actor)
             assert _snapshot(game) == snapshot
         assert [action.command for action in game.get_legal_actions(actor=B)] == [valid]
         result = game.step(valid, actor=B)
-        assert [event.stack_id for event in result.events if isinstance(event, StackItemResolved)] == [
+        assert [
+            event.stack_id
+            for event in result.events
+            if isinstance(event, StackItemResolved)
+        ] == [
             item.stack_id,
         ]
         assert game.state.get_player(B).souls == [first.card_ref]
@@ -374,10 +495,15 @@ def test_public_resolution_choice_delegates_to_live_soul_owner_with_stale_reject
         with pytest.raises(ValueError):
             game.step(valid, actor=B)
         assert _snapshot(game) == snapshot
-        history.append(_digest({
-            "state": _summary(game), "command": asdict(valid),
-            "events": [asdict(event) for event in result.events],
-        }))
+        history.append(
+            _digest(
+                {
+                    "state": _summary(game),
+                    "command": asdict(valid),
+                    "events": [asdict(event) for event in result.events],
+                }
+            )
+        )
         game.assert_card_conservation()
         return history
 
@@ -387,10 +513,15 @@ def test_public_resolution_choice_delegates_to_live_soul_owner_with_stale_reject
 @pytest.mark.parametrize("empty", [True, False])
 def test_resolution_empty_candidates_and_explicit_decline_are_distinct(empty):
     game, mama, slot = _setup()
-    _install(game, slot, selectors=[
-        {"type": "triggering_player"},
-        {"type": "chosen_soul", "stage": "resolution", "optional": not empty},
-    ], effect={"type": "destroy_soul"})
+    _install(
+        game,
+        slot,
+        selectors=[
+            {"type": "triggering_player"},
+            {"type": "chosen_soul", "stage": "resolution", "optional": not empty},
+        ],
+        effect={"type": "destroy_soul"},
+    )
     _activate_off_turn(game, mama)
     item = game.stack.top()
     if not empty:
@@ -399,22 +530,33 @@ def test_resolution_empty_candidates_and_explicit_decline_are_distinct(empty):
     outcome = DecisionOutcome.NO_ELIGIBLE_TARGET
     if not empty:
         assert game.pending_decision.owner_id == B
-        events = game.step(DeclineDecision(game.pending_decision.decision_id), actor=B).events
+        events = game.step(
+            DeclineDecision(game.pending_decision.decision_id), actor=B
+        ).events
         outcome = DecisionOutcome.DECLINED
         assert game.state.get_player(B).souls == [soul.card_ref]
-    assert [event.result.outcome for event in events if isinstance(event, DecisionCompleted)] == [outcome]
-    assert [event.stack_id for event in events if isinstance(event, StackItemResolved)] == [item.stack_id]
+    assert [
+        event.result.outcome for event in events if isinstance(event, DecisionCompleted)
+    ] == [outcome]
+    assert [
+        event.stack_id for event in events if isinstance(event, StackItemResolved)
+    ] == [item.stack_id]
     assert game.pending_decision is None and not game.execution_frames()
     game.assert_card_conservation()
 
 
-@pytest.mark.parametrize(("opens_priority", "removed"), [(False, False), (True, False), (True, True)])
-def test_public_child_decision_delivers_its_result_to_parent_once(opens_priority, removed):
+@pytest.mark.parametrize(
+    ("opens_priority", "removed"), [(False, False), (True, False), (True, True)]
+)
+def test_public_child_decision_delivers_its_result_to_parent_once(
+    opens_priority, removed
+):
     game, _, slot = _setup()
     source = game.zones.monster_slots.get(slot)
     context = game.capture_activation(
         game.zone_identities.active_source(source.card_ref, zone="monster_slot"),
-        controller=A, target=game.monster_target(slot),
+        controller=A,
+        target=game.monster_target(slot),
     )
     metadata = StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES)
 
@@ -428,16 +570,27 @@ def test_public_child_decision_delivers_its_result_to_parent_once(opens_priority
                     return Complete()
                 if response is None:
                     child = game.push_to_stack(
-                        controller_id=B, metadata=metadata, label="scripted child",
+                        controller_id=B,
+                        metadata=metadata,
+                        label="scripted child",
                         context=replace(frame.context, controller_id=B),
-                        effect=PrintedSequence((
-                            ResolutionChoice(ChosenPlayerSelector(stage=BindingStage.RESOLUTION)),
-                            PreparedInstruction("child", AppendMarkerEffect("child")),
-                        )),
+                        effect=PrintedSequence(
+                            (
+                                ResolutionChoice(
+                                    ChosenPlayerSelector(stage=BindingStage.RESOLUTION)
+                                ),
+                                PreparedInstruction(
+                                    "child", AppendMarkerEffect("child")
+                                ),
+                            )
+                        ),
                     )
                     return WaitForChild(child.stack_id, opens_priority)
                 assert isinstance(response, ChildResult)
-                assert response.parent_stack_id == stack_id and game.priority.snapshot() == frame.priority
+                assert (
+                    response.parent_stack_id == stack_id
+                    and game.priority.snapshot() == frame.priority
+                )
                 if removed:
                     assert response.outcome == Stop(StopReason.CANCELLED)
                     game.state.debug_markers.append("cancelled")
@@ -449,9 +602,15 @@ def test_public_child_decision_delivers_its_result_to_parent_once(opens_priority
             return super().advance(execution, stack_id, game, run=run)
 
     root = game.push_to_stack(
-        controller_id=A, metadata=metadata, context=context,
-        effect=Parent(tuple(PreparedInstruction(key, AppendMarkerEffect(key))
-                            for key in ("before", "child_result"))),
+        controller_id=A,
+        metadata=metadata,
+        context=context,
+        effect=Parent(
+            tuple(
+                PreparedInstruction(key, AppendMarkerEffect(key))
+                for key in ("before", "child_result")
+            )
+        ),
     )
     events = _round(game)
     assert not any(isinstance(event, StackItemResolved) for event in events)
@@ -468,21 +627,38 @@ def test_public_child_decision_delivers_its_result_to_parent_once(opens_priority
 
                 def apply(self, state):
                     game.stack.remove(child_entry.stack_id)
-                    game.log.append(EffectFizzled(
-                        stack_id=child_entry.stack_id, reason="fixture_drain", label=child_entry.label,
-                    ))
+                    game.log.append(
+                        EffectFizzled(
+                            stack_id=child_entry.stack_id,
+                            reason="fixture_drain",
+                            label=child_entry.label,
+                        )
+                    )
 
             game.push_to_stack(
-                controller_id=B, effect=DrainChild(),
+                controller_id=B,
+                effect=DrainChild(),
                 metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
             )
             events = _round(game)
             assert game.state.debug_markers == ["before", "cancelled"]
             assert not game.execution_frames() and game.pending_decision is None
-            assert sum(isinstance(event, EffectFizzled) and event.stack_id == child_entry.stack_id
-                       for event in events) == 1
-            assert sum(isinstance(event, StackItemResolved) and event.stack_id == root.stack_id
-                       for event in events) == 1
+            assert (
+                sum(
+                    isinstance(event, EffectFizzled)
+                    and event.stack_id == child_entry.stack_id
+                    for event in events
+                )
+                == 1
+            )
+            assert (
+                sum(
+                    isinstance(event, StackItemResolved)
+                    and event.stack_id == root.stack_id
+                    for event in events
+                )
+                == 1
+            )
             game.assert_card_conservation()
             return
         _round(game)
@@ -490,14 +666,20 @@ def test_public_child_decision_delivers_its_result_to_parent_once(opens_priority
         assert game.priority.all_passed()
     choice = game.pending_decision
     parent, child = game.execution_frames()
-    assert parent.stack_id == root.stack_id and parent.status is ExecutionStatus.WAITING_CHILD
+    assert (
+        parent.stack_id == root.stack_id
+        and parent.status is ExecutionStatus.WAITING_CHILD
+    )
     assert child.parent_stack_id == root.stack_id and child.stack_id == choice.stack_id
     assert choice.owner_id == B
     command = ChooseTarget(choice.decision_id, PlayerTarget(C))
     events = game.step(command, actor=B).events
     assert game.state.debug_markers == ["before", "child", "after"]
-    assert [event.stack_id for event in events if isinstance(event, StackItemResolved)] == [
-        child.stack_id, root.stack_id,
+    assert [
+        event.stack_id for event in events if isinstance(event, StackItemResolved)
+    ] == [
+        child.stack_id,
+        root.stack_id,
     ]
     assert not game.execution_frames() and game.priority.current() == A
     with pytest.raises(ValueError):
@@ -512,7 +694,8 @@ def test_consecutive_resolution_decisions_keep_prior_instruction_and_owner():
     source_target = game.monster_target(slot)
     context = game.capture_activation(
         game.zone_identities.active_source(source.card_ref, zone="monster_slot"),
-        controller=A, target=source_target,
+        controller=A,
+        target=source_target,
     )
 
     class GrantFixtureSoul:
@@ -525,14 +708,17 @@ def test_consecutive_resolution_decisions_keep_prior_instruction_and_owner():
 
     stage = BindingStage.RESOLUTION
     item = game.push_to_stack(
-        controller_id=A, context=context,
+        controller_id=A,
+        context=context,
         metadata=StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES),
-        effect=PrintedSequence((
-            PreparedInstruction("grant", GrantFixtureSoul()),
-            ResolutionChoice(ChosenPlayerSelector(stage=stage)),
-            ResolutionChoice(ChosenSoulSelector(stage=stage)),
-            DestroySoulEffect(),
-        )),
+        effect=PrintedSequence(
+            (
+                PreparedInstruction("grant", GrantFixtureSoul()),
+                ResolutionChoice(ChosenPlayerSelector(stage=stage)),
+                ResolutionChoice(ChosenSoulSelector(stage=stage)),
+                DestroySoulEffect(),
+            )
+        ),
     )
     _round(game)
     first = game.pending_decision
@@ -541,7 +727,7 @@ def test_consecutive_resolution_decisions_keep_prior_instruction_and_owner():
     game.step(first_command, actor=A)
     second = game.pending_decision
     assert second.owner_id == C and second.context.controller_id == A
-    target, = second.candidates
+    (target,) = second.candidates
     assert target.card_ref == source.card_ref
     before = _snapshot(game)
     with pytest.raises(ValueError):
@@ -550,7 +736,9 @@ def test_consecutive_resolution_decisions_keep_prior_instruction_and_owner():
     events = game.step(ChooseTarget(second.decision_id, target), actor=C).events
     assert game.state.debug_markers == ["grant"]
     assert not game.state.get_player(C).souls
-    assert [event.stack_id for event in events if isinstance(event, StackItemResolved)] == [
+    assert [
+        event.stack_id for event in events if isinstance(event, StackItemResolved)
+    ] == [
         item.stack_id,
     ]
     assert game.pending_decision is None and not game.execution_frames()
@@ -559,8 +747,12 @@ def test_consecutive_resolution_decisions_keep_prior_instruction_and_owner():
 
 def test_item_activation_opens_authorized_public_choice_then_resolves():
     game, mama, slot = _setup()
-    ability = _install(game, slot, selectors=[{"type": "chosen_player"}],
-                       effect={"type": "deal_damage", "amount": 1})
+    ability = _install(
+        game,
+        slot,
+        selectors=[{"type": "chosen_player"}],
+        effect={"type": "deal_damage", "amount": 1},
+    )
     _activate_off_turn(game, mama)
     decision = game.pending_decision
     assert decision.decision_id == 1
@@ -588,9 +780,12 @@ def test_item_activation_opens_authorized_public_choice_then_resolves():
 
     before = _snapshot(game)
     for command, actor in (
-        (response, B), (response, None), (ChooseTarget(999, response.target), A),
+        (response, B),
+        (response, None),
+        (ChooseTarget(999, response.target), A),
         (ChooseTarget(1, PlayerTarget(PlayerId("unknown"))), A),
-        (DeclineDecision(1), A), (PassPriority(), A),
+        (DeclineDecision(1), A),
+        (PassPriority(), A),
     ):
         with pytest.raises(ValueError):
             game.step(command, actor=actor)
@@ -622,8 +817,12 @@ def test_item_activation_opens_authorized_public_choice_then_resolves():
 
 def test_optional_decline_and_empty_mandatory_choice_are_terminal():
     game, mama, slot = _setup()
-    ability = _install(game, slot, selectors=[{"type": "chosen_player", "optional": True}],
-                       effect={"type": "deal_damage", "amount": 1})
+    ability = _install(
+        game,
+        slot,
+        selectors=[{"type": "chosen_player", "optional": True}],
+        effect={"type": "deal_damage", "amount": 1},
+    )
     _activate_off_turn(game, mama)
     command = DeclineDecision(game.pending_decision.decision_id)
     assert command in game.legal_commands(actor=A)
@@ -635,9 +834,12 @@ def test_optional_decline_and_empty_mandatory_choice_are_terminal():
 
     game, mama, slot = _setup()
     # Supply the selected player through a captured role without an extra prompt.
-    ability = _install(game, slot,
-                       selectors=[{"type": "triggering_player"}, {"type": "chosen_soul"}],
-                       effect={"type": "destroy_soul"})
+    ability = _install(
+        game,
+        slot,
+        selectors=[{"type": "triggering_player"}, {"type": "chosen_soul"}],
+        effect={"type": "destroy_soul"},
+    )
     _activate_off_turn(game, mama)
     completed = [e.result for e in game.log.events if isinstance(e, DecisionCompleted)]
     assert len(completed) == 1
@@ -650,17 +852,26 @@ def test_optional_decline_and_empty_mandatory_choice_are_terminal():
 @pytest.mark.parametrize("return_same_card", [False, True])
 def test_covered_and_returned_monster_cannot_answer_old_choice(return_same_card):
     game, mama, slot = _setup()
-    _install(game, slot, selectors=[{"type": "chosen_monster"}], effect={"type": "force_attack"})
+    _install(
+        game,
+        slot,
+        selectors=[{"type": "chosen_monster"}],
+        effect={"type": "force_attack"},
+    )
     _activate_off_turn(game, mama)
     decision = game.pending_decision
     target = next(t for t in decision.candidates if t.slot_index != slot)
     place_monster_card(game, target.slot_index, _ref("cover", FLY), cover=True)
     if return_same_card:
-        unregister_monster_abilities(game, game.zones.monster_slots.get(target.slot_index))
+        unregister_monster_abilities(
+            game, game.zones.monster_slots.get(target.slot_index)
+        )
         game.zones.monster_slots.remove_top(target.slot_index)
         game.sync_monster_abilities()
         assert game.monster_target(target.slot_index).card_ref == target.card_ref
-        assert game.monster_target(target.slot_index).zone_entry_id != target.zone_entry_id
+        assert (
+            game.monster_target(target.slot_index).zone_entry_id != target.zone_entry_id
+        )
 
     before = _snapshot(game)
     with pytest.raises(ValueError):
@@ -689,8 +900,12 @@ def test_cursed_psy_horf_distinguishes_item_from_character_activation():
 
 def test_resolution_stage_enumerates_then_current_souls_for_selected_player():
     game, mama, slot = _setup()
-    _install(game, slot, selectors=[{"type": "chosen_player"}],
-             effect={"type": "deal_damage", "amount": 1})
+    _install(
+        game,
+        slot,
+        selectors=[{"type": "chosen_player"}],
+        effect={"type": "deal_damage", "amount": 1},
+    )
     _activate_off_turn(game, mama)
     game.step(ChooseTarget(1, PlayerTarget(C)), actor=A)
     context = game.stack.top().context
@@ -698,7 +913,12 @@ def test_resolution_stage_enumerates_then_current_souls_for_selected_player():
     resolver = TargetResolver(game.zone_identities)
     with pytest.raises(TargetResolutionError, match="binds at resolution"):
         resolver.resolve(selector, context, game)
-    assert resolver.resolve(selector, context, game, stage=BindingStage.RESOLUTION).candidates == ()
+    assert (
+        resolver.resolve(
+            selector, context, game, stage=BindingStage.RESOLUTION
+        ).candidates
+        == ()
+    )
     soul = _ref("new-soul", FLY)
     game.state.get_player(C).souls.append(soul)
     choice = resolver.resolve(selector, context, game, stage=BindingStage.RESOLUTION)
@@ -709,11 +929,15 @@ def test_resolution_stage_enumerates_then_current_souls_for_selected_player():
 
 def test_observation_on_later_turn_does_not_change_earlier_captured_roles():
     game, _, slot = _setup()
-    ability = _install(game, slot, selectors=[{"type": "controller"}],
-                       effect={"type": "deal_damage", "amount": 1})
-    first, = game.emit(ItemActivated(B, "item:first"))
+    ability = _install(
+        game,
+        slot,
+        selectors=[{"type": "controller"}],
+        effect={"type": "deal_damage", "amount": 1},
+    )
+    (first,) = game.emit(ItemActivated(B, "item:first"))
     game.state.reset_for_new_turn(C)
-    second, = game.emit(ItemActivated(A, "item:second"))
+    (second,) = game.emit(ItemActivated(A, "item:second"))
     assert first.active_player_id == first.controller_id == A
     assert first.triggering_player_id == B
     assert second.active_player_id == second.controller_id == C
@@ -730,10 +954,12 @@ def test_observation_on_later_turn_does_not_change_earlier_captured_roles():
 
 def test_removed_item_target_is_rejected_without_consuming_decision():
     game, mama, slot = _setup()
-    _install(game, slot, selectors=[{"type": "chosen_item"}], effect={"type": "destroy_item"})
+    _install(
+        game, slot, selectors=[{"type": "chosen_item"}], effect={"type": "destroy_item"}
+    )
     _activate_off_turn(game, mama)
     decision = game.pending_decision
-    target, = decision.candidates
+    (target,) = decision.candidates
     items = game.state.get_player(B).items
     items[:] = [item for item in items if item.card_ref != mama]
     game.retire_play_card(mama, "item")
@@ -748,13 +974,15 @@ def test_removed_item_target_is_rejected_without_consuming_decision():
 def test_delegated_decision_owner_is_independent_of_controller_and_priority():
     game, mama, _ = _setup()
     source = game.zone_identities.active_source(mama, zone="item")
-    definition = AbilityDefinition.model_validate({
-        "ability_id": "delegated",
-        "kind": "triggered",
-        "trigger": {"type": "event", "event_type": "ItemActivated"},
-        "targets": [{"type": "triggering_player"}, {"type": "chosen_soul"}],
-        "effects": [{"type": "destroy_soul"}],
-    })
+    definition = AbilityDefinition.model_validate(
+        {
+            "ability_id": "delegated",
+            "kind": "triggered",
+            "trigger": {"type": "event", "event_type": "ItemActivated"},
+            "targets": [{"type": "triggering_player"}, {"type": "chosen_soul"}],
+            "effects": [{"type": "destroy_soul"}],
+        }
+    )
     ability = AbilityInstance("delegated:instance", definition, source, B)
     game.event_dispatcher.subscribe(ItemActivated, ability)
     # Move a real physical monster card to the soul area for this contract fixture.
@@ -772,7 +1000,7 @@ def test_delegated_decision_owner_is_independent_of_controller_and_priority():
     assert decision.owner_id == C
     assert decision.context.controller_id == decision.context.source_controller_id == B
     assert decision.context.active_player_id == game.priority.current() == A
-    target, = decision.candidates
+    (target,) = decision.candidates
     command = ChooseTarget(decision.decision_id, target)
     assert game.legal_commands(actor=C) == [command]
     game.step(command, actor=C)

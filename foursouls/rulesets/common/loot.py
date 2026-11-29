@@ -16,7 +16,9 @@ if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
 
 
-def on_play_loot(game: Game, card_ref: CardRef, target: Optional[AnyTarget] = None) -> None:
+def on_play_loot(
+    game: Game, card_ref: CardRef, target: Optional[AnyTarget] = None
+) -> None:
     """
     Handle a PlayLoot command:
       1. Determine who is playing: priority holder for off-turn plays, active
@@ -56,11 +58,13 @@ def on_play_loot(game: Game, card_ref: CardRef, target: Optional[AnyTarget] = No
         flags.extra_loot_plays[pid] = max(0, flags.extra_loot_plays.get(pid, 0) - 1)
 
     card_name = str(card_ref.card_id)
-    game.log.append(LootPlayed(
-        player_id=player_id,
-        card_id=card_ref.card_id,
-        card_name=card_name,
-    ))
+    game.log.append(
+        LootPlayed(
+            player_id=player_id,
+            card_id=card_ref.card_id,
+            card_name=card_name,
+        )
+    )
 
     effect = PlayLootEffect(
         card_ref=card_ref,
@@ -76,8 +80,13 @@ def on_play_loot(game: Game, card_ref: CardRef, target: Optional[AnyTarget] = No
         effect=effect,
         label=f"PlayLoot:{card_ref.card_id}",
         context=AbilityContext(
-            f"{card_ref.instance_id}:loot", AbilitySource(card_ref, "loot", str(card_ref.instance_id)),
-            player_id, ability_id="loot", payer_id=player_id,
-        ) if isinstance(inner, PrintedSequence) else None,
+            f"{card_ref.instance_id}:loot",
+            AbilitySource(card_ref, "loot", str(card_ref.instance_id)),
+            player_id,
+            ability_id="loot",
+            payer_id=player_id,
+        )
+        if isinstance(inner, PrintedSequence)
+        else None,
     )
     game.priority.reset_to(active_id)

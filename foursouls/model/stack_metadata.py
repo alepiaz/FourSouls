@@ -42,10 +42,18 @@ class StackMetadata:
     activation_mode: ActivationMode | None = None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.kind, StackKind) or not isinstance(self.source_kind, StackSourceKind):
+        if not isinstance(self.kind, StackKind) or not isinstance(
+            self.source_kind, StackSourceKind
+        ):
             raise TypeError("stack kind and source kind must be enum members")
-        for identifier in (self.zone_entry_id, self.ability_id, self.ability_instance_id):
-            if identifier is not None and (not isinstance(identifier, str) or not identifier):
+        for identifier in (
+            self.zone_entry_id,
+            self.ability_id,
+            self.ability_instance_id,
+        ):
+            if identifier is not None and (
+                not isinstance(identifier, str) or not identifier
+            ):
                 raise ValueError("stack metadata identifiers must be nonempty strings")
         if self.source_kind is StackSourceKind.RULES:
             if self.source_ref is not None:
@@ -54,14 +62,25 @@ class StackMetadata:
             raise ValueError("card sources require a physical CardRef")
         if self.zone_entry_id is not None and self.source_ref is None:
             raise ValueError("zone identity requires a card source")
-        if self.kind is StackKind.LOOT_PLAY and self.source_kind is not StackSourceKind.LOOT:
+        if (
+            self.kind is StackKind.LOOT_PLAY
+            and self.source_kind is not StackSourceKind.LOOT
+        ):
             raise ValueError("a loot play requires a loot card source")
-        if self.kind is StackKind.MONSTER_EVENT and self.source_kind is not StackSourceKind.MONSTER:
+        if (
+            self.kind is StackKind.MONSTER_EVENT
+            and self.source_kind is not StackSourceKind.MONSTER
+        ):
             raise ValueError("a monster event requires a monster card source")
-        if self.kind in (StackKind.SYSTEM, StackKind.SYNTHETIC_TEST) and self.source_ref is not None:
+        if (
+            self.kind in (StackKind.SYSTEM, StackKind.SYNTHETIC_TEST)
+            and self.source_ref is not None
+        ):
             raise ValueError("system and test entries require a rules source")
         if self.is_ability != (self.ability_id is not None):
-            raise ValueError("ability IDs are required and reserved for ability entries")
+            raise ValueError(
+                "ability IDs are required and reserved for ability entries"
+            )
         if self.is_ability and self.source_ref is None:
             raise ValueError("ability entries require a card source")
         if self.ability_instance_id is not None and not self.is_ability:
@@ -75,7 +94,9 @@ class StackMetadata:
     @property
     def is_ability(self) -> bool:
         return self.kind in (
-            StackKind.ACTIVATED_ABILITY, StackKind.TRIGGERED_ABILITY, StackKind.MONSTER_EVENT,
+            StackKind.ACTIVATED_ABILITY,
+            StackKind.TRIGGERED_ABILITY,
+            StackKind.MONSTER_EVENT,
         )
 
     @property

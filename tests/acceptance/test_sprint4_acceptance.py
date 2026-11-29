@@ -25,13 +25,20 @@ Sprint 1–3 regression guard
 No existing behavior changes in this release; the full suite must pass.
 The guard is enforced by running `pytest` at the repository level.
 """
+
 from __future__ import annotations
 
 import agents.combat_bot as combat_bot
 from agents.pass_bot import choose_command as pass_command
 from tests.roll_support import roll_and_pass
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
-from foursouls.engine.events import CoinsGained, CombatRollResult, MonsterDied, PlayerDied, SoulGranted
+from foursouls.engine.events import (
+    CoinsGained,
+    CombatRollResult,
+    MonsterDied,
+    PlayerDied,
+    SoulGranted,
+)
 from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
 from foursouls.engine.rng import RNG
@@ -50,6 +57,7 @@ from foursouls.rulesets.common.setup import setup_game
 # ---------------------------------------------------------------------------
 # Shared helpers — integration path
 # ---------------------------------------------------------------------------
+
 
 def _make_loot_cards(n: int) -> list[CardRef]:
     return [CardRef(InstanceId(f"loot-{i}")) for i in range(n)]
@@ -71,7 +79,7 @@ def _setup(*, player_hp: int = 5, n_players: int = 1, seed: int = 0):
     Enough loot/treasure cards to survive the full setup without emptying decks.
     """
     players = [
-        PlayerState(player_id=PlayerId(f"P{i+1}"), max_hp=player_hp, hp=player_hp)
+        PlayerState(player_id=PlayerId(f"P{i + 1}"), max_hp=player_hp, hp=player_hp)
         for i in range(n_players)
     ]
     state = GameState.from_players(players, active_player_id=PlayerId("P1"))
@@ -82,15 +90,21 @@ def _setup(*, player_hp: int = 5, n_players: int = 1, seed: int = 0):
         monster_cards=_make_monster_cards(6),
         rng=RNG(seed=seed),
         shop_size=3,
-        monster_slot_count=1,   # single slot → clean slot-0 assertions,
+        monster_slot_count=1,  # single slot → clean slot-0 assertions,
         allow_synthetic_cards=True,
     )
     return g
 
 
-def _inject_monster(g, *, hp: int, evade: int,
-                    reward_coin: int = 0, has_soul: bool = False,
-                    name: str = "m-injected") -> MonsterInPlay:
+def _inject_monster(
+    g,
+    *,
+    hp: int,
+    evade: int,
+    reward_coin: int = 0,
+    has_soul: bool = False,
+    name: str = "m-injected",
+) -> MonsterInPlay:
     """Replace the monster in slot 0 with a precisely defined one."""
     m = MonsterInPlay(
         card_ref=CardRef(InstanceId(name)),
@@ -131,6 +145,7 @@ def _drive_p1_turn(g, *, max_steps: int = 30) -> list:
 # Win path — monster dies
 # ---------------------------------------------------------------------------
 
+
 def test_win_combat_ends_after_kill():
     """Monster hp=1, evade=1 → dies on the first roll; combat is cleared."""
     g = _setup()
@@ -158,10 +173,10 @@ def test_win_monster_slot_cleared_after_kill():
 
 def test_win_slot_refills_from_deck():
     """Slot 0 is occupied after the kill when the monster deck still has cards."""
-    g = _setup()   # setup_game fills monster_deck with leftover monster refs
+    g = _setup()  # setup_game fills monster_deck with leftover monster refs
     _inject_monster(g, hp=1, evade=1)
     _advance_to_action(g)
-    assert not g.zones.monster_deck.empty()   # precondition
+    assert not g.zones.monster_deck.empty()  # precondition
 
     _drive_p1_turn(g)
 
@@ -242,10 +257,10 @@ def test_win_attack_used_true_after_kill():
     g = _setup()
     _inject_monster(g, hp=1, evade=1)
     _advance_to_action(g)
-    assert not g.state.turn_flags.attack_used   # precondition
+    assert not g.state.turn_flags.attack_used  # precondition
 
     g.step(AttackMonster(slot_index=0))
-    roll_and_pass(g)   # monster dies
+    roll_and_pass(g)  # monster dies
 
     assert g.state.turn_flags.attack_used
 
@@ -265,6 +280,7 @@ def test_win_turn_advances_after_kill():
 # Death path — player dies
 # ---------------------------------------------------------------------------
 
+
 def test_death_combat_cleared_on_player_death():
     """evade=7 → always miss; player hp=1 → dead on first roll."""
     # Check hp before EndTurn heals the player back to max.
@@ -273,7 +289,7 @@ def test_death_combat_cleared_on_player_death():
     _advance_to_action(g)
 
     g.step(AttackMonster(slot_index=0))
-    roll_and_pass(g)    # miss → CombatMissDamageEffect on stack
+    roll_and_pass(g)  # miss → CombatMissDamageEffect on stack
     g.step(PassPriority())  # resolves → hp 1→0 → player dies
 
     assert g.combat is None
@@ -333,7 +349,7 @@ def test_death_attack_used_true_after_death():
     _advance_to_action(g)
 
     g.step(AttackMonster(slot_index=0))
-    roll_and_pass(g)   # player dies
+    roll_and_pass(g)  # player dies
 
     assert g.state.turn_flags.attack_used
 
@@ -344,7 +360,7 @@ def test_death_end_turn_legal_after_player_death():
     _advance_to_action(g)
     # Drive only through combat (AttackMonster + RollCombat), stop before EndTurn.
     g.step(AttackMonster(slot_index=0))
-    roll_and_pass(g)    # miss → CombatMissDamageEffect on stack
+    roll_and_pass(g)  # miss → CombatMissDamageEffect on stack
     g.step(PassPriority())  # resolves → hp 1→0 → player dies
 
     assert EndTurn() in legal_commands(g)
@@ -365,12 +381,13 @@ def test_death_turn_advances_after_player_death():
 # Attack-used resets on next turn
 # ---------------------------------------------------------------------------
 
+
 def test_attack_used_resets_on_next_turn_after_win():
     """After EndTurn, the new active player starts with attack_used=False."""
     g = _setup(n_players=2)
     _inject_monster(g, hp=1, evade=1)
     _advance_to_action(g)
-    _drive_p1_turn(g)   # P1 wins combat, ends turn → P2 active
+    _drive_p1_turn(g)  # P1 wins combat, ends turn → P2 active
 
     assert g.state.active_player_id == PlayerId("P2")
     assert not g.state.turn_flags.attack_used
@@ -381,7 +398,7 @@ def test_attack_used_resets_on_p1_second_turn():
     g = _setup(n_players=2)
     _inject_monster(g, hp=1, evade=1)
     _advance_to_action(g)
-    _drive_p1_turn(g)   # P1 kills, ends turn
+    _drive_p1_turn(g)  # P1 kills, ends turn
 
     # Drive P2's full turn with pass_bot
     while g.state.active_player_id == PlayerId("P2"):
@@ -397,7 +414,7 @@ def test_attack_used_resets_on_next_turn_after_death():
     g = _setup(player_hp=1, n_players=2)
     _inject_monster(g, hp=5, evade=7)
     _advance_to_action(g)
-    _drive_p1_turn(g)   # P1 dies, ends turn → P2 active
+    _drive_p1_turn(g)  # P1 dies, ends turn → P2 active
 
     assert g.state.active_player_id == PlayerId("P2")
     assert not g.state.turn_flags.attack_used
@@ -406,6 +423,7 @@ def test_attack_used_resets_on_next_turn_after_death():
 # ---------------------------------------------------------------------------
 # Full integration target — win path
 # ---------------------------------------------------------------------------
+
 
 def test_sprint4_integration_full_win_flow():
     """
@@ -466,6 +484,7 @@ def test_sprint4_integration_full_win_flow():
 # Full integration target — death path
 # ---------------------------------------------------------------------------
 
+
 def test_sprint4_integration_full_death_flow():
     """
     Integration target (death path):
@@ -479,7 +498,9 @@ def test_sprint4_integration_full_death_flow():
       → P1's second turn: attack_used = False, hp healed to max
     """
     g = _setup(player_hp=1, n_players=2, seed=0)
-    m = _inject_monster(g, hp=5, evade=7, reward_coin=10, has_soul=True, name="m-unkillable")
+    m = _inject_monster(
+        g, hp=5, evade=7, reward_coin=10, has_soul=True, name="m-unkillable"
+    )
     _advance_to_action(g)
 
     p1_cents_before = g.state.get_player(PlayerId("P1")).cents
@@ -487,7 +508,9 @@ def test_sprint4_integration_full_death_flow():
     # Drive only the combat (attack + one roll + resolve); stop before EndTurn.
     combat_events: list = []
     combat_events.extend(g.step(AttackMonster(slot_index=0)).events)
-    combat_events.extend(roll_and_pass(g).events)   # miss → CombatMissDamageEffect on stack
+    combat_events.extend(
+        roll_and_pass(g).events
+    )  # miss → CombatMissDamageEffect on stack
     # Pass priority for both players to resolve the effect
     for _ in range(2):
         combat_events.extend(g.step(PassPriority()).events)
@@ -528,13 +551,17 @@ def test_sprint4_integration_full_death_flow():
     assert g.state.active_player_id == PlayerId("P1")
     _advance_to_action(g)
     assert not g.state.turn_flags.attack_used
-    assert g.state.get_player(PlayerId("P1")).hp == g.state.get_player(PlayerId("P1")).max_hp
+    assert (
+        g.state.get_player(PlayerId("P1")).hp
+        == g.state.get_player(PlayerId("P1")).max_hp
+    )
 
 
 # ---------------------------------------------------------------------------
 # R4.3 — Combat roll loop tests
 # ---------------------------------------------------------------------------
 # Strategy: evade=1 → guaranteed hit; evade=7 → guaranteed miss.
+
 
 def _monster_stub(name: str, *, hp: int = 3, evade: int = 1) -> MonsterInPlay:
     return MonsterInPlay(
@@ -574,7 +601,7 @@ def _combat_game(
     """Return a Game already in combat against slot 0."""
     monsters = [_monster_stub("m-0", hp=monster_hp, evade=evade)]
     players = [
-        PlayerState(player_id=PlayerId(f"P{i+1}"), max_hp=player_hp, hp=player_hp)
+        PlayerState(player_id=PlayerId(f"P{i + 1}"), max_hp=player_hp, hp=player_hp)
         for i in range(n_players)
     ]
     gs = GameState.from_players(players, active_player_id=PlayerId("P1"))
@@ -614,8 +641,13 @@ def test_roll_combat_illegal_outside_action_phase():
 
 def test_roll_combat_illegal_when_stack_not_empty():
     from foursouls.model.effects import AppendMarkerEffect
+
     g = _combat_game()
-    g.stack.push(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES), effect=AppendMarkerEffect("x"))
+    g.stack.push(
+        controller_id=PlayerId("P1"),
+        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+        effect=AppendMarkerEffect("x"),
+    )
     assert RollCombat() not in legal_commands(g)
 
 
@@ -637,7 +669,7 @@ def test_miss_reduces_player_hp_by_1():
     g = _combat_game(player_hp=5, evade=7)
     hp_before = g.state.get_player(PlayerId("P1")).hp
     roll_and_pass(g)
-    g.step(PassPriority())   # resolve CombatMissDamageEffect
+    g.step(PassPriority())  # resolve CombatMissDamageEffect
     assert g.state.get_player(PlayerId("P1")).hp == hp_before - 1
 
 
@@ -685,9 +717,9 @@ def test_two_hits_reduce_monster_hp_by_2():
 def test_two_misses_reduce_player_hp_by_2():
     g = _combat_game(player_hp=5, evade=7)
     roll_and_pass(g)
-    g.step(PassPriority())   # resolve first miss
+    g.step(PassPriority())  # resolve first miss
     roll_and_pass(g)
-    g.step(PassPriority())   # resolve second miss
+    g.step(PassPriority())  # resolve second miss
     assert g.state.get_player(PlayerId("P1")).hp == 5 - 2
 
 
@@ -714,7 +746,7 @@ def test_alternating_hit_miss_sequence():
         events = roll_and_pass(g).events
         ev = next(e for e in events if isinstance(e, CombatRollResult))
         if not ev.is_hit:
-            g.step(PassPriority())   # resolve CombatMissDamageEffect
+            g.step(PassPriority())  # resolve CombatMissDamageEffect
         p_hp = g.state.get_player(PlayerId("P1")).hp
         m_hp = g.zones.monster_slots.get(0).current_hp
         if ev.is_hit:
@@ -733,13 +765,13 @@ def test_priority_resets_to_attacker_after_roll():
 
 def test_player_hp_never_goes_below_zero():
     g = _combat_game(player_hp=1, evade=7)
-    roll_and_pass(g)   # miss → CombatMissDamageEffect on stack
-    g.step(PassPriority()) # resolves → hp 1 → 0, player dies, combat ends
+    roll_and_pass(g)  # miss → CombatMissDamageEffect on stack
+    g.step(PassPriority())  # resolves → hp 1 → 0, player dies, combat ends
     assert g.state.get_player(PlayerId("P1")).hp == 0
     assert g.combat is None
 
 
 def test_monster_hp_never_goes_below_zero():
     g = _combat_game(monster_hp=1, evade=1)
-    roll_and_pass(g)   # hp 1 → 0 → monster dies, slot cleared
+    roll_and_pass(g)  # hp 1 → 0 → monster dies, slot cleared
     assert g.zones.monster_slots.get(0) is None

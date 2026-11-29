@@ -21,7 +21,13 @@ from foursouls.engine.log import EventLog
 from foursouls.engine.priority import PriorityManager
 from foursouls.engine.printed_sequence import PrintedSequence
 from foursouls.engine.continuation import (
-    Continuation, ExecutionFrame, ExecutionStatus, Stop, StopReason, WaitForChild, WaitForDecision,
+    Continuation,
+    ExecutionFrame,
+    ExecutionStatus,
+    Stop,
+    StopReason,
+    WaitForChild,
+    WaitForDecision,
 )
 from foursouls.engine.dice import DiceSequence, pending_dice
 from foursouls.engine.replacement import ReplacementPipeline
@@ -29,23 +35,64 @@ from foursouls.engine.rng import RNG
 from foursouls.engine.stack import Stack, StackItem
 from foursouls.engine.zone_identity import ZoneIdentityRegistry
 from foursouls.model.abilities import AbilityContext, AbilitySource
-from foursouls.model.decisions import BindingStage, DecisionOutcome, DecisionResult, PendingDecision
+from foursouls.model.decisions import (
+    BindingStage,
+    DecisionOutcome,
+    DecisionResult,
+    PendingDecision,
+)
 from foursouls.model.combat_state import CombatState
-from foursouls.model.commands import ActivateCharacterAbility, ActivateItem, AttackMonster, AttackMonsterDeck, PlaceRevealedMonster, BuyShop, ChooseTarget, Command, DeclineDecision, EndTurn, PassPriority, PlayLoot, RollCombat
+from foursouls.model.commands import (
+    ActivateCharacterAbility,
+    ActivateItem,
+    AttackMonster,
+    AttackMonsterDeck,
+    PlaceRevealedMonster,
+    BuyShop,
+    ChooseTarget,
+    Command,
+    DeclineDecision,
+    EndTurn,
+    PassPriority,
+    PlayLoot,
+    RollCombat,
+)
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, PlayerId
 from foursouls.model.rolls import RollView
 from foursouls.model.stack_metadata import StackKind, StackMetadata
-from foursouls.model.target import AnyTarget, CharacterTarget, ItemTarget, MonsterTarget, SoulTarget
+from foursouls.model.target import (
+    AnyTarget,
+    CharacterTarget,
+    ItemTarget,
+    MonsterTarget,
+    SoulTarget,
+)
 from foursouls.rulesets.base_rules import BaseRuleset
-from foursouls.rulesets.common.combat import check_all_monster_deaths_out_of_combat, check_combat_attacker_death, check_combat_defender_death, enter_combat, reveal_deck_attack, place_revealed_monster, resolve_roll
+from foursouls.rulesets.common.combat import (
+    check_all_monster_deaths_out_of_combat,
+    check_combat_attacker_death,
+    check_combat_defender_death,
+    enter_combat,
+    reveal_deck_attack,
+    place_revealed_monster,
+    resolve_roll,
+)
 from foursouls.rulesets.common.combat import service_pending_monster_refills
-from foursouls.rulesets.common.effects import CombatMissDamageEffect, EventCardEffect, PlayLootEffect
+from foursouls.rulesets.common.effects import (
+    CombatMissDamageEffect,
+    EventCardEffect,
+    PlayLootEffect,
+)
 from foursouls.rulesets.common.loot import on_play_loot
 from foursouls.rulesets.common.shop import on_buy_shop
 from foursouls.rulesets.common.items import on_activate_item
-from foursouls.rulesets.common.turn import on_activate_character_ability, on_all_passed_empty_stack, on_end_turn
+from foursouls.rulesets.common.turn import (
+    on_activate_character_ability,
+    on_all_passed_empty_stack,
+    on_end_turn,
+)
 
 
 MAX_AUTOMATIC_SEQUENCE_TRANSITIONS = 256
@@ -60,6 +107,7 @@ class StepResult:
     wrapper leaves room to add warnings, illegal-reason metadata, or
     timing info without changing the call-site signature later.
     """
+
     events: tuple[Event, ...]
 
 
@@ -94,16 +142,14 @@ class Game:
     log: EventLog = field(default_factory=EventLog)
     event_dispatcher: EventDispatcher = field(default_factory=EventDispatcher)
     ability_engine: AbilityEngine = field(default_factory=AbilityEngine)
-    replacements: ReplacementPipeline = field(
-        default_factory=ReplacementPipeline
-    )
-    zone_identities: ZoneIdentityRegistry = field(
-        default_factory=ZoneIdentityRegistry
-    )
+    replacements: ReplacementPipeline = field(default_factory=ReplacementPipeline)
+    zone_identities: ZoneIdentityRegistry = field(default_factory=ZoneIdentityRegistry)
     durations: DurationManager = field(default_factory=DurationManager)
     # Opt-in for deliberately incomplete test fixtures, not production profiles.
     allow_synthetic_cards: bool = field(default=False, kw_only=True)
-    physical_manifest: Optional[PhysicalCardManifest] = field(default=None, kw_only=True)
+    physical_manifest: Optional[PhysicalCardManifest] = field(
+        default=None, kw_only=True
+    )
 
     def __post_init__(self) -> None:
         if not self.state.turn_order:
@@ -124,13 +170,19 @@ class Game:
             for ref in player.souls:
                 self.register_play_card("soul", SoulTarget(player_id, ref))
 
-    def register_play_card(self, zone: str, target: CharacterTarget | ItemTarget | SoulTarget):
+    def register_play_card(
+        self, zone: str, target: CharacterTarget | ItemTarget | SoulTarget
+    ):
         source = self.zone_identities.active_source(target.card_ref, zone=zone)
         if source is None:
-            source = self.zone_identities.enter(target.card_ref, zone=zone, target=target)
+            source = self.zone_identities.enter(
+                target.card_ref, zone=zone, target=target
+            )
         bound = replace(target, zone_entry_id=source.zone_entry_id)
         if self.zone_identities.resolve(source.zone_entry_id) != bound:
-            raise ValueError("registered card location differs from its current controller")
+            raise ValueError(
+                "registered card location differs from its current controller"
+            )
         return bound
 
     def retire_play_card(self, card_ref: CardRef, zone: str) -> None:
@@ -143,6 +195,7 @@ class Game:
         if monster.zone_entry_id is None:
             # Low-level fixtures may populate slots directly.
             from foursouls.rulesets.common.combat import register_monster_abilities
+
             register_monster_abilities(self, slot_index, monster)
         return MonsterTarget(slot_index, monster.card_ref, monster.zone_entry_id)
 
@@ -180,6 +233,7 @@ class Game:
     def get_legal_actions(self, *, actor: PlayerId | None = None) -> list:
         """Return legal actions enriched with display context. See engine.actions."""
         from foursouls.engine.actions import get_legal_actions
+
         return get_legal_actions(self, actor=actor)
 
     def sync_monster_abilities(self) -> None:
@@ -203,15 +257,26 @@ class Game:
         for context in contexts:
             target = self.zone_identities.resolve(context.source.zone_entry_id)
             source_controller = (
-                target.player_id if isinstance(target, (ItemTarget, CharacterTarget, SoulTarget))
+                target.player_id
+                if isinstance(target, (ItemTarget, CharacterTarget, SoulTarget))
                 else None
             )
-            captured.append(replace(context, source_target=target, source_controller_id=source_controller))
+            captured.append(
+                replace(
+                    context,
+                    source_target=target,
+                    source_controller_id=source_controller,
+                )
+            )
         return tuple(captured)
 
     def capture_activation(
-        self, source: AbilitySource, *, controller: PlayerId,
-        target: ItemTarget | CharacterTarget, selected_target: AnyTarget | None = None,
+        self,
+        source: AbilitySource,
+        *,
+        controller: PlayerId,
+        target: ItemTarget | CharacterTarget,
+        selected_target: AnyTarget | None = None,
         beneficiary: PlayerId | None = None,
     ) -> AbilityContext:
         return AbilityContext(
@@ -236,9 +301,12 @@ class Game:
 
     def activate_next_trigger(self) -> bool:
         """Place the oldest trigger or open its pre-stack choice at the command boundary."""
-        placed = self.ability_engine.resolve_next(self, allow_choice=not self._applying_command)
+        placed = self.ability_engine.resolve_next(
+            self, allow_choice=not self._applying_command
+        )
         self._placement_deferred = (
-            self._applying_command and placed is None
+            self._applying_command
+            and placed is None
             and self.ability_engine.trigger_queue.peek() is not None
         )
         return placed is not None
@@ -252,14 +320,28 @@ class Game:
         return self.zone_identities.leave(zone_entry_id)
 
     def push_to_stack(
-        self, *, controller_id: PlayerId, metadata: StackMetadata,
-        effect: Effect | PrintedSequence, label: str = "",
+        self,
+        *,
+        controller_id: PlayerId,
+        metadata: StackMetadata,
+        effect: Effect | PrintedSequence,
+        label: str = "",
         context: AbilityContext | None = None,
     ) -> StackItem:
         item = self.stack.push(
-            controller_id=controller_id, metadata=metadata, effect=effect, label=label, context=context,
+            controller_id=controller_id,
+            metadata=metadata,
+            effect=effect,
+            label=label,
+            context=context,
         )
-        self.log.append(StackItemPushed(stack_id=item.stack_id, controller_id=item.controller_id, label=item.label))
+        self.log.append(
+            StackItemPushed(
+                stack_id=item.stack_id,
+                controller_id=item.controller_id,
+                label=item.label,
+            )
+        )
         return item
 
     def step(self, command: Command, *, actor: PlayerId | None = None) -> StepResult:
@@ -279,7 +361,9 @@ class Game:
         # The host supplies the seat from its session. Legacy ordinary commands
         # are accepted from trusted in-process callers that already own priority.
         is_response = isinstance(command, (ChooseTarget, DeclineDecision))
-        if (is_response and actor is None) or (actor is not None and actor != self.acting_seat):
+        if (is_response and actor is None) or (
+            actor is not None and actor != self.acting_seat
+        ):
             raise ValueError("command requires the authorized acting seat")
         if is_response:
             decision = self.pending_decision
@@ -287,11 +371,15 @@ class Game:
                 raise ValueError(f"Illegal decision response: {command}")
             assert actor is not None
             if decision.stage is BindingStage.RESOLUTION:
-                result = self.ability_engine.validate_decision_response(decision, command, actor, self)
+                result = self.ability_engine.validate_decision_response(
+                    decision, command, actor, self
+                )
                 self._applying_command = True
                 try:
                     sequence = self._sequences[-1]
-                    sequence.execution.receive_decision(sequence.current.stack_id, result)
+                    sequence.execution.receive_decision(
+                        sequence.current.stack_id, result
+                    )
                     self.log.clear()
                     self.log.append(DecisionCompleted(result))
                     self._drive_sequence(sequence)
@@ -302,21 +390,29 @@ class Game:
             # Finish placement at the existing priority holder.
             if self.activate_next_trigger():
                 self.priority.reset_to(self.priority.current())
-            elif self.stack.empty() and self.pending_decision is None and not self._sequences:
+            elif (
+                self.stack.empty()
+                and self.pending_decision is None
+                and not self._sequences
+            ):
                 on_all_passed_empty_stack(self)
             self.assert_card_conservation()
             return StepResult(events=tuple(self.log.events))
 
         legal = self.legal_commands()
-        if isinstance(command, (ActivateItem, PlayLoot)) and isinstance(command.target, MonsterTarget):
+        if isinstance(command, (ActivateItem, PlayLoot)) and isinstance(
+            command.target, MonsterTarget
+        ):
             if command.target.zone_entry_id is None:
                 # Slot-only callers request the current occupant at submission.
                 # A previously offered, bound command never rebinds.
                 for option in legal:
-                    if (type(option) is type(command)
-                            and isinstance(option.target, MonsterTarget)
-                            and option.target.slot_index == command.target.slot_index
-                            and replace(option, target=command.target) == command):
+                    if (
+                        type(option) is type(command)
+                        and isinstance(option.target, MonsterTarget)
+                        and option.target.slot_index == command.target.slot_index
+                        and replace(option, target=command.target) == command
+                    ):
                         command = option
                         break
         if command not in legal:
@@ -334,18 +430,33 @@ class Game:
     def _complete_command(self) -> StepResult:
         self._retire_removed_children()
         # A respondable child can have a placement choice from a response above it.
-        placement_open = not self._sequences or self._sequences[-1].queued_child is not None
-        if not self.game_over and placement_open and (self._placement_deferred or self.stack.empty()):
+        placement_open = (
+            not self._sequences or self._sequences[-1].queued_child is not None
+        )
+        if (
+            not self.game_over
+            and placement_open
+            and (self._placement_deferred or self.stack.empty())
+        ):
             deferred = self._placement_deferred
             self.activate_next_trigger()
-            if deferred and self.stack.empty() and self.pending_decision is None and not self._sequences:
+            if (
+                deferred
+                and self.stack.empty()
+                and self.pending_decision is None
+                and not self._sequences
+            ):
                 on_all_passed_empty_stack(self)
         self.assert_card_conservation()
         return StepResult(events=tuple(self.log.events))
 
     def execution_frames(self) -> tuple[ExecutionFrame, ...]:
         """Trusted inspection in resolution order."""
-        return tuple(frame for sequence in self._sequences for frame in sequence.execution.frames())
+        return tuple(
+            frame
+            for sequence in self._sequences
+            for frame in sequence.execution.frames()
+        )
 
     def resolving_items(self) -> tuple[StackItem, ...]:
         return tuple(item for sequence in self._sequences for item in sequence.chain)
@@ -370,7 +481,9 @@ class Game:
                 return
         effect = self._printed_effect(item)
         if effect is not None:
-            sequence = ResolvingSequence(effect.start(replace(item, effect=effect), self), [item])
+            sequence = ResolvingSequence(
+                effect.start(replace(item, effect=effect), self), [item]
+            )
             self._sequences.append(sequence)
             self._drive_sequence(sequence)
             return
@@ -382,7 +495,10 @@ class Game:
     def _admit_child(self, sequence: ResolvingSequence, item: StackItem) -> None:
         assert isinstance(item.effect, PrintedSequence)
         sequence.execution.start_child(
-            sequence.current.stack_id, item, item.effect.instruction_keys, self.priority.snapshot(),
+            sequence.current.stack_id,
+            item,
+            item.effect.instruction_keys,
+            self.priority.snapshot(),
         )
         sequence.chain.append(item)
         sequence.queued_child = None
@@ -401,7 +517,9 @@ class Game:
                 self._admit_child(sequence, child)
                 if isinstance(child.effect, DiceSequence):
                     child.effect.cancel(self, "child_removed")
-                sequence.execution.advance(child.stack_id, lambda *_: Stop(StopReason.CANCELLED))
+                sequence.execution.advance(
+                    child.stack_id, lambda *_: Stop(StopReason.CANCELLED)
+                )
                 self._drive_sequence(sequence)
             finally:
                 self._applying_command = False
@@ -420,7 +538,9 @@ class Game:
                 if decision.candidates:
                     return
                 result = DecisionResult(
-                    decision.decision_id, decision.owner_id, DecisionOutcome.NO_ELIGIBLE_TARGET,
+                    decision.decision_id,
+                    decision.owner_id,
+                    DecisionOutcome.NO_ELIGIBLE_TARGET,
                 )
                 sequence.execution.receive_decision(item.stack_id, result)
                 self.log.append(DecisionCompleted(result))
@@ -429,8 +549,10 @@ class Game:
                 child = self.stack.top()
                 if child is None or child.stack_id != frame.waiting.stack_id:
                     raise ValueError("waiting child must be placed on top of the stack")
-                if (child.metadata.kind not in (StackKind.SYSTEM, StackKind.DIE_ROLL)
-                        or not isinstance(child.effect, PrintedSequence)):
+                if child.metadata.kind not in (
+                    StackKind.SYSTEM,
+                    StackKind.DIE_ROLL,
+                ) or not isinstance(child.effect, PrintedSequence):
                     raise ValueError("invalid scripted child entry")
                 if frame.waiting.opens_priority:
                     sequence.queued_child = child
@@ -439,37 +561,64 @@ class Game:
                 self._admit_child(sequence, self.stack.pop())
                 continue
             if frame.outcome is None:
-                raise RuntimeError("sequence returned without a wait or a terminal outcome")
+                raise RuntimeError(
+                    "sequence returned without a wait or a terminal outcome"
+                )
             if frame.parent_stack_id is None:
                 self._sequences.pop()
                 if isinstance(item.effect, EventCardEffect) or (
-                    isinstance(item.effect, PlayLootEffect) and frame.status is ExecutionStatus.COMPLETED
+                    isinstance(item.effect, PlayLootEffect)
+                    and frame.status is ExecutionStatus.COMPLETED
                 ):
                     item.effect.discard()
                 self._finish_stack_item(
-                    item, fizzled=frame.status is not ExecutionStatus.COMPLETED,
-                    committed=any(child.completed for child in sequence.execution.frames()),
-                    reason=(frame.outcome.reason.value if isinstance(frame.outcome, Stop)
-                            and frame.outcome.reason is not StopReason.INVALID else "validate_failed"),
+                    item,
+                    fizzled=frame.status is not ExecutionStatus.COMPLETED,
+                    committed=any(
+                        child.completed for child in sequence.execution.frames()
+                    ),
+                    reason=(
+                        frame.outcome.reason.value
+                        if isinstance(frame.outcome, Stop)
+                        and frame.outcome.reason is not StopReason.INVALID
+                        else "validate_failed"
+                    ),
                 )
                 return
             if frame.status is ExecutionStatus.COMPLETED:
-                self.log.append(StackItemResolved(stack_id=item.stack_id, label=item.label))
-            elif not any(isinstance(event, EffectFizzled) and event.stack_id == item.stack_id
-                         for event in self.log.events):
-                self.log.append(EffectFizzled(stack_id=item.stack_id, reason="child_failed", label=item.label))
+                self.log.append(
+                    StackItemResolved(stack_id=item.stack_id, label=item.label)
+                )
+            elif not any(
+                isinstance(event, EffectFizzled) and event.stack_id == item.stack_id
+                for event in self.log.events
+            ):
+                self.log.append(
+                    EffectFizzled(
+                        stack_id=item.stack_id, reason="child_failed", label=item.label
+                    )
+                )
             sequence.chain.pop()
-            parent = sequence.execution.receive_child(frame.parent_stack_id, frame.stack_id)
+            parent = sequence.execution.receive_child(
+                frame.parent_stack_id, frame.stack_id
+            )
             self.priority.restore(parent.priority)
         raise RuntimeError("too many automatic continuation transitions in one command")
 
     def _finish_stack_item(
-        self, item: StackItem, *, fizzled: bool, committed: bool, reason: str = "validate_failed",
+        self,
+        item: StackItem,
+        *,
+        fizzled: bool,
+        committed: bool,
+        reason: str = "validate_failed",
     ) -> None:
         if fizzled:
             if isinstance(item.effect, PlayLootEffect):
                 item.effect.discard()
-            self.log.append(EffectFizzled(stack_id=item.stack_id, reason=reason, label=item.label))
+            self.log.append(
+                EffectFizzled(stack_id=item.stack_id, reason=reason, label=item.label)
+            )
         else:
             self.log.append(StackItemResolved(stack_id=item.stack_id, label=item.label))
         if committed:
@@ -482,23 +631,12 @@ class Game:
             check_all_monster_deaths_out_of_combat(self)
             # Emit actual miss damage before death cleanup clears combat.
             miss = (
-                item.effect
-                if isinstance(item.effect, CombatMissDamageEffect)
-                else None
+                item.effect if isinstance(item.effect, CombatMissDamageEffect) else None
             )
             source = None
-            if (
-                miss is not None
-                and miss.damage_dealt > 0
-                and self.zones is not None
-            ):
-                source = self.zones.monster_slots.get(
-                    miss.combat.defender_slot
-                )
-                if (
-                    source is not None
-                    and source.card_ref != miss.combat.monster_ref
-                ):
+            if miss is not None and miss.damage_dealt > 0 and self.zones is not None:
+                source = self.zones.monster_slots.get(miss.combat.defender_slot)
+                if source is not None and source.card_ref != miss.combat.monster_ref:
                     source = None
             if source is not None:
                 from foursouls.engine.events import DamageDealt

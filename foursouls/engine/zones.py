@@ -17,6 +17,7 @@ class DeckZone(Generic[T]):
     """
     A top-down deck. Index -1 is the top (so pop() draws from top).
     """
+
     cards: List[T] = field(default_factory=list)
 
     def __len__(self) -> int:
@@ -105,6 +106,7 @@ class SlotsZone(Generic[T]):
     """
     Fixed-size face-up slots (e.g., shop slots, monster slots).
     """
+
     size: int
     slots: List[Optional[T]] = field(init=False)
     covered: List[List[T]] = field(init=False)

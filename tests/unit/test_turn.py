@@ -67,14 +67,14 @@ def test_character_untaps_at_start_of_own_turn():
     # Advance P1's turn all the way through and end it → P2's START phase begins
     g.step(PassPriority())
     g.step(PassPriority())  # Loot1 resolves → auto-advance to ACTION
-    g.step(EndTurn())       # P2's turn starts; P1's char still tapped
+    g.step(EndTurn())  # P2's turn starts; P1's char still tapped
 
     assert p1.character.is_tapped  # P1's char does NOT untap on P2's turn
 
     # Advance P2's turn and end it → P1's START phase begins → untap
     g.step(PassPriority())
     g.step(PassPriority())  # P2 Loot1 resolves → auto-advance to ACTION
-    g.step(EndTurn())       # P1's turn starts → enter_start_phase untaps P1's char
+    g.step(EndTurn())  # P1's turn starts → enter_start_phase untaps P1's char
 
     assert not p1.character.is_tapped  # now untapped
 

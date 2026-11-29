@@ -1,4 +1,5 @@
 """R13.5.8 deterministic integration and regression coverage."""
+
 from __future__ import annotations
 
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
@@ -112,7 +113,10 @@ def test_simultaneous_monster_triggers_resolve_fifo():
 
     game.emit(_roll_event(game))
     assert len(game.ability_engine.trigger_queue) == 2
-    assert game.ability_engine.trigger_queue.peek().ability.source.card_ref == first.card_ref
+    assert (
+        game.ability_engine.trigger_queue.peek().ability.source.card_ref
+        == first.card_ref
+    )
 
     pending = game.ability_engine.trigger_queue.peek()
     captured_controller = pending.context.controller_id
@@ -153,7 +157,7 @@ def test_composed_effects_finish_after_source_leaves_play():
 
     game.emit(ItemActivated(player_id=PlayerId("B"), source="test"))
     assert game.activate_next_trigger()
-    entry, = game.stack.items()
+    (entry,) = game.stack.items()
     assert entry.metadata.ability_id == "ordered_damage"
 
     # Player-targeted effects survive their source leaving play.
@@ -233,9 +237,7 @@ def test_usage_and_duration_state_are_independent_per_incarnation():
     assert (first.current_hp, second.current_hp) == (2, 2)
     assert (first.attack_bonus, second.attack_bonus) == (-1, -1)
     assert (first.evade_bonus, second.evade_bonus) == (1, 1)
-    subscriptions = game.event_dispatcher.subscriptions_for(
-        MonsterDeathWouldOccur
-    )
+    subscriptions = game.event_dispatcher.subscriptions_for(MonsterDeathWouldOccur)
     assert [item.ability.uses for item in subscriptions] == [1, 1]
     assert game.durations.active_count() == 2
 
@@ -263,14 +265,12 @@ def _deterministic_scenario(seed):
     game = _game(seed=seed, player_names=("A", "B", "C"))
     place_monster_card(game, 0, _ref("bloat", THE_BLOAT))
     before_resolution = tuple(
-        game.state.get_player(player_id).hp
-        for player_id in game.state.turn_order
+        game.state.get_player(player_id).hp for player_id in game.state.turn_order
     )
     events = [type(event).__name__ for event in game.log.events]
     events.extend(type(event).__name__ for event in _resolve_all(game))
     after_resolution = tuple(
-        game.state.get_player(player_id).hp
-        for player_id in game.state.turn_order
+        game.state.get_player(player_id).hp for player_id in game.state.turn_order
     )
     return before_resolution, after_resolution, tuple(events)
 

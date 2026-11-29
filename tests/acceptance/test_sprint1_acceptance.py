@@ -5,6 +5,7 @@ D2: simulate 3 full turns using a pass bot (PASS until EndTurn is legal).
 D5: event log emitted during EndTurn captures TurnEnded, ActivePlayerChanged,
     PhaseChanged, and StackItemPushed(Loot1) in a single step.
 """
+
 from agents.pass_bot import choose_command
 from foursouls.engine.events import (
     ActivePlayerChanged,
@@ -52,6 +53,7 @@ def test_simulate_three_turns():
             break
         cmd = choose_command(g)
         from foursouls.model.commands import EndTurn
+
         if isinstance(cmd, EndTurn):
             player_sequence.append(g.state.active_player_id)
         g.step(cmd)
@@ -69,7 +71,7 @@ def test_simulate_three_turns():
     p1_hand = g.state.get_player(PlayerId("P1")).hand
     p2_hand = g.state.get_player(PlayerId("P2")).hand
     # P1 was active in turns 1 and 3 → 2 extra loot cards on top of starting hand
-    assert len(p1_hand) == 3 + 2   # starting 3 + 2 Loot1 draws
+    assert len(p1_hand) == 3 + 2  # starting 3 + 2 Loot1 draws
     # P2 was active in turn 2 → 1 extra loot card
     assert len(p2_hand) == 3 + 1
 

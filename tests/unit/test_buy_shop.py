@@ -9,6 +9,7 @@ Covers:
 - ShopBought event emitted
 - no unrelated state mutates
 """
+
 from __future__ import annotations
 
 import pytest
@@ -28,6 +29,7 @@ from foursouls.rulesets.common.legality import TREASURE_COST
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _card(name: str) -> CardRef:
     return CardRef(InstanceId(name))
@@ -61,7 +63,7 @@ def _game_in_action(
         shop_cards = [_card("t0"), _card("t1"), _card("t2")]
 
     players = [
-        PlayerState(player_id=PlayerId(f"P{i+1}"), max_hp=2, hp=2, cents=cents)
+        PlayerState(player_id=PlayerId(f"P{i + 1}"), max_hp=2, hp=2, cents=cents)
         for i in range(n_players)
     ]
     gs = GameState.from_players(players, active_player_id=PlayerId("P1"))
@@ -72,6 +74,7 @@ def _game_in_action(
 # ---------------------------------------------------------------------------
 # Resolution: state mutations
 # ---------------------------------------------------------------------------
+
 
 def test_buy_reduces_cents_by_treasure_cost():
     g = _game_in_action(cents=TREASURE_COST * 3)
@@ -130,8 +133,11 @@ def test_buy_sets_purchase_used_flag():
 # Purchase limit enforcement via step()
 # ---------------------------------------------------------------------------
 
+
 def test_second_buy_is_illegal_after_first():
-    g = _game_in_action(cents=TREASURE_COST * 10, shop_cards=[_card("t0"), _card("t1"), _card("t2")])
+    g = _game_in_action(
+        cents=TREASURE_COST * 10, shop_cards=[_card("t0"), _card("t1"), _card("t2")]
+    )
 
     g.step(BuyShop(slot_index=0))
 
@@ -154,6 +160,7 @@ def test_buy_illegal_command_raises_before_any_mutation():
 # Event emission
 # ---------------------------------------------------------------------------
 
+
 def test_buy_emits_shop_bought_event():
     card = _card("t0")
     g = _game_in_action(shop_cards=[card, _card("t1"), _card("t2")])
@@ -171,6 +178,7 @@ def test_buy_emits_shop_bought_event():
 # ---------------------------------------------------------------------------
 # No unrelated state mutation
 # ---------------------------------------------------------------------------
+
 
 def test_buy_does_not_affect_other_shop_slots():
     t0, t1, t2 = _card("t0"), _card("t1"), _card("t2")
@@ -205,6 +213,7 @@ def test_buy_does_not_touch_loot_deck():
 # ---------------------------------------------------------------------------
 # Turn-flag reset on EndTurn
 # ---------------------------------------------------------------------------
+
 
 def test_purchase_flag_resets_for_next_turn():
     """After EndTurn the new active player starts with purchase_used == False."""

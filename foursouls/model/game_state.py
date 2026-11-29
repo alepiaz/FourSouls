@@ -20,7 +20,9 @@ class GameState:
     debug_markers: List[str] = field(default_factory=list)
 
     @classmethod
-    def from_players(cls, players: List[PlayerState], *, active_player_id: Optional[PlayerId] = None) -> "GameState":
+    def from_players(
+        cls, players: List[PlayerState], *, active_player_id: Optional[PlayerId] = None
+    ) -> "GameState":
         if not players:
             raise ValueError("GameState requires at least one player")
 

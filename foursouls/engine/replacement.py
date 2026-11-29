@@ -42,9 +42,7 @@ class ReplacementPipeline:
         self,
         condition_evaluator: ConditionEvaluator | None = None,
     ) -> None:
-        self.condition_evaluator = (
-            condition_evaluator or ConditionEvaluator()
-        )
+        self.condition_evaluator = condition_evaluator or ConditionEvaluator()
 
     def apply_damage(
         self,
@@ -167,8 +165,6 @@ class ReplacementPipeline:
                 )
             context = replace(
                 context,
-                selected_targets=(
-                    context.selected_targets + resolution.selected
-                ),
+                selected_targets=(context.selected_targets + resolution.selected),
             )
         return context

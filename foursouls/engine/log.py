@@ -11,6 +11,7 @@ class EventLog:
     """
     Simple in-memory append-only event log.
     """
+
     events: List[Event] = field(default_factory=list)
 
     def append(self, event: Event) -> None:

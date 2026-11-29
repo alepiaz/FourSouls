@@ -72,7 +72,11 @@ class ConditionEvaluator:
                 roll = event.roll
             else:
                 return False
-            return roll == condition.value if isinstance(condition, RollEqualsCondition) else roll in condition.values
+            return (
+                roll == condition.value
+                if isinstance(condition, RollEqualsCondition)
+                else roll in condition.values
+            )
 
         if isinstance(condition, PositiveDamageCondition):
             return (
@@ -83,8 +87,7 @@ class ConditionEvaluator:
         if isinstance(condition, SourceInZoneCondition):
             return (
                 context.source.zone == condition.zone
-                and context.source.zone_entry_id
-                in state.active_zone_entry_ids
+                and context.source.zone_entry_id in state.active_zone_entry_ids
             )
 
         if isinstance(condition, EventSourceIsAbilitySourceCondition):

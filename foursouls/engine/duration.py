@@ -37,14 +37,10 @@ class DurationManager:
 
     def expire_end_of_turn(self, turn_number: int) -> int:
         expiring = [
-            item
-            for item in self._monster_stats
-            if item.expires_turn <= turn_number
+            item for item in self._monster_stats if item.expires_turn <= turn_number
         ]
         self._monster_stats = [
-            item
-            for item in self._monster_stats
-            if item.expires_turn > turn_number
+            item for item in self._monster_stats if item.expires_turn > turn_number
         ]
         for item in expiring:
             item.monster.attack_bonus -= item.attack_delta
@@ -53,14 +49,10 @@ class DurationManager:
 
     def expire_zone_entry(self, zone_entry_id: str) -> int:
         expiring = [
-            item
-            for item in self._monster_stats
-            if item.zone_entry_id == zone_entry_id
+            item for item in self._monster_stats if item.zone_entry_id == zone_entry_id
         ]
         self._monster_stats = [
-            item
-            for item in self._monster_stats
-            if item.zone_entry_id != zone_entry_id
+            item for item in self._monster_stats if item.zone_entry_id != zone_entry_id
         ]
         for item in expiring:
             item.monster.attack_bonus -= item.attack_delta

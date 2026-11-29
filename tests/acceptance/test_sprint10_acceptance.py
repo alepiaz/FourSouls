@@ -10,6 +10,7 @@ Covers:
            Cursed Chest event card rolls d6: 1-3 → 1 dmg, 4-5 → 2 dmg, 6 → no-op.
            We Need To Go Deeper! resets attack_used.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -35,6 +36,7 @@ from agents.pass_bot import choose_command as pass_command
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _ref(name: str, card_id: CardId) -> CardRef:
     return CardRef(InstanceId(name), card_id)
@@ -74,6 +76,7 @@ def _resolve(g):
 # R10.1 — Target types
 # ---------------------------------------------------------------------------
 
+
 def test_player_target_and_monster_target_exist():
     pt = PlayerTarget(player_id=PlayerId("P1"))
     mt = MonsterTarget(slot_index=0)
@@ -90,6 +93,7 @@ def test_play_loot_carries_target():
 # ---------------------------------------------------------------------------
 # R10.2 — Bomb! and Gold Bomb!!
 # ---------------------------------------------------------------------------
+
 
 def test_bomb_deals_1_damage_to_target_player():
     bomb = _ref("bomb", BOMB_BANG)
@@ -137,7 +141,7 @@ def test_bomb_legality_emits_per_target():
     player_targets = [c for c in bomb_plays if isinstance(c.target, PlayerTarget)]
     monster_targets = [c for c in bomb_plays if isinstance(c.target, MonsterTarget)]
 
-    assert len(player_targets) == 2   # P1 and P2
+    assert len(player_targets) == 2  # P1 and P2
     assert len(monster_targets) >= 1  # at least one monster slot occupied
 
 
@@ -150,12 +154,13 @@ def test_soul_heart_legality_player_targets_present():
     soul_plays = [c for c in cmds if isinstance(c, PlayLoot) and c.card_ref == soul]
     player_plays = [c for c in soul_plays if isinstance(c.target, PlayerTarget)]
 
-    assert len(player_plays) == 2   # one per player
+    assert len(player_plays) == 2  # one per player
 
 
 # ---------------------------------------------------------------------------
 # R10.3 — Soul Heart / damage prevention
 # ---------------------------------------------------------------------------
+
 
 def test_soul_heart_prevents_next_damage():
     soul = _ref("soul-h", SOUL_HEART)
@@ -174,8 +179,8 @@ def test_soul_heart_prevents_next_damage():
     g.step(PlayLoot(card_ref=bomb, target=PlayerTarget(PlayerId("P2"))))
     _resolve(g)
 
-    assert p2.hp == hp_before          # no damage taken
-    assert p2.prevent_damage == 0      # shield consumed
+    assert p2.hp == hp_before  # no damage taken
+    assert p2.prevent_damage == 0  # shield consumed
 
 
 def test_prevent_damage_resets_at_end_turn():
@@ -184,6 +189,7 @@ def test_prevent_damage_resets_at_end_turn():
     p1.prevent_damage = 3
 
     from foursouls.model.commands import EndTurn
+
     g.step(EndTurn())
 
     # After end turn the new active player is P2; check P1's shield is gone
@@ -203,7 +209,7 @@ def test_combat_miss_consumes_shield():
             card_ref=CardRef(InstanceId("tough")),
             base_hp=5,
             current_hp=5,
-            evade=7,   # impossible to hit with d6
+            evade=7,  # impossible to hit with d6
             reward_coin=0,
             has_soul=False,
             attack=2,
@@ -211,7 +217,8 @@ def test_combat_miss_consumes_shield():
     )
     g.step(AttackMonster(slot_index=0))
     from foursouls.engine.rng import RNG as _RNG
-    g.rng = _RNG(seed=99)   # deterministic roll
+
+    g.rng = _RNG(seed=99)  # deterministic roll
     roll_and_pass(g)
 
     # Shield should have absorbed the miss damage; HP unchanged
@@ -222,10 +229,14 @@ def test_combat_miss_consumes_shield():
 # R10.4 — Blank Rune (LootRollEffect) and event cards
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("seed,expected_roll,p1_cents_delta,p2_cents_delta", [
-    # We seed the RNG so roll_d6() gives us predictable values.
-    # We test at least one cents-gain branch and one damage branch.
-])
+
+@pytest.mark.parametrize(
+    "seed,expected_roll,p1_cents_delta,p2_cents_delta",
+    [
+        # We seed the RNG so roll_d6() gives us predictable values.
+        # We test at least one cents-gain branch and one damage branch.
+    ],
+)
 def test_blank_rune_placeholder(seed, expected_roll, p1_cents_delta, p2_cents_delta):
     pass  # parametrized stubs; full coverage below
 
@@ -336,6 +347,7 @@ def test_we_need_to_go_deeper_resets_attack():
 # ---------------------------------------------------------------------------
 # Seed helper
 # ---------------------------------------------------------------------------
+
 
 def _seed_for_roll(rng, target: int) -> int:
     """Brute-force find a seed whose first roll_d6() equals target."""

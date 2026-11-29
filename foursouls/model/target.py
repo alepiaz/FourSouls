@@ -17,6 +17,7 @@ class PlayerTarget:
 @dataclass(frozen=True, slots=True)
 class MonsterTarget:
     """Bound card target, or a legacy slot request to bind on command submission."""
+
     slot_index: int
     card_ref: CardRef | None = None
     zone_entry_id: str | None = None
@@ -31,7 +32,10 @@ class MonsterTarget:
             and not monster.is_event
             and (
                 self.zone_entry_id is None
-                or (monster.card_ref == self.card_ref and monster.zone_entry_id == self.zone_entry_id)
+                or (
+                    monster.card_ref == self.card_ref
+                    and monster.zone_entry_id == self.zone_entry_id
+                )
             )
         )
 

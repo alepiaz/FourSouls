@@ -13,34 +13,35 @@ from foursouls.model.refs import CardId, CardRef
 
 # ── Card ID constants ─────────────────────────────────────────────────────────
 
-DINGA         = CardId("DINGA")
-ATTACK_FLY    = CardId("ATTACK_FLY")
-BOOM_FLY      = CardId("BOOM_FLY")
-CLOTTY        = CardId("CLOTTY")
-DIP           = CardId("DIP")
-PALE_FATTY    = CardId("PALE_FATTY")
-RED_HOST      = CardId("RED_HOST")
-MULLIBOIL     = CardId("MULLIBOIL")
-FLY           = CardId("FLY")
-GAPER         = CardId("GAPER")
-SPIDER        = CardId("SPIDER")
-HORF          = CardId("HORF")
-BIG_SPIDER    = CardId("BIG_SPIDER")
-BONY          = CardId("BONY")
-MEGA_FATTY    = CardId("MEGA_FATTY")
+DINGA = CardId("DINGA")
+ATTACK_FLY = CardId("ATTACK_FLY")
+BOOM_FLY = CardId("BOOM_FLY")
+CLOTTY = CardId("CLOTTY")
+DIP = CardId("DIP")
+PALE_FATTY = CardId("PALE_FATTY")
+RED_HOST = CardId("RED_HOST")
+MULLIBOIL = CardId("MULLIBOIL")
+FLY = CardId("FLY")
+GAPER = CardId("GAPER")
+SPIDER = CardId("SPIDER")
+HORF = CardId("HORF")
+BIG_SPIDER = CardId("BIG_SPIDER")
+BONY = CardId("BONY")
+MEGA_FATTY = CardId("MEGA_FATTY")
 CARRION_QUEEN = CardId("CARRION_QUEEN")
-THE_BLOAT     = CardId("THE_BLOAT")
+THE_BLOAT = CardId("THE_BLOAT")
 CURSED_PSY_HORF = CardId("CURSED_PSY_HORF")
 
 # Boss card IDs
-MONSTRO           = CardId("MONSTRO")            # Base Game V2
+MONSTRO = CardId("MONSTRO")  # Base Game V2
 HEADLESS_HORSEMAN = CardId("HEADLESS_HORSEMAN")  # Four Souls+ V2
 
 # Event card IDs
-CURSED_CHEST         = CardId("CURSED_CHEST")         # bad: roll d6 — 1-3: 1 dmg; 4-5: 2 dmg; 6: stub
-WE_NEED_TO_GO_DEEPER = CardId("WE_NEED_TO_GO_DEEPER") # good: reset attack_used
+CURSED_CHEST = CardId("CURSED_CHEST")  # bad: roll d6 — 1-3: 1 dmg; 4-5: 2 dmg; 6: stub
+WE_NEED_TO_GO_DEEPER = CardId("WE_NEED_TO_GO_DEEPER")  # good: reset attack_used
 
 # ── Blueprint ─────────────────────────────────────────────────────────────────
+
 
 @dataclass(frozen=True, slots=True)
 class MonsterDef:
@@ -50,8 +51,10 @@ class MonsterDef:
     attack: int
     has_soul: bool
     reward_coin: int = 0
-    reward_loot: int = 0      # loot cards drawn by attacker on kill (e.g. Spider)
-    reward_treasure: int = 0  # treasure cards drawn by attacker on kill (e.g. Headless Horseman)
+    reward_loot: int = 0  # loot cards drawn by attacker on kill (e.g. Spider)
+    reward_treasure: int = (
+        0  # treasure cards drawn by attacker on kill (e.g. Headless Horseman)
+    )
     is_boss: bool = False
     is_event: bool = False
     abilities: tuple[AbilityDefinition, ...] = ()
@@ -60,6 +63,7 @@ class MonsterDef:
 
 
 # ── YAML schema (Pydantic) ────────────────────────────────────────────────────
+
 
 class _AbilityConfig(BaseModel):
     model_config = ConfigDict(extra="allow")
@@ -81,6 +85,7 @@ class _MonsterEntry(BaseModel):
 
 
 # ── Registry loader ───────────────────────────────────────────────────────────
+
 
 def _load_registry() -> Dict[CardId, MonsterDef]:
     from foursouls.cards.ability_handlers import build_event_effect
@@ -129,27 +134,41 @@ _DEFAULT = MonsterDef(
 
 # ── Lookup ────────────────────────────────────────────────────────────────────
 
+
 def get_monster_def(
-    card_id: Optional[CardId], *, allow_synthetic_cards: bool = False,
+    card_id: Optional[CardId],
+    *,
+    allow_synthetic_cards: bool = False,
 ) -> MonsterDef:
     """Resolve a registered ID; only explicit fixtures may use the fallback."""
     from foursouls.cards.validation import validate_card_id
 
-    validate_card_id(card_id, "monster", location="monster definition",
-                     allow_synthetic_cards=allow_synthetic_cards)
+    validate_card_id(
+        card_id,
+        "monster",
+        location="monster definition",
+        allow_synthetic_cards=allow_synthetic_cards,
+    )
     return _REGISTRY.get(card_id, _DEFAULT)
 
 
 # ── Factory ───────────────────────────────────────────────────────────────────
 
+
 def make_monster_in_play(
-    card_ref: CardRef, *, allow_synthetic_cards: bool = False,
+    card_ref: CardRef,
+    *,
+    allow_synthetic_cards: bool = False,
 ) -> MonsterInPlay:
     """Instantiate a registered monster or an explicitly synthetic fixture."""
     from foursouls.cards.validation import validate_card_ref
 
-    validate_card_ref(card_ref, "monster", location="monster factory",
-                      allow_synthetic_cards=allow_synthetic_cards)
+    validate_card_ref(
+        card_ref,
+        "monster",
+        location="monster factory",
+        allow_synthetic_cards=allow_synthetic_cards,
+    )
     defn = _REGISTRY.get(card_ref.card_id, _DEFAULT)
     return MonsterInPlay(
         card_ref=card_ref,

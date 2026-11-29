@@ -23,6 +23,7 @@ Covers:
 - CoinsGained fires exactly once per kill
 - SoulGranted fires exactly once per soul kill
 """
+
 from __future__ import annotations
 
 from tests.roll_support import roll_and_pass
@@ -44,8 +45,15 @@ from foursouls.model.refs import CardRef, InstanceId, PlayerId
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _make_monster(name: str, *, hp: int = 1, evade: int = 1,
-                  reward_coin: int = 0, has_soul: bool = False) -> MonsterInPlay:
+
+def _make_monster(
+    name: str,
+    *,
+    hp: int = 1,
+    evade: int = 1,
+    reward_coin: int = 0,
+    has_soul: bool = False,
+) -> MonsterInPlay:
     return MonsterInPlay(
         card_ref=CardRef(InstanceId(name)),
         base_hp=hp,
@@ -56,8 +64,9 @@ def _make_monster(name: str, *, hp: int = 1, evade: int = 1,
     )
 
 
-def _make_zones(monsters: list[MonsterInPlay | None],
-                deck: list[CardRef] | None = None) -> GameZones:
+def _make_zones(
+    monsters: list[MonsterInPlay | None], deck: list[CardRef] | None = None
+) -> GameZones:
     ms: SlotsZone[MonsterInPlay] = SlotsZone(size=max(len(monsters), 1))
     for i, m in enumerate(monsters):
         if m is not None:
@@ -75,13 +84,10 @@ def _make_zones(monsters: list[MonsterInPlay | None],
     )
 
 
-def _game(monster: MonsterInPlay,
-          *,
-          player_cents: int = 0,
-          n_players: int = 1) -> Game:
+def _game(monster: MonsterInPlay, *, player_cents: int = 0, n_players: int = 1) -> Game:
     """Return a Game already in combat against the given monster in slot 0."""
     players = [
-        PlayerState(player_id=PlayerId(f"P{i+1}"), max_hp=5, hp=5, cents=player_cents)
+        PlayerState(player_id=PlayerId(f"P{i + 1}"), max_hp=5, hp=5, cents=player_cents)
         for i in range(n_players)
     ]
     gs = GameState.from_players(players, active_player_id=PlayerId("P1"))
@@ -102,6 +108,7 @@ def _kill(g: Game) -> list:
 # ---------------------------------------------------------------------------
 # Cent reward
 # ---------------------------------------------------------------------------
+
 
 def test_reward_coin_added_to_attacker():
     m = _make_monster("m", reward_coin=5)
@@ -156,6 +163,7 @@ def test_reward_granted_exactly_once_per_kill():
 # ---------------------------------------------------------------------------
 # Soul reward
 # ---------------------------------------------------------------------------
+
 
 def test_soul_added_to_attacker_on_soul_monster_kill():
     m = _make_monster("m-soul", has_soul=True)
@@ -217,6 +225,7 @@ def test_soul_granted_not_emitted_for_non_soul_monster():
 # Registry-backed monsters (GAPER, HORF)
 # ---------------------------------------------------------------------------
 
+
 def test_gaper_grants_3_cents():
     m = make_monster_in_play(CardRef(InstanceId("g"), GAPER))
     g = _game(m)
@@ -245,6 +254,7 @@ def test_fly_grants_1_cent_no_soul():
 # ---------------------------------------------------------------------------
 # Isolation: rewards go to attacker only
 # ---------------------------------------------------------------------------
+
 
 def test_reward_coin_do_not_change_other_player():
     m = _make_monster("m", reward_coin=5)

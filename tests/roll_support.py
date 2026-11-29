@@ -1,4 +1,5 @@
 """Public-command helpers for tests that do not respond to the die."""
+
 from foursouls.engine.game_loop import StepResult
 from foursouls.model.commands import PassPriority, RollCombat
 from foursouls.model.stack_metadata import StackKind

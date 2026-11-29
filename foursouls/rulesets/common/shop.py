@@ -29,14 +29,23 @@ def on_buy_shop(game: Game, slot_index: int) -> None:
     active = game.state.get_player(active_id)
 
     card_ref = game.zones.shop_slots.get(slot_index)
-    assert card_ref is not None, f"Slot {slot_index} is empty — legality should have prevented this"
+    assert card_ref is not None, (
+        f"Slot {slot_index} is empty — legality should have prevented this"
+    )
 
-    validate_card_ref(card_ref, "treasure", location=f"shop_slot[{slot_index}]",
-                      allow_synthetic_cards=game.allow_synthetic_cards)
+    validate_card_ref(
+        card_ref,
+        "treasure",
+        location=f"shop_slot[{slot_index}]",
+        allow_synthetic_cards=game.allow_synthetic_cards,
+    )
     if not game.zones.treasure_deck.empty():
-        validate_card_ref(game.zones.treasure_deck.peek(), "treasure",
-                          location="treasure_deck shop refill",
-                          allow_synthetic_cards=game.allow_synthetic_cards)
+        validate_card_ref(
+            game.zones.treasure_deck.peek(),
+            "treasure",
+            location="treasure_deck shop refill",
+            allow_synthetic_cards=game.allow_synthetic_cards,
+        )
 
     game.zones.shop_slots.clear(slot_index)
     active.cents -= TREASURE_COST
@@ -51,15 +60,19 @@ def on_buy_shop(game: Game, slot_index: int) -> None:
 
     item_name = str(card_ref.card_id or "unknown")
 
-    game.log.append(CoinsSpent(
-        player_id=active_id,
-        amount=TREASURE_COST,
-        reason="shop_buy",
-    ))
-    game.log.append(ShopBought(
-        player_id=active_id,
-        card_ref=card_ref,
-        item_name=item_name,
-        slot_index=slot_index,
-        cost=TREASURE_COST,
-    ))
+    game.log.append(
+        CoinsSpent(
+            player_id=active_id,
+            amount=TREASURE_COST,
+            reason="shop_buy",
+        )
+    )
+    game.log.append(
+        ShopBought(
+            player_id=active_id,
+            card_ref=card_ref,
+            item_name=item_name,
+            slot_index=slot_index,
+            cost=TREASURE_COST,
+        )
+    )

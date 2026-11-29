@@ -1,6 +1,7 @@
 """
 Tests for S2.4: ActivateCharacterAbility command + GrantExtraLootPlayEffect.
 """
+
 from agents.pass_bot import choose_command
 from foursouls.engine.game_loop import Game
 from foursouls.engine.rng import RNG
@@ -45,6 +46,7 @@ def _game_at_action(*, with_character: bool = True):
 
 # ── Legality ──────────────────────────────────────────────────────────────────
 
+
 def test_activate_legal_when_character_untapped():
     g = _game_at_action(with_character=True)
     assert ActivateCharacterAbility() in legal_commands(g)
@@ -72,6 +74,7 @@ def test_activate_legal_outside_action_phase():
 
 
 # ── Activation mechanics ──────────────────────────────────────────────────────
+
 
 def test_activate_taps_character_immediately():
     g = _game_at_action(with_character=True)
@@ -121,6 +124,7 @@ def test_activate_not_legal_again_after_tapping():
 def test_activate_then_extra_loot_play_becomes_legal():
     """After activation resolves, PlayLoot should be legal for a second card."""
     from foursouls.model.commands import PlayLoot
+
     g = _game_at_action(with_character=True)
 
     # Use the first loot play quota immediately (mark it used)
@@ -140,6 +144,7 @@ def test_activate_then_extra_loot_play_becomes_legal():
 
 
 # ── Off-turn activation (b taps on a's turn) ─────────────────────────────────
+
 
 def _game_at_action_two_players():
     """Two-player game at ACTION (P1 active); both players have characters."""
@@ -167,10 +172,10 @@ def test_off_turn_activation_does_not_change_active_player_quota():
     quota_before = g.state.turn_flags.loot_plays_allowed
 
     # P1 passes to P2; P2 activates their character
-    g.step(PassPriority())                # P1 passes → P2 holds priority
-    g.step(ActivateCharacterAbility())    # P2 taps their character
-    g.step(PassPriority())                # P1 passes
-    g.step(PassPriority())                # P2 passes → resolves
+    g.step(PassPriority())  # P1 passes → P2 holds priority
+    g.step(ActivateCharacterAbility())  # P2 taps their character
+    g.step(PassPriority())  # P1 passes
+    g.step(PassPriority())  # P2 passes → resolves
 
     assert g.state.turn_flags.loot_plays_allowed == quota_before
 
@@ -190,10 +195,12 @@ def test_off_turn_activation_grants_extra_play_to_controller():
 def test_off_turn_play_loot_legal_for_controller_when_holding_priority():
     """After P2 gains an extra play, PlayLoot is legal for P2's hand when P2 holds priority."""
     from foursouls.model.commands import PlayLoot
+
     g = _game_at_action_two_players()
 
     # Ensure P2 has a loot card
     from foursouls.cards.loot import LOOT_COIN
+
     coin = CardRef(InstanceId("p2-coin"), LOOT_COIN)
     g.state.get_player(PlayerId("P2")).hand.append(coin)
 
@@ -205,15 +212,19 @@ def test_off_turn_play_loot_legal_for_controller_when_holding_priority():
     # P1 passes → P2 holds priority and has 1 extra play
     g.step(PassPriority())
 
-    assert any(isinstance(c, PlayLoot) and c.card_ref == coin for c in legal_commands(g))
+    assert any(
+        isinstance(c, PlayLoot) and c.card_ref == coin for c in legal_commands(g)
+    )
 
 
 def test_off_turn_play_loot_removes_card_from_controller_hand():
     """Playing the loot card removes it from P2's hand, not P1's."""
     from foursouls.model.commands import PlayLoot
+
     g = _game_at_action_two_players()
 
     from foursouls.cards.loot import LOOT_COIN
+
     coin = CardRef(InstanceId("p2-coin"), LOOT_COIN)
     g.state.get_player(PlayerId("P2")).hand.append(coin)
 
@@ -232,9 +243,11 @@ def test_off_turn_play_loot_removes_card_from_controller_hand():
 def test_off_turn_play_loot_decrements_extra_plays():
     """After P2 plays the loot card, their extra_loot_plays drops to 0."""
     from foursouls.model.commands import PlayLoot
+
     g = _game_at_action_two_players()
 
     from foursouls.cards.loot import LOOT_COIN
+
     coin = CardRef(InstanceId("p2-coin"), LOOT_COIN)
     g.state.get_player(PlayerId("P2")).hand.append(coin)
 

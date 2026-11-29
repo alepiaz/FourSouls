@@ -15,6 +15,7 @@ Covers:
 - game.get_legal_actions() delegates correctly
 - descriptions are non-empty strings
 """
+
 from __future__ import annotations
 
 import pytest
@@ -123,13 +124,18 @@ def _actions_by_kind(game: Game) -> dict[str, list[LegalAction]]:
 # Structure: commands ↔ actions parity
 # ---------------------------------------------------------------------------
 
+
 def test_action_count_matches_legal_commands():
-    g = _game_in_action(hand=[_coin(1)], shop=[_treasure(0)], monsters=[_gaper(0)], cents=TREASURE_COST)
+    g = _game_in_action(
+        hand=[_coin(1)], shop=[_treasure(0)], monsters=[_gaper(0)], cents=TREASURE_COST
+    )
     assert len(get_legal_actions(g)) == len(g.legal_commands())
 
 
 def test_every_action_command_is_in_legal_commands():
-    g = _game_in_action(hand=[_coin(1)], shop=[_treasure(0)], monsters=[_gaper(0)], cents=TREASURE_COST)
+    g = _game_in_action(
+        hand=[_coin(1)], shop=[_treasure(0)], monsters=[_gaper(0)], cents=TREASURE_COST
+    )
     legal = g.legal_commands()
     for action in get_legal_actions(g):
         assert action.command in legal
@@ -144,6 +150,7 @@ def test_action_kind_matches_command_kind():
 # ---------------------------------------------------------------------------
 # PassPriority
 # ---------------------------------------------------------------------------
+
 
 def test_pass_priority_key():
     g = _game_in_action()
@@ -162,6 +169,7 @@ def test_pass_priority_description_nonempty():
 # EndTurn
 # ---------------------------------------------------------------------------
 
+
 def test_end_turn_key():
     g = _game_in_action()
     by_kind = _actions_by_kind(g)
@@ -172,6 +180,7 @@ def test_end_turn_key():
 # ---------------------------------------------------------------------------
 # PlayLoot
 # ---------------------------------------------------------------------------
+
 
 def test_play_loot_present_when_card_in_hand():
     g = _game_in_action(hand=[_coin(1)])
@@ -227,6 +236,7 @@ def test_play_loot_keys_are_unique_for_different_instances():
 # BuyShop
 # ---------------------------------------------------------------------------
 
+
 def test_buy_shop_present_when_affordable():
     g = _game_in_action(shop=[_treasure(0)], cents=TREASURE_COST)
     by_kind = _actions_by_kind(g)
@@ -259,6 +269,7 @@ def test_buy_shop_metadata_cost():
 
 def test_buy_shop_metadata_item_name():
     from foursouls.cli.render import pretty_name
+
     t = _treasure(0)
     g = _game_in_action(shop=[t], cents=TREASURE_COST)
     a = _actions_by_kind(g)["BUY_SHOP"][0]
@@ -268,6 +279,7 @@ def test_buy_shop_metadata_item_name():
 # ---------------------------------------------------------------------------
 # AttackMonster
 # ---------------------------------------------------------------------------
+
 
 def test_attack_monster_present_when_monsters_exist():
     g = _game_in_action(monsters=[_gaper(0)])
@@ -283,6 +295,7 @@ def test_attack_monster_key_encodes_slot():
 
 def test_attack_monster_metadata_monster_name():
     from foursouls.cli.render import pretty_name
+
     g = _game_in_action(monsters=[_gaper(0)])
     a = _actions_by_kind(g)["ATTACK_MONSTER"][0]
     assert a.metadata["monster_name"] == pretty_name(str(GAPER))
@@ -315,8 +328,10 @@ def test_attack_monster_one_action_per_slot():
 # RollCombat
 # ---------------------------------------------------------------------------
 
+
 def test_roll_combat_present_during_active_combat():
     from foursouls.model.commands import AttackMonster
+
     g = _game_in_action(monsters=[_gaper(0)])
     g.step(AttackMonster(slot_index=0))
     by_kind = _actions_by_kind(g)
@@ -332,6 +347,7 @@ def test_roll_combat_key():
 
 def test_roll_combat_metadata_monster_name():
     from foursouls.cli.render import pretty_name
+
     g = _game_in_action(monsters=[_gaper(0)])
     g.step(AttackMonster(slot_index=0))
     a = _actions_by_kind(g)["ROLL_COMBAT"][0]
@@ -348,6 +364,7 @@ def test_roll_combat_metadata_attacker_hp():
 # ---------------------------------------------------------------------------
 # ActivateCharacterAbility
 # ---------------------------------------------------------------------------
+
 
 def test_activate_character_present_when_untapped():
     g = _game_in_action(with_character=True)
@@ -371,6 +388,7 @@ def test_activate_character_metadata_card_id():
 # game.get_legal_actions() delegation
 # ---------------------------------------------------------------------------
 
+
 def test_game_method_returns_same_as_function():
     g = _game_in_action(hand=[_coin(1)], monsters=[_gaper(0)])
     via_method = g.get_legal_actions()
@@ -384,6 +402,7 @@ def test_game_method_returns_same_as_function():
 # ---------------------------------------------------------------------------
 # All descriptions are non-empty strings
 # ---------------------------------------------------------------------------
+
 
 def test_all_descriptions_nonempty():
     g = _game_in_action(

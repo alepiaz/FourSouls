@@ -28,10 +28,14 @@ def test_the_bloat_loads_two_composable_triggered_abilities():
         "MonsterDied",
     ]
     assert all(isinstance(ability, AbilityDefinition) for ability in monster.abilities)
-    assert all(isinstance(ability.targets[0], RandomOtherPlayerSelector)
-               for ability in monster.abilities)
-    assert all(ability.effects == (DealDamageEffect(amount=2),)
-               for ability in monster.abilities)
+    assert all(
+        isinstance(ability.targets[0], RandomOtherPlayerSelector)
+        for ability in monster.abilities
+    )
+    assert all(
+        ability.effects == (DealDamageEffect(amount=2),)
+        for ability in monster.abilities
+    )
 
 
 def test_cursed_psy_horf_reuses_item_event_and_damage_effect():

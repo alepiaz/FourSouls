@@ -13,20 +13,21 @@ from foursouls.model.target import AnyTarget
 
 # ── Card ID constants ─────────────────────────────────────────────────────────
 
-LOOT_COIN        = CardId("LOOT_COIN")
-TWO_CENTS        = CardId("TWO_CENTS")
-THREE_CENTS      = CardId("THREE_CENTS")
-FOUR_CENTS       = CardId("FOUR_CENTS")
-NICKEL           = CardId("NICKEL")
-DIME             = CardId("DIME")
-BOMB_BANG        = CardId("BOMB!")
+LOOT_COIN = CardId("LOOT_COIN")
+TWO_CENTS = CardId("TWO_CENTS")
+THREE_CENTS = CardId("THREE_CENTS")
+FOUR_CENTS = CardId("FOUR_CENTS")
+NICKEL = CardId("NICKEL")
+DIME = CardId("DIME")
+BOMB_BANG = CardId("BOMB!")
 GOLD_BOMB_BANG_BANG = CardId("GOLD_BOMB!!")
-SOUL_HEART       = CardId("SOUL_HEART")
-BLANK_RUNE       = CardId("BLANK_RUNE")
-BUTTER_BEAN      = CardId("BUTTER_BEAN")
-DICE_SHARD       = CardId("DICE_SHARD")
+SOUL_HEART = CardId("SOUL_HEART")
+BLANK_RUNE = CardId("BLANK_RUNE")
+BUTTER_BEAN = CardId("BUTTER_BEAN")
+DICE_SHARD = CardId("DICE_SHARD")
 
 # ── Blueprint ─────────────────────────────────────────────────────────────────
+
 
 @dataclass(frozen=True, slots=True)
 class LootDef:
@@ -39,6 +40,7 @@ class LootDef:
 
 
 # ── YAML schema (Pydantic) ────────────────────────────────────────────────────
+
 
 class _LootEffect(BaseModel):
     model_config = ConfigDict(extra="allow")
@@ -54,6 +56,7 @@ class _LootEntry(BaseModel):
 
 
 # ── Registry loader ───────────────────────────────────────────────────────────
+
 
 def _load_registry() -> Dict[CardId, LootDef]:
     from foursouls.cards.loot_handlers import build_loot_effect
@@ -71,7 +74,9 @@ def _load_registry() -> Dict[CardId, LootDef]:
             allows_monster_target=entry.allows_monster_target,
             allows_stack_target=entry.allows_stack_target,
             allows_roll_target=entry.allows_roll_target,
-            make_effect=build_loot_effect(entry.effect.model_dump()) if entry.effect else None,
+            make_effect=build_loot_effect(entry.effect.model_dump())
+            if entry.effect
+            else None,
         )
 
     return registry
@@ -81,6 +86,7 @@ _LOOT_REGISTRY: Dict[CardId, LootDef] = _load_registry()
 
 
 # ── Targeting metadata ────────────────────────────────────────────────────────
+
 
 def requires_target(card_id: CardId) -> bool:
     defn = _LOOT_REGISTRY.get(card_id)
@@ -103,6 +109,7 @@ def allows_roll_target(card_id: CardId) -> bool:
 
 
 # ── Effect factory ────────────────────────────────────────────────────────────
+
 
 def make_loot_effect(
     card_id: CardId,

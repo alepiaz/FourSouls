@@ -2,12 +2,24 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from foursouls.engine.events import ActivePlayerChanged, CardDiscarded, CharacterActivated, PhaseChanged, TurnEnded, TurnStarted
+from foursouls.engine.events import (
+    ActivePlayerChanged,
+    CardDiscarded,
+    CharacterActivated,
+    PhaseChanged,
+    TurnEnded,
+    TurnStarted,
+)
 from foursouls.model.target import CharacterTarget
 from foursouls.model.phase import Phase
 from foursouls.rulesets.common.effects import DrawLoot1Effect, GrantExtraLootPlayEffect
 from foursouls.rulesets.common.items import fire_on_start_of_turn
-from foursouls.model.stack_metadata import ActivationMode, StackKind, StackMetadata, StackSourceKind
+from foursouls.model.stack_metadata import (
+    ActivationMode,
+    StackKind,
+    StackMetadata,
+    StackSourceKind,
+)
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -27,10 +39,12 @@ def enter_start_phase(game: Game) -> None:
     game.state.phase = Phase.START
     active_id = game.state.active_player_id
 
-    game.log.append(TurnStarted(
-        turn_number=game.state.turn_number,
-        player_id=active_id,
-    ))
+    game.log.append(
+        TurnStarted(
+            turn_number=game.state.turn_number,
+            player_id=active_id,
+        )
+    )
 
     # Recharge: untap character and start_of_turn items at the start of the active player's turn
     player = game.state.get_player(active_id)
@@ -68,20 +82,30 @@ def on_activate_character_ability(game: Game) -> None:
     active_id = game.state.active_player_id
     acting_id = game.priority.current()
     character = game.state.get_player(acting_id).character
-    source_target = game.register_play_card("character", CharacterTarget(acting_id, character.card_ref))
-    character_source = game.zone_identities.active_source(character.card_ref, zone="character")
+    source_target = game.register_play_card(
+        "character", CharacterTarget(acting_id, character.card_ref)
+    )
+    character_source = game.zone_identities.active_source(
+        character.card_ref, zone="character"
+    )
     assert character_source is not None
     context = game.capture_activation(
-        character_source, controller=acting_id, target=source_target, beneficiary=acting_id,
+        character_source,
+        controller=acting_id,
+        target=source_target,
+        beneficiary=acting_id,
     )
     character.tap()
     effect = GrantExtraLootPlayEffect(player_id=acting_id)
     game.push_to_stack(
         controller_id=context.controller_id,
         metadata=StackMetadata(
-            StackKind.ACTIVATED_ABILITY, StackSourceKind.CHARACTER, character.card_ref,
+            StackKind.ACTIVATED_ABILITY,
+            StackSourceKind.CHARACTER,
+            character.card_ref,
             zone_entry_id=context.source.zone_entry_id,
-            ability_id=context.ability_id, ability_instance_id=context.ability_instance_id,
+            ability_id=context.ability_id,
+            ability_instance_id=context.ability_instance_id,
             activation_mode=ActivationMode.TAP,
         ),
         effect=effect,
@@ -153,10 +177,14 @@ def on_end_turn(game: Game) -> None:
         game.zones.loot_discard.extend(excess)
         del active.hand[10:]
         for ref in excess:
-            game.log.append(CardDiscarded(
-                player_id=old_active_id, card_id=ref.card_id,
-                card_name=str(ref.card_id or "unknown"), zone="loot_discard",
-            ))
+            game.log.append(
+                CardDiscarded(
+                    player_id=old_active_id,
+                    card_id=ref.card_id,
+                    card_name=str(ref.card_id or "unknown"),
+                    zone="loot_discard",
+                )
+            )
 
     # Recharge: untap end_of_turn items for the player whose turn just ended
     for item in active.items:
@@ -168,9 +196,13 @@ def on_end_turn(game: Game) -> None:
     # Advance turn
     next_id = state.next_player_id(old_active_id)
     old_phase = state.phase  # capture before reset_for_new_turn overwrites it
-    state.reset_for_new_turn(next_id)  # sets phase=START, increments turn_number, resets flags
+    state.reset_for_new_turn(
+        next_id
+    )  # sets phase=START, increments turn_number, resets flags
 
-    game.log.append(ActivePlayerChanged(old_player_id=old_active_id, new_player_id=next_id))
+    game.log.append(
+        ActivePlayerChanged(old_player_id=old_active_id, new_player_id=next_id)
+    )
     game.log.append(PhaseChanged(old_phase=old_phase, new_phase=Phase.START))
 
     # Re-sync priority to new active player (reset_for_new_turn does not touch priority)

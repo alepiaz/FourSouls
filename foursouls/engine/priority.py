@@ -22,6 +22,7 @@ class PriorityManager:
     - all_passed() becomes True once every player has passed in the same cycle
     - reset_to(player) sets current to player and clears pass tracking
     """
+
     player_order: list[PlayerId]
     current_index: int = 0
     passed: set[PlayerId] = field(default_factory=set)
@@ -39,14 +40,17 @@ class PriorityManager:
 
     def snapshot(self) -> PrioritySnapshot:
         return PrioritySnapshot(
-            tuple(self.player_order), self.current_index,
+            tuple(self.player_order),
+            self.current_index,
             tuple(player for player in self.player_order if player in self.passed),
         )
 
     def restore(self, snapshot: PrioritySnapshot) -> None:
-        if (snapshot.player_order != tuple(self.player_order)
-                or not 0 <= snapshot.current_index < len(self.player_order)
-                or any(player not in self.player_order for player in snapshot.passed)):
+        if (
+            snapshot.player_order != tuple(self.player_order)
+            or not 0 <= snapshot.current_index < len(self.player_order)
+            or any(player not in self.player_order for player in snapshot.passed)
+        ):
             raise ValueError("invalid priority snapshot for this turn order")
         self.current_index = snapshot.current_index
         self.passed.clear()

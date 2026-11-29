@@ -5,19 +5,32 @@ import pytest
 from foursouls.cli.app import build_demo_game
 from foursouls.diagnostics import _digest, _summary
 from foursouls.engine.continuation import (
-    ChildResult, Complete, Continuation, ContinuationError, ExecutionStatus,
-    Stop, StopReason, WaitForChild, WaitForDecision,
+    ChildResult,
+    Complete,
+    Continuation,
+    ContinuationError,
+    ExecutionStatus,
+    Stop,
+    StopReason,
+    WaitForChild,
+    WaitForDecision,
 )
 from foursouls.engine.target_resolver import TargetResolutionError, TargetResolver
 from foursouls.model.abilities import (
-    AbilityContext, ChosenPlayerSelector, ChosenSoulSelector, SourceSelector,
+    AbilityContext,
+    ChosenPlayerSelector,
+    ChosenSoulSelector,
+    SourceSelector,
 )
 from foursouls.model.commands import ChooseTarget, DeclineDecision
 from foursouls.model.decisions import BindingStage, DecisionOutcome, DecisionResult
 from foursouls.model.effects import AppendMarkerEffect
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import PlayerTarget, SoulTarget
-from foursouls.rulesets.common.combat import place_monster_card, unregister_monster_abilities
+from foursouls.rulesets.common.combat import (
+    place_monster_card,
+    unregister_monster_abilities,
+)
 
 
 def setup_execution(*instructions):
@@ -27,20 +40,30 @@ def setup_execution(*instructions):
     source = game.zone_identities.active_source(monster.card_ref, zone="monster_slot")
     context = AbilityContext("fixture:1", source, player, ability_id="fixture")
     game.stack.push(
-        controller_id=player, context=context, effect=AppendMarkerEffect("unused"),
+        controller_id=player,
+        context=context,
+        effect=AppendMarkerEffect("unused"),
         metadata=StackMetadata(
-            StackKind.TRIGGERED_ABILITY, StackSourceKind.MONSTER, source.card_ref,
-            zone_entry_id=source.zone_entry_id, ability_id=context.ability_id,
+            StackKind.TRIGGERED_ABILITY,
+            StackSourceKind.MONSTER,
+            source.card_ref,
+            zone_entry_id=source.zone_entry_id,
+            ability_id=context.ability_id,
             ability_instance_id=context.ability_instance_id,
         ),
     )
     item = game.stack.pop()
-    return game, Continuation(item, instructions, game.priority.snapshot()), item.stack_id
+    return (
+        game,
+        Continuation(item, instructions, game.priority.snapshot()),
+        item.stack_id,
+    )
 
 
 def child_entry(game):
     game.stack.push(
-        controller_id=game.state.active_player_id, effect=AppendMarkerEffect("unused"),
+        controller_id=game.state.active_player_id,
+        effect=AppendMarkerEffect("unused"),
         metadata=StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES),
     )
     return game.stack.pop()
@@ -75,7 +98,11 @@ def test_order_reentry_and_deterministic_inspection():
         done = execution.advance(entry, run)
         assert calls == game.state.debug_markers == ["first", "second", "third"]
         assert done.cursor == 3 and done.status is ExecutionStatus.COMPLETED
-        assert done.completed == (Complete("first"), Complete("second"), Complete("third"))
+        assert done.completed == (
+            Complete("first"),
+            Complete("second"),
+            Complete("third"),
+        )
         assert done.outcome == Complete("third")
         assert game.priority.snapshot() == initial.priority
         with pytest.raises(ContinuationError):
@@ -86,7 +113,9 @@ def test_order_reentry_and_deterministic_inspection():
 
 
 def test_delegated_choices_bind_live_options_and_consume_once():
-    game, execution, entry = setup_execution("mark", "choose-player", "grant-soul", "choose-soul", "end")
+    game, execution, entry = setup_execution(
+        "mark", "choose-player", "grant-soul", "choose-soul", "end"
+    )
     original = execution.frame(entry).context
     controller, delegate = game.state.turn_order
     stage = BindingStage.RESOLUTION
@@ -99,9 +128,14 @@ def test_delegated_choices_bind_live_options_and_consume_once():
         if response is not None:
             return Complete()
         if key == "choose-player":
-            return WaitForDecision(engine.resolution_decision(
-                ChosenPlayerSelector(stage=stage), frame.context, game, stack_id=entry,
-            ))
+            return WaitForDecision(
+                engine.resolution_decision(
+                    ChosenPlayerSelector(stage=stage),
+                    frame.context,
+                    game,
+                    stack_id=entry,
+                )
+            )
         if key == "grant-soul":
             assert not player.souls
             monster = game.zones.monster_slots.get(1)
@@ -111,10 +145,15 @@ def test_delegated_choices_bind_live_options_and_consume_once():
             return Complete()
         if key == "choose-soul":
             selection = frame.received[0].result.target
-            return WaitForDecision(engine.resolution_decision(
-                ChosenSoulSelector(stage=stage), frame.context, game,
-                stack_id=entry, selected_targets=(selection,),
-            ))
+            return WaitForDecision(
+                engine.resolution_decision(
+                    ChosenSoulSelector(stage=stage),
+                    frame.context,
+                    game,
+                    stack_id=entry,
+                    selected_targets=(selection,),
+                )
+            )
         return Complete(key)
 
     waiting = execution.advance(entry, run)
@@ -125,7 +164,9 @@ def test_delegated_choices_bind_live_options_and_consume_once():
     with pytest.raises(TargetResolutionError, match="wrong player"):
         engine.validate_decision_response(first, command, delegate, game)
     with pytest.raises(ContinuationError, match="different interruption"):
-        execution.receive_decision(entry, DecisionResult(22, controller, DecisionOutcome.DECLINED))
+        execution.receive_decision(
+            entry, DecisionResult(22, controller, DecisionOutcome.DECLINED)
+        )
     with pytest.raises(ContinuationError, match="only ready"):
         execution.advance(entry, run)
     assert execution.frame(entry) is waiting
@@ -141,25 +182,41 @@ def test_delegated_choices_bind_live_options_and_consume_once():
     assert second.owner_id == delegate and waiting.context is original
     assert second.context.controller_id == controller
     assert waiting.cursor == 3
-    target, = second.candidates
+    (target,) = second.candidates
     assert isinstance(target, SoulTarget) and target.card_ref == player.souls[0]
     game.assert_card_conservation()
     with pytest.raises(ContinuationError):
         execution.receive_decision(entry, first_result)
     with pytest.raises(ContinuationError, match="incompatible"):
         execution.receive_decision(
-            entry, DecisionResult(second.decision_id, delegate, DecisionOutcome.SELECTED,
-                                  PlayerTarget(controller)),
+            entry,
+            DecisionResult(
+                second.decision_id,
+                delegate,
+                DecisionOutcome.SELECTED,
+                PlayerTarget(controller),
+            ),
         )
 
     response = ChooseTarget(second.decision_id, target)
-    execution.receive_decision(entry, engine.validate_decision_response(second, response, delegate, game))
+    execution.receive_decision(
+        entry, engine.validate_decision_response(second, response, delegate, game)
+    )
     done = execution.advance(entry, run)
     assert done.status is ExecutionStatus.COMPLETED
     assert [key for key, _ in calls] == [
-        "mark", "choose-player", "choose-player", "grant-soul", "choose-soul", "choose-soul", "end",
+        "mark",
+        "choose-player",
+        "choose-player",
+        "grant-soul",
+        "choose-soul",
+        "choose-soul",
+        "end",
     ]
-    assert [(r.cursor, r.result.target) for r in done.received] == [(1, first_result.target), (3, target)]
+    assert [(r.cursor, r.result.target) for r in done.received] == [
+        (1, first_result.target),
+        (3, target),
+    ]
     assert game.priority.snapshot() == done.priority
     game.assert_card_conservation()
 
@@ -172,21 +229,32 @@ def test_resolution_response_rejects_a_stale_incarnation():
     game.zones.monster_slots.remove_top(1)
     game.state.get_player(controller).souls.append(monster.card_ref)
     engine = game.ability_engine
-    waiting = execution.advance(entry, lambda frame, *_: WaitForDecision(
-        engine.resolution_decision(
-            ChosenSoulSelector(stage=BindingStage.RESOLUTION), frame.context, game,
-            stack_id=entry, selected_targets=(PlayerTarget(controller),),
+    waiting = execution.advance(
+        entry,
+        lambda frame, *_: WaitForDecision(
+            engine.resolution_decision(
+                ChosenSoulSelector(stage=BindingStage.RESOLUTION),
+                frame.context,
+                game,
+                stack_id=entry,
+                selected_targets=(PlayerTarget(controller),),
+            ),
         ),
-    ))
+    )
     decision = waiting.waiting.decision
-    target, = decision.candidates
+    (target,) = decision.candidates
     # Same physical soul returning to the same player has a different incarnation.
     game.retire_play_card(target.card_ref, "soul")
-    replacement = game.register_play_card("soul", SoulTarget(controller, target.card_ref))
+    replacement = game.register_play_card(
+        "soul", SoulTarget(controller, target.card_ref)
+    )
     assert replacement.zone_entry_id != target.zone_entry_id
     with pytest.raises(TargetResolutionError, match="no longer legal"):
         engine.validate_decision_response(
-            decision, ChooseTarget(decision.decision_id, target), controller, game,
+            decision,
+            ChooseTarget(decision.decision_id, target),
+            controller,
+            game,
         )
     assert execution.frame(entry) is waiting
     game.assert_card_conservation()
@@ -202,12 +270,23 @@ def test_decline_and_no_eligible_targets_are_distinct(empty):
     def run(frame, key, response):
         if response is not None:
             return Complete(response.outcome)
-        selector = ChosenSoulSelector(stage=stage) if empty else ChosenPlayerSelector(
-            stage=stage, optional=True,
+        selector = (
+            ChosenSoulSelector(stage=stage)
+            if empty
+            else ChosenPlayerSelector(
+                stage=stage,
+                optional=True,
+            )
         )
-        return WaitForDecision(engine.resolution_decision(
-            selector, frame.context, game, stack_id=entry, selected_targets=(PlayerTarget(delegate),),
-        ))
+        return WaitForDecision(
+            engine.resolution_decision(
+                selector,
+                frame.context,
+                game,
+                stack_id=entry,
+                selected_targets=(PlayerTarget(delegate),),
+            )
+        )
 
     waiting = execution.advance(entry, run)
     decision = waiting.waiting.decision
@@ -216,7 +295,9 @@ def test_decline_and_no_eligible_targets_are_distinct(empty):
         assert decision.candidates == ()
         with pytest.raises(TargetResolutionError):
             engine.validate_decision_response(decision, command, delegate, game)
-        result = DecisionResult(decision.decision_id, delegate, DecisionOutcome.NO_ELIGIBLE_TARGET)
+        result = DecisionResult(
+            decision.decision_id, delegate, DecisionOutcome.NO_ELIGIBLE_TARGET
+        )
     else:
         result = engine.validate_decision_response(decision, command, controller, game)
         assert result.outcome is DecisionOutcome.DECLINED
@@ -225,7 +306,9 @@ def test_decline_and_no_eligible_targets_are_distinct(empty):
     assert done.outcome == Complete(result.outcome)
 
 
-@pytest.mark.parametrize("leaf_outcome", [Complete(4), Stop(StopReason.INVALID), Stop(StopReason.CANCELLED)])
+@pytest.mark.parametrize(
+    "leaf_outcome", [Complete(4), Stop(StopReason.INVALID), Stop(StopReason.CANCELLED)]
+)
 def test_nested_child_and_decision_priority_restoration(leaf_outcome):
     game, execution, entry = setup_execution("call-child", "use-value")
     root = execution.frame(entry)
@@ -248,7 +331,9 @@ def test_nested_child_and_decision_priority_restoration(leaf_outcome):
     assert execution.frame(entry) is waiting
     # The referee applies the child's timing policy. The coordinator never resets priority.
     game.priority.pass_priority()
-    child_frame = execution.start_child(entry, child, ("choose", "call-leaf"), game.priority.snapshot())
+    child_frame = execution.start_child(
+        entry, child, ("choose", "call-leaf"), game.priority.snapshot()
+    )
     assert child_frame.parent_stack_id == entry
     assert child_frame.priority != root.priority
     leaf = child_entry(game)
@@ -257,7 +342,9 @@ def test_nested_child_and_decision_priority_restoration(leaf_outcome):
         if key == "choose":
             if response is None:
                 decision = game.ability_engine.resolution_decision(
-                    ChosenPlayerSelector(stage=BindingStage.RESOLUTION), frame.context, game,
+                    ChosenPlayerSelector(stage=BindingStage.RESOLUTION),
+                    frame.context,
+                    game,
                     stack_id=child.stack_id,
                 )
                 return WaitForDecision(decision)
@@ -269,7 +356,10 @@ def test_nested_child_and_decision_priority_restoration(leaf_outcome):
 
     choice = execution.advance(child.stack_id, run_child).waiting.decision
     result = game.ability_engine.validate_decision_response(
-        choice, ChooseTarget(choice.decision_id, choice.candidates[0]), choice.owner_id, game,
+        choice,
+        ChooseTarget(choice.decision_id, choice.candidates[0]),
+        choice.owner_id,
+        game,
     )
     with pytest.raises(ContinuationError):
         execution.receive_decision(entry, result)
@@ -280,7 +370,10 @@ def test_nested_child_and_decision_priority_restoration(leaf_outcome):
     execution.start_child(child.stack_id, leaf, ("leaf",), game.priority.snapshot())
     with pytest.raises(ContinuationError):
         execution.receive_child(child.stack_id, leaf.stack_id)
-    assert execution.advance(leaf.stack_id, lambda *_: leaf_outcome).outcome == leaf_outcome
+    assert (
+        execution.advance(leaf.stack_id, lambda *_: leaf_outcome).outcome
+        == leaf_outcome
+    )
     with pytest.raises(ContinuationError):
         execution.receive_child(entry, leaf.stack_id)
     execution.receive_child(child.stack_id, leaf.stack_id)
@@ -309,12 +402,16 @@ def test_source_reentry_keeps_provenance_but_does_not_satisfy_live_source():
         if key == "source-independent":
             return Complete(key)
         with pytest.raises(TargetResolutionError, match="no longer active"):
-            TargetResolver(game.zone_identities).resolve(SourceSelector(), frame.context, game)
+            TargetResolver(game.zone_identities).resolve(
+                SourceSelector(), frame.context, game
+            )
         return Stop(StopReason.INVALID)
 
     done = execution.advance(entry, run)
     assert done.completed == (Complete("source-independent"),)
-    assert done.status is ExecutionStatus.FAILED and done.outcome == Stop(StopReason.INVALID)
+    assert done.status is ExecutionStatus.FAILED and done.outcome == Stop(
+        StopReason.INVALID
+    )
     assert done.context is context
     assert done.context.source.card_ref == monster.card_ref
     assert done.context.source.zone_entry_id == context.source.zone_entry_id
@@ -342,12 +439,18 @@ def test_same_instruction_cannot_wait_again_on_consumed_decision():
     game, execution, entry = setup_execution("choose")
     engine = game.ability_engine
     selector = ChosenPlayerSelector(stage=BindingStage.RESOLUTION)
-    first = execution.advance(entry, lambda frame, *_: WaitForDecision(
-        engine.resolution_decision(selector, frame.context, game, stack_id=entry),
-    )).waiting
+    first = execution.advance(
+        entry,
+        lambda frame, *_: WaitForDecision(
+            engine.resolution_decision(selector, frame.context, game, stack_id=entry),
+        ),
+    ).waiting
     decision = first.decision
     result = engine.validate_decision_response(
-        decision, ChooseTarget(decision.decision_id, decision.candidates[0]), decision.owner_id, game,
+        decision,
+        ChooseTarget(decision.decision_id, decision.candidates[0]),
+        decision.owner_id,
+        game,
     )
     execution.receive_decision(entry, result)
 

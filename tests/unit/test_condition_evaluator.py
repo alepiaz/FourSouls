@@ -72,10 +72,13 @@ def test_roll_conditions_use_typed_combat_events(conditions, roll, expected):
         is_hit=roll >= 4,
     )
 
-    assert ConditionEvaluator().matches(
-        ability,
-        _context(ability, event),
-    ) is expected
+    assert (
+        ConditionEvaluator().matches(
+            ability,
+            _context(ability, event),
+        )
+        is expected
+    )
 
 
 def test_roll_condition_does_not_read_unrelated_event_fields():
@@ -103,10 +106,13 @@ def test_positive_damage_uses_actual_damage(amount, expected):
         reason="combat_miss",
     )
 
-    assert ConditionEvaluator().matches(
-        ability,
-        _context(ability, event),
-    ) is expected
+    assert (
+        ConditionEvaluator().matches(
+            ability,
+            _context(ability, event),
+        )
+        is expected
+    )
 
 
 def test_zone_condition_requires_the_current_zone_entry_identity():
@@ -123,16 +129,12 @@ def test_zone_condition_requires_the_current_zone_entry_identity():
     assert evaluator.matches(
         ability,
         context,
-        ConditionEvaluationState(
-            active_zone_entry_ids=frozenset({"source-1:entry-2"})
-        ),
+        ConditionEvaluationState(active_zone_entry_ids=frozenset({"source-1:entry-2"})),
     )
     assert not evaluator.matches(
         ability,
         context,
-        ConditionEvaluationState(
-            active_zone_entry_ids=frozenset({"source-1:entry-1"})
-        ),
+        ConditionEvaluationState(active_zone_entry_ids=frozenset({"source-1:entry-1"})),
     )
 
 

@@ -4,6 +4,7 @@ Pure display functions for the FourSouls CLI.
 No I/O — every public function returns a string.  The controller layer is
 responsible for printing and for gathering user input.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional, Sequence
@@ -23,24 +24,24 @@ _CARD_NAMES: dict[str, str] = {
     "LOOT_COIN_1": "Loot Coin",
     "LOOT_COIN_2": "2 Loot Coins",
     "LOOT_COIN_3": "3 Loot Coins",
-    "BOMB!":       "Bomb!",
+    "BOMB!": "Bomb!",
     "GOLD_BOMB!!": "Gold Bomb!!",
-    "SOUL_HEART":  "Soul Heart",
-    "BLANK_RUNE":  "Blank Rune",
-    "DIME":        "A Dime!!",
+    "SOUL_HEART": "Soul Heart",
+    "BLANK_RUNE": "Blank Rune",
+    "DIME": "A Dime!!",
     # Event cards
-    "CURSED_CHEST":         "Cursed Chest",
+    "CURSED_CHEST": "Cursed Chest",
     "WE_NEED_TO_GO_DEEPER": "We Need To Go Deeper!",
     # Monsters
-    "FLY":         "Fly",
-    "GAPER":       "Gaper",
-    "SPIDER":      "Spider",
-    "HORF":        "Horf",
+    "FLY": "Fly",
+    "GAPER": "Gaper",
+    "SPIDER": "Spider",
+    "HORF": "Horf",
     # Characters
-    "ISAAC":       "Isaac",
-    "MAGDALENE":   "Magdalene",
-    "CAIN":        "Cain",
-    "EVE":         "Eve",
+    "ISAAC": "Isaac",
+    "MAGDALENE": "Magdalene",
+    "CAIN": "Cain",
+    "EVE": "Eve",
 }
 
 
@@ -53,18 +54,20 @@ def pretty_name(card_id_str: Optional[str]) -> str:
 
 # ─── Layout helpers ───────────────────────────────────────────────────────────
 
+
 def _sep(char: str = "-") -> str:
     return char * _WIDTH
 
 
 # ─── Board sections ───────────────────────────────────────────────────────────
 
+
 def render_header(game: "Game") -> str:
     """One-line turn/phase/priority summary."""
-    active   = game.state.active_player_id
+    active = game.state.active_player_id
     priority = game.priority.current()
-    phase    = game.state.phase.value
-    turn     = game.state.turn_number
+    phase = game.state.phase.value
+    turn = game.state.turn_number
     return (
         f"Turn {turn}  |  Phase: {phase:<6}  |  "
         f"Active: {active}  |  Priority: {priority}"
@@ -74,12 +77,12 @@ def render_header(game: "Game") -> str:
 def render_player_row(game: "Game", player_id: str) -> str:
     """Compact one-line summary for a single player."""
     player = game.state.get_player(player_id)
-    souls  = len(player.souls)
+    souls = len(player.souls)
     marker = ">" if player_id == game.state.active_player_id else " "
 
     char_part = ""
     if player.character is not None:
-        cid       = player.character.card_ref.card_id
+        cid = player.character.card_ref.card_id
         char_name = pretty_name(str(cid) if cid else None)
         tap_state = " [TAPPED]" if player.character.is_tapped else " [tap: +1 loot]"
         char_part = f"  Char: {char_name}{tap_state}"
@@ -103,7 +106,7 @@ def render_player_row(game: "Game", player_id: str) -> str:
 def render_hand(game: "Game") -> str:
     """Active player's hand as a single line with loot-plays remaining."""
     player = game.state.get_player(game.state.active_player_id)
-    flags  = game.state.turn_flags
+    flags = game.state.turn_flags
     plays_left = flags.loot_plays_allowed - flags.loot_plays_used
     play_label = f"  ({plays_left} loot play{'s' if plays_left != 1 else ''} remaining)"
     if not player.hand:
@@ -125,8 +128,8 @@ def render_monsters(game: "Game") -> str:
         if m is None:
             lines.append(f"  [{idx}] ---")
         else:
-            name   = pretty_name(str(m.card_ref.card_id) if m.card_ref.card_id else None)
-            soul   = "  [soul]" if m.has_soul else ""
+            name = pretty_name(str(m.card_ref.card_id) if m.card_ref.card_id else None)
+            soul = "  [soul]" if m.has_soul else ""
             reward = f"  +{m.reward_coin}c" if m.reward_coin else ""
             lines.append(
                 f"  [{idx}] {name:<12} HP {m.current_hp}/{m.base_hp}"
@@ -140,6 +143,7 @@ def render_shop(game: "Game") -> str:
     if game.zones is None:
         return "Shop: (no zones)"
     from foursouls.rulesets.common.legality import TREASURE_COST
+
     lines = ["Shop:"]
     for idx in range(game.zones.shop_slots.size):
         card = game.zones.shop_slots.get(idx)
@@ -174,9 +178,11 @@ def render_stack(game: "Game") -> str:
     """Stack state summary."""
     if game.stack.empty():
         return "Stack: (empty)"
-    top   = game.stack.top()
-    label = (top.label if top and top.label else "effect")
-    roll = next((die for die in game.pending_rolls() if die.stack_id == top.stack_id), None)
+    top = game.stack.top()
+    label = top.label if top and top.label else "effect"
+    roll = next(
+        (die for die in game.pending_rolls() if die.stack_id == top.stack_id), None
+    )
     if roll is not None:
         label = f"{roll.roller}'s {roll.category.value.replace('_', '-')} roll #{roll.stack_id} ({roll.value})"
     return f"Stack: {len(game.stack)} item(s), top: {label}"
@@ -192,6 +198,7 @@ def render_actions(actions: "Sequence[LegalAction]") -> str:
 
 
 # ─── Event narrative ─────────────────────────────────────────────────────────
+
 
 def render_event(event: "Event") -> str:
     """Format one engine event as a short narrative line."""
@@ -225,6 +232,7 @@ def render_event(event: "Event") -> str:
         TurnEnded,
         TurnStarted,
     )
+
     e = event
 
     if isinstance(e, TurnStarted):
@@ -289,7 +297,7 @@ def render_event(event: "Event") -> str:
             return f"  > Monster (slot {e.target_monster_slot}) takes {e.amount} damage"
         return f"  > {e.amount} damage dealt"
     if isinstance(e, MonsterDied):
-        soul_str   = "  [soul claimed!]" if e.had_soul else ""
+        soul_str = "  [soul claimed!]" if e.had_soul else ""
         reward_str = f"  +{e.reward_coin}c" if e.reward_coin else ""
         return f"  > {e.monster_name} dies!{reward_str}{soul_str}"
     if isinstance(e, SoulGranted):
@@ -311,6 +319,7 @@ def render_events(events: "Sequence[Event]") -> str:
 
 
 # ─── Full board ───────────────────────────────────────────────────────────────
+
 
 def render_board(game: "Game", actions: "Sequence[LegalAction]") -> str:
     """Assemble the complete board display as a single string."""

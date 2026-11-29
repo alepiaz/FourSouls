@@ -1,4 +1,5 @@
 """The diagnostic contract, independently of the full CI panel."""
+
 from foursouls import diagnostics
 from foursouls.cards.loot import LOOT_COIN
 from foursouls.engine.events import CardDiscarded
@@ -37,9 +38,15 @@ def test_first_divergence_reports_boundary():
 def test_hand_limit_discards_instead_of_destroying_cards():
     player = PlayerState(player_id=PlayerId("P1"), hp=2, max_hp=2)
     cards = [CardRef(InstanceId(f"loot-{i}"), LOOT_COIN) for i in range(12)]
-    game = setup_game(GameState.from_players([player]), loot_cards=cards,
-                      treasure_cards=[], monster_cards=[], starting_hand_size=12,
-                      rng=RNG(seed=0), check_conservation=True)
+    game = setup_game(
+        GameState.from_players([player]),
+        loot_cards=cards,
+        treasure_cards=[],
+        monster_cards=[],
+        starting_hand_size=12,
+        rng=RNG(seed=0),
+        check_conservation=True,
+    )
     game.step(PassPriority())
     excess = list(player.hand[10:])
     result = game.step(EndTurn())
@@ -49,8 +56,11 @@ def test_hand_limit_discards_instead_of_destroying_cards():
     game.assert_card_conservation()
 
 
-def test_diagnostic_preserves_original_error_when_final_summary_fails(monkeypatch, tmp_path):
+def test_diagnostic_preserves_original_error_when_final_summary_fails(
+    monkeypatch, tmp_path
+):
     import json
+
     original_summary = diagnostics._summary
 
     def broken_summary(game):

@@ -1,4 +1,5 @@
 """Production card ID validation and explicit synthetic fixture isolation."""
+
 from copy import deepcopy
 from dataclasses import replace
 
@@ -11,14 +12,21 @@ from foursouls.cards.treasures import DRY_BABY, LUCKY_FOOT, THE_D6, TREASURE_REG
 from foursouls.cards.validation import InvalidCardDefinition
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
-    AttackMonsterDeck, BuyShop, PassPriority, PlaceRevealedMonster, PlayLoot,
+    AttackMonsterDeck,
+    BuyShop,
+    PassPriority,
+    PlaceRevealedMonster,
+    PlayLoot,
 )
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
-from foursouls.rulesets.common.combat import place_monster_card, refill_vacant_monster_slot
+from foursouls.rulesets.common.combat import (
+    place_monster_card,
+    refill_vacant_monster_slot,
+)
 from foursouls.rulesets.common.setup import setup_game
 
 
@@ -27,11 +35,18 @@ def _ref(name, card_id):
 
 
 def _state():
-    return GameState.from_players([
-        PlayerState(player_id=PlayerId("P1"), hp=2, max_hp=2,
-                    cents=10, character=ItemInPlay(_ref("char-1", ISAAC))),
-        PlayerState(player_id=PlayerId("P2"), hp=2, max_hp=2),
-    ])
+    return GameState.from_players(
+        [
+            PlayerState(
+                player_id=PlayerId("P1"),
+                hp=2,
+                max_hp=2,
+                cents=10,
+                character=ItemInPlay(_ref("char-1", ISAAC)),
+            ),
+            PlayerState(player_id=PlayerId("P2"), hp=2, max_hp=2),
+        ]
+    )
 
 
 def _inputs():
@@ -42,17 +57,24 @@ def _inputs():
     )
 
 
-@pytest.mark.parametrize("key,category,wrong_id", [
-    ("loot_cards", "loot", FLY),
-    ("treasure_cards", "treasure", DIME),
-    ("monster_cards", "monster", DRY_BABY),
-])
+@pytest.mark.parametrize(
+    "key,category,wrong_id",
+    [
+        ("loot_cards", "loot", FLY),
+        ("treasure_cards", "treasure", DIME),
+        ("monster_cards", "monster", DRY_BABY),
+    ],
+)
 @pytest.mark.parametrize("kind", ["typo", "missing", "empty", "wrong_category"])
 def test_bad_deck_ref_rejected_before_setup_mutation(key, category, wrong_id, kind):
     state = _state()
     inputs = _inputs()
-    bad_id = {"typo": CardId("NOT_REGISTERED"), "missing": None,
-              "empty": CardId(""), "wrong_category": wrong_id}[kind]
+    bad_id = {
+        "typo": CardId("NOT_REGISTERED"),
+        "missing": None,
+        "empty": CardId(""),
+        "wrong_category": wrong_id,
+    }[kind]
     inputs[key][-1] = _ref("bad-instance", bad_id)
     before = deepcopy(state)
     decks_before = deepcopy(inputs)
@@ -69,15 +91,23 @@ def test_bad_deck_ref_rejected_before_setup_mutation(key, category, wrong_id, ki
     assert rng._r.getstate() == rng_before
 
 
-@pytest.mark.parametrize("zone,wrong_id", [
-    ("character", DIME), ("items[0]", FLY), ("hand[0]", ISAAC),
-])
+@pytest.mark.parametrize(
+    "zone,wrong_id",
+    [
+        ("character", DIME),
+        ("items[0]", FLY),
+        ("hand[0]", ISAAC),
+    ],
+)
 @pytest.mark.parametrize("kind", ["typo", "missing", "wrong_category"])
 def test_bad_supplied_player_ref_is_rejected(zone, wrong_id, kind):
     state = _state()
     player = state.get_player(PlayerId("P2"))
-    bad_id = {"typo": CardId("NOT_REGISTERED"), "missing": None,
-              "wrong_category": wrong_id}[kind]
+    bad_id = {
+        "typo": CardId("NOT_REGISTERED"),
+        "missing": None,
+        "wrong_category": wrong_id,
+    }[kind]
     bad = _ref("bad-player-card", bad_id)
     if zone == "character":
         player.character = ItemInPlay(bad)
@@ -96,7 +126,9 @@ def test_bad_supplied_player_ref_is_rejected(zone, wrong_id, kind):
 
 @pytest.mark.parametrize("bad_id", [CardId("NOT_REGISTERED"), FLY])
 def test_bad_configured_starting_eternal_rejected_before_dealing(monkeypatch, bad_id):
-    monkeypatch.setitem(characters, ISAAC, replace(characters[ISAAC], starting_eternal=bad_id))
+    monkeypatch.setitem(
+        characters, ISAAC, replace(characters[ISAAC], starting_eternal=bad_id)
+    )
     state = _state()
     before = deepcopy(state)
     rng = RNG(seed=42)
@@ -132,15 +164,25 @@ def test_synthetic_fixtures_require_explicit_opt_in():
         make_monster_in_play(missing)
     monster = make_monster_in_play(missing, allow_synthetic_cards=True)
     assert monster.card_ref == missing and monster.base_hp == 1
-    game = setup_game(_state(), loot_cards=[], treasure_cards=[],
-                      monster_cards=[missing], rng=RNG(seed=0),
-                      allow_synthetic_cards=True)
+    game = setup_game(
+        _state(),
+        loot_cards=[],
+        treasure_cards=[],
+        monster_cards=[missing],
+        rng=RNG(seed=0),
+        allow_synthetic_cards=True,
+    )
     assert game.zones.monster_slots.get(0).card_ref == missing
     assert game.allow_synthetic_cards
     with pytest.raises(InvalidCardDefinition, match="registered as loot"):
-        setup_game(_state(), loot_cards=[], treasure_cards=[],
-                   monster_cards=[_ref("wrong-category", DIME)], rng=RNG(seed=0),
-                   allow_synthetic_cards=True)
+        setup_game(
+            _state(),
+            loot_cards=[],
+            treasure_cards=[],
+            monster_cards=[_ref("wrong-category", DIME)],
+            rng=RNG(seed=0),
+            allow_synthetic_cards=True,
+        )
 
 
 def _action_game():
@@ -205,12 +247,20 @@ def test_invalid_shop_ref_does_not_charge_or_move_cards(location):
         game.zones.shop_slots.set(0, bad)
     else:
         game.zones.treasure_deck.put_on_top(bad)
-    before = (list(game.zones.shop_slots.slots), list(game.zones.treasure_deck.cards),
-              list(player.items), player.cents)
+    before = (
+        list(game.zones.shop_slots.slots),
+        list(game.zones.treasure_deck.cards),
+        list(player.items),
+        player.cents,
+    )
     with pytest.raises(InvalidCardDefinition, match="shop"):
         game.step(BuyShop(0))
-    assert (game.zones.shop_slots.slots, game.zones.treasure_deck.cards,
-            player.items, player.cents) == before
+    assert (
+        game.zones.shop_slots.slots,
+        game.zones.treasure_deck.cards,
+        player.items,
+        player.cents,
+    ) == before
     assert not game.state.turn_flags.purchase_used
 
 

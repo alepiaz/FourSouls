@@ -1,16 +1,35 @@
 """One D6 provider for attack rolls and printed roll instructions."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from foursouls.engine.continuation import ChildResult, Complete, Stop, StopReason, WaitForChild, WaitForDecision
-from foursouls.engine.events import RollCancelled, RollFinalized, RollModified, RollPlaced
+from foursouls.engine.continuation import (
+    ChildResult,
+    Complete,
+    Stop,
+    StopReason,
+    WaitForChild,
+    WaitForDecision,
+)
+from foursouls.engine.events import (
+    RollCancelled,
+    RollFinalized,
+    RollModified,
+    RollPlaced,
+)
 from foursouls.engine.printed_sequence import PrintedSequence
 from foursouls.model.combat_state import CombatState
 from foursouls.model.decisions import DecisionResult
 from foursouls.model.effects import Effect
-from foursouls.model.rolls import PendingRoll, RollCategory, RollChange, RollOperation, RollStatus
+from foursouls.model.rolls import (
+    PendingRoll,
+    RollCategory,
+    RollChange,
+    RollOperation,
+    RollStatus,
+)
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import RollTarget
 
@@ -25,8 +44,10 @@ def attack_roll_is_live(game: Game, combat: CombatState) -> bool:
         return False
     monster = game.zones.monster_slots.get(combat.defender_slot)
     return (
-        monster is not None and monster.card_ref == combat.monster_ref
-        and monster.zone_entry_id == combat.defender_entry_id and monster.is_alive()
+        monster is not None
+        and monster.card_ref == combat.monster_ref
+        and monster.zone_entry_id == combat.defender_entry_id
+        and monster.is_alive()
         and game.state.get_player(combat.attacker_id).is_alive()
     )
 
@@ -63,12 +84,20 @@ class DiceSequence(PrintedSequence):
             roll.status = RollStatus.CONTINUOUS
             roll.final_value = roll.value
             roll.status = RollStatus.FINAL
-            game.emit(RollFinalized(
-                stack_id, roll.roller, roll.controller, roll.category, roll.final_value,
-                cause_stack_id=roll.cause_stack_id, source_ref=frame.metadata.source_ref,
-            ))
+            game.emit(
+                RollFinalized(
+                    stack_id,
+                    roll.roller,
+                    roll.controller,
+                    roll.category,
+                    roll.final_value,
+                    cause_stack_id=roll.cause_stack_id,
+                    source_ref=frame.metadata.source_ref,
+                )
+            )
             if self.combat is not None:
                 from foursouls.rulesets.common.combat import apply_combat_roll
+
                 apply_combat_roll(game, self.combat, roll.final_value)
             return Complete(roll.final_value)
 
@@ -76,8 +105,13 @@ class DiceSequence(PrintedSequence):
 
 
 def place_roll(
-    game: Game, context: AbilityContext, *, roller: PlayerId, category: RollCategory,
-    cause_stack_id: int | None = None, combat: CombatState | None = None,
+    game: Game,
+    context: AbilityContext,
+    *,
+    roller: PlayerId,
+    category: RollCategory,
+    cause_stack_id: int | None = None,
+    combat: CombatState | None = None,
 ) -> PendingRoll:
     roll = PendingRoll(roller, roller, category, game.rng.roll_d6(), cause_stack_id)
     source = context.source
@@ -85,15 +119,22 @@ def place_roll(
         metadata = StackMetadata(StackKind.DIE_ROLL, StackSourceKind.RULES)
     else:
         source_kind = (
-            StackSourceKind.MONSTER if source.zone == "monster_slot" else StackSourceKind(source.zone)
+            StackSourceKind.MONSTER
+            if source.zone == "monster_slot"
+            else StackSourceKind(source.zone)
         )
         metadata = StackMetadata(
-            StackKind.DIE_ROLL, source_kind, source.card_ref,
+            StackKind.DIE_ROLL,
+            source_kind,
+            source.card_ref,
             zone_entry_id=source.zone_entry_id if source.zone != "loot" else None,
         )
     item = game.push_to_stack(
-        controller_id=roller, context=context, metadata=metadata,
-        effect=DiceSequence((), roll, combat), label=f"Roll:{category.value}",
+        controller_id=roller,
+        context=context,
+        metadata=metadata,
+        effect=DiceSequence((), roll, combat),
+        label=f"Roll:{category.value}",
     )
     roll.stack_id = item.stack_id
     game.log.append(RollPlaced(item.stack_id, roller, category, roll.value))
@@ -102,17 +143,25 @@ def place_roll(
 
 def pending_dice(game: Game):
     return tuple(
-        item.effect for item in game.stack.items()
+        item.effect
+        for item in game.stack.items()
         if isinstance(item.effect, DiceSequence) and item.effect.is_live(game)
     )
 
 
 def pending_roll(game: Game, stack_id: int) -> PendingRoll | None:
-    return next((die.roll for die in pending_dice(game) if die.roll.stack_id == stack_id), None)
+    return next(
+        (die.roll for die in pending_dice(game) if die.roll.stack_id == stack_id), None
+    )
 
 
-def modify_roll(game: Game, stack_id: int, operation: RollOperation, actor: PlayerId,
-                value: int | None = None) -> bool:
+def modify_roll(
+    game: Game,
+    stack_id: int,
+    operation: RollOperation,
+    actor: PlayerId,
+    value: int | None = None,
+) -> bool:
     roll = pending_roll(game, stack_id)
     if roll is None:
         return False
@@ -151,11 +200,16 @@ class RollBranches(PrintedSequence):
         def run(frame, key, response):
             if response is None:
                 roll = place_roll(
-                    game, frame.context, roller=frame.context.controller_id,
-                    category=RollCategory.NON_ATTACK, cause_stack_id=stack_id,
+                    game,
+                    frame.context,
+                    roller=frame.context.controller_id,
+                    category=RollCategory.NON_ATTACK,
+                    cause_stack_id=stack_id,
                 )
                 return WaitForChild(roll.stack_id, opens_priority=True)
-            if not isinstance(response, ChildResult) or not isinstance(response.outcome, Complete):
+            if not isinstance(response, ChildResult) or not isinstance(
+                response.outcome, Complete
+            ):
                 return Complete(False)
             branch = self.branches.get(response.outcome.value)
             if branch is not None and branch.validate(game.state):
@@ -179,19 +233,28 @@ class RollControl(PrintedSequence):
     def advance(self, execution, stack_id, game):
         def run(frame, key, response):
             roll = pending_roll(game, self.target.stack_id)
-            if roll is None or (self.category is not None and roll.category is not self.category):
+            if roll is None or (
+                self.category is not None and roll.category is not self.category
+            ):
                 return Stop(StopReason.INVALID)
             if self.options and response is None:
-                return WaitForDecision(game.ability_engine.roll_value_decision(
-                    frame.context, stack_id=stack_id,
-                    candidates=tuple(RollTarget(roll.stack_id, value) for value in self.options),
-                ))
+                return WaitForDecision(
+                    game.ability_engine.roll_value_decision(
+                        frame.context,
+                        stack_id=stack_id,
+                        candidates=tuple(
+                            RollTarget(roll.stack_id, value) for value in self.options
+                        ),
+                    )
+                )
             value = None
             if isinstance(response, DecisionResult):
                 if not isinstance(response.target, RollTarget):
                     return Stop(StopReason.INVALID)
                 value = response.target.value
-            modify_roll(game, roll.stack_id, self.operation, frame.context.controller_id, value)
+            modify_roll(
+                game, roll.stack_id, self.operation, frame.context.controller_id, value
+            )
             return Complete(True)
 
         return PrintedSequence.advance(self, execution, stack_id, game, run=run)

@@ -79,9 +79,7 @@ class EffectRegistry:
     ) -> Effect:
         builder = self._builders.get(type(definition))
         if builder is None:
-            raise EffectBuildError(
-                f"no effect builder for {type(definition).__name__}"
-            )
+            raise EffectBuildError(f"no effect builder for {type(definition).__name__}")
         return builder(definition, context, game)
 
     def build_sequence(
@@ -91,8 +89,7 @@ class EffectRegistry:
         game: "Game",
     ) -> tuple[Effect, ...]:
         return tuple(
-            self.build(definition, context, game)
-            for definition in definitions
+            self.build(definition, context, game) for definition in definitions
         )
 
     @staticmethod
@@ -154,8 +151,11 @@ class EffectRegistry:
         if game.zones is None:
             raise EffectBuildError("game zones are not initialized")
         return DestroyItemEffect(
-            target.player_id, target.card_ref, game.zones.treasure_discard,
-            target=target, zone_identities=game.zone_identities,
+            target.player_id,
+            target.card_ref,
+            game.zones.treasure_discard,
+            target=target,
+            zone_identities=game.zone_identities,
             on_remove=lambda ref: game.retire_play_card(ref, "item"),
         )
 
@@ -166,7 +166,9 @@ class EffectRegistry:
             raise EffectBuildError("game zones are not initialized")
         slots = game.zones.monster_slots
         if target.card_ref is not None:
-            return ForceAttackEffect(target.slot_index, target.card_ref, slots, target=target)
+            return ForceAttackEffect(
+                target.slot_index, target.card_ref, slots, target=target
+            )
         monster = slots.get(target.slot_index)
         if monster is None:
             raise EffectBuildError("forced attack requires an occupied slot")
@@ -251,9 +253,7 @@ class EffectRegistry:
 
 def _single_target(context: AbilityContext, target_type: type[object]):
     matching = tuple(
-        target
-        for target in context.selected_targets
-        if isinstance(target, target_type)
+        target for target in context.selected_targets if isinstance(target, target_type)
     )
     if len(matching) != 1:
         raise EffectBuildError(
@@ -271,8 +271,13 @@ def _source_monster(
     target = _single_target(context, MonsterTarget)
     monster = game.zones.monster_slots.get(target.slot_index)
     if target.zone_entry_id is not None:
-        if target.card_ref != context.source.card_ref or target.zone_entry_id != context.source.zone_entry_id:
-            raise EffectBuildError("source target does not match the captured incarnation")
+        if (
+            target.card_ref != context.source.card_ref
+            or target.zone_entry_id != context.source.zone_entry_id
+        ):
+            raise EffectBuildError(
+                "source target does not match the captured incarnation"
+            )
     elif monster is None or monster.card_ref != context.source.card_ref:
         raise EffectBuildError("resolved source monster is no longer in that slot")
     return target, monster

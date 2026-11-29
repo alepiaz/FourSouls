@@ -12,6 +12,7 @@ test_loot_play.py and test_activated_abilities.py:
   4. Tap-cost guarantees: cost is paid at activation time; the effect resolving
      (or not) cannot undo the tap.
 """
+
 from agents.pass_bot import choose_command
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.loot import BOMB_BANG, LOOT_COIN
@@ -35,6 +36,7 @@ from foursouls.rulesets.common.setup import setup_game
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 def _ref(name: str, card_id: CardId) -> CardRef:
     return CardRef(InstanceId(name), card_id)
@@ -71,8 +73,8 @@ def _game_at_action(*, with_character: bool = False, extra_hand: list[CardRef] =
 
 # ── 1. Response window ────────────────────────────────────────────────────────
 
-class TestResponseWindow:
 
+class TestResponseWindow:
     def test_loot_on_stack_blocks_end_turn(self):
         """EndTurn must not be legal while a loot effect is on the stack."""
         coin = _ref("coin-w1", LOOT_COIN)
@@ -141,8 +143,8 @@ class TestResponseWindow:
 
 # ── 2. Fizzle path ────────────────────────────────────────────────────────────
 
-class TestFizzle:
 
+class TestFizzle:
     def _push_fizzling_loot(self, g, card_ref: CardRef):
         """
         Simulate a loot play whose inner effect always fizzles.
@@ -217,8 +219,8 @@ class TestFizzle:
 
 # ── 3. End-to-end extra-loot integration ─────────────────────────────────────
 
-class TestExtraLootIntegration:
 
+class TestExtraLootIntegration:
     def test_activate_then_play_two_coins_grants_two_cents(self):
         coin1 = _ref("coin-el1", LOOT_COIN)
         coin2 = _ref("coin-el2", LOOT_COIN)
@@ -287,8 +289,8 @@ class TestExtraLootIntegration:
 
 # ── 4. Tap-cost guarantees ────────────────────────────────────────────────────
 
-class TestTapCost:
 
+class TestTapCost:
     def test_character_tapped_before_effect_resolves(self):
         """The tap is paid when ActivateCharacterAbility is submitted,
         not when the GrantExtraLootPlay effect resolves."""

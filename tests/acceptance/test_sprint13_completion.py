@@ -1,17 +1,27 @@
 """Sprint 13 end-to-end regression tests against real registered cards."""
+
 import pytest
 
 from tests.roll_support import roll_and_pass
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.monsters import (
-    GAPER, BIG_SPIDER, FLY, HEADLESS_HORSEMAN, CARRION_QUEEN,
-    CURSED_CHEST, make_monster_in_play,
+    GAPER,
+    BIG_SPIDER,
+    FLY,
+    HEADLESS_HORSEMAN,
+    CARRION_QUEEN,
+    CURSED_CHEST,
+    make_monster_in_play,
 )
 from foursouls.cli.app import build_demo_game
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
-    AttackMonster, AttackMonsterDeck, PlaceRevealedMonster, EndTurn,
-    PassPriority, RollCombat,
+    AttackMonster,
+    AttackMonsterDeck,
+    PlaceRevealedMonster,
+    EndTurn,
+    PassPriority,
+    RollCombat,
 )
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId
@@ -35,7 +45,7 @@ def _resolve(g):
             g.step(PassPriority())
 
 
-@pytest.mark.parametrize("card_id,forced,optional", [(GAPER,1,0),(BIG_SPIDER,0,1)])
+@pytest.mark.parametrize("card_id,forced,optional", [(GAPER, 1, 0), (BIG_SPIDER, 0, 1)])
 def test_real_death_grants_deck_only_attack(monkeypatch, card_id, forced, optional):
     g = _game()
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
@@ -89,8 +99,11 @@ def test_horseman_prevents_death_outside_combat():
     horseman = make_monster_in_play(_ref("horseman", HEADLESS_HORSEMAN))
     g.zones.monster_slots.set(0, horseman)
     for i in range(2):
-        g.push_to_stack(controller_id=g.state.active_player_id, metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
-                        effect=DealDamageToMonsterEffect(0, 3, g.zones.monster_slots))
+        g.push_to_stack(
+            controller_id=g.state.active_player_id,
+            metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+            effect=DealDamageToMonsterEffect(0, 3, g.zones.monster_slots),
+        )
         _resolve(g)
         if i == 0:
             assert g.zones.monster_slots.get(0) is horseman
@@ -100,7 +113,7 @@ def test_horseman_prevents_death_outside_combat():
             assert g.zones.monster_slots.get(0) is not horseman
 
 
-@pytest.mark.parametrize("roll,damage", [(4,0),(5,0),(6,1)])
+@pytest.mark.parametrize("roll,damage", [(4, 0), (5, 0), (6, 1)])
 def test_carrion_queen_real_combat(monkeypatch, roll, damage):
     g = _game()
     queen = make_monster_in_play(_ref("queen", CARRION_QUEEN))
@@ -119,8 +132,11 @@ def test_gaper_not_triggered_by_non_roll_kill_after_six(monkeypatch):
     g.step(AttackMonster(0))
     roll_and_pass(g)
     assert monster.current_hp == 1
-    g.push_to_stack(controller_id=g.state.active_player_id, metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
-                    effect=DealDamageToMonsterEffect(0, 1, g.zones.monster_slots))
+    g.push_to_stack(
+        controller_id=g.state.active_player_id,
+        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+        effect=DealDamageToMonsterEffect(0, 1, g.zones.monster_slots),
+    )
     _resolve(g)
     assert g.state.turn_flags.forced_deck_attacks == 0
 
@@ -153,8 +169,12 @@ def test_event_remains_until_its_own_effect_resolves(monkeypatch):
     g.step(AttackMonsterDeck())
     g.step(PlaceRevealedMonster(0))
     from foursouls.rulesets.common.effects import AoDamageEffect
-    g.push_to_stack(controller_id=g.state.active_player_id, metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
-                    effect=AoDamageEffect(0, g.zones.monster_slots))
+
+    g.push_to_stack(
+        controller_id=g.state.active_player_id,
+        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+        effect=AoDamageEffect(0, g.zones.monster_slots),
+    )
     for _ in g.state.turn_order:
         g.step(PassPriority())
     assert g.zones.monster_slots.get(0).card_ref == event

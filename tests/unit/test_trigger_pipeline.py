@@ -55,9 +55,7 @@ def test_cursed_psy_horf_trigger_is_queued_then_put_on_stack():
     hp_before = target_player.hp
     stack_before = len(game.stack)
 
-    contexts = game.emit(
-        ItemActivated(player_id=PlayerId("B"), source="item:test")
-    )
+    contexts = game.emit(ItemActivated(player_id=PlayerId("B"), source="item:test"))
 
     assert len(contexts) == 1
     assert len(game.ability_engine.trigger_queue) == 1
@@ -111,16 +109,18 @@ def test_two_pre_stack_selectors_have_independent_owners():
     second = game.pending_decision
     assert second.owner_id == PlayerId("B")
     assert second.decision_id == first.decision_id + 1
-    assert second.candidates == (
-        SoulTarget(PlayerId("B"), soul, "soul:soul:1"),
-    )
+    assert second.candidates == (SoulTarget(PlayerId("B"), soul, "soul:soul:1"),)
 
     with pytest.raises(ValueError, match="authorized acting seat"):
-        game.step(ChooseTarget(second.decision_id, second.candidates[0]), actor=PlayerId("A"))
+        game.step(
+            ChooseTarget(second.decision_id, second.candidates[0]), actor=PlayerId("A")
+        )
     with pytest.raises(ValueError, match="decision is no longer pending"):
         game.step(response, actor=PlayerId("B"))
 
-    game.step(ChooseTarget(second.decision_id, second.candidates[0]), actor=PlayerId("B"))
+    game.step(
+        ChooseTarget(second.decision_id, second.candidates[0]), actor=PlayerId("B")
+    )
     assert game.pending_decision is None
     assert game.stack.top().context.decision_results[0].owner_id == PlayerId("A")
     assert game.stack.top().context.decision_results[1].owner_id == PlayerId("B")

@@ -64,6 +64,12 @@ class PendingRoll:
 
     def view(self) -> RollView:
         return RollView(
-            self.stack_id, self.roller, self.controller, self.category,
-            self.initial_value, self.value, self.cause_stack_id, tuple(self.changes),
+            self.stack_id,
+            self.roller,
+            self.controller,
+            self.category,
+            self.initial_value,
+            self.value,
+            self.cause_stack_id,
+            tuple(self.changes),
         )

@@ -1,7 +1,13 @@
 import pytest
 
 from foursouls.engine.rng import RNG
-from foursouls.engine.zones import DeckZone, DiscardZone, HandZone, SlotsZone, ZoneEmptyError
+from foursouls.engine.zones import (
+    DeckZone,
+    DiscardZone,
+    HandZone,
+    SlotsZone,
+    ZoneEmptyError,
+)
 
 
 def test_deck_draw_order_lifo_top_is_end():

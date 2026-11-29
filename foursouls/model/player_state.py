@@ -13,15 +13,17 @@ class PlayerState:
     max_hp: int
     hp: int
     cents: int = 0
-    attack: int = 1         # base attack from character definition
-    attack_bonus: int = 0   # bonus from items/effects
+    attack: int = 1  # base attack from character definition
+    attack_bonus: int = 0  # bonus from items/effects
 
-    prevent_damage: int = 0      # damage shield; consumed before HP loss; resets at EndTurn
-    damage_cap: int = 0          # 0 = no cap; >0 = max damage per hit (e.g. Dry Baby: cap=1)
+    prevent_damage: int = 0  # damage shield; consumed before HP loss; resets at EndTurn
+    damage_cap: int = 0  # 0 = no cap; >0 = max damage per hit (e.g. Dry Baby: cap=1)
 
     hand: List[CardRef] = field(default_factory=list)
-    character: Optional[ItemInPlay] = None          # character card in play
-    items: List[ItemInPlay] = field(default_factory=list)  # treasures/trinkets/etc in play
+    character: Optional[ItemInPlay] = None  # character card in play
+    items: List[ItemInPlay] = field(
+        default_factory=list
+    )  # treasures/trinkets/etc in play
     souls: List[CardRef] = field(default_factory=list)  # collected souls (bosses/bonus)
 
     def __post_init__(self) -> None:

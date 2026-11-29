@@ -1,4 +1,5 @@
 """Physical card invariants for real demo profiles and fault injection."""
+
 from dataclasses import replace
 
 import pytest
@@ -36,35 +37,55 @@ def test_duplicate_initial_instance_rejected_before_dealing():
     state = GameState.from_players([player])
     loot = _loot_deck()
     with pytest.raises(CardConservationError, match="duplicate input instance.*loot-0"):
-        setup_game(state, loot_cards=loot + [loot[0]], treasure_cards=[],
-                   monster_cards=[], rng=RNG(seed=0), check_conservation=True)
+        setup_game(
+            state,
+            loot_cards=loot + [loot[0]],
+            treasure_cards=[],
+            monster_cards=[],
+            rng=RNG(seed=0),
+            check_conservation=True,
+        )
     assert not player.hand and not player.items
 
 
 def test_generated_eternal_collision_rejected_before_dealing():
-    player = PlayerState(player_id=PlayerId("P1"), max_hp=2, hp=2,
-                         character=ItemInPlay(CardRef(InstanceId("char"), ISAAC)))
+    player = PlayerState(
+        player_id=PlayerId("P1"),
+        max_hp=2,
+        hp=2,
+        character=ItemInPlay(CardRef(InstanceId("char"), ISAAC)),
+    )
     state = GameState.from_players([player])
     with pytest.raises(CardConservationError, match="eternal-0.*generated_eternal"):
-        setup_game(state, loot_cards=[CardRef(InstanceId("eternal-0"), LOOT_COIN)],
-                   treasure_cards=[], monster_cards=[], rng=RNG(seed=0),
-                   check_conservation=True)
+        setup_game(
+            state,
+            loot_cards=[CardRef(InstanceId("eternal-0"), LOOT_COIN)],
+            treasure_cards=[],
+            monster_cards=[],
+            rng=RNG(seed=0),
+            check_conservation=True,
+        )
     assert not player.hand and not player.items
 
 
 def test_post_setup_snapshot_checked_against_input_not_itself(monkeypatch):
     # Simulate a lost card during setup, rather than silently blessing the output.
-    monkeypatch.setattr(RNG, "shuffle", lambda self, items: items.pop() if items else None)
+    monkeypatch.setattr(
+        RNG, "shuffle", lambda self, items: items.pop() if items else None
+    )
     with pytest.raises(CardConservationError, match="missing"):
         build_demo_game(check_conservation=True)
 
 
-@pytest.mark.parametrize("fault,diagnostic", [
-    ("duplicate", "duplicate"),
-    ("missing", "missing"),
-    ("unexpected", "unexpected"),
-    ("changed", "changed definition"),
-])
+@pytest.mark.parametrize(
+    "fault,diagnostic",
+    [
+        ("duplicate", "duplicate"),
+        ("missing", "missing"),
+        ("unexpected", "unexpected"),
+        ("changed", "changed definition"),
+    ],
+)
 def test_boundary_checker_reports_corruption(fault, diagnostic):
     game = build_demo_game(check_conservation=True)
     ref = game.zones.loot_deck.cards[0]
@@ -76,7 +97,8 @@ def test_boundary_checker_reports_corruption(fault, diagnostic):
         game.zones.loot_discard.add(CardRef(InstanceId("injected"), LOOT_COIN))
     else:
         game.zones.loot_deck.cards[0] = replace(
-            ref, card_id=DIME if ref.card_id != DIME else LOOT_COIN,
+            ref,
+            card_id=DIME if ref.card_id != DIME else LOOT_COIN,
         )
     with pytest.raises(CardConservationError, match=diagnostic):
         game.step(PassPriority())

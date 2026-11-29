@@ -9,6 +9,7 @@ Covers:
 - treasure deck shrinks by exactly one on refill
 - no other zone is touched by refill
 """
+
 from __future__ import annotations
 
 from foursouls.engine.game_loop import Game
@@ -25,6 +26,7 @@ from foursouls.rulesets.common.legality import TREASURE_COST
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _card(name: str) -> CardRef:
     return CardRef(InstanceId(name))
@@ -68,13 +70,15 @@ def _game_in_action(
     p1 = PlayerState(player_id=PlayerId("P1"), max_hp=2, hp=2, cents=cents)
     gs = GameState.from_players([p1])
     gs.phase = Phase.ACTION
-    return Game(state=gs, zones=_make_zones(shop_cards, deck_cards),
-                allow_synthetic_cards=True)
+    return Game(
+        state=gs, zones=_make_zones(shop_cards, deck_cards), allow_synthetic_cards=True
+    )
 
 
 # ---------------------------------------------------------------------------
 # Refill happy path
 # ---------------------------------------------------------------------------
+
 
 def test_refill_occupies_bought_slot():
     g = _game_in_action(deck_cards=[_card("refill")])
@@ -134,6 +138,7 @@ def test_refill_card_not_in_deck_after_refill():
 # Empty deck — slot stays empty
 # ---------------------------------------------------------------------------
 
+
 def test_empty_deck_leaves_slot_empty():
     g = _game_in_action(deck_cards=[])
 
@@ -155,6 +160,7 @@ def test_empty_deck_does_not_affect_other_slots():
 # ---------------------------------------------------------------------------
 # Neighboring slots unchanged on refill
 # ---------------------------------------------------------------------------
+
 
 def test_only_bought_slot_changes():
     s0, s1, s2 = _card("s0"), _card("s1"), _card("s2")
@@ -181,6 +187,7 @@ def test_refill_goes_to_correct_slot():
 # ---------------------------------------------------------------------------
 # No other zone is touched by refill
 # ---------------------------------------------------------------------------
+
 
 def test_refill_does_not_touch_loot_deck():
     g = _game_in_action(deck_cards=[_card("refill")])

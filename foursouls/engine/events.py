@@ -15,6 +15,7 @@ class Event:
     Immutable base event.  ``name`` is set automatically to the class name via
     __post_init__, so subclasses never need to pass it.
     """
+
     name: str = field(init=False)
 
     def __post_init__(self) -> None:
@@ -24,6 +25,7 @@ class Event:
 # ---------------------------------------------------------------------------
 # Dice
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class RollPlaced(Event):
@@ -62,9 +64,11 @@ class RollCancelled(Event):
 # Setup
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class GameSetupCompleted(Event):
     """Fired once at the end of setup_game(), before the first step()."""
+
     player_ids: Tuple[PlayerId, ...]
     starting_hand_size: int
     shop_size: int
@@ -75,9 +79,11 @@ class GameSetupCompleted(Event):
 # Turn flow
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class TurnStarted(Event):
     """Fired at the beginning of each player's turn (entering START phase)."""
+
     turn_number: int
     player_id: PlayerId
 
@@ -103,6 +109,7 @@ class PhaseChanged(Event):
 # ---------------------------------------------------------------------------
 # Priority / stack
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class PriorityPassed(Event):
@@ -130,6 +137,7 @@ class StackItemResolved(Event):
 @dataclass(frozen=True, slots=True)
 class StackItemCancelled(Event):
     """Emitted when a cancel card (e.g. Butter Bean) removes an item from the stack."""
+
     stack_id: int
     label: str = ""
 
@@ -145,9 +153,11 @@ class EffectFizzled(Event):
 # Loot / cards
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class LootPlayed(Event):
     """Fired when a player plays a loot card from their hand onto the stack."""
+
     player_id: PlayerId
     card_id: Optional[CardId]
     card_name: str
@@ -156,14 +166,16 @@ class LootPlayed(Event):
 @dataclass(frozen=True, slots=True)
 class CardDrawn(Event):
     """Fired when a card is drawn from a deck into a player's hand."""
+
     player_id: PlayerId
     card_ref: CardRef
-    source: str   # e.g. "loot_deck"
+    source: str  # e.g. "loot_deck"
 
 
 @dataclass(frozen=True, slots=True)
 class RewardDrawShortfall(Event):
     """Demo reward could not draw its full count; recycling is deferred to R20.1."""
+
     player_id: PlayerId
     source_card_ref: CardRef
     deck: str
@@ -174,19 +186,22 @@ class RewardDrawShortfall(Event):
 @dataclass(frozen=True, slots=True)
 class CardDiscarded(Event):
     """Fired when a card moves to a discard zone."""
+
     player_id: PlayerId
     card_id: Optional[CardId]
     card_name: str
-    zone: str     # e.g. "loot_discard"
+    zone: str  # e.g. "loot_discard"
 
 
 # ---------------------------------------------------------------------------
 # Character ability
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class ItemActivated(Event):
     """A successfully committed item activation."""
+
     player_id: PlayerId
     source: str
 
@@ -206,9 +221,11 @@ class DecisionCompleted(Event):
 # Shop
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class ShopBought(Event):
     """Fired when a player buys an item from the shop."""
+
     player_id: PlayerId
     card_ref: CardRef
     item_name: str
@@ -219,26 +236,30 @@ class ShopBought(Event):
 @dataclass(frozen=True, slots=True)
 class CoinsGained(Event):
     """Fired whenever a player gains coins (reward, loot, etc.)."""
+
     player_id: PlayerId
     cents: int
-    reason: str   # e.g. "monster_kill", "loot_card"
+    reason: str  # e.g. "monster_kill", "loot_card"
 
 
 @dataclass(frozen=True, slots=True)
 class CoinsSpent(Event):
     """Fired whenever a player spends coins."""
+
     player_id: PlayerId
     amount: int
-    reason: str   # e.g. "shop_buy"
+    reason: str  # e.g. "shop_buy"
 
 
 # ---------------------------------------------------------------------------
 # Combat
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class AttackDeclared(Event):
     """Fired the moment a player declares an attack (before combat state is set)."""
+
     player_id: PlayerId
     monster_slot: int
     monster_id: Optional[CardId]
@@ -248,6 +269,7 @@ class AttackDeclared(Event):
 @dataclass(frozen=True, slots=True)
 class CombatEntered(Event):
     """Fired once combat state is established for an attacker/defender pair."""
+
     attacker_id: PlayerId
     defender_slot: int
     monster_id: Optional[CardId]
@@ -269,7 +291,7 @@ class CombatRollResult(Event):
     roll: int
     evade: int
     is_hit: bool
-    attack_stat: int = 1    # effective ATK used for damage this roll
+    attack_stat: int = 1  # effective ATK used for damage this roll
 
 
 @dataclass(frozen=True, slots=True)
@@ -289,13 +311,14 @@ class DamageWouldBeDealt(Event):
 @dataclass(frozen=True, slots=True)
 class DamageDealt(Event):
     """Fired whenever damage is applied to any game object."""
+
     source_player_id: Optional[PlayerId]
     source_monster_slot: Optional[int]
     target_player_id: Optional[PlayerId]
     target_monster_slot: Optional[int]
     amount: int
-    reason: str             # e.g. "combat_hit", "combat_miss", "loot_bomb"
-    damage_type: str = "combat"   # "combat" | "ability"
+    reason: str  # e.g. "combat_hit", "combat_miss", "loot_bomb"
+    damage_type: str = "combat"  # "combat" | "ability"
     source_card_ref: Optional[CardRef] = None
     target_card_ref: Optional[CardRef] = None
     target_zone_entry_id: str | None = None
@@ -305,9 +328,11 @@ class DamageDealt(Event):
 # Events (monster-deck event cards)
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class EventEntered(Event):
     """Fired when an event card enters a monster slot and its trigger is pushed."""
+
     slot_index: int
     card_ref: CardRef
     card_name: str
@@ -316,6 +341,7 @@ class EventEntered(Event):
 # ---------------------------------------------------------------------------
 # Death / rewards
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class MonsterDeathWouldOccur(Event):
@@ -342,7 +368,7 @@ class MonsterDied(Event):
 @dataclass(frozen=True, slots=True)
 class PlayerDied(Event):
     player_id: PlayerId
-    slot_index: int       # monster slot the player was fighting
+    slot_index: int  # monster slot the player was fighting
     monster_name: str
 
 
@@ -357,6 +383,7 @@ class SoulGranted(Event):
 # Death penalty
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class DeathPenaltyPaid(Event):
     """
@@ -366,9 +393,10 @@ class DeathPenaltyPaid(Event):
       3. Lose 1¢ (cents_lost=0 if the player was already broke).
       4. Deactivate (untap) all ↷ items (items_deactivated is the count untapped).
     """
+
     player_id: PlayerId
-    item_destroyed: Optional[CardRef]   # None if no destroyable items available
-    loot_discarded: Optional[CardRef]   # None if hand was empty
+    item_destroyed: Optional[CardRef]  # None if no destroyable items available
+    loot_discarded: Optional[CardRef]  # None if hand was empty
     cents_lost: int
     items_deactivated: int
 
@@ -377,9 +405,11 @@ class DeathPenaltyPaid(Event):
 # Game end
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, slots=True)
 class GameWon(Event):
     """Fired when a player reaches the soul win threshold."""
+
     player_id: PlayerId
     soul_count: int
 
@@ -387,6 +417,7 @@ class GameWon(Event):
 # ---------------------------------------------------------------------------
 # Debug
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True, slots=True)
 class DebugEvent(Event):

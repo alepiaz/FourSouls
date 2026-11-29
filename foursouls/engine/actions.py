@@ -16,6 +16,7 @@ The engine remains the single source of truth for what is legal.
 ``get_legal_actions`` delegates directly to ``game.legal_commands()`` and
 adds display context — it never re-implements legality logic.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -38,7 +39,14 @@ from foursouls.model.commands import (
 )
 from foursouls.model.decisions import PendingDecision
 from foursouls.model.refs import PlayerId
-from foursouls.model.target import AnyTarget, ItemTarget, MonsterTarget, PlayerTarget, RollTarget, SoulTarget
+from foursouls.model.target import (
+    AnyTarget,
+    ItemTarget,
+    MonsterTarget,
+    PlayerTarget,
+    RollTarget,
+    SoulTarget,
+)
 from foursouls.rulesets.common.legality import TREASURE_COST
 
 if TYPE_CHECKING:
@@ -48,6 +56,7 @@ if TYPE_CHECKING:
 # ---------------------------------------------------------------------------
 # Public types
 # ---------------------------------------------------------------------------
+
 
 @dataclass(slots=True)
 class LegalAction:
@@ -80,6 +89,7 @@ class LegalAction:
         - ``ACTIVATE_CHARACTER_ABILITY`` → character_card_id, character_name
         - ``ACTIVATE_ITEM`` → instance_id, item_name, target
     """
+
     key: str
     kind: str
     description: str
@@ -92,7 +102,10 @@ class LegalAction:
 # Public function
 # ---------------------------------------------------------------------------
 
-def get_legal_actions(game: Game, *, actor: PlayerId | None = None) -> List[LegalAction]:
+
+def get_legal_actions(
+    game: Game, *, actor: PlayerId | None = None
+) -> List[LegalAction]:
     """
     Return legal actions for the acting seat, in the order the
     engine generates them.
@@ -111,6 +124,7 @@ def get_legal_actions(game: Game, *, actor: PlayerId | None = None) -> List[Lega
 # Internal helpers
 # ---------------------------------------------------------------------------
 
+
 def _target_label(game: Game, target: Optional[AnyTarget]) -> str:
     """Return a short human-readable suffix for a target, e.g. ' → P1'."""
     if target is None:
@@ -118,7 +132,10 @@ def _target_label(game: Game, target: Optional[AnyTarget]) -> str:
     if isinstance(target, PlayerTarget):
         return f" \u2192 {target.player_id}"
     if isinstance(target, RollTarget):
-        roll = next((die for die in game.pending_rolls() if die.stack_id == target.stack_id), None)
+        roll = next(
+            (die for die in game.pending_rolls() if die.stack_id == target.stack_id),
+            None,
+        )
         if target.value is not None:
             return f" {target.value} for roll #{target.stack_id}"
         if roll is not None:
@@ -132,6 +149,7 @@ def _target_label(game: Game, target: Optional[AnyTarget]) -> str:
             m = game.zones.monster_slots.get(target.slot_index)
             if m is not None and m.card_ref.card_id is not None:
                 from foursouls.cli.render import pretty_name
+
                 monster_name = pretty_name(str(m.card_ref.card_id))
         return f" \u2192 {monster_name}"
     return ""
@@ -146,7 +164,9 @@ def _target_key_suffix(target: Optional[AnyTarget]) -> str:
     if isinstance(target, RollTarget):
         return f":roll:{target.stack_id}"
     if isinstance(target, (ItemTarget, SoulTarget)):
-        return f":{target.player_id}:{target.zone_entry_id or target.card_ref.instance_id}"
+        return (
+            f":{target.player_id}:{target.zone_entry_id or target.card_ref.instance_id}"
+        )
     if isinstance(target, MonsterTarget):
         return f":m:{target.slot_index}:{target.zone_entry_id}"
     return ""
@@ -156,6 +176,7 @@ def _target_key_suffix(target: Optional[AnyTarget]) -> str:
 # Internal builders — one per command type
 # ---------------------------------------------------------------------------
 
+
 def _build_action(game: Game, cmd: Command) -> LegalAction:
     if isinstance(cmd, (ChooseTarget, DeclineDecision)):
         decision = game.pending_decision
@@ -163,7 +184,9 @@ def _build_action(game: Game, cmd: Command) -> LegalAction:
         if isinstance(cmd, ChooseTarget):
             index = decision.candidates.index(cmd.target)
             key = f"decision:{decision.decision_id}:{index}"
-            description = f"{decision.owner_id}: choose{_target_label(game, cmd.target)}"
+            description = (
+                f"{decision.owner_id}: choose{_target_label(game, cmd.target)}"
+            )
         else:
             key = f"decision:{decision.decision_id}:decline"
             description = f"{decision.owner_id}: decline"
@@ -181,12 +204,21 @@ def _build_action(game: Game, cmd: Command) -> LegalAction:
     if isinstance(cmd, BuyShop):
         return _buy_shop(game, cmd)
     if isinstance(cmd, AttackMonsterDeck):
-        return LegalAction(key="attack_deck", kind=cmd.kind, description="Attack the top of the monster deck", command=cmd)
+        return LegalAction(
+            key="attack_deck",
+            kind=cmd.kind,
+            description="Attack the top of the monster deck",
+            command=cmd,
+        )
     if isinstance(cmd, PlaceRevealedMonster):
         name = str(game.pending_deck_attack.card_id or "unknown")
-        return LegalAction(key=f"place_revealed:{cmd.slot_index}", kind=cmd.kind,
-                           description=f"Place {name} in monster slot {cmd.slot_index + 1}", command=cmd,
-                           metadata={"slot_index": cmd.slot_index, "card_id": name})
+        return LegalAction(
+            key=f"place_revealed:{cmd.slot_index}",
+            kind=cmd.kind,
+            description=f"Place {name} in monster slot {cmd.slot_index + 1}",
+            command=cmd,
+            metadata={"slot_index": cmd.slot_index, "card_id": name},
+        )
     if isinstance(cmd, AttackMonster):
         return _attack_monster(game, cmd)
     if isinstance(cmd, RollCombat):
@@ -202,6 +234,7 @@ def _build_action(game: Game, cmd: Command) -> LegalAction:
 
 def _pass(game: Game, cmd: PassPriority) -> LegalAction:
     from foursouls.model.phase import Phase
+
     if game.state.phase == Phase.START and not game.stack.empty():
         description = "Pass (let draw resolve)"
     elif not game.stack.empty():
@@ -227,6 +260,7 @@ def _end_turn(cmd: EndTurn) -> LegalAction:
 
 def _play_loot(game: Game, cmd: PlayLoot) -> LegalAction:
     from foursouls.cli.render import pretty_name
+
     card_id = str(cmd.card_ref.card_id) if cmd.card_ref.card_id else "unknown"
     instance_id = str(cmd.card_ref.instance_id)
     display_name = pretty_name(card_id)
@@ -248,6 +282,7 @@ def _play_loot(game: Game, cmd: PlayLoot) -> LegalAction:
 
 def _activate_character(game: Game, cmd: ActivateCharacterAbility) -> LegalAction:
     from foursouls.cli.render import pretty_name
+
     acting_id = game.priority.current()
     character = game.state.get_player(acting_id).character
     char_card_id: Optional[str] = None
@@ -268,6 +303,7 @@ def _activate_character(game: Game, cmd: ActivateCharacterAbility) -> LegalActio
 
 def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
     from foursouls.cli.render import pretty_name
+
     # Find the item across all players' item lists.
     item_card_id: Optional[str] = None
     for pid in game.state.turn_order:
@@ -297,6 +333,7 @@ def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
 
 def _buy_shop(game: Game, cmd: BuyShop) -> LegalAction:
     from foursouls.cli.render import pretty_name
+
     item_id: Optional[str] = None
     if game.zones is not None:
         card_ref = game.zones.shop_slots.get(cmd.slot_index)
@@ -323,6 +360,7 @@ def _buy_shop(game: Game, cmd: BuyShop) -> LegalAction:
 
 def _attack_monster(game: Game, cmd: AttackMonster) -> LegalAction:
     from foursouls.cli.render import pretty_name
+
     monster_name = "unknown"
     monster_id: Optional[str] = None
     monster_hp = 0
@@ -352,6 +390,7 @@ def _attack_monster(game: Game, cmd: AttackMonster) -> LegalAction:
 
 def _roll_combat(game: Game, cmd: RollCombat) -> LegalAction:
     from foursouls.cli.render import pretty_name
+
     monster_name = "unknown"
     monster_id: Optional[str] = None
     monster_hp = 0
