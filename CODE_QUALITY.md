@@ -1,6 +1,6 @@
 # QG1 engineering quality
 
-Baseline `9954c476a638481cb278c797da417e5ffc5d6085` is the R15 merge and was verified against live GitHub main. GitHub returned zero open PRs at the start of the checkpoint. QG1 adds tooling, mechanical formatting, a frozen default named at module scope, removal of unused test imports, and a public-command authorization regression. The new test exercises a guard already present in the engine.
+Baseline `9954c476a638481cb278c797da417e5ffc5d6085` is the R15 merge and was verified against live GitHub main. GitHub returned zero open PRs at the start of the checkpoint. QG1 adds tooling, mechanical formatting, a frozen default named at module scope, removal of unused test imports, a public-command authorization regression, and diagnostic revision reporting tests. The new test exercises a guard already present in the engine.
 
 ## Dashboard
 
@@ -10,20 +10,20 @@ Baseline `9954c476a638481cb278c797da417e5ffc5d6085` is the R15 merge and was ver
 | Files requiring Ruff formatting | 118 | 0 | 0 |
 | Pyright basic errors, 69 production modules | 191 | 191 | No new diagnostic fingerprints |
 | Architecture import findings | 16 | 16 | No new findings |
-| Executable line coverage | 4,403 / 4,935 (89.22%) | 4,404 / 4,936 (89.22%) | At least the exact QG1 fraction |
-| Branch coverage | 1,113 / 1,528 (72.84%) | 1,113 / 1,528 (72.84%) | At least the exact QG1 fraction |
+| Executable line coverage | 4,403 / 4,935 (89.22%) | 4,407 / 4,936 (89.28%) | At least the exact QG1 fraction |
+| Branch coverage | 1,113 / 1,528 (72.84%) | 1,114 / 1,528 (72.91%) | At least the exact QG1 fraction |
 | Peak cyclomatic complexity, Radon | 78 | 78 | Functions above 10 may stay at or below their recorded score |
 | Peak cognitive complexity, complexipy | 176 | 176 | Reported by function, advisory |
 | Cross-file duplicated statement windows | 1 | 1 | At most 1 |
 | Radon module maintainability grades | 68 A, 1 B | 68 A, 1 B | Track outliers and use function metrics alongside grades |
-| Reliability evidence | 742 passed, 1 skipped. 6/7 mutants detected | 743 passed, 1 skipped. 7/7 mutants detected | Tests and fixed seed replay pass |
+| Reliability evidence | 742 passed, 1 skipped. 6/7 mutants detected | 745 passed, 1 skipped. 7/7 mutants detected | Tests and fixed seed replay pass |
 | Bandit production findings | 33 low, 0 medium/high | 33 low, 0 medium/high | No new fingerprint at any severity |
 | Vulnerable installed dependencies | 6 advisories, all in pip 25.0.1 | 0 after upgrade to pip 26.2.2 | Zero known advisories in audit environment |
-| Gitleaks | 0 findings in 136 commits | History gate configured | 0 redacted findings |
+| Gitleaks | 0 findings in 136 commits | 0 findings in the local QG1 history scan | 0 redacted findings |
 | Advisory local AI-assisted rubric score | 69.5 / 100 | 71.5 / 100 | Human disposition of findings |
 | Technical debt | 10 ranked items scoped below | 10 tracked, ordinary actor test gap closed | Resolve confirmed P0 before further gameplay |
 
-Radon counted 9,204 physical Python lines and 6,878 source lines in production (including agents) before QG1. After formatting and the frozen default cleanup, it counted 10,526 and 8,060. Tests went from 13,790 physical lines and 9,810 source lines to 15,013 and 10,825. Ruff line wrapping accounts for most of the growth. Raw line counts and Radon's line-sensitive maintainability index move with formatter layout. The top cyclomatic and cognitive scores and the AST duplication result stayed equal.
+Radon counted 9,204 physical Python lines and 6,878 source lines in production (including agents) before QG1. After formatting and the frozen default cleanup, it counted 10,526 and 8,060. Tests went from 13,790 physical lines and 9,810 source lines to 15,039 and 10,843. Ruff line wrapping accounts for most of the growth. Raw line counts and Radon's line-sensitive maintainability index move with formatter layout. The top cyclomatic and cognitive scores and the AST duplication result stayed equal.
 
 Selected baseline audit results were obtained by applying the final analysis configuration to a Git archive of the baseline source. The initial exploratory Ruff sweep found 859 diagnostics with wider families including complexity, magic constants and exception message style. That sweep and the configured comparison answer different questions. An initial ad hoc Pyright invocation reported 194 rather than 191 because the comparable run fixes the language target at 3.11. The 191 include 100 attribute access and 43 optional member diagnostics. Mypy 1.16.1 in its default mode reported 149 errors across 25 files. Counts depend on rule defaults and are evidence about the contracts each checker exposed.
 
@@ -66,7 +66,7 @@ Among modules with at least 50 source lines, commands (MI 100), shop (77.8) and 
 | 9 P2 | [diagnostics.py](foursouls/diagnostics.py#L149), `run_seed` CC 40 / cognitive 46 | Simulation orchestration, classification and reporting share failure handling. Preserve the exact trace and error evidence when extracting common batch behavior. | R18.1–3 and R18.6, medium |
 | 10 P2 | [combat_bot.py](agents/combat_bot.py#L32) and [economy_bot.py](agents/economy_bot.py#L33), one duplicate statement window | Shared policy fallback can drift while preference ordering should remain policy-specific. Compare legal fallback choices before consolidating. | R17/R19 policy migration, small |
 
-Inspect low-priority lint debt in the reports as files are opened for roadmap work. The frozen condition state and duplicate unused imports were suitable local cleanups. Existing typed cost and target APIs were kept. QG1 identified an authorization **test gap** and no confirmed new production P0 in the measured scope. A failed baseline mutation is evidence about the tests, rather than a shipped engine defect.
+Inspect low-priority lint debt in the reports as files are opened for roadmap work. The frozen condition state and duplicate unused imports were suitable local cleanups. Existing typed cost and target APIs were kept. QG1 identified an authorization **test gap** and no confirmed new production P0 in the measured scope. The actor mutation exposed a gap in tests of the existing authorization guard.
 
 ## AI review and mutation calibration
 
@@ -96,7 +96,7 @@ python -m pytest tests/acceptance/test_dice_on_stack.py tests/acceptance/test_pl
 python -m foursouls.diagnostics --output diagnostic-report
 ```
 
-The quality runner compares against [the reviewed ratchet](scripts/quality-baseline.json). Fingerprints combine path, rule, message and trimmed source line and keep occurrence counts. When a legacy finding is removed, shrink its entry. A legitimate change to an existing reported line can require explicit review of the corresponding fingerprint. Increasing a floor's tolerance requires an evidence-backed review. The coverage floor uses exact integer fractions. The duplication gate records the observed post-format count. CI separates deterministic static and coverage jobs from live dependency and history checks. It retains the existing Python 3.11/3.12 pytest and diagnostic matrix. Branch protection and external review settings are maintainer-owned.
+The quality runner compares against [the reviewed ratchet](scripts/quality-baseline.json). Fingerprints combine path, rule, message and trimmed source line and keep occurrence counts. When a legacy finding is removed, shrink its entry. A legitimate change to an existing reported line can require explicit review of the corresponding fingerprint. Increasing a floor's tolerance requires an evidence-backed review. The coverage floor uses exact integer fractions. The first Linux run covered one fewer line because GitHub sets GITHUB_SHA. Tests now cover the hosted revision, local Git fallback and missing Git explicitly. The duplication gate records the observed post-format count. CI separates deterministic static and coverage jobs from live dependency and history checks. It retains the existing Python 3.11/3.12 pytest and diagnostic matrix. Branch protection and external review settings are maintainer-owned.
 
 The fixed 20-seed panel used two combat-policy seats, the default demo, conservation, and a 4,000-command cap. Local 3.11.18 and 3.12.14 runs each had 20 wins, 23,993 commands and zero caps, errors or replay divergences. Per-seed command counts, ordered command/event trace hashes and final-state digests matched the actual pre-QG1 report. SHA-256 over the compact JSON list of `(seed, commands, trace_sha256, final_sha256)` rows was `42766b9e8f86ac2bbb5fd8d55fd5a0d2e471057c1bf135fbe4a46790c6f72c36`. The R15/R23 focused suite passed 43 tests after QG1. No production gameplay correction changed traces.
 

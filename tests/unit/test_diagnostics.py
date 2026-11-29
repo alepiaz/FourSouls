@@ -11,13 +11,39 @@ from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
 
 
-def test_short_panel_replays_and_records_cap(tmp_path):
+def test_short_panel_replays_and_records_cap(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_SHA", "ci-revision")
     report = diagnostics.run_panel([0], 2, output=tmp_path)
     assert report["totals"] == {"wins": 0, "caps": 1, "errors": 0, "commands": 2}
+    assert report["profile"]["revision"] == "ci-revision"
     assert report["divergences"] == []
     assert report["historical"] is None
     assert (tmp_path / "report.json").exists()
     assert (tmp_path / "seed-0.json").exists()
+
+
+def test_panel_records_local_git_revision(tmp_path, monkeypatch):
+    monkeypatch.delenv("GITHUB_SHA", raising=False)
+
+    def git_revision(args, *, text, stderr):
+        assert args == ["git", "rev-parse", "HEAD"]
+        assert text is True
+        return "local-revision\n"
+
+    monkeypatch.setattr(diagnostics.subprocess, "check_output", git_revision)
+    report = diagnostics.run_panel([0], 2, output=tmp_path)
+    assert report["profile"]["revision"] == "local-revision"
+
+
+def test_panel_records_unavailable_revision_without_git(tmp_path, monkeypatch):
+    monkeypatch.delenv("GITHUB_SHA", raising=False)
+
+    def missing_git(*args, **kwargs):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(diagnostics.subprocess, "check_output", missing_git)
+    report = diagnostics.run_panel([0], 2, output=tmp_path)
+    assert report["profile"]["revision"] == "unavailable"
 
 
 def test_diagnostic_detects_illegal_policy(monkeypatch):

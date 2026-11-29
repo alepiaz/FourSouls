@@ -1,5 +1,7 @@
 # Four Souls Python Engine
 
+[![Tests](https://github.com/alepiaz/FourSouls/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/alepiaz/FourSouls/actions/workflows/tests.yml)
+
 A Python implementation of **The Binding of Isaac: Four Souls** focused on one long-term question:
 
 > Can we demonstrate, with actual gameplay and statistics, that some cards are so strong that they produce a measurable advantage?
