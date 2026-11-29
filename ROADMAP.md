@@ -58,6 +58,10 @@ Sprint and release IDs remain ownership keys, not a serial schedule. Parenthetic
 | R21.1–3/6, R22.1/3–4/6, R25.3–5 (P1/P2) | Relevant providers above; R21 compound costs need transaction API; R22 death/ordinary soul stages; R25 restrictions integrate R23.4 | Transfers/votes, curses/bonus souls, complex continuous effects. Independent slices may overlap; no rooms. |
 | R18.1–3/6 (P2) | Demo diagnostics for runner skeleton; stable commands/decisions for replay; R17 viewer boundary for fair comparisons | Bounded headless batches on explicitly supported profiles; no full-catalog dependency. Complete research/replay certification once relevant contracts settle. |
 | R26 incremental content (P2), R19 experiments (P2) | Per-design capability conjunction / R17 fair policy API and R18 measured runner, respectively | Verified content increments independent of bot strength. Multiplicity research starts now. P3: multiprocessing/RL/million-game optimization after correctness and measurement contracts. |
+| R27.1–2 (client foundation/artwork, P2) | R20.1 identity, R23.1, R16.1; R17 viewer slice for live state | Framework spike, optional graphical package, read-only viewer adapter, edition-aware artwork. Static mockups/assets may start earlier; no QG1 or existing release gate is displaced. |
+| R27.3–5 (board, human vs AI, stack, P1 within R27) | R27.1–2, R17.1–3/6 for supported windows, R23.2 integration, relevant R15/R16 timing | Complete local human vs AI demo on the supported profile, using the same legal actions and seat-bound decisions as the CLI and fair agents. |
+| R27.6–8 (visual effects and configuration, P1/P2) | R27.3–5; relevant R23/R24/R25 effect and event providers | State-driven visual feedback, animations, accessible interaction and match configuration; incrementally extend supported effects as providers ship. |
+| R27.9–10 (replay and full release, P2) | R18.6 replay, R26 certified Base V2 profile, R27.1–8 | Replay/debug client and polished local Base V2 human vs AI release. No reverse dependency from R26, R18 or R19 onto the GUI. |
 
 ```mermaid
 flowchart TD
@@ -100,6 +104,16 @@ flowchart TD
   U --> L
   J --> L
   W --> L
+  V --> G[R27.1–2 client foundation]
+  I --> G
+  G --> GA[R27.3–5 playable GUI]
+  W --> GA
+  GA --> GB[R27.6–8 feedback and configuration]
+  J --> GB
+  H --> GB
+  GB --> GC[R27.9–10 replay and release]
+  Q --> GC
+  L --> GC
 ```
 
 **Critical path (dependency risk, not a duration estimate):** Demo → R20.1 identity + R16.1 metadata → R23.1 → R23.2 contract → R16.2 → R23.2 integration → R23 timing / R24 operations (joins the public R20 movement/draw slice) → R24.3 death → dependent card certification. The roll branch joins for rolled rewards (Holy Dinga), final-roll listeners (Cursed Gaper) and roll-control cards. R20 moves and R17 views are parallel providers, not prerequisites for every numeric card. Start small eligible content with the inventory's conjunction test; never count primitive coverage as design verification. The graph summarizes gates; R26 arrows indicate dependent subsets, not a barrier to every pack.
@@ -205,6 +219,28 @@ Start R25.1–2 after R20 identity to derive ordinary HP, ATK, evasion, roll mod
 Deliver remaining audited items, loot, monsters, characters, curses and events in small packs as their capability families pass. Include copying an ability vs copying a loot/physical item, delayed/conditional effects, setup exceptions (Eden, Cain), vote and deck-search rulings, Guppy tags, optional bonus souls and catalog validation. Revisit original short entries as well as later detailed rows. R26 owns every residual test and card-specific edge case in [the 370-row routing index](EFFECT_INVENTORY.md#audit-row-routing), even if an earlier feature has shipped.
 
 **Exit:** each of the 287 distinct designs has a matching edition-specific definition, normal setup/entry, every required ability and a reproducible normal-play test. Verify the 20 provisional representative IDs and reconcile 53 extra copies to reach 340 exact physical entries, filtering by player count/options. Reject missing, duplicate or unknown manifest IDs. Run mixed-deck seeded matches with conservation, winner rules, replay and cap diagnostics. Publish verified numerator, remaining open rulings and exact profile. Full V2 release requires closure of all blocking rulings; expansions and rooms stay outside it.
+
+
+### Sprint 27 — Player vs AI interactive graphical client
+
+**Goal:** a local, playable digital Four Souls experience using authentic edition-specific card images and the same deterministic rules engine as the CLI, AI and research simulator. The client is also a manual rules-testing and debugging surface. R27 is an additional delivery lane, not a replacement for R15–26 or QG1. Priorities below apply within R27; eligible GUI work may run alongside engine/content delivery, without delaying mandatory correctness work.
+
+| Task | Deliverable and acceptance |
+|---|---|
+| R27.1 — Client foundation (P0) | Evaluate PySide6 (custom scene) and pygame-ce in a small prototype; select on interaction, portability, testability and packaging evidence. Isolate optional GUI dependencies and launch path. Consume R17 viewer DTOs, legal actions and decisions, with trusted seat binding at the session boundary. No GUI-owned rules, hidden state, RNG or mutable Game in renderer/policy inputs. |
+| R27.2 — Authentic card artwork (P0) | Map immutable edition/design IDs to real card fronts and correct deck backs, distinct from physical instance IDs. Cache locally, preserve aspect ratio/readability, offer enlarged previews and safe fallback for absent assets. Verify artwork acquisition, attribution and redistribution permissions before bundling; keep a user-supplied asset path if necessary. Never fetch/render hidden faces from privileged state. |
+| R27.3 — Interactive board (P0) | Render player characters, health/ATK, coins, souls, items, own loot hand, concealed opponent hands, decks/discards, monster/shop slots and covered cards, and optional supported zones. Support inspect, select, target, activate, attack, purchase, play, pass and end turn via offered engine actions, not client legality. Use stable instance/incarnation identity; clear or refresh stale selections. |
+| R27.4 — Human vs AI (P0) | Start a seeded local game with one human against one AI, then multiple AI seats. Use the shared public action/decision interface and viewer-specific observations for both; no privileged diagnostic bot in fair mode. Present optional/mandatory choices to the entitled seat, including off-turn responses; allow AI pacing without affecting RNG or skipping priority. Complete a supported demo game from setup to victory without CLI or state edits. |
+| R27.5 — Stack, priority and decisions (P0) | Display ordered typed stack entries, source/controller, targets, dice and response windows. Distinguish active player, priority holder and decision owner. Render engine-provided options for delegated and multi-stage choices, including pass/decline only when legal. Reject stale/unauthorized actions through the engine and refresh the view. |
+| R27.6 — Card states and active effects (P1) | Show selectable/legal-action auras, selected outline, eligible targets and incoming effects, charged/exhausted/eternal state, active buffs/debuffs, counters and temporary/continuous modifiers with source and duration when observable. Consume typed public effects/events and effective characteristics from R23–25; refresh on expiry, control/zone change and cancellation. Proposed colour vocabulary: green available, gold selected, red targeted, purple affected; use icons/text as well and support overlapping states. Never imply unavailable legal options or expose hidden effect sources. |
+| R27.7 — Visual quality of life (P1) | Readable card hover/click inspection, tooltips, target links, floating damage/heal/coin indicators, card movement and dice animations, turn/priority indicators, event history, keyboard navigation and reduced-motion/colour-independent cues. Animation is a presentation of committed or explicitly pending engine events; skipping or disabling it must leave decisions, event order and outcomes unchanged. |
+| R27.8 — Match setup and AI selection (P2) | Choose supported card profile, seed, seats, AI policies and pacing; label incomplete/demo profiles and unavailable cards clearly. Difficulty labels require measured behaviour, not an assumed strength claim (R19). No unsupported expansions, rooms or online multiplayer required. |
+| R27.9 — Replay and developer tools (P2) | Consume R18.6 recorded actor/command/decision/event traces and canonical snapshots; step through actions, inspect stack/effect lifecycles, identify divergence, and export a reproducible bug report. Explicitly separate privileged debug/replay views from ordinary player and agent views; do not re-run AI to reconstruct recorded matches. |
+| R27.10 — Playable release (P1 within R27) | Integrate the certified R26 Base V2 profile, validate packaging and artwork permissions, publish supported-platform instructions, run automated adapter/interaction regressions and manual UI acceptance. Headless installation, CLI and batch simulations must remain independent of GUI imports/assets. |
+
+**Release slices:** Alpha — R27.1–5, real artwork and end-to-end human vs AI on a supported demo profile; Beta — R27.6–8, visual feedback, responsive interaction, accessibility and configuration; V1.0 — R27.9–10, certified Base V2 gameplay, replay/debug tooling and packaging. Demo support does not imply full card certification. R26 and the research lanes retain their own independent exit criteria.
+
+**Exit:** a human can configure, start and finish local games against AI using actual permitted card art, inspect the board and active effects, play all legal actions and make all required responses without using the CLI. Cover at least a normal purchase/attack, off-turn loot/item response, pending die modification, cancellation, target invalidation, exhausted/recharged item, delegated choice and modifier application/expiry through normal public commands. Verify stable selection through card moves, private-hand/deck noninterference, absence of GUI dependencies in the headless install, and identical seeded command/decision/event traces and final digests with GUI animations enabled/disabled and headless replay. A failing engine rule remains owned by its original capability release; no client workaround may count as certification. Framework and artwork rights remain open until the corresponding task is verified.
 
 ## Verification of engineering findings and release acceptance
 
