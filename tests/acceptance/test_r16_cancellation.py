@@ -1,0 +1,456 @@
+from pathlib import Path
+
+import pytest
+
+from foursouls.cards.loot import BLANK_RUNE, BUTTER_BEAN, DICE_SHARD, DIME
+from foursouls.cards.monsters import CLOTTY
+from foursouls.cards.treasures import NO, TREASURE_REGISTRY, YUM_HEART, _load_registry
+from foursouls.engine.events import EffectFizzled, RollFinalized, StackItemCancelled
+from foursouls.engine.rng import RNG
+from foursouls.engine.stack import Stack
+from foursouls.model.commands import (
+    ActivateItem,
+    AttackMonster,
+    BuyShop,
+    PassPriority,
+    PlayLoot,
+    RollCombat,
+)
+from foursouls.model.game_state import GameState
+from foursouls.model.item_in_play import ItemInPlay
+from foursouls.model.player_state import PlayerState
+from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import (
+    ActivationMode,
+    CancellationScope,
+    StackKind,
+    StackMetadata,
+    StackSourceKind,
+)
+from foursouls.model.target import ItemTarget, PlayerTarget, RollTarget, StackItemTarget
+from foursouls.rulesets.common.effects import CancelStackItemEffect, GainCentsEffect
+from foursouls.rulesets.common.setup import setup_game
+
+PAID_FIXTURE = CardId("R16_PAID_TEST")
+
+
+def ref(instance, card):
+    return CardRef(InstanceId(instance), card)
+
+
+def step(game, command):
+    assert command in [action.command for action in game.get_legal_actions()]
+    return game.step(command, actor=game.acting_seat).events
+
+
+def resolve(game):
+    return (*step(game, PassPriority()), *step(game, PassPriority()))
+
+
+@pytest.fixture
+def paid_card(tmp_path, monkeypatch):
+    yaml_file = Path(tmp_path) / "paid.yaml"
+    yaml_file.write_text(
+        """
+R16_PAID_TEST:
+  name: Paid test
+  activations:
+    - ability_id: flip
+      costs:
+        - type: pay_cents
+          amount: 4
+      target_type: roll
+      effect:
+        type: control_roll
+        operation: flip
+    - ability_id: counter_flip
+      costs:
+        - type: remove_source_counters
+          counter: charge
+          amount: 1
+      target_type: roll
+      effect:
+        type: control_roll
+        operation: flip
+    - ability_id: tap_flip
+      costs:
+        - type: tap_source
+      target_type: roll
+      effect:
+        type: control_roll
+        operation: flip
+""",
+        encoding="utf8",
+    )
+    monkeypatch.setitem(
+        TREASURE_REGISTRY, PAID_FIXTURE, _load_registry(yaml_file)[PAID_FIXTURE]
+    )
+
+
+def setup(*, cards=(NO, NO), seed=9, shop=(), loot=(BUTTER_BEAN,) * 6):
+    players = [
+        PlayerState(
+            PlayerId(f"P{i}"),
+            max_hp=2,
+            hp=2,
+            cents=20,
+            items=[ItemInPlay(ref(f"item{i}", card))] if card else [],
+        )
+        for i, card in enumerate(cards, 1)
+    ]
+    game = setup_game(
+        GameState.from_players(players),
+        loot_cards=[ref(f"loot{i}", card) for i, card in enumerate(loot)],
+        treasure_cards=[ref(f"shop{i}", card) for i, card in enumerate(shop)],
+        monster_cards=[ref("monster", CLOTTY)],
+        monster_slot_count=1,
+        rng=RNG(seed=seed),
+        check_conservation=True,
+    )
+    resolve(game)
+    return game, *players
+
+
+@pytest.mark.parametrize(
+    "kind,source,mode,no,bean",
+    [
+        (StackKind.LOOT_PLAY, StackSourceKind.LOOT, None, False, True),
+        (
+            StackKind.ACTIVATED_ABILITY,
+            StackSourceKind.ITEM,
+            ActivationMode.TAP,
+            True,
+            True,
+        ),
+        (
+            StackKind.ACTIVATED_ABILITY,
+            StackSourceKind.ITEM,
+            ActivationMode.PAID,
+            True,
+            True,
+        ),
+        (StackKind.ACTIVATED_ABILITY, StackSourceKind.ITEM, None, False, False),
+        (
+            StackKind.ACTIVATED_ABILITY,
+            StackSourceKind.CHARACTER,
+            ActivationMode.TAP,
+            False,
+            False,
+        ),
+        (StackKind.TRIGGERED_ABILITY, StackSourceKind.ITEM, None, False, False),
+        (StackKind.TRIGGERED_ABILITY, StackSourceKind.MONSTER, None, False, False),
+        (StackKind.MONSTER_EVENT, StackSourceKind.MONSTER, None, False, False),
+        (StackKind.DIE_ROLL, StackSourceKind.RULES, None, False, False),
+        (StackKind.COMBAT_DAMAGE, StackSourceKind.RULES, None, False, False),
+        (StackKind.DEATH, StackSourceKind.RULES, None, False, False),
+        (StackKind.SYSTEM, StackSourceKind.RULES, None, False, False),
+        (StackKind.SYNTHETIC_TEST, StackSourceKind.RULES, None, False, False),
+    ],
+)
+def test_scope_matrix(kind, source, mode, no, bean):
+    metadata = StackMetadata(
+        kind,
+        source,
+        None if source is StackSourceKind.RULES else ref("irrelevant", DIME),
+        ability_id="identifier"
+        if kind
+        in (
+            StackKind.ACTIVATED_ABILITY,
+            StackKind.TRIGGERED_ABILITY,
+            StackKind.MONSTER_EVENT,
+        )
+        else None,
+        activation_mode=mode,
+    )
+    stack = Stack()
+    entry = stack.push(
+        controller_id=PlayerId("P1"),
+        metadata=metadata,
+        effect=GainCentsEffect(PlayerId("P1"), 1),
+        label="Misleading item name",
+    )
+    assert stack.can_cancel(entry.stack_id, CancellationScope.ITEM_ACTIVATION) is no
+    assert (
+        stack.can_cancel(entry.stack_id, CancellationScope.ITEM_ACTIVATION_OR_LOOT)
+        is bean
+    )
+
+
+def no_command(item, entry):
+    return ActivateItem(
+        item.card_ref.instance_id, StackItemTarget(entry.stack_id), ability_id="cancel"
+    )
+
+
+@pytest.mark.parametrize("ability_id", ["flip", "counter_flip", "tap_flip"])
+@pytest.mark.parametrize("use_bean", [False, True])
+def test_cost_is_committed_when_item_roll_modifier_is_cancelled(
+    paid_card, ability_id, use_bean
+):
+    game, player, other = setup(cards=(PAID_FIXTURE, NO))
+    item = player.items[0]
+    item.counters["charge"] = 1
+    if ability_id != "tap_flip":
+        item.tap()
+    step(game, AttackMonster(0))
+    step(game, RollCombat())
+    roll = game.pending_rolls()[0]
+    modifier = ActivateItem(
+        item.card_ref.instance_id, RollTarget(roll.stack_id), ability_id=ability_id
+    )
+    actions = game.get_legal_actions()
+    assert actions == game.get_legal_actions()
+    assert len({action.key for action in actions}) == len(actions)
+    with pytest.raises(ValueError, match="authorized"):
+        game.step(modifier, actor=other.player_id)
+    with pytest.raises(ValueError, match="Illegal command"):
+        game.step(
+            ActivateItem(
+                item.card_ref.instance_id, RollTarget(999), ability_id=ability_id
+            )
+        )
+    assert (player.cents, item.counters["charge"]) == (20, 1)
+    step(game, modifier)
+    entry = game.stack.top()
+    assert entry.metadata.activation_mode is (
+        ActivationMode.TAP if ability_id == "tap_flip" else ActivationMode.PAID
+    )
+    assert entry.context.ability_id == entry.metadata.ability_id == ability_id
+    if ability_id == "flip":
+        # Paid abilities can be repeated on the same roll from the same tapped source.
+        step(game, modifier)
+        second = game.stack.top()
+        assert second.stack_id != entry.stack_id
+        assert second.context.ability_instance_id == entry.context.ability_instance_id
+        entry = second
+    step(game, PassPriority())
+    target = StackItemTarget(entry.stack_id)
+    if use_bean:
+        game.state.turn_flags.extra_loot_plays[str(other.player_id)] = 1
+        bean = other.hand[0]
+        cancel_command = PlayLoot(bean, target)
+    else:
+        cancel_command = no_command(other.items[0], entry)
+    illegal_roll = StackItemTarget(roll.stack_id)
+    assert all(
+        getattr(a.command, "target", None) != illegal_roll
+        for a in game.get_legal_actions()
+    )
+    step(game, cancel_command)
+    events = resolve(game)
+    assert [
+        event.stack_id for event in events if isinstance(event, StackItemCancelled)
+    ] == [entry.stack_id]
+    assert game.pending_rolls()[0] == roll
+    assert player.cents == (12 if ability_id == "flip" else 20)
+    assert item.counters["charge"] == (0 if ability_id == "counter_flip" else 1)
+    assert item.is_tapped and item in player.items
+    assert item.card_ref not in game.zones.treasure_discard.cards
+    if ability_id == "flip":
+        assert len(game.stack.items()) == 2
+        resolve(game)
+        assert game.pending_rolls()[0].value == 7 - roll.value
+    events = resolve(game)
+    assert len([event for event in events if isinstance(event, RollFinalized)]) == 1
+    game.assert_card_conservation()
+
+
+def test_no_is_available_from_shop_and_can_cancel_another_no():
+    game, player, other = setup(cards=(None, NO), shop=(NO,))
+    step(game, BuyShop(0))
+    original = other.items[0]
+    root = game.push_to_stack(
+        controller_id=other.player_id,
+        metadata=StackMetadata(
+            StackKind.ACTIVATED_ABILITY,
+            StackSourceKind.ITEM,
+            original.card_ref,
+            ability_id="fixture",
+            activation_mode=ActivationMode.TAP,
+        ),
+        effect=GainCentsEffect(other.player_id, 1),
+    )
+    step(game, no_command(player.items[0], root))
+    pending = game.stack.top()
+    step(game, PassPriority())
+    step(game, no_command(original, pending))
+    events = resolve(game)
+    assert [
+        event.stack_id for event in events if isinstance(event, StackItemCancelled)
+    ] == [pending.stack_id]
+    assert game.stack.items() == (root,)
+    assert all(item.is_tapped for item in (player.items[0], original))
+    resolve(game)
+    assert other.cents == 21
+
+
+def test_stale_target_fizzles_and_cancelled_virtual_loot_does_not_discard():
+    game, player, other = setup()
+    virtual = game.push_to_stack(
+        controller_id=other.player_id,
+        metadata=StackMetadata(
+            StackKind.LOOT_PLAY,
+            StackSourceKind.LOOT,
+            ref("virtual", DIME),
+            virtual_loot=True,
+        ),
+        effect=GainCentsEffect(other.player_id, 10),
+    )
+    game.assert_card_conservation()
+    step(game, PlayLoot(player.hand[0], StackItemTarget(virtual.stack_id)))
+    cancellation = game.stack.top()
+    # Simulate another cancellation before this response resolves.
+    effect = CancelStackItemEffect(
+        virtual.stack_id,
+        game.stack,
+        game.log,
+        CancellationScope.ITEM_ACTIVATION_OR_LOOT,
+    )
+    effect.apply(game.state)
+    effect.apply(game.state)
+    assert (
+        len(
+            [
+                event
+                for event in game.log.events
+                if isinstance(event, StackItemCancelled)
+            ]
+        )
+        == 1
+    )
+    events = resolve(game)
+    assert [event.stack_id for event in events if isinstance(event, EffectFizzled)] == [
+        cancellation.stack_id
+    ]
+    assert len(game.zones.loot_discard.cards) == 1
+    assert other.cents == 20
+    game.assert_card_conservation()
+
+
+@pytest.mark.parametrize("destination", ["other_player", "discard"])
+def test_pending_activation_keeps_its_category_and_controller_after_source_moves(
+    destination,
+):
+    game, player, opponent = setup(cards=(YUM_HEART, NO))
+    item = player.items[0]
+    step(game, ActivateItem(item.card_ref.instance_id, PlayerTarget(player.player_id)))
+    entry = game.stack.top()
+    player.items.remove(item)
+    game.retire_play_card(item.card_ref, "item")
+    if destination == "other_player":
+        opponent.items.append(item)
+        game.register_play_card("item", ItemTarget(opponent.player_id, item.card_ref))
+    else:
+        game.zones.treasure_discard.add(item.card_ref)
+    assert entry.controller_id == entry.context.controller_id == player.player_id
+    step(game, PassPriority())
+    step(game, no_command(opponent.items[0], entry))
+    assert [e.stack_id for e in resolve(game) if isinstance(e, StackItemCancelled)] == [
+        entry.stack_id
+    ]
+    assert player.prevent_damage == 0
+    assert game.zones.treasure_discard.cards.count(item.card_ref) == (
+        destination == "discard"
+    )
+    game.assert_card_conservation()
+
+
+def test_unaffordable_activations_and_ambiguous_command_preserve_state(paid_card):
+    game, player, _ = setup(cards=(PAID_FIXTURE, NO))
+    item = player.items[0]
+    player.cents = 3
+    step(game, AttackMonster(0))
+    step(game, RollCombat())
+    target = RollTarget(game.pending_rolls()[0].stack_id)
+    legal = game.legal_commands()
+    stack = game.stack.items()
+    for ability_id in ("flip", "counter_flip", None, "missing", ""):
+        request = ActivateItem(item.card_ref.instance_id, target, ability_id=ability_id)
+        assert request not in legal
+        with pytest.raises(ValueError, match="Illegal command"):
+            game.step(request)
+        assert game.stack.items() == stack
+        assert player.cents == 3 and not item.counters and not item.is_tapped
+
+
+@pytest.mark.parametrize("seed", [0, 1, 9])
+def test_noncombat_cancellation_replays_through_public_commands(paid_card, seed):
+    def run():
+        game, player, other = setup(
+            cards=(PAID_FIXTURE, NO),
+            seed=seed,
+            loot=(BLANK_RUNE, DICE_SHARD, BUTTER_BEAN, BUTTER_BEAN, DIME, DIME),
+        )
+        # Arrange the loot with conservation enabled for a common script across seeds.
+        for card in tuple(other.hand):
+            if card.card_id != DIME:
+                player.hand.append(card)
+                other.hand.remove(card)
+        rune = next(card for card in player.hand if card.card_id == BLANK_RUNE)
+        shard = next(card for card in player.hand if card.card_id == DICE_SHARD)
+        bean, second_bean = (
+            card for card in player.hand if card.card_id == BUTTER_BEAN
+        )
+        game.state.turn_flags.loot_plays_allowed = 4
+        transcript = []
+
+        def submit(command):
+            transcript.append((game.acting_seat, command, step(game, command)))
+
+        def passes():
+            submit(PassPriority())
+            submit(PassPriority())
+
+        submit(PlayLoot(rune))
+        passes()
+        (roll,) = game.pending_rolls()
+        roll_target = RollTarget(roll.stack_id)
+        assert (
+            PlayLoot(bean, StackItemTarget(roll.stack_id)) not in game.legal_commands()
+        )
+        submit(
+            ActivateItem(
+                player.items[0].card_ref.instance_id, roll_target, ability_id="flip"
+            )
+        )
+        paid_entry = game.stack.top()
+        submit(PassPriority())
+        assert (
+            ActivateItem(
+                other.items[0].card_ref.instance_id,
+                StackItemTarget(roll.stack_id),
+                ability_id="cancel",
+            )
+            not in game.legal_commands()
+        )
+        submit(no_command(other.items[0], paid_entry))
+        passes()
+
+        submit(PlayLoot(shard, roll_target))
+        shard_entry = game.stack.top()
+        target = StackItemTarget(shard_entry.stack_id)
+        submit(PlayLoot(bean, target))
+        stale_entry = game.stack.top()
+        submit(PlayLoot(second_bean, target))
+        passes()
+        passes()
+        assert game.pending_rolls() == (roll,)
+        passes()
+
+        events = [
+            event for _, _, command_events in transcript for event in command_events
+        ]
+        assert [e.stack_id for e in events if isinstance(e, StackItemCancelled)] == [
+            paid_entry.stack_id,
+            shard_entry.stack_id,
+        ]
+        assert [e.stack_id for e in events if isinstance(e, EffectFizzled)] == [
+            stale_entry.stack_id
+        ]
+        assert [e.value for e in events if isinstance(e, RollFinalized)] == [roll.value]
+        assert not game.pending_rolls() and not game.execution_frames()
+        assert game.zones.loot_discard.cards == [shard, second_bean, bean, rune]
+        game.assert_card_conservation()
+        return transcript, player.cents, other.cents
+
+    assert run() == run()

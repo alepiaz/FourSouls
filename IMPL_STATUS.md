@@ -1292,3 +1292,22 @@ The rules that depend on this zone:
 
 **"Dead players cannot make attack rolls."**
 - ✅ After `resolve_player_death()`, `game.combat` is set to `None`, so no further `RollCombat` commands are legal (combat is over). In the specific case of non-attacking-player attack rolls (not yet implemented), a dead-player guard would be needed.
+
+### R16.3–7 cancellation and item activation
+
+No! is registered as a Base Game V2 treasure. The R16 acceptance profile acquires it from a normal shop slot and uses the public priority and activation commands. The default diagnostic deck does not include No!. Butter Bean! retains its ordinary loot allowance and discard behavior. [No!](https://foursouls.com/cards/b2-no/) · [Butter Bean!](https://foursouls.com/cards/b2-butter_bean/) · [Extended Rulebook](https://foursouls.com/rules/extended-rulebook/)
+
+| Pending entry | No! | Butter Bean! |
+|---|---|---|
+| Item tap or paid activation | Yes | Yes |
+| Loot play, including the virtual loot fixture | No | Yes |
+| Character activation, triggered item or monster ability, monster event | No | No |
+| Attack or non-attack die, combat damage, death, system or synthetic test entry | No | No |
+
+YAML abilities on a treasure carry a unique card-local ID, one explicit cost and an ability-specific target selector. ActivateItem carries the selected ID. Older tap-only definitions keep accepting the original command and capture the stable ID `tap` on the stack. The existing CostEngine checks affordability before listing a command and commits its cost once after public command validation and effect construction. Paid abilities can use cents or a specific named counter supply and do not use charge. General compound payments and a player decision for which counter types to spend remain later work. Legal actions carry the ID, mode, cost and distinct stack target identity.
+
+CancellationScope uses immutable StackMetadata for legal options, effect construction and revalidation. The referee admits only current legal commands, and the resolving effect asks Stack.cancel to remove the exact pending ID. CancelStackItemEffect handles typed physical-loot cleanup and emits one StackItemCancelled. The existing generic event adapter still retires the event in its monster slot and queues a refill. The conservation enumerator uses the same typed physical reference. Virtual loot carries a classification marker and has no production copy provider in this slice. A resolving parent is already off the stack. Current continuation children are system or die entries and are excluded from both scopes. Independent attack, death and child-removal paths continue to use their existing cleanup.
+
+The stack ID identifies one execution, even across repeated activations of the same printed ability. Its context retains the source incarnation and controller after a source transfer or removal. Canceling suppresses the entire pending printed sequence and leaves committed costs spent. A response to an absent ID fizzles through the ordinary resolver.
+
+The R16 acceptance suite covers the scope matrix, No! acquired and used from a shop, off-turn and counter-cancellation, stale IDs, both roll categories, source movement, payment rejection and commitment, and physical and virtual loot. The three-seed scripted panel repeats the command and event transcript through a noncombat roll, a paid response, two cancellation responses to one modifier, and one stale-target fizzle. Existing physical loot, multi-instruction, event refill, death and continuation regressions remain in the full suite.

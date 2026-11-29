@@ -13,8 +13,8 @@ from foursouls.engine.events import (
     DamageWouldBeDealt,
     Event,
     ItemActivated,
-    MonsterDied,
     MonsterDeathWouldOccur,
+    MonsterDied,
     RollFinalized,
 )
 from foursouls.model.decisions import BindingStage, DecisionResult
@@ -165,8 +165,14 @@ class PayCentsCost(_StrictDefinition):
     amount: int = Field(gt=0)
 
 
+class RemoveSourceCountersCost(_StrictDefinition):
+    type: Literal["remove_source_counters"] = "remove_source_counters"
+    counter: str = Field(min_length=1)
+    amount: int = Field(gt=0)
+
+
 CostDefinition = Annotated[
-    Union[TapSourceCost, PayCentsCost],
+    TapSourceCost | PayCentsCost | RemoveSourceCountersCost,
     Field(discriminator="type"),
 ]
 

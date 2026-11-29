@@ -1,17 +1,19 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Optional
 
 from foursouls.engine.zones import DeckZone, DiscardZone
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
-from foursouls.model.target import ItemTarget, MonsterTarget, SoulTarget
+from foursouls.model.stack_metadata import CancellationScope, StackKind
+from foursouls.model.target import AnyTarget, ItemTarget, MonsterTarget, SoulTarget
 
 if TYPE_CHECKING:
-    from foursouls.engine.printed_sequence import PrintedSequence
     from foursouls.engine.log import EventLog
+    from foursouls.engine.printed_sequence import PrintedSequence
     from foursouls.engine.stack import Stack
     from foursouls.engine.zone_identity import ZoneIdentityRegistry
     from foursouls.model.combat_state import CombatState
@@ -396,26 +398,47 @@ class CancelStackItemEffect:
     """
 
     target_stack_id: int
-    stack: object  # Stack — mutable reference captured at creation
+    stack: Stack
     log: Optional[EventLog] = field(default=None)
+    scope: CancellationScope = CancellationScope.ANY_ABILITY_OR_LOOT
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
-        return self.stack.can_cancel(self.target_stack_id)  # type: ignore[union-attr]
+        return self.stack.can_cancel(self.target_stack_id, self.scope)
 
     def apply(self, ctx: GameState) -> None:  # noqa: ARG002
         from foursouls.engine.events import StackItemCancelled
 
-        if not self.validate(ctx):
+        item = self.stack.cancel(self.target_stack_id, self.scope)
+        if item is None:
             return
-        item = self.stack.remove(self.target_stack_id)  # type: ignore[union-attr]
-        if item is not None and isinstance(
-            item.effect, (PlayLootEffect, EventCardEffect)
+        if item.metadata.holds_physical_card and isinstance(
+            item.effect, PlayLootEffect
         ):
             item.effect.discard()
-        if item is not None and self.log is not None:
+        elif item.metadata.kind is StackKind.MONSTER_EVENT and isinstance(
+            item.effect, EventCardEffect
+        ):
+            # Future event cancellation must retire the event occupying its slot.
+            item.effect.discard()
+        if self.log is not None:
             self.log.append(
                 StackItemCancelled(stack_id=item.stack_id, label=item.label)
             )
+
+
+def build_cancellation_effect(
+    target: AnyTarget | None,
+    stack: Stack,
+    log: EventLog | None,
+    scope: CancellationScope,
+) -> CancelStackItemEffect:
+    from foursouls.model.target import StackItemTarget
+
+    if not isinstance(target, StackItemTarget) or not stack.can_cancel(
+        target.stack_id, scope
+    ):
+        raise ValueError("invalid cancellation target")
+    return CancelStackItemEffect(target.stack_id, stack, log, scope)
 
 
 @dataclass(slots=True)

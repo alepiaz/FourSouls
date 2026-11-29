@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, Optional
+from typing import Literal, Optional
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from foursouls.model.abilities import CostDefinition, TapSourceCost
 from foursouls.model.refs import CardId
+from foursouls.model.stack_metadata import ActivationMode, CancellationScope
 
 # ── Card ID constants ─────────────────────────────────────────────────────────
 
@@ -21,6 +24,7 @@ MEAT_BANG = CardId("MEAT!")
 LUCKY_FOOT = CardId("LUCKY_FOOT")
 GODHEAD = CardId("GODHEAD")
 LIL_BATTERY = CardId("LIL_BATTERY")
+NO = CardId("NO!")
 
 # Starting Eternals
 THE_D6 = CardId("THE_D6")
@@ -30,6 +34,23 @@ THE_CURSE = CardId("THE_CURSE")
 
 
 # ── Blueprint ─────────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True, slots=True)
+class ItemActivation:
+    ability_id: str
+    costs: tuple[CostDefinition, ...]
+    make_effect: Callable
+    target_type: str | None = None
+    cancellation_scope: CancellationScope | None = None
+
+    @property
+    def mode(self) -> ActivationMode:
+        return (
+            ActivationMode.TAP
+            if any(isinstance(cost, TapSourceCost) for cost in self.costs)
+            else ActivationMode.PAID
+        )
 
 
 @dataclass(slots=True)
@@ -73,8 +94,31 @@ class TreasureDef:
     on_start_of_turn: Optional[Callable] = field(default=None, compare=False)
     on_roll: Optional[Callable] = field(default=None, compare=False)
     on_character_tap: Optional[Callable] = field(default=None, compare=False)
-    starting_counters: Dict[str, int] = field(default_factory=dict)
+    starting_counters: dict[str, int] = field(default_factory=dict)
     tap_requires_source_destruction: bool = False
+    activations: tuple[ItemActivation, ...] = ()
+
+    def activation(self, ability_id: str | None) -> ItemActivation | None:
+        if ability_id is None and self.activations:
+            return None
+        return next(
+            (
+                a
+                for a in self.activation_options()
+                if a.ability_id == (ability_id or "tap")
+            ),
+            None,
+        )
+
+    def activation_options(self) -> tuple[ItemActivation, ...]:
+        if self.make_tap_effect is None:
+            return self.activations
+        return (
+            ItemActivation(
+                "tap", (TapSourceCost(),), self.make_tap_effect, self.tap_target_type
+            ),
+            *self.activations,
+        )
 
 
 # ── YAML schema (Pydantic) ────────────────────────────────────────────────────
@@ -90,7 +134,44 @@ class _TreasureHook(BaseModel):
     type: str
 
 
+class _ItemActivationEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ability_id: str = Field(min_length=1)
+    costs: tuple[CostDefinition, ...] = Field(min_length=1, max_length=1)
+    target_type: (
+        Literal["player", "player_or_monster", "roll", "non_attack_roll"] | None
+    ) = None
+    cancellation_scope: CancellationScope | None = None
+    effect: _TreasureEffect
+
+
+def _build_activation(entry: _ItemActivationEntry) -> ItemActivation:
+    from foursouls.cards.treasure_handlers import build_tap_effect
+
+    if entry.effect.type == "cancel_stack_item":
+        scope = entry.cancellation_scope
+        if scope is None or entry.target_type is not None:
+            raise ValueError("cancellation abilities require their own target scope")
+
+        def make_effect(target, game):
+            from foursouls.rulesets.common.effects import build_cancellation_effect
+
+            return build_cancellation_effect(target, game.stack, game.log, scope)
+    else:
+        if entry.cancellation_scope is not None:
+            raise ValueError("only cancellation effects accept a cancellation scope")
+        make_effect = build_tap_effect(entry.effect.model_dump())
+    return ItemActivation(
+        entry.ability_id,
+        entry.costs,
+        make_effect,
+        entry.target_type,
+        entry.cancellation_scope,
+    )
+
+
 class _TreasureEntry(BaseModel):
+    activations: tuple[_ItemActivationEntry, ...] = ()
     name: str
     recharge_on: str = "start_of_turn"
     is_one_use: bool = False
@@ -104,24 +185,33 @@ class _TreasureEntry(BaseModel):
     on_start_of_turn: Optional[_TreasureHook] = None
     on_roll: Optional[_TreasureHook] = None
     on_character_tap: Optional[_TreasureHook] = None
-    starting_counters: Dict[str, int] = Field(default_factory=dict)
+    starting_counters: dict[str, int] = Field(default_factory=dict)
+
+    def build_activations(self, card_id: CardId) -> tuple[ItemActivation, ...]:
+        ids = [ability.ability_id for ability in self.activations]
+        if self.tap_effect is not None:
+            ids.append("tap")
+        if len(ids) != len(set(ids)):
+            raise ValueError(f"duplicate activated ability ID on {card_id}")
+        return tuple(map(_build_activation, self.activations))
 
 
 # ── Registry loader ───────────────────────────────────────────────────────────
 
 
-def _load_registry() -> Dict[CardId, TreasureDef]:
-    from foursouls.cards.treasure_handlers import build_tap_effect, build_lifecycle_hook
+def _load_registry(data_path: Path | None = None) -> dict[CardId, TreasureDef]:
+    from foursouls.cards.treasure_handlers import build_lifecycle_hook, build_tap_effect
 
-    data_path = Path(__file__).parent.parent / "data" / "treasures.yaml"
+    data_path = data_path or Path(__file__).parent.parent / "data" / "treasures.yaml"
     raw: dict = yaml.safe_load(data_path.read_text(encoding="utf-8"))
 
-    registry: Dict[CardId, TreasureDef] = {}
+    registry: dict[CardId, TreasureDef] = {}
     for card_id_str, entry_dict in raw.items():
         card_id = CardId(card_id_str)
         entry = _TreasureEntry.model_validate(entry_dict or {})
 
         registry[card_id] = TreasureDef(
+            activations=entry.build_activations(card_id),
             card_id=card_id,
             name=entry.name,
             recharge_on=entry.recharge_on,
@@ -158,4 +248,4 @@ def _load_registry() -> Dict[CardId, TreasureDef]:
     return registry
 
 
-TREASURE_REGISTRY: Dict[CardId, TreasureDef] = _load_registry()
+TREASURE_REGISTRY: dict[CardId, TreasureDef] = _load_registry()

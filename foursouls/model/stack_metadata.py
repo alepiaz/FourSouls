@@ -29,6 +29,23 @@ class ActivationMode(StrEnum):
     PAID = "paid"
 
 
+class CancellationScope(StrEnum):
+    ANY_ABILITY_OR_LOOT = "any_ability_or_loot"
+    ITEM_ACTIVATION = "item_activation"
+    ITEM_ACTIVATION_OR_LOOT = "item_activation_or_loot"
+
+    def matches(self, metadata: "StackMetadata") -> bool:
+        if self is CancellationScope.ANY_ABILITY_OR_LOOT:
+            return metadata.is_cancellation_unit
+        if metadata.kind is StackKind.LOOT_PLAY:
+            return self is CancellationScope.ITEM_ACTIVATION_OR_LOOT
+        return (
+            metadata.kind is StackKind.ACTIVATED_ABILITY
+            and metadata.source_kind is StackSourceKind.ITEM
+            and metadata.activation_mode in (ActivationMode.TAP, ActivationMode.PAID)
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class StackMetadata:
     """Source snapshot captured at enqueue time. A source ref is provenance."""
@@ -40,21 +57,14 @@ class StackMetadata:
     ability_id: str | None = None
     ability_instance_id: str | None = None
     activation_mode: ActivationMode | None = None
+    virtual_loot: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.kind, StackKind) or not isinstance(
             self.source_kind, StackSourceKind
         ):
             raise TypeError("stack kind and source kind must be enum members")
-        for identifier in (
-            self.zone_entry_id,
-            self.ability_id,
-            self.ability_instance_id,
-        ):
-            if identifier is not None and (
-                not isinstance(identifier, str) or not identifier
-            ):
-                raise ValueError("stack metadata identifiers must be nonempty strings")
+        self._validate_identifiers()
         if self.source_kind is StackSourceKind.RULES:
             if self.source_ref is not None:
                 raise ValueError("rules sources cannot carry a card reference")
@@ -77,6 +87,8 @@ class StackMetadata:
             and self.source_ref is not None
         ):
             raise ValueError("system and test entries require a rules source")
+        if self.virtual_loot and self.kind is not StackKind.LOOT_PLAY:
+            raise ValueError("virtual loot requires a loot play")
         if self.is_ability != (self.ability_id is not None):
             raise ValueError(
                 "ability IDs are required and reserved for ability entries"
@@ -91,6 +103,17 @@ class StackMetadata:
         ):
             raise ValueError("activation mode requires an activated ability")
 
+    def _validate_identifiers(self) -> None:
+        for identifier in (
+            self.zone_entry_id,
+            self.ability_id,
+            self.ability_instance_id,
+        ):
+            if identifier is not None and (
+                not isinstance(identifier, str) or not identifier
+            ):
+                raise ValueError("stack metadata identifiers must be nonempty strings")
+
     @property
     def is_ability(self) -> bool:
         return self.kind in (
@@ -102,7 +125,13 @@ class StackMetadata:
     @property
     def holds_physical_card(self) -> bool:
         """Only played loot occupies the stack as an authoritative card location."""
-        return self.kind is StackKind.LOOT_PLAY
+        return self.physical_card_ref is not None
+
+    @property
+    def physical_card_ref(self) -> CardRef | None:
+        if self.kind is StackKind.LOOT_PLAY and not self.virtual_loot:
+            return self.source_ref
+        return None
 
     @property
     def is_cancellation_unit(self) -> bool:

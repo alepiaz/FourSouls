@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from foursouls.model.effects import Effect
 from foursouls.model.refs import CardId
+from foursouls.model.stack_metadata import CancellationScope
 from foursouls.model.target import AnyTarget
 
 # ── Card ID constants ─────────────────────────────────────────────────────────
@@ -34,7 +35,7 @@ class LootDef:
     card_id: CardId
     requires_target: bool = False
     allows_monster_target: bool = False
-    allows_stack_target: bool = False
+    cancellation_scope: CancellationScope | None = None
     make_effect: object = field(default=None, compare=False, hash=False)
     allows_roll_target: bool = False
 
@@ -50,7 +51,7 @@ class _LootEffect(BaseModel):
 class _LootEntry(BaseModel):
     requires_target: bool = False
     allows_monster_target: bool = False
-    allows_stack_target: bool = False
+    cancellation_scope: CancellationScope | None = None
     allows_roll_target: bool = False
     effect: Optional[_LootEffect] = None
 
@@ -72,7 +73,7 @@ def _load_registry() -> Dict[CardId, LootDef]:
             card_id=card_id,
             requires_target=entry.requires_target,
             allows_monster_target=entry.allows_monster_target,
-            allows_stack_target=entry.allows_stack_target,
+            cancellation_scope=entry.cancellation_scope,
             allows_roll_target=entry.allows_roll_target,
             make_effect=build_loot_effect(entry.effect.model_dump())
             if entry.effect
@@ -98,9 +99,9 @@ def allows_monster_target(card_id: CardId) -> bool:
     return defn.allows_monster_target if defn is not None else False
 
 
-def allows_stack_target(card_id: CardId) -> bool:
+def cancellation_scope(card_id: CardId) -> CancellationScope | None:
     defn = _LOOT_REGISTRY.get(card_id)
-    return defn.allows_stack_target if defn is not None else False
+    return defn.cancellation_scope if defn is not None else None
 
 
 def allows_roll_target(card_id: CardId) -> bool:
@@ -134,4 +135,5 @@ def make_loot_effect(
         loot_deck=loot_deck,
         log=log,
         stack=stack,
+        cancellation_scope=defn.cancellation_scope,
     )

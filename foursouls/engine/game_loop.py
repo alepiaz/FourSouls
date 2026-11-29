@@ -4,22 +4,7 @@ from dataclasses import dataclass, field, replace
 from typing import Optional
 
 from foursouls.engine.ability_engine import AbilityEngine
-from foursouls.engine.duration import DurationManager
 from foursouls.engine.conservation import PhysicalCardManifest
-from foursouls.engine.event_dispatcher import EventDispatcher
-from foursouls.engine.events import (
-    AllPlayersPassed,
-    DecisionCompleted,
-    EffectFizzled,
-    Event,
-    StackItemPushed,
-    StackItemResolved,
-    PriorityPassed,
-)
-from foursouls.engine.game_zones import GameZones
-from foursouls.engine.log import EventLog
-from foursouls.engine.priority import PriorityManager
-from foursouls.engine.printed_sequence import PrintedSequence
 from foursouls.engine.continuation import (
     Continuation,
     ExecutionFrame,
@@ -30,32 +15,47 @@ from foursouls.engine.continuation import (
     WaitForDecision,
 )
 from foursouls.engine.dice import DiceSequence, pending_dice
+from foursouls.engine.duration import DurationManager
+from foursouls.engine.event_dispatcher import EventDispatcher
+from foursouls.engine.events import (
+    AllPlayersPassed,
+    DecisionCompleted,
+    EffectFizzled,
+    Event,
+    PriorityPassed,
+    StackItemPushed,
+    StackItemResolved,
+)
+from foursouls.engine.game_zones import GameZones
+from foursouls.engine.log import EventLog
+from foursouls.engine.printed_sequence import PrintedSequence
+from foursouls.engine.priority import PriorityManager
 from foursouls.engine.replacement import ReplacementPipeline
 from foursouls.engine.rng import RNG
 from foursouls.engine.stack import Stack, StackItem
 from foursouls.engine.zone_identity import ZoneIdentityRegistry
 from foursouls.model.abilities import AbilityContext, AbilitySource
-from foursouls.model.decisions import (
-    BindingStage,
-    DecisionOutcome,
-    DecisionResult,
-    PendingDecision,
-)
 from foursouls.model.combat_state import CombatState
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
     AttackMonster,
     AttackMonsterDeck,
-    PlaceRevealedMonster,
     BuyShop,
     ChooseTarget,
     Command,
     DeclineDecision,
     EndTurn,
     PassPriority,
+    PlaceRevealedMonster,
     PlayLoot,
     RollCombat,
+)
+from foursouls.model.decisions import (
+    BindingStage,
+    DecisionOutcome,
+    DecisionResult,
+    PendingDecision,
 )
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
@@ -75,25 +75,24 @@ from foursouls.rulesets.common.combat import (
     check_combat_attacker_death,
     check_combat_defender_death,
     enter_combat,
-    reveal_deck_attack,
     place_revealed_monster,
     resolve_roll,
+    reveal_deck_attack,
+    service_pending_monster_refills,
 )
-from foursouls.rulesets.common.combat import service_pending_monster_refills
 from foursouls.rulesets.common.effects import (
     CombatMissDamageEffect,
     EventCardEffect,
     PlayLootEffect,
 )
+from foursouls.rulesets.common.items import on_activate_item
 from foursouls.rulesets.common.loot import on_play_loot
 from foursouls.rulesets.common.shop import on_buy_shop
-from foursouls.rulesets.common.items import on_activate_item
 from foursouls.rulesets.common.turn import (
     on_activate_character_ability,
     on_all_passed_empty_stack,
     on_end_turn,
 )
-
 
 MAX_AUTOMATIC_SEQUENCE_TRANSITIONS = 256
 
@@ -278,12 +277,13 @@ class Game:
         target: ItemTarget | CharacterTarget,
         selected_target: AnyTarget | None = None,
         beneficiary: PlayerId | None = None,
+        ability_id: str = "tap",
     ) -> AbilityContext:
         return AbilityContext(
-            ability_instance_id=f"{source.zone_entry_id}:tap",
+            ability_instance_id=f"{source.zone_entry_id}:{ability_id}",
             source=source,
             controller_id=controller,
-            ability_id="tap",
+            ability_id=ability_id,
             active_player_id=self.state.active_player_id,
             priority_holder_id=self.priority.current(),
             source_controller_id=controller,
@@ -695,7 +695,9 @@ class Game:
             on_buy_shop(self, command.slot_index)
 
         elif isinstance(command, ActivateItem):
-            on_activate_item(self, command.instance_id, command.target)
+            on_activate_item(
+                self, command.instance_id, command.target, command.ability_id
+            )
 
         elif isinstance(command, AttackMonsterDeck):
             reveal_deck_attack(self)

@@ -71,7 +71,7 @@ SOUL_HEART:
 
 BUTTER_BEAN:
   requires_target: true
-  allows_stack_target: true
+  cancellation_scope: item_activation_or_loot
   effect:
     type: cancel_stack_item
 

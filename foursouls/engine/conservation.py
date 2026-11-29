@@ -45,8 +45,6 @@ def player_locations(state: GameState) -> Iterator[LocatedCard]:
 
 def physical_locations(game: Game) -> Iterator[LocatedCard]:
     """Enumerate current authoritative physical locations, with diagnostics."""
-    from foursouls.rulesets.common.effects import PlayLootEffect
-
     yield from player_locations(game.state)
     zones = game.zones
     if zones is not None:
@@ -75,8 +73,9 @@ def physical_locations(game: Game) -> Iterator[LocatedCard]:
     if game.pending_deck_attack is not None:
         yield "pending_deck_attack", game.pending_deck_attack
     for item in (*game.stack.items(), *game.resolving_items()):
-        if isinstance(item.effect, PlayLootEffect):
-            yield f"stack[{item.stack_id}].physical_loot", item.effect.card_ref
+        ref = item.metadata.physical_card_ref
+        if ref is not None:
+            yield f"stack[{item.stack_id}].physical_loot", ref
 
 
 @dataclass(frozen=True, slots=True)

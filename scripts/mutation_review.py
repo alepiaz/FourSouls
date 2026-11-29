@@ -13,6 +13,8 @@ COMBAT = "foursouls/rulesets/common/combat.py"
 TESTS = (
     "tests/acceptance/test_dice_on_stack.py",
     "tests/acceptance/test_player_decisions.py",
+    "tests/acceptance/test_r16_cancellation.py",
+    "tests/acceptance/test_v2_demo_pack.py",
     "tests/unit/test_continuation.py",
     "tests/unit/test_kill_rewards.py",
     "tests/unit/test_conservation.py",
@@ -54,6 +56,44 @@ MUTATIONS = {
         "roll.category, roll.final_value, cause_stack_id=roll.cause_stack_id, "
         "source_ref=frame.metadata.source_ref))\n"
         "            if self.combat is not None:\n",
+    ),
+    "ignore_printed_cancellation_scope": (
+        "foursouls/model/stack_metadata.py",
+        "if self is CancellationScope.ANY_ABILITY_OR_LOOT:",
+        "if True:",
+    ),
+    "allow_no_to_cancel_loot": (
+        "foursouls/model/stack_metadata.py",
+        "return self is CancellationScope.ITEM_ACTIVATION_OR_LOOT",
+        "return True",
+    ),
+    "allow_bean_to_cancel_rolls": (
+        "foursouls/model/stack_metadata.py",
+        "        if metadata.kind is StackKind.LOOT_PLAY:",
+        "        if metadata.kind is StackKind.DIE_ROLL:\n"
+        "            return self is CancellationScope.ITEM_ACTIVATION_OR_LOOT\n"
+        "        if metadata.kind is StackKind.LOOT_PLAY:",
+    ),
+    "skip_cents_commitment": (
+        "foursouls/engine/cost_engine.py",
+        "player.cents -= cost.amount",
+        "player.cents -= 0",
+    ),
+    "discard_cancelled_loot_twice": (
+        "foursouls/rulesets/common/effects.py",
+        "            item.effect.discard()\n        elif item.metadata.kind",
+        "            item.effect.discard()\n            item.effect.discard()\n"
+        "        elif item.metadata.kind",
+    ),
+    "leave_cancelled_sequence_pending": (
+        "foursouls/engine/stack.py",
+        "return self.remove(stack_id)",
+        "return next(item for item in self._items if item.stack_id == stack_id)",
+    ),
+    "skip_stale_cancellation_validation": (
+        "foursouls/rulesets/common/effects.py",
+        "return self.stack.can_cancel(self.target_stack_id, self.scope)",
+        "return True",
     ),
 }
 

@@ -6,8 +6,11 @@ from foursouls.model.abilities import (
     AbilityInstance,
     CostDefinition,
     PayCentsCost,
+    RemoveSourceCountersCost,
     TapSourceCost,
 )
+from foursouls.model.item_in_play import ItemInPlay
+from foursouls.model.player_state import PlayerState
 
 
 class CostPaymentError(ValueError):
@@ -21,23 +24,11 @@ class CostEngine:
         costs: Iterable[CostDefinition],
         game,
     ) -> bool:
-        costs = tuple(costs)
-        player = game.state.get_player(ability.controller_id)
-        cents_required = sum(
-            cost.amount for cost in costs if isinstance(cost, PayCentsCost)
+        return self.can_pay(
+            game.state.get_player(ability.controller_id),
+            _source_item(ability, game),
+            costs,
         )
-        if player.cents < cents_required:
-            return False
-
-        tap_costs = [cost for cost in costs if isinstance(cost, TapSourceCost)]
-        if len(tap_costs) > 1:
-            return False
-        if tap_costs:
-            source = _source_item(ability, game)
-            if source is None or source.is_tapped:
-                return False
-
-        return all(isinstance(cost, (PayCentsCost, TapSourceCost)) for cost in costs)
 
     def pay_all(
         self,
@@ -45,19 +36,61 @@ class CostEngine:
         costs: Iterable[CostDefinition],
         game,
     ) -> None:
+        self.pay(
+            game.state.get_player(ability.controller_id),
+            _source_item(ability, game),
+            costs,
+        )
+
+    def can_pay(
+        self,
+        player: PlayerState,
+        source: ItemInPlay | None,
+        costs: Iterable[CostDefinition],
+    ) -> bool:
         costs = tuple(costs)
-        if not self.can_pay_all(ability, costs, game):
+        if player.cents < sum(c.amount for c in costs if isinstance(c, PayCentsCost)):
+            return False
+        tap_count = sum(isinstance(c, TapSourceCost) for c in costs)
+        if tap_count and (tap_count > 1 or source is None or source.is_tapped):
+            return False
+        return _counters_affordable(source, costs)
+
+    def pay(
+        self,
+        player: PlayerState,
+        source: ItemInPlay | None,
+        costs: Iterable[CostDefinition],
+    ) -> None:
+        costs = tuple(costs)
+        if not self.can_pay(player, source, costs):
             raise CostPaymentError("ability costs cannot be paid")
 
-        player = game.state.get_player(ability.controller_id)
-        player.cents -= sum(
-            cost.amount for cost in costs if isinstance(cost, PayCentsCost)
+        for cost in costs:
+            if isinstance(cost, PayCentsCost):
+                player.cents -= cost.amount
+            elif source is not None:
+                if isinstance(cost, TapSourceCost):
+                    source.tap()
+                else:
+                    source.counters[cost.counter] -= cost.amount
+
+
+def _counters_affordable(
+    source: ItemInPlay | None, costs: tuple[CostDefinition, ...]
+) -> bool:
+    counters: dict[str, int] = {}
+    for cost in costs:
+        if isinstance(cost, RemoveSourceCountersCost):
+            counters[cost.counter] = counters.get(cost.counter, 0) + cost.amount
+        elif not isinstance(cost, (PayCentsCost, TapSourceCost)):
+            return False
+    return not counters or (
+        source is not None
+        and all(
+            source.counters.get(name, 0) >= amount for name, amount in counters.items()
         )
-        if any(isinstance(cost, TapSourceCost) for cost in costs):
-            source = _source_item(ability, game)
-            if source is None:
-                raise CostPaymentError("tap source disappeared during payment")
-            source.tap()
+    )
 
 
 class AbilityActivationManager:

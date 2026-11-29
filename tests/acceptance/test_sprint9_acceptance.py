@@ -17,7 +17,9 @@ Scenarios
 
 from __future__ import annotations
 
-from tests.roll_support import pass_die, roll_and_pass
+import pytest
+
+from agents.pass_bot import choose_command as pass_command
 from foursouls.cards.loot import BUTTER_BEAN, LOOT_COIN
 from foursouls.cards.monsters import (
     BONY,
@@ -44,15 +46,13 @@ from foursouls.model.commands import (
     RollCombat,
 )
 from foursouls.model.game_state import GameState
-from foursouls.model.player_state import PlayerState
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
+from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.target import StackItemTarget
 from foursouls.rulesets.common.setup import setup_game
-
-from agents.pass_bot import choose_command as pass_command
-
+from tests.roll_support import pass_die, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -336,8 +336,9 @@ def test_setup_event_refills_before_action(monkeypatch):
 
 
 def test_cancelled_event_refills_without_resolving_inner_effect(monkeypatch):
-    # Current generic cancellation allows event stack items. Preserve that
-    # cleanup path here; official cancel-target restrictions belong to R16.
+    from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
+    from foursouls.rulesets.common.effects import CancelStackItemEffect
+
     g, (fly, event, replacement) = _ordered_game(
         monkeypatch,
         [FLY, WE_NEED_TO_GO_DEEPER, BONY],
@@ -346,13 +347,22 @@ def test_cancelled_event_refills_without_resolving_inner_effect(monkeypatch):
     p1 = g.state.get_player(PlayerId("P1"))
     bean = next(c for c in p1.hand if c.card_id == BUTTER_BEAN)
     target = StackItemTarget(stack_id=g.stack.top().stack_id)
-    g.step(PlayLoot(card_ref=bean, target=target))
+    command = PlayLoot(card_ref=bean, target=target)
+    assert command not in [action.command for action in g.get_legal_actions()]
+    with pytest.raises(ValueError, match="Illegal command"):
+        g.step(command)
+    assert bean in p1.hand
+    g.push_to_stack(
+        controller_id=p1.player_id,
+        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+        effect=CancelStackItemEffect(target.stack_id, g.stack, g.log),
+    )
     events = _pass_round(g)
     assert any(isinstance(e, StackItemCancelled) for e in events)
     assert g.state.turn_flags.attack_used  # cancelled reset_attack did not run
     assert g.zones.monster_slots.get(0).card_ref == replacement
     assert g.zones.monster_discard.cards == [fly, event]
-    assert g.zones.loot_discard.cards == [bean]
+    assert bean not in g.zones.loot_discard.cards
     assert g.stack.empty() and not g.pending_monster_refills
 
 

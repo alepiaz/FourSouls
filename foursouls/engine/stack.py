@@ -6,7 +6,12 @@ from typing import TYPE_CHECKING, Optional
 from foursouls.model.abilities import AbilityContext
 from foursouls.model.effects import Effect
 from foursouls.model.refs import PlayerId
-from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
+from foursouls.model.stack_metadata import (
+    CancellationScope,
+    StackKind,
+    StackMetadata,
+    StackSourceKind,
+)
 
 if TYPE_CHECKING:
     from foursouls.engine.printed_sequence import PrintedSequence
@@ -86,11 +91,23 @@ class Stack:
         """Return True if an item with this stack_id is still on the stack."""
         return any(item.stack_id == stack_id for item in self._items)
 
-    def can_cancel(self, stack_id: int) -> bool:
+    def cancellable(self, scope: CancellationScope) -> tuple[StackItem, ...]:
+        return tuple(item for item in self._items if scope.matches(item.metadata))
+
+    def can_cancel(
+        self,
+        stack_id: int,
+        scope: CancellationScope = CancellationScope.ANY_ABILITY_OR_LOOT,
+    ) -> bool:
         return any(
-            item.stack_id == stack_id and item.metadata.is_cancellation_unit
+            item.stack_id == stack_id and scope.matches(item.metadata)
             for item in self._items
         )
+
+    def cancel(self, stack_id: int, scope: CancellationScope) -> StackItem | None:
+        if self.can_cancel(stack_id, scope):
+            return self.remove(stack_id)
+        return None
 
     def remove(self, stack_id: int) -> Optional[StackItem]:
         """Remove and return the item with this stack_id; return None if not found."""
