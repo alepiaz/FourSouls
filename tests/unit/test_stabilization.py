@@ -1,5 +1,13 @@
 """Regression tests for priority ownership, loot cleanup and demo decks."""
-from foursouls.cards.loot import BUTTER_BEAN, LOOT_COIN
+from collections import Counter
+
+import pytest
+
+from foursouls.cards.loot import BUTTER_BEAN, DIME, LOOT_COIN, _LOOT_REGISTRY
+from foursouls.cards.monsters import (
+    DIP, FLY, GAPER, PALE_FATTY, RED_HOST, SPIDER,
+    MONSTRO, MEGA_FATTY, CARRION_QUEEN, HEADLESS_HORSEMAN, get_monster_def,
+)
 from foursouls.cards.treasures import MAMA_MEGA, TREASURE_REGISTRY
 from foursouls.cli.app import _loot_deck, _monster_deck, _treasure_deck, build_demo_game
 from foursouls.model.commands import (
@@ -61,8 +69,70 @@ def test_cancelled_loot_is_discarded_once():
 def test_demo_decks_are_populated():
     loot, monsters, treasures = _loot_deck(), _monster_deck(), _treasure_deck()
     assert len(loot) == 40
-    assert len({c.card_id for c in loot}) == 10
-    assert len({c.card_id for c in monsters}) == 17
+    assert len(monsters) == 35
+    assert len(treasures) == 12
+    assert len({c.card_id for c in loot}) == 11
+    assert len({c.card_id for c in monsters}) == 20
+    assert all(c.card_id in _LOOT_REGISTRY for c in loot)
+    assert all(get_monster_def(c.card_id).card_id == c.card_id for c in monsters)
     assert all(c.card_id in TREASURE_REGISTRY for c in treasures)
     assert all(not TREASURE_REGISTRY[c.card_id].eternal for c in treasures)
     assert len({c.instance_id for c in loot + monsters + treasures}) == len(loot + monsters + treasures)
+
+
+
+def test_v2_demo_distribution_and_soul_supply():
+    loot, monsters = _loot_deck(), _monster_deck()
+    loot_counts = Counter(c.card_id for c in loot)
+    monster_counts = Counter(c.card_id for c in monsters)
+    assert loot_counts[DIME] == 1 and loot_counts[LOOT_COIN] == 11
+    assert all(monster_counts[c] == 1 for c in (DIP, PALE_FATTY, RED_HOST))
+    assert all(monster_counts[c] == 2 for c in (FLY, GAPER, SPIDER))
+    assert Counter(c.card_id for c in monsters if get_monster_def(c.card_id).has_soul) == {
+        MONSTRO: 2, MEGA_FATTY: 1, CARRION_QUEEN: 3, HEADLESS_HORSEMAN: 3,
+    }
+    # Stable pre-shuffle ordering and physical IDs across independent builds.
+    assert loot == _loot_deck()
+    assert monsters == _monster_deck()
+    assert _treasure_deck() == _treasure_deck()
+
+
+def _setup_snapshot(game):
+    zones = game.zones
+    return (
+        tuple(tuple(game.state.get_player(pid).hand) for pid in game.state.turn_order),
+        tuple(zones.loot_deck.cards),
+        tuple(zones.treasure_deck.cards),
+        tuple(zones.shop_slots.slots),
+        tuple(zones.monster_deck.cards),
+        tuple(m.card_ref if m is not None else None for m in zones.monster_slots.slots),
+    )
+
+
+@pytest.mark.parametrize("seed,card_id", [(22, DIP), (8, PALE_FATTY), (26, RED_HOST)])
+def test_v2_monsters_reach_default_factory(seed, card_id):
+    game = build_demo_game(seed=seed)
+    assert _setup_snapshot(game) == _setup_snapshot(build_demo_game(seed=seed))
+    assert any(m is not None and m.card_ref.card_id == card_id
+               for m in game.zones.monster_slots.slots)
+
+
+def test_dime_reaches_default_factory_and_can_be_played():
+    game = build_demo_game(seed=13)
+    assert _setup_snapshot(game) == _setup_snapshot(build_demo_game(seed=13))
+    player = game.state.get_player(game.state.active_player_id)
+    dime = next(c for c in player.hand if c.card_id == DIME)
+    for _ in range(12):
+        if game.state.phase == Phase.ACTION and game.stack.empty():
+            break
+        game.step(PassPriority())
+    assert game.state.phase == Phase.ACTION and game.stack.empty()
+    action = next(a for a in game.get_legal_actions()
+                  if a.command == PlayLoot(card_ref=dime))
+    assert action.metadata["card_name"] == "A Dime!!"
+    before = player.cents
+    game.step(action.command)
+    for _ in game.state.turn_order:
+        game.step(PassPriority())
+    assert player.cents == before + 10
+    assert game.zones.loot_discard.cards.count(dime) == 1

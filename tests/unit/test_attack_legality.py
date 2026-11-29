@@ -33,7 +33,7 @@ from foursouls.rulesets.common.legality import legal_commands
 # ---------------------------------------------------------------------------
 
 def _monster(name: str) -> MonsterInPlay:
-    return make_monster_in_play(CardRef(InstanceId(name)))
+    return make_monster_in_play(CardRef(InstanceId(name)), allow_synthetic_cards=True)
 
 
 def _make_zones(monsters: list[MonsterInPlay | None]) -> GameZones:

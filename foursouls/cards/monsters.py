@@ -17,6 +17,9 @@ DINGA         = CardId("DINGA")
 ATTACK_FLY    = CardId("ATTACK_FLY")
 BOOM_FLY      = CardId("BOOM_FLY")
 CLOTTY        = CardId("CLOTTY")
+DIP           = CardId("DIP")
+PALE_FATTY    = CardId("PALE_FATTY")
+RED_HOST      = CardId("RED_HOST")
 MULLIBOIL     = CardId("MULLIBOIL")
 FLY           = CardId("FLY")
 GAPER         = CardId("GAPER")
@@ -114,7 +117,7 @@ def _load_registry() -> Dict[CardId, MonsterDef]:
 
 _REGISTRY: Dict[CardId, MonsterDef] = _load_registry()
 
-# Used when a CardRef has no card_id or an unrecognised one (e.g. test stubs).
+# Explicit synthetic fixture fallback only; never the production default.
 _DEFAULT = MonsterDef(
     card_id=CardId("__default__"),
     base_hp=1,
@@ -126,18 +129,28 @@ _DEFAULT = MonsterDef(
 
 # ── Lookup ────────────────────────────────────────────────────────────────────
 
-def get_monster_def(card_id: Optional[CardId]) -> MonsterDef:
-    """Return the MonsterDef for a card_id, or _DEFAULT if unknown/None."""
-    if card_id is None:
-        return _DEFAULT
+def get_monster_def(
+    card_id: Optional[CardId], *, allow_synthetic_cards: bool = False,
+) -> MonsterDef:
+    """Resolve a registered ID; only explicit fixtures may use the fallback."""
+    from foursouls.cards.validation import validate_card_id
+
+    validate_card_id(card_id, "monster", location="monster definition",
+                     allow_synthetic_cards=allow_synthetic_cards)
     return _REGISTRY.get(card_id, _DEFAULT)
 
 
 # ── Factory ───────────────────────────────────────────────────────────────────
 
-def make_monster_in_play(card_ref: CardRef) -> MonsterInPlay:
-    """Instantiate runtime monster state from a CardRef using the registry."""
-    defn = get_monster_def(card_ref.card_id)
+def make_monster_in_play(
+    card_ref: CardRef, *, allow_synthetic_cards: bool = False,
+) -> MonsterInPlay:
+    """Instantiate a registered monster or an explicitly synthetic fixture."""
+    from foursouls.cards.validation import validate_card_ref
+
+    validate_card_ref(card_ref, "monster", location="monster factory",
+                      allow_synthetic_cards=allow_synthetic_cards)
+    defn = _REGISTRY.get(card_ref.card_id, _DEFAULT)
     return MonsterInPlay(
         card_ref=card_ref,
         base_hp=defn.base_hp,

@@ -22,10 +22,31 @@ BOOM_FLY:
   has_soul: false
 
 CLOTTY:
-  base_hp: 1
+  base_hp: 2
   evade: 3
   attack: 1
-  reward_coin: 2
+  reward_coin: 4
+  has_soul: false
+
+DIP:
+  base_hp: 1
+  evade: 4
+  attack: 1
+  reward_coin: 1
+  has_soul: false
+
+PALE_FATTY:
+  base_hp: 4
+  evade: 3
+  attack: 1
+  reward_coin: 6
+  has_soul: false
+
+RED_HOST:
+  base_hp: 2
+  evade: 3
+  attack: 2
+  reward_coin: 5
   has_soul: false
 
 MULLIBOIL:

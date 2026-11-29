@@ -224,7 +224,7 @@ def test_combat_cleared_after_end_turn():
     monsters = [CardRef(InstanceId(f"monster-{i}")) for i in range(10)]
 
     g = setup_game(gs, loot_cards=loot, treasure_cards=treasure,
-                   monster_cards=monsters, rng=RNG(seed=0))
+                   monster_cards=monsters, rng=RNG(seed=0), allow_synthetic_cards=True)
 
     # Advance to ACTION
     from agents.pass_bot import choose_command

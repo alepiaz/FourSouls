@@ -66,7 +66,7 @@ def _game_in_action(
     ]
     gs = GameState.from_players(players, active_player_id=PlayerId("P1"))
     gs.phase = Phase.ACTION
-    return Game(state=gs, zones=_make_zones(shop_cards))
+    return Game(state=gs, zones=_make_zones(shop_cards), allow_synthetic_cards=True)
 
 
 # ---------------------------------------------------------------------------

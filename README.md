@@ -411,3 +411,7 @@ The project's real ambition is to make statements like these testable:
 To get there, we first need a game engine that developers can inspect, trust, and extend.
 
 That is the current mission of the project.
+
+## Fixed Demo Pack diagnostics
+
+Run `python -m foursouls.diagnostics --output diagnostic-report` from the repository root (after installing the project). The default panel uses seeds 0–19, P1/P2, the current mixed-edition demo decks, the unchanged combat bot, conservation enabled and a 4,000-command cap per game. Each seed is run twice; ordered actor/command/event records and final state summaries must match. JSON evidence includes the revision, exact deck distribution/order, policy, results, cap evidence, trace hashes and replayable command prefixes for caps/errors/divergences. Use `--seed N` for a single reproducer or `--cap N` for a shorter investigation. This is a correctness panel, not a research simulator or throughput benchmark. Cap classifications are evidence for review, not automatic proof of correctness. CI uploads the reports for both supported Python versions.

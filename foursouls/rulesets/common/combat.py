@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from foursouls.cards.monsters import get_monster_def, make_monster_in_play
+from foursouls.cards.validation import validate_card_ref
 from foursouls.engine.events import (
     CoinsGained,
     CombatEntered,
@@ -19,6 +20,7 @@ from foursouls.engine.events import (
     MonsterEnteredActiveSlot,
     PhaseChanged,
     PlayerDied,
+    RewardDrawShortfall,
     SoulGranted,
 )
 from foursouls.model.abilities import AbilityInstance
@@ -125,7 +127,9 @@ def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover:
     """
     from foursouls.rulesets.common.effects import EventCardEffect
 
-    monster = make_monster_in_play(card_ref)
+    validate_card_ref(card_ref, "monster", location=f"monster_slot[{slot_index}]",
+                      allow_synthetic_cards=game.allow_synthetic_cards)
+    monster = make_monster_in_play(card_ref, allow_synthetic_cards=game.allow_synthetic_cards)
     if cover:
         previous = game.zones.monster_slots.get(slot_index)
         if previous is not None:
@@ -155,6 +159,7 @@ def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover:
                 slot_index,
                 uncovered,
             ),
+            on_vacant=game.pending_monster_refills.add,
         )
         card_name = str(card_ref.card_id or "event")
         game.log.append(EventEntered(
@@ -170,6 +175,31 @@ def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover:
         )
 
 
+def refill_vacant_monster_slot(game: Game, slot_index: int) -> bool:
+    """Draw at most one card into an actually vacant slot using normal placement.
+
+    Empty supply is a no-op. Event replacements enter the stack normally;
+    never resolve them inline. R24 can reuse this operation after death holds.
+    """
+    zones = game.zones
+    if zones is None or zones.monster_slots.is_occupied(slot_index):
+        return False
+    if zones.monster_deck.empty():
+        return False
+    validate_card_ref(zones.monster_deck.peek(), "monster", location="monster_deck refill",
+                      allow_synthetic_cards=game.allow_synthetic_cards)
+    place_monster_card(game, slot_index, zones.monster_deck.draw(1)[0])
+    return True
+
+
+def service_pending_monster_refills(game: Game) -> None:
+    """Service only recorded vacancies once at a completed stack boundary."""
+    due = sorted(game.pending_monster_refills)
+    game.pending_monster_refills.clear()
+    for slot_index in due:
+        refill_vacant_monster_slot(game, slot_index)
+
+
 class _NoOpEffect:
     """Fallback effect for event cards with no defined effect."""
     def validate(self, ctx) -> bool:  # noqa: ARG002
@@ -180,6 +210,8 @@ class _NoOpEffect:
 
 def reveal_deck_attack(game: Game) -> None:
     """Consume the appropriate attack allowance and reveal the top card."""
+    validate_card_ref(game.zones.monster_deck.peek(), "monster", location="monster_deck reveal",
+                      allow_synthetic_cards=game.allow_synthetic_cards)
     flags = game.state.turn_flags
     if flags.forced_deck_attacks:
         flags.forced_deck_attacks -= 1
@@ -194,6 +226,8 @@ def place_revealed_monster(game: Game, slot_index: int) -> None:
     """Place the already revealed card; events end the attack without combat."""
     ref = game.pending_deck_attack
     assert ref is not None
+    validate_card_ref(ref, "monster", location="pending_deck_attack",
+                      allow_synthetic_cards=game.allow_synthetic_cards)
     game.pending_deck_attack = None
     place_monster_card(game, slot_index, ref, cover=True)
     monster = game.zones.monster_slots.get(slot_index)
@@ -413,8 +447,26 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
 
     monster_name = str(dead_monster.card_ref.card_id or "unknown")
 
-    # Discard card, clear slot
-    game.zones.monster_discard.add(dead_monster.card_ref)
+    # Check incoming rewards and the possible refill before moving the dead
+    # monster or granting rewards. Normal setup has already validated them.
+    for deck, category, count in (
+        (game.zones.loot_deck, "loot", dead_monster.reward_loot),
+        (game.zones.treasure_deck, "treasure", dead_monster.reward_treasure),
+    ):
+        if count:
+            for ref in deck.cards[-count:]:
+                validate_card_ref(ref, category, location=f"{category}_deck monster reward",
+                                  allow_synthetic_cards=game.allow_synthetic_cards)
+    if (not game.zones.monster_slots.covered[slot_index]
+            and not game.zones.monster_deck.empty()):
+        validate_card_ref(game.zones.monster_deck.peek(), "monster",
+                          location="monster_deck refill",
+                          allow_synthetic_cards=game.allow_synthetic_cards)
+
+    # A defeated physical card has one destination: discard OR soul area.
+    # Keep the existing reward timing; R24.3 owns staged death resolution.
+    if not dead_monster.has_soul:
+        game.zones.monster_discard.add(dead_monster.card_ref)
     uncovered = game.zones.monster_slots.remove_top(slot_index)
 
     attacker = game.state.get_player(attacker_id)  # type: ignore[arg-type]
@@ -443,9 +495,9 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
     ))
 
     # Grant loot reward (e.g. Spider: draw 1 loot on kill).
-    if dead_monster.reward_loot > 0 and not game.zones.loot_deck.empty():
+    if dead_monster.reward_loot > 0:
         from foursouls.engine.events import CardDrawn
-        drawn = game.zones.loot_deck.draw(dead_monster.reward_loot)
+        drawn = game.zones.loot_deck.draw(min(dead_monster.reward_loot, len(game.zones.loot_deck)))
         attacker.hand.extend(drawn)
         for card_ref in drawn:
             game.log.append(CardDrawn(
@@ -453,17 +505,27 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
                 card_ref=card_ref,
                 source="monster_kill_loot",
             ))
+        if len(drawn) < dead_monster.reward_loot:
+            game.log.append(RewardDrawShortfall(
+                player_id=attacker_id, source_card_ref=dead_monster.card_ref,
+                deck="loot", requested=dead_monster.reward_loot, drawn=len(drawn),
+            ))
 
     # Grant treasure reward (e.g. Headless Horseman: draw 1 treasure on kill).
-    if dead_monster.reward_treasure > 0 and not game.zones.treasure_deck.empty():
+    if dead_monster.reward_treasure > 0:
         from foursouls.engine.events import CardDrawn
-        drawn = game.zones.treasure_deck.draw(dead_monster.reward_treasure)
+        drawn = game.zones.treasure_deck.draw(min(dead_monster.reward_treasure, len(game.zones.treasure_deck)))
         for card_ref in drawn:
             attacker.gain_treasure(card_ref)
             game.log.append(CardDrawn(
                 player_id=attacker_id,  # type: ignore[arg-type]
                 card_ref=card_ref,
                 source="monster_kill_treasure",
+            ))
+        if len(drawn) < dead_monster.reward_treasure:
+            game.log.append(RewardDrawShortfall(
+                player_id=attacker_id, source_card_ref=dead_monster.card_ref,
+                deck="treasure", requested=dead_monster.reward_treasure, drawn=len(drawn),
             ))
 
     # Grant soul if the monster carries one.
@@ -478,9 +540,8 @@ def _do_resolve_monster_death(game: Game, slot_index: int, attacker_id: object, 
     unregister_monster_abilities(game, dead_monster)
     if uncovered is not None:
         activate_monster_in_slot(game, slot_index, uncovered)
-    elif not game.zones.monster_deck.empty():
-        new_ref = game.zones.monster_deck.draw(1)[0]
-        place_monster_card(game, slot_index, new_ref)
+    else:
+        refill_vacant_monster_slot(game, slot_index)
 
     # Check win condition
     if len(attacker.souls) >= SOULS_TO_WIN:
@@ -495,7 +556,7 @@ def resolve_monster_death(game: Game, *, kill_roll: int | None = None) -> None:
     """
     Clean up after a monster's hp reaches 0 during active combat.
 
-    - Discard the dead monster's card ref.
+    - Discard non-soul monsters; soul-bearing refs go to the soul area only.
     - Clear the slot.
     - Refill the slot from the monster deck (make_monster_in_play on the drawn ref).
     - If the deck is empty, leave the slot empty.
@@ -634,13 +695,14 @@ def resolve_player_death(game: Game) -> None:
     game.state.turn_flags.died_this_turn = True
     game.combat = None
 
-    # Active-player death: drain the stack then advance to END phase.
-    # (Stack is always empty here in the current model, but cleared defensively.)
+    # Preserve the legacy death-drain policy until R24.3. Physical event
+    # wrappers must clean up too. Any resulting vacancy is serviced once
+    # by Game.step after death cleanup, not during this drain.
     if attacker_id == game.state.active_player_id:
         while not game.stack.empty():
             item = game.stack.pop()
-            from foursouls.rulesets.common.effects import PlayLootEffect
-            if isinstance(item.effect, PlayLootEffect):
+            from foursouls.rulesets.common.effects import EventCardEffect, PlayLootEffect
+            if isinstance(item.effect, (PlayLootEffect, EventCardEffect)):
                 item.effect.discard()
             game.log.append(EffectFizzled(
                 stack_id=item.stack_id,

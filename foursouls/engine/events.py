@@ -123,6 +123,16 @@ class CardDrawn(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class RewardDrawShortfall(Event):
+    """Demo reward could not draw its full count; recycling is deferred to R20.1."""
+    player_id: PlayerId
+    source_card_ref: CardRef
+    deck: str
+    requested: int
+    drawn: int
+
+
+@dataclass(frozen=True, slots=True)
 class CardDiscarded(Event):
     """Fired when a card moves to a discard zone."""
     player_id: PlayerId

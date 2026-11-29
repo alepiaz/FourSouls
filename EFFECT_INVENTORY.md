@@ -25,6 +25,10 @@ The following are matches to grouped V2 designs by intent or name, including kno
 | Other treasures | Dry Baby, Meat! | Lucky Foot (stub) | Lifecycle callbacks mutate player state. Meat! modifies attack damage instead of the attack roll. No effective-characteristics layer. |
 | Monsters and events | Dinga, Boom Fly, Clotty, Fly, Spider, Horf, Big Spider, Carrion Queen, Monstro, Mega Fatty, Cursed Chest, We Need to Go Deeper! | Cursed Psy Horf | Exact-definition tests can preserve old data. Cursed Chest lacks its search outcome. Cursed Psy Horf tests include synthetic events. The promo THE_BLOAT definition does not implement b2-the_bloat. |
 
+## V2 Demo Pack implementation progress
+
+The pack registers and wires A Dime!!, Dip, Pale Fatty and Red Host, and corrects the already-wired Clotty. The mixed-edition demo retains 40 loot, 35 monsters and 12 treasures, including all nine previous soul-bearing monster copies. One Penny, one Fly, one Gaper and one Spider are replaced by one Dime, Dip, Red Host and Pale Fatty respectively; all prior design IDs remain in the pools. See `cli/app.py` and `tests/unit/test_stabilization.py`. These are demo multiplicities, not the official manifest. Registration and wiring add four designs; no strict R26 certification credit is claimed. The following candidate list and pinned wiring table describe the original audit baseline.
+
 ## Content that can be authored immediately
 
 **First demo pack:** A Dime!! uses legacy `gain_cents` with amount 10. Dip, Pale Fatty and Red Host use only numeric monster stats and fixed coin rewards. All four are absent from both relevant registries and demo pools. Clotty already ships and needs a data correction (2 HP, DC 3, ATK 1, four cents). These are **four proposed new demo designs and one repair**. They need no new effect builder. Common response windows, replaceable gains and death timing still gate all-interaction certification. See [the next sprint](ROADMAP.md#next-playable-milestone).

@@ -5,6 +5,7 @@ from typing import Optional
 
 from foursouls.engine.ability_engine import AbilityEngine
 from foursouls.engine.duration import DurationManager
+from foursouls.engine.conservation import PhysicalCardManifest
 from foursouls.engine.event_dispatcher import EventDispatcher
 from foursouls.engine.events import (
     AllPlayersPassed,
@@ -29,6 +30,7 @@ from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, PlayerId
 from foursouls.rulesets.base_rules import BaseRuleset
 from foursouls.rulesets.common.combat import check_all_monster_deaths_out_of_combat, check_combat_attacker_death, check_combat_defender_death, enter_combat, reveal_deck_attack, place_revealed_monster, resolve_roll
+from foursouls.rulesets.common.combat import service_pending_monster_refills
 from foursouls.rulesets.common.effects import CombatMissDamageEffect, PlayLootEffect
 from foursouls.rulesets.common.loot import on_play_loot
 from foursouls.rulesets.common.shop import on_buy_shop
@@ -57,6 +59,7 @@ class Game:
     combat: Optional[CombatState] = None
     game_over: bool = False
     pending_deck_attack: Optional[CardRef] = None
+    pending_monster_refills: set[int] = field(default_factory=set, init=False)
     rng: RNG = field(default_factory=RNG)
     stack: Stack = field(default_factory=Stack)
     priority: PriorityManager = field(init=False)
@@ -70,6 +73,9 @@ class Game:
         default_factory=ZoneIdentityRegistry
     )
     durations: DurationManager = field(default_factory=DurationManager)
+    # Opt-in for deliberately incomplete test fixtures, not production profiles.
+    allow_synthetic_cards: bool = field(default=False, kw_only=True)
+    physical_manifest: Optional[PhysicalCardManifest] = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         if not self.state.turn_order:
@@ -80,6 +86,11 @@ class Game:
             )
         self.priority = PriorityManager(self.state.turn_order)
         self.priority.reset_to(self.state.active_player_id)
+
+    def assert_card_conservation(self) -> None:
+        """Check the optional real-profile manifest at a stable boundary."""
+        if self.physical_manifest is not None:
+            self.physical_manifest.assert_game(self)
 
     def legal_commands(self) -> list[Command]:
         return self.ruleset.legal_commands(self)
@@ -203,6 +214,9 @@ class Game:
                             item.effect.discard()
                         self.log.append(EffectFizzled(stack_id=item.stack_id, reason="validate_failed", label=item.label))
 
+                    # Event cleanup records only vacancies it actually created.
+                    # Refill after this resolution/death cleanup, before phase flow.
+                    service_pending_monster_refills(self)
                     # Continue deterministic queued triggers before phase flow.
                     self.activate_next_trigger()
                     # Auto-advance phase after resolution so START does not
@@ -245,4 +259,5 @@ class Game:
         else:
             raise NotImplementedError(f"Unsupported command: {command}")
 
+        self.assert_card_conservation()
         return StepResult(events=tuple(self.log.events))

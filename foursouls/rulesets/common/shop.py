@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from foursouls.cards.validation import validate_card_ref
 from foursouls.engine.events import CoinsSpent, ShopBought
 from foursouls.rulesets.common.items import fire_on_enters_play
 from foursouls.rulesets.common.legality import TREASURE_COST
@@ -29,6 +30,13 @@ def on_buy_shop(game: Game, slot_index: int) -> None:
 
     card_ref = game.zones.shop_slots.get(slot_index)
     assert card_ref is not None, f"Slot {slot_index} is empty — legality should have prevented this"
+
+    validate_card_ref(card_ref, "treasure", location=f"shop_slot[{slot_index}]",
+                      allow_synthetic_cards=game.allow_synthetic_cards)
+    if not game.zones.treasure_deck.empty():
+        validate_card_ref(game.zones.treasure_deck.peek(), "treasure",
+                          location="treasure_deck shop refill",
+                          allow_synthetic_cards=game.allow_synthetic_cards)
 
     game.zones.shop_slots.clear(slot_index)
     active.cents -= TREASURE_COST

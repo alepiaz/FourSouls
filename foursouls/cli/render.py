@@ -27,6 +27,7 @@ _CARD_NAMES: dict[str, str] = {
     "GOLD_BOMB!!": "Gold Bomb!!",
     "SOUL_HEART":  "Soul Heart",
     "BLANK_RUNE":  "Blank Rune",
+    "DIME":        "A Dime!!",
     # Event cards
     "CURSED_CHEST":         "Cursed Chest",
     "WE_NEED_TO_GO_DEEPER": "We Need To Go Deeper!",

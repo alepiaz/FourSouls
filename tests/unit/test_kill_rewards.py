@@ -167,7 +167,8 @@ def test_soul_card_ref_matches_dead_monster():
     m = _make_monster("m-soul", has_soul=True)
     g = _game(m)
     _kill(g)
-    assert g.state.get_player(PlayerId("P1")).souls[0] == m.card_ref
+    assert g.state.get_player(PlayerId("P1")).souls == [m.card_ref]
+    assert m.card_ref not in g.zones.monster_discard.cards
 
 
 def test_soul_granted_event_emitted_for_soul_monster():
@@ -201,6 +202,7 @@ def test_no_soul_for_non_soul_monster():
     g = _game(m)
     _kill(g)
     assert g.state.get_player(PlayerId("P1")).souls == []
+    assert g.zones.monster_discard.cards == [m.card_ref]
 
 
 def test_soul_granted_not_emitted_for_non_soul_monster():

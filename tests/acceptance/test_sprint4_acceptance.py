@@ -80,7 +80,8 @@ def _setup(*, player_hp: int = 5, n_players: int = 1, seed: int = 0):
         monster_cards=_make_monster_cards(6),
         rng=RNG(seed=seed),
         shop_size=3,
-        monster_slot_count=1,   # single slot → clean slot-0 assertions
+        monster_slot_count=1,   # single slot → clean slot-0 assertions,
+        allow_synthetic_cards=True,
     )
     return g
 

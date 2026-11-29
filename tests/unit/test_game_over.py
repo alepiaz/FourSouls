@@ -38,6 +38,7 @@ def _game():
         treasure_cards=_make_cards("treasure", 10),
         monster_cards=_make_cards("monster", 10),
         rng=RNG(seed=0),
+        allow_synthetic_cards=True,
     )
 
 

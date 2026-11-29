@@ -65,6 +65,7 @@ def _game_at_action(items_p1: list[ItemInPlay] = ()) -> Game:
         treasure_cards=_make_cards("treasure", 10),
         monster_cards=_make_cards("monster", 10),
         rng=RNG(seed=0),
+        allow_synthetic_cards=True,
     )
     while g.state.phase != Phase.ACTION:
         g.step(pass_command(g))
