@@ -61,11 +61,10 @@ class TargetResolver:
         game,
     ) -> TargetResolution:
         if isinstance(selector, SourceSelector):
-            target = self.zone_identities.resolve(
-                ability.source.zone_entry_id
-            )
-            if target is None:
+            source = self.zone_identities.active_source(context.source.card_ref, zone=context.source.zone)
+            if source != context.source:
                 raise TargetResolutionError("ability source is no longer active")
+            target = self.zone_identities.resolve(context.source.zone_entry_id)
             return TargetResolution(selected=(target,))
 
         if isinstance(selector, ControllerSelector):
@@ -111,7 +110,7 @@ class TargetResolver:
 
         if isinstance(selector, ChosenItemSelector):
             candidates = tuple(
-                ItemTarget(player_id, item.card_ref)
+                game.register_play_card("item", ItemTarget(player_id, item.card_ref))
                 for player_id in game.state.turn_order
                 for item in game.state.get_player(player_id).items
                 if not item.eternal
@@ -137,7 +136,7 @@ class TargetResolver:
             player = game.state.get_player(player_target.player_id)
             return TargetResolution(
                 candidates=tuple(
-                    SoulTarget(player_target.player_id, card_ref)
+                    game.register_play_card("soul", SoulTarget(player_target.player_id, card_ref))
                     for card_ref in player.souls
                 ),
                 chooser_id=player_target.player_id,
@@ -150,7 +149,7 @@ class TargetResolver:
             for slot_index in game.zones.monster_slots.filled_indices():
                 monster = game.zones.monster_slots.get(slot_index)
                 if monster is not None and not monster.is_event:
-                    targets.append(MonsterTarget(slot_index))
+                    targets.append(game.monster_target(slot_index))
             return TargetResolution(selected=tuple(targets))
 
         raise TypeError(f"Unsupported selector: {type(selector).__name__}")
@@ -177,7 +176,11 @@ def _trigger_target(context: AbilityContext) -> AnyTarget:
         if event.target_player_id is not None:
             return PlayerTarget(event.target_player_id)
         if event.target_monster_slot is not None:
-            return MonsterTarget(event.target_monster_slot)
+            if event.target_card_ref is not None and event.target_zone_entry_id is not None:
+                return MonsterTarget(
+                    event.target_monster_slot, event.target_card_ref, event.target_zone_entry_id,
+                )
+            raise TargetResolutionError("monster damage event has no captured incarnation")
     raise TargetResolutionError(
         f"{type(event).__name__} has no supported target"
     )

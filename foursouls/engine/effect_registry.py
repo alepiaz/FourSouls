@@ -145,6 +145,7 @@ class EffectRegistry:
             slot_index=target.slot_index,
             monster=monster,
             amount=definition.amount,
+            target=target,
         )
 
     @staticmethod
@@ -153,7 +154,9 @@ class EffectRegistry:
         if game.zones is None:
             raise EffectBuildError("game zones are not initialized")
         return DestroyItemEffect(
-            target.player_id, target.card_ref, game.zones.treasure_discard
+            target.player_id, target.card_ref, game.zones.treasure_discard,
+            target=target, zone_identities=game.zone_identities,
+            on_remove=lambda ref: game.retire_play_card(ref, "item"),
         )
 
     @staticmethod
@@ -162,6 +165,8 @@ class EffectRegistry:
         if game.zones is None:
             raise EffectBuildError("game zones are not initialized")
         slots = game.zones.monster_slots
+        if target.card_ref is not None:
+            return ForceAttackEffect(target.slot_index, target.card_ref, slots, target=target)
         monster = slots.get(target.slot_index)
         if monster is None:
             raise EffectBuildError("forced attack requires an occupied slot")
@@ -176,9 +181,20 @@ class EffectRegistry:
         if not isinstance(definition, DestroySoulDefinition):
             raise TypeError("invalid destroy-soul definition")
         target = _single_target(context, SoulTarget)
+        if game.zones is None:
+            raise EffectBuildError("game zones are not initialized")
+
+        def discard_boss_soul(ref):
+            game.retire_play_card(ref, "soul")
+            # Bosses are the only soul source in the current production profile.
+            game.zones.monster_discard.add(ref)
+
         return DestroySoulEffect(
             player_id=target.player_id,
             card_ref=target.card_ref,
+            target=target,
+            zone_identities=game.zone_identities,
+            on_remove=discard_boss_soul,
         )
 
     @staticmethod
@@ -194,6 +210,7 @@ class EffectRegistry:
             monster_slots=game.zones.monster_slots,
             slot_index=target.slot_index,
             monster=monster,
+            target=target,
         )
 
     @staticmethod
@@ -218,6 +235,7 @@ class EffectRegistry:
             duration_manager=game.durations,
             zone_entry_id=context.source.zone_entry_id,
             expires_turn=game.state.turn_number,
+            target=target,
         )
 
     @staticmethod
@@ -252,6 +270,9 @@ def _source_monster(
         raise EffectBuildError("game zones are not initialized")
     target = _single_target(context, MonsterTarget)
     monster = game.zones.monster_slots.get(target.slot_index)
-    if monster is None or monster.card_ref != context.source.card_ref:
+    if target.zone_entry_id is not None:
+        if target.card_ref != context.source.card_ref or target.zone_entry_id != context.source.zone_entry_id:
+            raise EffectBuildError("source target does not match the captured incarnation")
+    elif monster is None or monster.card_ref != context.source.card_ref:
         raise EffectBuildError("resolved source monster is no longer in that slot")
     return target, monster

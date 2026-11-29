@@ -248,6 +248,7 @@ class DamageDealt(Event):
     damage_type: str = "combat"   # "combat" | "ability"
     source_card_ref: Optional[CardRef] = None
     target_card_ref: Optional[CardRef] = None
+    target_zone_entry_id: str | None = None
 
 
 # ---------------------------------------------------------------------------

@@ -43,6 +43,8 @@ def legal_commands(game: Game) -> List[Command]:
     if game.zones is not None and flags.forced_attack_slot is not None:
         target = game.zones.monster_slots.get(flags.forced_attack_slot)
         if (target is not None and target.card_ref == flags.forced_attack_card
+                and (flags.forced_attack_entry_id is None
+                     or target.zone_entry_id == flags.forced_attack_entry_id)
                 and not target.is_event and target.is_alive()
                 and state.get_player(state.active_player_id).is_alive()):
             forced_slot = flags.forced_attack_slot
@@ -86,7 +88,7 @@ def legal_commands(game: Game) -> List[Command]:
                 for idx in game.zones.monster_slots.filled_indices():
                     monster = game.zones.monster_slots.get(idx)
                     if monster is not None and not monster.is_event:
-                        plays.append(PlayLoot(card_ref=ref, target=MonsterTarget(slot_index=idx)))
+                        plays.append(PlayLoot(card_ref=ref, target=game.monster_target(idx)))
             # Stack item targets (Butter Bean)
             if allows_stack_target(card_id):
                 for item in game.stack.items():
@@ -123,7 +125,7 @@ def legal_commands(game: Game) -> List[Command]:
                     for idx in game.zones.monster_slots.filled_indices():
                         monster = game.zones.monster_slots.get(idx)
                         if monster is not None and not monster.is_event:
-                            cmds.append(ActivateItem(instance_id=iid, target=MonsterTarget(slot_index=idx)))
+                            cmds.append(ActivateItem(instance_id=iid, target=game.monster_target(idx)))
                 elif ttype == "player":
                     for pid in state.turn_order:
                         cmds.append(ActivateItem(instance_id=iid, target=PlayerTarget(player_id=pid)))

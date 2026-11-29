@@ -134,6 +134,7 @@ def test_clotty_miss_deals_one_damage_after_priority_passes(monkeypatch):
     assert miss.controller_id == attacker.player_id
     assert miss.metadata == StackMetadata(
         StackKind.COMBAT_DAMAGE, StackSourceKind.MONSTER, monster.card_ref,
+        zone_entry_id=monster.zone_entry_id,
     )
 
     _step(game, PassPriority())
@@ -291,6 +292,7 @@ def test_off_turn_dime_rewards_its_controller():
     assert character_entry.controller_id == opponent.player_id
     assert character_entry.metadata == StackMetadata(
         StackKind.ACTIVATED_ABILITY, StackSourceKind.CHARACTER, opponent.character.card_ref,
+        zone_entry_id="char-2:character:1",
         ability_id="tap", activation_mode=ActivationMode.TAP,
     )
     _pass_round(game)
@@ -309,6 +311,9 @@ def test_off_turn_dime_rewards_its_controller():
 def _assert_unique_boss_destination(game, boss_ref, player, opponent, events, before):
     """A killed physical boss is a soul, never also a discarded monster."""
     assert player.souls == [boss_ref]
+    soul_source = game.zone_identities.active_source(boss_ref, zone="soul")
+    assert soul_source is not None
+    assert game.zone_identities.active_source(boss_ref, zone="monster_slot") is None
     assert not opponent.souls
     assert boss_ref not in game.zones.monster_discard.cards
     assert boss_ref not in game.zones.monster_deck.cards
@@ -380,7 +385,7 @@ def test_off_turn_bomb_kills_monstro_and_rewards_active_player(monkeypatch):
     gold_bomb = next(c for c in player.hand if c.card_id == GOLD_BOMB_BANG_BANG)
     bomb = next(c for c in opponent.hand if c.card_id == BOMB_BANG)
     before, other_before = player.cents, opponent.cents
-    _step(game, PlayLoot(card_ref=gold_bomb, target=MonsterTarget(0)))
+    _step(game, PlayLoot(card_ref=gold_bomb, target=game.monster_target(0)))
     _pass_round(game)
     assert boss.current_hp == 1
     assert not player.souls and player.cents == before
@@ -391,7 +396,7 @@ def test_off_turn_bomb_kills_monstro_and_rewards_active_player(monkeypatch):
     _pass_round(game)
     _step(game, PassPriority())
     assert game.priority.current() == opponent.player_id
-    _step(game, PlayLoot(card_ref=bomb, target=MonsterTarget(0)))
+    _step(game, PlayLoot(card_ref=bomb, target=game.monster_target(0)))
     assert game.stack.top().metadata == StackMetadata(StackKind.LOOT_PLAY, StackSourceKind.LOOT, bomb)
     events = _pass_round(game)
     _assert_unique_boss_destination(game, boss.card_ref, player, opponent, events, before)
@@ -425,6 +430,74 @@ def test_bony_trigger_captures_source_incarnation_and_controller(monkeypatch):
     assert miss.metadata.zone_entry_id == trigger.metadata.zone_entry_id
     assert miss.stack_id < trigger.stack_id
     assert game.stack.top() == trigger
+    game.assert_card_conservation()
+
+
+def test_bomb_fizzles_after_higher_stack_entry_replaces_monster(monkeypatch):
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    game, player, opponent = _card_game(
+        monster_ids=(FLY, CLOTTY),
+        loot_ids=(LOOT_COIN, GOLD_BOMB_BANG_BANG, LOOT_COIN, LOOT_COIN,
+                  BOMB_BANG, LOOT_COIN, BOMB_BANG),
+    )
+    old = game.monster_target(0)
+    assert old.zone_entry_id is not None  # Clotty has no subscribed abilities.
+    bomb, spare_bomb = (ref for ref in player.hand if ref.card_id == BOMB_BANG)
+    gold = next(ref for ref in opponent.hand if ref.card_id == GOLD_BOMB_BANG_BANG)
+
+    _step(game, PassPriority())
+    _step(game, ActivateCharacterAbility())
+    _pass_round(game)
+    push = _step(game, PlayLoot(bomb, old))
+    bomb_stack_id = next(e.stack_id for e in push.events if isinstance(e, StackItemPushed))
+    _step(game, PassPriority())
+    _step(game, PlayLoot(gold, old))
+    _pass_round(game)
+
+    replacement = game.zones.monster_slots.get(0)
+    assert replacement.card_ref.card_id == FLY
+    assert not old.matches(replacement)
+    assert game.zone_identities.resolve(old.zone_entry_id) is None
+    result = _pass_round(game)
+    assert any(isinstance(e, EffectFizzled) and e.stack_id == bomb_stack_id for e in result)
+    assert replacement.current_hp == replacement.base_hp
+    assert game.zones.loot_discard.cards == [gold, bomb]
+    _step(game, ActivateCharacterAbility())
+    _pass_round(game)
+    fresh = PlayLoot(spare_bomb, game.monster_target(0))
+    assert fresh in game.legal_commands()
+    with pytest.raises(ValueError, match="Illegal command"):
+        game.step(PlayLoot(spare_bomb, old))
+    assert spare_bomb in player.hand
+    game.assert_card_conservation()
+
+
+def test_deck_event_covers_and_uncover_reregisters_same_bony(monkeypatch):
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    game, _, _ = _card_game(monster_ids=(WE_NEED_TO_GO_DEEPER, BONY))
+    bony = game.zones.monster_slots.get(0)
+    old = game.monster_target(0)
+    subscriptions = game.event_dispatcher.subscriptions_for(CombatRollResult)
+    assert [sub.zone_entry_id for sub in subscriptions] == [old.zone_entry_id]
+
+    _step(game, AttackMonsterDeck())
+    _step(game, PlaceRevealedMonster(0))
+    event = game.zones.monster_slots.get(0)
+    event_entry = event.zone_entry_id
+    assert event_entry is not None
+    assert game.zone_identities.resolve(old.zone_entry_id) is None
+    assert not game.event_dispatcher.subscriptions_for(CombatRollResult)
+
+    _pass_round(game)
+    restored = game.monster_target(0)
+    assert restored.card_ref == old.card_ref
+    assert restored.zone_entry_id != old.zone_entry_id
+    assert not old.matches(bony)
+    assert restored.matches(bony)
+    assert game.zone_identities.resolve(event_entry) is None
+    assert [sub.zone_entry_id for sub in game.event_dispatcher.subscriptions_for(CombatRollResult)] == [
+        restored.zone_entry_id,
+    ]
     game.assert_card_conservation()
 
 
@@ -498,6 +571,7 @@ def _run_integrated_demo(monkeypatch):
     assert entered.card_ref == event and pushed.controller_id == p1
     assert game.stack.top().metadata == StackMetadata(
         StackKind.MONSTER_EVENT, StackSourceKind.MONSTER, event, ability_id="event",
+        zone_entry_id=game.zones.monster_slots.get(0).zone_entry_id,
     )
     assert not game.stack.top().metadata.holds_physical_card
     assert game.combat is None
@@ -605,6 +679,7 @@ def test_event_cleanup_after_mama_mega_kills_active_attacker(monkeypatch, replac
     assert item_entry.controller_id == player.player_id
     assert item_entry.metadata == StackMetadata(
         StackKind.ACTIVATED_ABILITY, StackSourceKind.ITEM, mama,
+        zone_entry_id="mama:item:1",
         ability_id="tap", activation_mode=ActivationMode.TAP,
     )
     events = _pass_round(game)
@@ -613,6 +688,7 @@ def test_event_cleanup_after_mama_mega_kills_active_attacker(monkeypatch, replac
     assert game.zones.monster_slots.get(0).current_hp == 1
     assert game.zones.monster_discard.cards == [refs[-2], refs[-3]]
     assert game.zones.treasure_discard.cards == [mama]
+    assert game.zone_identities.resolve(item_entry.metadata.zone_entry_id) is None
     assert game.state.turn_flags.attack_used  # canceled event did not reset attack
     assert len([e for e in events if isinstance(e, PlayerDied)]) == 1
     pushed = next(e for e in events if isinstance(e, StackItemPushed)

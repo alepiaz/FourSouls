@@ -155,6 +155,10 @@ def test_composed_effects_keep_yaml_order_on_lifo_stack():
     assert game.activate_next_trigger()
     assert game.stack.top().label == "Ability:ordered_damage:0"
 
+    # Player-targeted effects survive their source leaving play.
+    source_entry = monster.zone_entry_id
+    place_monster_card(game, 0, _ref("composition-cover", FLY), cover=True)
+    assert game.zone_identities.resolve(source_entry) is None
     _resolve_one(game)
     assert target.hp == 9
     assert game.stack.top().label == "Ability:ordered_damage:1"
@@ -173,8 +177,6 @@ def test_source_leaving_play_fizzles_then_reentry_gets_new_identity():
     game.activate_next_trigger()
     place_monster_card(game, 0, _ref("cover", FLY), cover=True)
 
-    events = _resolve_one(game)
-    assert any(isinstance(event, EffectFizzled) for event in events)
     assert bony.attack_bonus == 0
     assert not game.zone_identities.is_active(old_entry)
 
@@ -184,6 +186,9 @@ def test_source_leaving_play_fizzles_then_reentry_gets_new_identity():
     assert uncovered is bony
     activate_monster_in_slot(game, 0, uncovered)
     assert bony.zone_entry_id != old_entry
+    events = _resolve_one(game)
+    assert any(isinstance(event, EffectFizzled) for event in events)
+    assert bony.attack_bonus == 0
 
     game.emit(_roll_event(game))
     game.activate_next_trigger()

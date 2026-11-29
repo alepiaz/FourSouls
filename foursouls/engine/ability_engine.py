@@ -21,7 +21,7 @@ from foursouls.model.abilities import (
     AbilityKind,
 )
 from foursouls.model.refs import PlayerId
-from foursouls.model.target import AnyTarget
+from foursouls.model.target import AnyTarget, ItemTarget, SoulTarget
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 
 if TYPE_CHECKING:
@@ -151,6 +151,9 @@ class AbilityEngine:
             raise TargetResolutionError("wrong player attempted target choice")
         if target not in choice.candidates:
             raise TargetResolutionError("target is not an available candidate")
+        if isinstance(target, (ItemTarget, SoulTarget)) and target.zone_entry_id is not None:
+            if game.zone_identities.resolve(target.zone_entry_id) != target:
+                raise TargetResolutionError("target incarnation is no longer active")
 
         pending.context = replace(
             pending.context,
