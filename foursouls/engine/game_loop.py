@@ -18,6 +18,8 @@ from foursouls.engine.events import (
 from foursouls.engine.game_zones import GameZones
 from foursouls.engine.log import EventLog
 from foursouls.engine.priority import PriorityManager
+from foursouls.engine.printed_sequence import PrintedSequence
+from foursouls.engine.continuation import ExecutionStatus, Stop, StopReason
 from foursouls.engine.replacement import ReplacementPipeline
 from foursouls.engine.rng import RNG
 from foursouls.engine.stack import Stack, StackItem
@@ -222,7 +224,8 @@ class Game:
         return self.zone_identities.leave(zone_entry_id)
 
     def push_to_stack(
-        self, *, controller_id: PlayerId, metadata: StackMetadata, effect: Effect, label: str = "",
+        self, *, controller_id: PlayerId, metadata: StackMetadata,
+        effect: Effect | PrintedSequence, label: str = "",
         context: AbilityContext | None = None,
     ) -> StackItem:
         item = self.stack.push(
@@ -301,9 +304,28 @@ class Game:
             if self.priority.all_passed():
                 if not self.stack.empty():
                     item = self.stack.pop()
-                    if item.effect.validate(self.state):
+                    fizzled = False
+                    committed = False
+                    if isinstance(item.effect, PrintedSequence):
+                        execution = item.effect.start(item, self)
+                        frame = item.effect.advance(execution, item.stack_id, self)
+                        committed = bool(frame.completed)
+                        if frame.status is not ExecutionStatus.COMPLETED:
+                            if frame.outcome != Stop(StopReason.INVALID):
+                                raise RuntimeError("unexpected outcome from a synchronous printed sequence")
+                            fizzled = True
+                    elif item.effect.validate(self.state):
                         item.effect.apply(self.state)
+                        committed = True
+                    else:
+                        fizzled = True
+                    if fizzled:
+                        if isinstance(item.effect, PlayLootEffect):
+                            item.effect.discard()
+                        self.log.append(EffectFizzled(stack_id=item.stack_id, reason="validate_failed", label=item.label))
+                    else:
                         self.log.append(StackItemResolved(stack_id=item.stack_id, label=item.label))
+                    if committed:
                         # Any resolved effect may have killed the combat defender
                         # (e.g. Bomb!, item AoE).  Delegate to the shared helper
                         # so the logic lives in exactly one place.
@@ -349,11 +371,6 @@ class Game:
                         # Player death may defensively drain the stack. Keep
                         # damage triggers pending until that cleanup completes.
                         check_combat_attacker_death(self)
-                    else:
-                        if isinstance(item.effect, PlayLootEffect):
-                            item.effect.discard()
-                        self.log.append(EffectFizzled(stack_id=item.stack_id, reason="validate_failed", label=item.label))
-
                     # Event cleanup records only vacancies it actually created.
                     # Refill after this resolution/death cleanup, before phase flow.
                     service_pending_monster_refills(self)

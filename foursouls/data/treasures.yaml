@@ -17,7 +17,8 @@ DRY_BABY:
 MAMA_MEGA:
   name: "Mama Mega"
   is_one_use: true   # item destroys itself when effect resolves
-  tap_effect_description: "Destroy this. Deal 3 damage to each monster and player."
+  tap_effect_description: "Destroy this. If you do, deal 3 damage to each monster and player."
+  tap_requires_source_destruction: true
   tap_effect:
     type: aoe_damage
     amount: 3

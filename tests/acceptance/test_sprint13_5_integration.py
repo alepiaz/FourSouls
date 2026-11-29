@@ -132,7 +132,7 @@ def test_simultaneous_monster_triggers_resolve_fifo():
     assert game.stack.empty()
 
 
-def test_composed_effects_keep_yaml_order_on_lifo_stack():
+def test_composed_effects_finish_after_source_leaves_play():
     game = _game()
     definition = AbilityDefinition.model_validate(
         {
@@ -153,18 +153,16 @@ def test_composed_effects_keep_yaml_order_on_lifo_stack():
 
     game.emit(ItemActivated(player_id=PlayerId("B"), source="test"))
     assert game.activate_next_trigger()
-    assert game.stack.top().label == "Ability:ordered_damage:0"
+    entry, = game.stack.items()
+    assert entry.metadata.ability_id == "ordered_damage"
 
     # Player-targeted effects survive their source leaving play.
     source_entry = monster.zone_entry_id
     place_monster_card(game, 0, _ref("composition-cover", FLY), cover=True)
     assert game.zone_identities.resolve(source_entry) is None
     _resolve_one(game)
-    assert target.hp == 9
-    assert game.stack.top().label == "Ability:ordered_damage:1"
-
-    _resolve_one(game)
     assert target.hp == 7
+    assert game.stack.empty()
 
 
 def test_source_leaving_play_fizzles_then_reentry_gets_new_identity():

@@ -379,10 +379,12 @@ class CancelStackItemEffect:
     log: Optional[EventLog] = field(default=None)
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
-        return self.stack.contains(self.target_stack_id)  # type: ignore[union-attr]
+        return self.stack.can_cancel(self.target_stack_id)  # type: ignore[union-attr]
 
     def apply(self, ctx: GameState) -> None:  # noqa: ARG002
         from foursouls.engine.events import StackItemCancelled
+        if not self.validate(ctx):
+            return
         item = self.stack.remove(self.target_stack_id)  # type: ignore[union-attr]
         if item is not None and isinstance(item.effect, (PlayLootEffect, EventCardEffect)):
             item.effect.discard()
@@ -606,6 +608,7 @@ class DestroyItemEffect:
     target: ItemTarget | None = None
     zone_identities: ZoneIdentityRegistry | None = None
     on_remove: Callable[[CardRef], None] | None = None
+    log: EventLog | None = None
 
     def _target(self, ctx: GameState):
         if self.target is not None and self.target.zone_entry_id is not None:
@@ -629,6 +632,12 @@ class DestroyItemEffect:
             if self.on_remove is not None:
                 self.on_remove(item.card_ref)
             self.treasure_discard.add(item.card_ref)
+            if self.log is not None:
+                from foursouls.engine.events import CardDiscarded
+                self.log.append(CardDiscarded(
+                    player_id=self.player_id, card_id=item.card_ref.card_id,
+                    card_name=str(item.card_ref.card_id), zone="treasure_discard",
+                ))
 
 
 @dataclass(slots=True)

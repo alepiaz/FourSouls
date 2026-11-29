@@ -64,6 +64,7 @@ def test_cancelled_loot_is_discarded_once():
     assert game.zones.loot_discard.cards.count(coin) == 1
     assert game.zones.loot_discard.cards.count(bean) == 1
     assert a.cents == 0
+    assert game.state.turn_flags.loot_plays_used == 2
 
 
 def test_demo_decks_are_populated():

@@ -10,6 +10,7 @@ from foursouls.engine.condition_evaluator import (
 )
 from foursouls.engine.effect_registry import EffectRegistry
 from foursouls.engine.events import DecisionCompleted, Event
+from foursouls.engine.printed_sequence import PrintedSequence
 from foursouls.engine.target_resolver import (
     TargetResolutionError,
     TargetResolver,
@@ -201,10 +202,10 @@ class AbilityEngine:
         if pending is None or pending.next_selector_index < len(pending.ability.definition.targets):
             return None
 
-        effects = self.effect_registry.build_sequence(
-            pending.ability.definition.effects,
-            pending.context,
-            game,
+        definitions = pending.ability.definition.effects
+        effect = (
+            self.effect_registry.build(definitions[0], pending.context, game)
+            if len(definitions) == 1 else PrintedSequence(definitions)
         )
         self.trigger_queue.pop()
         pending.ability.record_use(game.state.turn_number)
@@ -219,16 +220,14 @@ class AbilityEngine:
             ability_id=context.ability_id,
             ability_instance_id=context.ability_instance_id,
         )
-        for index, effect in reversed(tuple(enumerate(effects))):
-            game.push_to_stack(
-                controller_id=context.controller_id,
-                metadata=metadata,
-                effect=effect,
-                context=context,
-                label=(
-                    f"Ability:{pending.ability.definition.ability_id}:{index}"
-                ),
-            )
+        label = f"Ability:{pending.ability.definition.ability_id}"
+        game.push_to_stack(
+            controller_id=context.controller_id,
+            metadata=metadata,
+            effect=effect,
+            context=context,
+            label=f"{label}:0" if len(definitions) == 1 else label,
+        )
         return pending
 
     @staticmethod

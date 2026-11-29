@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Optional
 
 from foursouls.cards.validation import validate_card_ref
 from foursouls.engine.events import ItemActivated
+from foursouls.engine.printed_sequence import PreparedInstruction, PrintedSequence
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.refs import PlayerId
 from foursouls.model.target import AnyTarget, ItemTarget
@@ -48,11 +49,11 @@ def on_activate_item(game: Game, instance_id: InstanceId, target: Optional[AnyTa
       2. Look up its TreasureDef in the registry.
       3. Tap the item and emit ItemActivated.
       4. Build the inner effect via TreasureDef.make_tap_effect.
-      5. Wrap in TreasureActivateEffect (handles is_one_use destruction).
+      5. Wrap the effect or construct the explicit source-destruction sequence.
       6. Push onto the stack; reset priority to the active player.
     """
     from foursouls.cards.treasures import TREASURE_REGISTRY
-    from foursouls.rulesets.common.effects import TreasureActivateEffect
+    from foursouls.rulesets.common.effects import DestroyItemEffect, TreasureActivateEffect
 
     active_id = game.state.active_player_id
     acting_id = game.priority.current()
@@ -79,17 +80,28 @@ def on_activate_item(game: Game, instance_id: InstanceId, target: Optional[AnyTa
     item.tap()
     inner = defn.make_tap_effect(target, game)
 
-    wrapper = TreasureActivateEffect(
-        player_id=acting_id,
-        instance_id=instance_id,
-        inner=inner,
-        is_one_use=defn.is_one_use,
-        treasure_discard=game.zones.treasure_discard,
-        log=game.log,
-        on_remove=lambda ref: game.retire_play_card(ref, "item"),
-        source_entry_id=context.source.zone_entry_id,
-        zone_identities=game.zone_identities,
-    )
+    if defn.tap_requires_source_destruction:
+        destroy_source = DestroyItemEffect(
+            acting_id, item.card_ref, game.zones.treasure_discard,
+            target=source_target, zone_identities=game.zone_identities,
+            on_remove=lambda ref: game.retire_play_card(ref, "item"), log=game.log,
+        )
+        effect = PrintedSequence((
+            PreparedInstruction("destroy_source", destroy_source, invalid_is_noop=True),
+            PreparedInstruction("tap_effect", inner, requires_previous_success=True),
+        ))
+    else:
+        effect = TreasureActivateEffect(
+            player_id=acting_id,
+            instance_id=instance_id,
+            inner=inner,
+            is_one_use=defn.is_one_use,
+            treasure_discard=game.zones.treasure_discard,
+            log=game.log,
+            on_remove=lambda ref: game.retire_play_card(ref, "item"),
+            source_entry_id=context.source.zone_entry_id,
+            zone_identities=game.zone_identities,
+        )
 
     game.push_to_stack(
         controller_id=context.controller_id,
@@ -99,7 +111,7 @@ def on_activate_item(game: Game, instance_id: InstanceId, target: Optional[AnyTa
             ability_id=context.ability_id, ability_instance_id=context.ability_instance_id,
             activation_mode=ActivationMode.TAP,
         ),
-        effect=wrapper,
+        effect=effect,
         context=context,
         label=defn.name,
     )

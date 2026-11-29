@@ -70,6 +70,7 @@ class TreasureDef:
     on_roll: Optional[Callable] = field(default=None, compare=False)
     on_character_tap: Optional[Callable] = field(default=None, compare=False)
     starting_counters: Dict[str, int] = field(default_factory=dict)
+    tap_requires_source_destruction: bool = False
 
 
 # ── YAML schema (Pydantic) ────────────────────────────────────────────────────
@@ -93,6 +94,7 @@ class _TreasureEntry(BaseModel):
     tap_target_type: Optional[str] = None
     tap_effect_description: Optional[str] = None
     tap_effect: Optional[_TreasureEffect] = None
+    tap_requires_source_destruction: bool = False
     on_enters_play: Optional[_TreasureHook] = None
     on_start_of_turn: Optional[_TreasureHook] = None
     on_roll: Optional[_TreasureHook] = None
@@ -121,6 +123,7 @@ def _load_registry() -> Dict[CardId, TreasureDef]:
             eternal=entry.eternal,
             is_guppy=entry.is_guppy,
             tap_target_type=entry.tap_target_type,
+            tap_requires_source_destruction=entry.tap_requires_source_destruction,
             tap_effect_description=entry.tap_effect_description,
             make_tap_effect=build_tap_effect(entry.tap_effect.model_dump()) if entry.tap_effect else None,
             on_enters_play=build_lifecycle_hook("on_enters_play", entry.on_enters_play.model_dump()) if entry.on_enters_play else None,
