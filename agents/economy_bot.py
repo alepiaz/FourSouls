@@ -23,6 +23,9 @@ def choose_command(game: Game) -> Command:
       play coin(s) to build cents → BuyShop → EndTurn
     """
     cmds = game.legal_commands()
+    if game.pending_decision is not None:
+        # Trusted demo policy chooses the first legal response in referee order.
+        return cmds[0]
     for cmd in cmds:
         if isinstance(cmd, PlaceRevealedMonster):
             return cmd

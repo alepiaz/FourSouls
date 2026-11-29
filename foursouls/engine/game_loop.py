@@ -22,14 +22,15 @@ from foursouls.engine.replacement import ReplacementPipeline
 from foursouls.engine.rng import RNG
 from foursouls.engine.stack import Stack, StackItem
 from foursouls.engine.zone_identity import ZoneIdentityRegistry
-from foursouls.model.abilities import AbilityContext
+from foursouls.model.abilities import AbilityContext, AbilitySource
+from foursouls.model.decisions import PendingDecision
 from foursouls.model.combat_state import CombatState
-from foursouls.model.commands import ActivateCharacterAbility, ActivateItem, AttackMonster, AttackMonsterDeck, PlaceRevealedMonster, BuyShop, Command, EndTurn, PassPriority, PlayLoot, RollCombat
+from foursouls.model.commands import ActivateCharacterAbility, ActivateItem, AttackMonster, AttackMonsterDeck, PlaceRevealedMonster, BuyShop, ChooseTarget, Command, DeclineDecision, EndTurn, PassPriority, PlayLoot, RollCombat
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, PlayerId
 from foursouls.model.stack_metadata import StackMetadata
-from foursouls.model.target import CharacterTarget, ItemTarget, MonsterTarget, SoulTarget
+from foursouls.model.target import AnyTarget, CharacterTarget, ItemTarget, MonsterTarget, SoulTarget
 from foursouls.rulesets.base_rules import BaseRuleset
 from foursouls.rulesets.common.combat import check_all_monster_deaths_out_of_combat, check_combat_attacker_death, check_combat_defender_death, enter_combat, reveal_deck_attack, place_revealed_monster, resolve_roll
 from foursouls.rulesets.common.combat import service_pending_monster_refills
@@ -65,6 +66,8 @@ class Game:
     rng: RNG = field(default_factory=RNG)
     stack: Stack = field(default_factory=Stack)
     priority: PriorityManager = field(init=False)
+    _applying_command: bool = field(default=False, init=False)
+    _placement_deferred: bool = field(default=False, init=False)
     log: EventLog = field(default_factory=EventLog)
     event_dispatcher: EventDispatcher = field(default_factory=EventDispatcher)
     ability_engine: AbilityEngine = field(default_factory=AbilityEngine)
@@ -125,13 +128,29 @@ class Game:
         if self.physical_manifest is not None:
             self.physical_manifest.assert_game(self)
 
-    def legal_commands(self) -> list[Command]:
+    @property
+    def pending_decision(self) -> PendingDecision | None:
+        pending = self.ability_engine.trigger_queue.peek()
+        return pending.choice if pending is not None and not self.game_over else None
+
+    @property
+    def acting_seat(self) -> PlayerId:
+        """Seat the trusted host should ask for the next command."""
+        decision = self.pending_decision
+        return decision.owner_id if decision is not None else self.priority.current()
+
+    def legal_commands(self, *, actor: PlayerId | None = None) -> list[Command]:
+        if actor is not None and actor != self.acting_seat:
+            return []
+        decision = self.pending_decision
+        if decision is not None:
+            return list(self.ability_engine.decision_commands(decision, self))
         return self.ruleset.legal_commands(self)
 
-    def get_legal_actions(self) -> list:
+    def get_legal_actions(self, *, actor: PlayerId | None = None) -> list:
         """Return legal actions enriched with display context. See engine.actions."""
         from foursouls.engine.actions import get_legal_actions
-        return get_legal_actions(self)
+        return get_legal_actions(self, actor=actor)
 
     def sync_monster_abilities(self) -> None:
         """Ensure every currently face-up monster has a live zone identity."""
@@ -144,6 +163,41 @@ class Game:
             if monster is not None:
                 register_monster_abilities(self, slot_index, monster)
 
+    def capture_event_contexts(self, event: Event) -> tuple[AbilityContext, ...]:
+        contexts = self.event_dispatcher.dispatch(
+            event,
+            active_player_id=self.state.active_player_id,
+            priority_holder_id=self.priority.current(),
+        )
+        captured = []
+        for context in contexts:
+            target = self.zone_identities.resolve(context.source.zone_entry_id)
+            source_controller = (
+                target.player_id if isinstance(target, (ItemTarget, CharacterTarget, SoulTarget))
+                else None
+            )
+            captured.append(replace(context, source_target=target, source_controller_id=source_controller))
+        return tuple(captured)
+
+    def capture_activation(
+        self, source: AbilitySource, *, controller: PlayerId,
+        target: ItemTarget | CharacterTarget, selected_target: AnyTarget | None = None,
+        beneficiary: PlayerId | None = None,
+    ) -> AbilityContext:
+        return AbilityContext(
+            ability_instance_id=f"{source.zone_entry_id}:tap",
+            source=source,
+            controller_id=controller,
+            ability_id="tap",
+            active_player_id=self.state.active_player_id,
+            priority_holder_id=self.priority.current(),
+            source_controller_id=controller,
+            payer_id=controller,
+            beneficiary_id=beneficiary,
+            selected_targets=(selected_target,) if selected_target is not None else (),
+            source_target=target,
+        )
+
     def emit(self, event: Event) -> tuple[AbilityContext, ...]:
         """Record an event and enqueue matching abilities exactly once."""
         self.sync_monster_abilities()
@@ -151,12 +205,13 @@ class Game:
         return self.ability_engine.observe(event, self)
 
     def activate_next_trigger(self) -> bool:
-        """Put the oldest choice-free pending trigger onto the normal stack."""
-        pending = self.ability_engine.trigger_queue.peek()
-        if pending is None or pending.choice is not None:
-            return False
-        self.ability_engine.resolve_next(self)
-        return True
+        """Place the oldest trigger or open its pre-stack choice at the command boundary."""
+        placed = self.ability_engine.resolve_next(self, allow_choice=not self._applying_command)
+        self._placement_deferred = (
+            self._applying_command and placed is None
+            and self.ability_engine.trigger_queue.peek() is not None
+        )
+        return placed is not None
 
     def leave_zone_entry(self, zone_entry_id: str) -> bool:
         """Remove all runtime state tied to one card-zone incarnation."""
@@ -168,21 +223,43 @@ class Game:
 
     def push_to_stack(
         self, *, controller_id: PlayerId, metadata: StackMetadata, effect: Effect, label: str = "",
+        context: AbilityContext | None = None,
     ) -> StackItem:
-        item = self.stack.push(controller_id=controller_id, metadata=metadata, effect=effect, label=label)
+        item = self.stack.push(
+            controller_id=controller_id, metadata=metadata, effect=effect, label=label, context=context,
+        )
         self.log.append(StackItemPushed(stack_id=item.stack_id, controller_id=item.controller_id, label=item.label))
         return item
 
-    def step(self, command: Command) -> StepResult:
+    def step(self, command: Command, *, actor: PlayerId | None = None) -> StepResult:
         """
-        Apply one command and perform any automatic resolution (on all-pass).
+        Apply a command from a seat supplied by the trusted adapter.
+
+        Decision responses require an explicit actor. In-process callers may
+        omit it for ordinary commands on behalf of the current priority holder.
 
         - PassPriority: record the pass; if all players have now passed:
             - stack not empty → resolve ONE item, reset priority.
             - stack empty     → emit AllPlayersPassed, run phase hook, reset priority.
         - EndTurn: run end-of-turn cleanup, advance active player, enter START phase.
         """
-        self.log.clear()
+        # The host supplies the seat from its session. Legacy ordinary commands
+        # are accepted from trusted in-process callers that already own priority.
+        is_response = isinstance(command, (ChooseTarget, DeclineDecision))
+        if (is_response and actor is None) or (actor is not None and actor != self.acting_seat):
+            raise ValueError("command requires the authorized acting seat")
+        if is_response:
+            if self.pending_decision is None:
+                raise ValueError(f"Illegal decision response: {command}")
+            assert actor is not None
+            self.ability_engine.answer(command, actor, self)
+            # Finish placement at the existing priority holder.
+            if self.activate_next_trigger():
+                self.priority.reset_to(self.priority.current())
+            elif self.stack.empty() and self.pending_decision is None:
+                on_all_passed_empty_stack(self)
+            self.assert_card_conservation()
+            return StepResult(events=tuple(self.log.events))
 
         legal = self.legal_commands()
         if isinstance(command, (ActivateItem, PlayLoot)) and isinstance(command.target, MonsterTarget):
@@ -199,6 +276,23 @@ class Game:
         if command not in legal:
             raise ValueError(f"Illegal command: {command}")
 
+        self.log.clear()
+        self._applying_command = True
+        try:
+            self._apply_command(command)
+        finally:
+            self._applying_command = False
+
+        # Open choices only after the producing command finishes its board updates.
+        if not self.game_over and (self._placement_deferred or self.stack.empty()):
+            deferred = self._placement_deferred
+            self.activate_next_trigger()
+            if deferred and self.stack.empty() and self.pending_decision is None:
+                on_all_passed_empty_stack(self)
+        self.assert_card_conservation()
+        return StepResult(events=tuple(self.log.events))
+
+    def _apply_command(self, command: Command) -> None:
         if isinstance(command, PassPriority):
             passing_player = self.priority.current()
             self.log.append(PriorityPassed(player_id=passing_player))
@@ -267,7 +361,7 @@ class Game:
                     self.activate_next_trigger()
                     # Auto-advance phase after resolution so START does not
                     # require a second empty-stack pass.
-                    if self.stack.empty():
+                    if self.stack.empty() and not self._placement_deferred:
                         on_all_passed_empty_stack(self)
                     self.priority.reset_to(self.state.active_player_id)
                 else:
@@ -304,6 +398,3 @@ class Game:
 
         else:
             raise NotImplementedError(f"Unsupported command: {command}")
-
-        self.assert_card_conservation()
-        return StepResult(events=tuple(self.log.events))

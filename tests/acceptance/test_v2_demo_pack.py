@@ -293,7 +293,7 @@ def test_off_turn_dime_rewards_its_controller():
     assert character_entry.metadata == StackMetadata(
         StackKind.ACTIVATED_ABILITY, StackSourceKind.CHARACTER, opponent.character.card_ref,
         zone_entry_id="char-2:character:1",
-        ability_id="tap", activation_mode=ActivationMode.TAP,
+        ability_id="tap", ability_instance_id="char-2:character:1:tap", activation_mode=ActivationMode.TAP,
     )
     _pass_round(game)
     _step(game, PassPriority())
@@ -680,7 +680,7 @@ def test_event_cleanup_after_mama_mega_kills_active_attacker(monkeypatch, replac
     assert item_entry.metadata == StackMetadata(
         StackKind.ACTIVATED_ABILITY, StackSourceKind.ITEM, mama,
         zone_entry_id="mama:item:1",
-        ability_id="tap", activation_mode=ActivationMode.TAP,
+        ability_id="tap", ability_instance_id="mama:item:1:tap", activation_mode=ActivationMode.TAP,
     )
     events = _pass_round(game)
     assert player.hp == 0 and game.combat is None

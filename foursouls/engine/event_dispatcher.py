@@ -3,8 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TypeVar
 
-from foursouls.engine.events import Event
+from foursouls.engine.events import DebugEvent, Event
 from foursouls.model.abilities import AbilityContext, AbilityInstance
+from foursouls.model.decisions import BindingStage
+
+
+from foursouls.model.refs import PlayerId
 
 
 EventT = TypeVar("EventT", bound=Event)
@@ -36,6 +40,8 @@ class EventDispatcher:
         if not issubclass(event_type, Event):
             raise TypeError("event_type must be an Event subclass")
 
+        if issubclass(event_type, DebugEvent):
+            raise ValueError("debug payloads cannot enter execution context")
         trigger = ability.definition.trigger
         if trigger is None:
             raise ValueError("only abilities with event triggers can subscribe")
@@ -43,6 +49,10 @@ class EventDispatcher:
             raise ValueError(
                 f"ability expects {trigger.event_type}, not {event_type.__name__}"
             )
+
+        if any(getattr(selector, "stage", None) is BindingStage.RESOLUTION
+               for selector in ability.definition.targets):
+            raise ValueError("resolution-time selectors require an execution continuation")
 
         subscriptions = self._subscriptions.setdefault(event_type, [])
         if any(item.ability.instance_id == ability.instance_id for item in subscriptions):
@@ -91,15 +101,20 @@ class EventDispatcher:
                 del self._subscriptions[event_type]
         return removed
 
-    def dispatch(self, event: Event) -> tuple[AbilityContext, ...]:
+    def dispatch(
+        self,
+        event: Event,
+        *,
+        active_player_id: PlayerId | None = None,
+        priority_holder_id: PlayerId | None = None,
+    ) -> tuple[AbilityContext, ...]:
         subscriptions = tuple(self._subscriptions.get(type(event), ()))
         return tuple(
-            AbilityContext(
-                ability_instance_id=item.ability.instance_id,
-                source=item.ability.source,
-                controller_id=item.ability.controller_id,
-                triggering_event=event,
-                usage_count=item.ability.uses,
+            AbilityContext.capture(
+                item.ability,
+                event=event,
+                active_player_id=active_player_id,
+                priority_holder_id=priority_holder_id,
             )
             for item in subscriptions
         )

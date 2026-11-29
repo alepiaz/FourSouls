@@ -11,10 +11,11 @@ from foursouls.engine.events import (
 from foursouls.engine.zone_identity import ZoneIdentityRegistry
 from foursouls.model.abilities import (
     AbilityContext,
-    AbilityInstance,
     ActivePlayerSelector,
     AllMonstersSelector,
     ChosenItemSelector,
+    ChosenMonsterSelector,
+    ChoiceSelector,
     ChosenPlayerSelector,
     ChosenSoulSelector,
     ControllerSelector,
@@ -24,6 +25,7 @@ from foursouls.model.abilities import (
     TriggeringPlayerSelector,
     TriggerTargetSelector,
 )
+from foursouls.model.decisions import BindingStage
 from foursouls.model.refs import PlayerId
 from foursouls.model.target import (
     AnyTarget,
@@ -53,14 +55,49 @@ class TargetResolver:
     def __init__(self, zone_identities: ZoneIdentityRegistry) -> None:
         self.zone_identities = zone_identities
 
+    @staticmethod
+    def binding_stage(selector: TargetSelectorDefinition) -> BindingStage:
+        if isinstance(selector, (SourceSelector, ControllerSelector, ActivePlayerSelector,
+                                 TriggerTargetSelector, TriggeringPlayerSelector)):
+            return BindingStage.CAPTURED
+        if isinstance(selector, (ChoiceSelector, AllMonstersSelector)):
+            return selector.stage
+        return BindingStage.PRE_STACK
+
+    def is_eligible(self, target: AnyTarget, game) -> bool:
+        """Validate a previously offered choice without binding or registering anything."""
+        if isinstance(target, PlayerTarget):
+            return target.player_id in game.state.turn_order
+        if isinstance(target, MonsterTarget):
+            monster = game.zones.monster_slots.get(target.slot_index) if game.zones is not None else None
+            return (
+                target.zone_entry_id is not None
+                and self.zone_identities.resolve(target.zone_entry_id) == target
+                and monster is not None and target.matches(monster) and monster.is_alive()
+            )
+        if isinstance(target, (ItemTarget, SoulTarget)):
+            if target.zone_entry_id is None or self.zone_identities.resolve(target.zone_entry_id) != target:
+                return False
+            player = game.state.get_player(target.player_id)
+            if isinstance(target, SoulTarget):
+                return target.card_ref in player.souls
+            return any(item.card_ref == target.card_ref and not item.eternal for item in player.items)
+        return False
+
     def resolve(
         self,
         selector: TargetSelectorDefinition,
-        ability: AbilityInstance,
         context: AbilityContext,
         game,
+        *,
+        stage: BindingStage = BindingStage.PRE_STACK,
     ) -> TargetResolution:
+        binding_stage = self.binding_stage(selector)
+        if binding_stage not in (BindingStage.CAPTURED, stage):
+            raise TargetResolutionError(f"selector binds at {binding_stage}")
         if isinstance(selector, SourceSelector):
+            if context.source_target is not None:
+                return TargetResolution(selected=(context.source_target,))
             source = self.zone_identities.active_source(context.source.card_ref, zone=context.source.zone)
             if source != context.source:
                 raise TargetResolutionError("ability source is no longer active")
@@ -69,17 +106,17 @@ class TargetResolver:
 
         if isinstance(selector, ControllerSelector):
             return TargetResolution(
-                selected=(PlayerTarget(ability.controller_id),)
+                selected=(PlayerTarget(context.controller_id),)
             )
 
         if isinstance(selector, ActivePlayerSelector):
-            return TargetResolution(
-                selected=(PlayerTarget(game.state.active_player_id),)
-            )
+            if context.active_player_id is None:
+                raise TargetResolutionError("ability context has no captured active player")
+            return TargetResolution(selected=(PlayerTarget(context.active_player_id),))
 
         if isinstance(selector, TriggeringPlayerSelector):
             return TargetResolution(
-                selected=(PlayerTarget(_triggering_player(context)),)
+                selected=(PlayerTarget(context.triggering_player_id or _triggering_player(context)),)
             )
 
         if isinstance(selector, TriggerTargetSelector):
@@ -91,7 +128,7 @@ class TargetResolver:
             candidates = [
                 PlayerTarget(player_id)
                 for player_id in game.state.turn_order
-                if player_id != ability.controller_id
+                if player_id != context.controller_id
             ]
             if not candidates:
                 raise TargetResolutionError("no other player is available")
@@ -105,7 +142,7 @@ class TargetResolver:
                     PlayerTarget(player_id)
                     for player_id in game.state.turn_order
                 ),
-                chooser_id=ability.controller_id,
+                chooser_id=context.controller_id,
             )
 
         if isinstance(selector, ChosenItemSelector):
@@ -119,6 +156,15 @@ class TargetResolver:
                 candidates=candidates,
                 chooser_id=context.controller_id,
             )
+
+        if isinstance(selector, ChosenMonsterSelector):
+            candidates = () if game.zones is None else tuple(
+                game.monster_target(index)
+                for index in game.zones.monster_slots.filled_indices()
+                if not game.zones.monster_slots.get(index).is_event
+                and game.zones.monster_slots.get(index).is_alive()
+            )
+            return TargetResolution(candidates=candidates, chooser_id=context.controller_id)
 
         if isinstance(selector, ChosenSoulSelector):
             try:

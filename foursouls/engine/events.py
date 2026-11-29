@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional, Tuple
 
+from foursouls.model.decisions import DecisionResult
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardId, CardRef, PlayerId
 
@@ -147,9 +148,20 @@ class CardDiscarded(Event):
 
 @dataclass(frozen=True, slots=True)
 class ItemActivated(Event):
-    """Fired when a player taps their character to use its ability."""
+    """A successfully committed item activation."""
     player_id: PlayerId
-    source: str   # e.g. "character:tap_ability"
+    source: str
+
+
+@dataclass(frozen=True, slots=True)
+class CharacterActivated(Event):
+    player_id: PlayerId
+    source: str
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionCompleted(Event):
+    result: DecisionResult
 
 
 # ---------------------------------------------------------------------------

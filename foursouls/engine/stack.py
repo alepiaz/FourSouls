@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
+from foursouls.model.abilities import AbilityContext
 from foursouls.model.effects import Effect
 from foursouls.model.refs import PlayerId
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
@@ -16,6 +17,7 @@ class StackItem:
     metadata: StackMetadata
     effect: Effect
     label: str = ""
+    context: AbilityContext | None = None
 
 
 class Stack:
@@ -48,6 +50,7 @@ class Stack:
 
     def push(
         self, *, controller_id: PlayerId, metadata: StackMetadata, effect: Effect, label: str = "",
+        context: AbilityContext | None = None,
     ) -> StackItem:
         item = StackItem(
             stack_id=self._next_id,
@@ -55,6 +58,7 @@ class Stack:
             metadata=metadata,
             effect=effect,
             label=label,
+            context=context,
         )
         self._next_id += 1
         self._items.append(item)

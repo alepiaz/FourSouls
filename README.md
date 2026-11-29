@@ -267,6 +267,11 @@ The engine should expose what actions are legal based on:
 - stack state,
 - and card-specific rules.
 
+With a pending choice, prompt the referee's `game.acting_seat`. Use
+`game.get_legal_actions(actor=seat)` for the offered responses and pass the seat
+from the trusted session to `game.step(action.command, actor=seat)`. See the
+[decision lifecycle and execution context](IMPL_STATUS.md#r231-public-decisions-and-captured-context).
+
 #### Zones
 Cards and entities move between different areas:
 - deck,

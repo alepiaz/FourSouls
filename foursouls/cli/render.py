@@ -204,6 +204,7 @@ def render_event(event: "Event") -> str:
         DamageDealt,
         EffectFizzled,
         GameWon,
+        CharacterActivated,
         ItemActivated,
         LootPlayed,
         MonsterDied,
@@ -252,7 +253,7 @@ def render_event(event: "Event") -> str:
         return f"  > {e.player_id} spends {e.amount}c"
     if isinstance(e, ShopBought):
         return f"  > {e.player_id} buys {e.item_name} ({e.cost}c)"
-    if isinstance(e, ItemActivated):
+    if isinstance(e, (ItemActivated, CharacterActivated)):
         if e.source == "character:tap_ability":
             return f"  > {e.player_id} taps character (+1 loot play queued)"
         return f"  > {e.player_id} activates ability"
@@ -307,8 +308,9 @@ def render_board(game: "Game", actions: "Sequence[LegalAction]") -> str:
     for pid in game.state.turn_order:
         lines.append(render_player_row(game, pid))
 
-    lines.append("")
-    lines.append(render_hand(game))
+    if game.pending_decision is None:
+        lines.append("")
+        lines.append(render_hand(game))
 
     lines.append("")
     lines.append(render_monsters(game))

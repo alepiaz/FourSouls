@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 from .refs import CardRef, InstanceId
@@ -9,6 +9,19 @@ from .target import AnyTarget
 
 class Command:
     kind: str
+
+
+@dataclass(frozen=True, slots=True)
+class ChooseTarget(Command):
+    decision_id: int
+    target: AnyTarget
+    kind: str = field(default="CHOOSE_TARGET", init=False)
+
+
+@dataclass(frozen=True, slots=True)
+class DeclineDecision(Command):
+    decision_id: int
+    kind: str = field(default="DECLINE_DECISION", init=False)
 
 
 @dataclass(frozen=True, slots=True)

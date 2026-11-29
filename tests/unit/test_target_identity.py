@@ -90,7 +90,6 @@ def test_source_and_triggering_player_selectors_are_automatic():
 
     source = resolver.resolve(
         source_ability.definition.targets[0],
-        source_ability,
         source_context,
         game,
     )
@@ -124,7 +123,6 @@ def test_source_and_triggering_player_selectors_are_automatic():
     )
     result = resolver.resolve(
         triggering_definition.targets[0],
-        triggering_ability,
         triggering_context,
         game,
     )
@@ -137,7 +135,6 @@ def test_random_other_player_is_seeded_and_excludes_controller():
 
     result = TargetResolver(game.zone_identities).resolve(
         ability.definition.targets[0],
-        ability,
         context,
         game,
     )
@@ -151,7 +148,6 @@ def test_chosen_player_exposes_candidates_and_chooser():
 
     result = TargetResolver(game.zone_identities).resolve(
         ability.definition.targets[0],
-        ability,
         context,
         game,
     )
@@ -182,7 +178,6 @@ def test_chosen_soul_is_chosen_by_its_controller():
 
     result = TargetResolver(game.zone_identities).resolve(
         ability.definition.targets[0],
-        ability,
         context,
         game,
     )
@@ -212,7 +207,6 @@ def test_all_monsters_excludes_event_cards():
 
     result = TargetResolver(game.zone_identities).resolve(
         ability.definition.targets[0],
-        ability,
         context,
         game,
     )
