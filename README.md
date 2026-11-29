@@ -18,12 +18,12 @@ This project is not just a playable clone. It is a **rules-driven simulation env
 
 ### Requirements
 
-- Python 3.11 or later
+- Python 3.11 or 3.12 (both tested in GitHub Actions)
 
 ### Install
 
 ```bash
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
 
 This installs the `foursouls` package in editable mode along with `pytest`.
@@ -31,8 +31,16 @@ This installs the `foursouls` package in editable mode along with `pytest`.
 ### Run the tests
 
 ```bash
-pytest
+python -m pytest
 ```
+
+### Run the fixed demo diagnostics
+
+```bash
+python -m foursouls.diagnostics --output diagnostic-report
+```
+
+The diagnostic replays seeds 0–19 twice with two combat-policy seats and a 4,000-command cap per game. It writes per-seed outcomes and replay evidence to `diagnostic-report/report.json`.
 
 ### Play interactively (CLI)
 
@@ -99,9 +107,9 @@ In short, this repository aims to become both:
 
 ## Current project priority
 
-The playable release is a seeded CLI and trusted-bot demo with a mixed-edition card pool. The next deliverable adds A Dime!! and three fixed-reward monsters, corrects Clotty, and refills vacant monster slots after ordinary events. It also fixes duplicate boss destinations, validates production card IDs, checks physical conservation and makes the fixed-seed diagnostics reusable. Next come the existing early identity, stack metadata, decision/continuation and viewer slices (R20/R16/R23/R17), before the dependent rules packs. Full response timing, official deck multiplicities and a measured headless batch runner are later milestones.
+The playable release is the merged V2 Demo Pack, a seeded CLI and trusted-bot demo with a mixed-edition card pool, conservation checks, and fixed-seed diagnostics. Next come the early identity and stack metadata slices (R20.1 and R16.1), followed by decision, continuation, and viewer work in the roadmap's dependency order. Full response timing, official deck multiplicities, and a measured headless batch runner are later milestones.
 
-Start with the [delivery roadmap](ROADMAP.md#next-playable-milestone). The [capability inventory](EFFECT_INVENTORY.md) separates implemented primitives, demo wiring and verified card behavior. The [architecture notes](IMPL_STATUS.md) trace the real loading, choice and resolution paths. The [completed Base Game V2 audit](BASE_GAME_V2_AUDIT.md) covers 287 distinct designs against the Sprint 14 implementation merged into main at `c7e8ff7`.
+Start with the [roadmap dependency order](ROADMAP.md#dependency-order). The [capability inventory](EFFECT_INVENTORY.md) separates implemented primitives, demo wiring and verified card behavior. The [architecture notes](IMPL_STATUS.md) trace the real loading, choice and resolution paths. The [completed Base Game V2 audit](BASE_GAME_V2_AUDIT.md) covers 287 distinct designs against the Sprint 14 implementation merged into main at `c7e8ff7`.
 
 ---
 
