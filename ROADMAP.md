@@ -138,6 +138,22 @@ R15.1–2 add a roll stack kind and resumable consumers in `engine/stack.py`, `g
 
 R15.1–5 and R15.8 are implemented and tested. [Dice lifecycle, consumers and replay evidence](IMPL_STATUS.md#r15-dice-on-stack-and-roll-control).
 
+## QG1 — Engineering Quality Checkpoint
+
+R15 merged in PR #17 at `9954c47`. QG1 precedes further gameplay implementation and applies to subsequent milestones as a cross-cutting engineering gate. Gameplay dependencies and milestone ownership follow the existing graph.
+
+| Slice | Delivery and exit evidence |
+|---|---|
+| QG1.1 — Linting and formatting | Reproducible Ruff checks for lint and format. |
+| QG1.2 — Static typing and architecture checks | A primary checker, documented boundaries and enforced import contracts. |
+| QG1.3 — Maintainability and quality ratings | Executed complexity, duplication and maintainability measurements with ranked hotspots. |
+| QG1.4 — AI-assisted code review | Evidence-based review rubric and defect calibration, with human review retaining merge authority. |
+| QG1.5 — Security and test quality | Production line and branch coverage, dependency and source scans, and focused mutation evidence. |
+| QG1.6 — Prioritized technical debt remediation | Fix confirmed critical defects with regressions and route larger work to existing owners. |
+| QG1.7 — CI integration and quality gate verification | Publish reports and verify both supported interpreters, the fixed diagnostic panel, and R15/R23 public regressions against the pre-QG1 baseline. |
+
+See [CODE_QUALITY.md](CODE_QUALITY.md) for measurements, commands and remaining exit work.
+
 ### Sprint 16 — Cancel / response stack interaction
 
 Pull R16.1 stack-kind metadata ahead of R15 and implement it in parallel with R20.1 identity. R16.2 consumes the early R23.2 continuation contract; the R23.2 integration slice follows it. Use the shared execution contracts above. Expose tap/paid item IDs and explicit costs here for The Bone, Battery Bum and No!; compound payments wait for R21. R16.3 wires No!, R16.4 filters Butter Bean targets, R16.5–6 remain optional. R16.7 exit: cancel a paid item ability without refunding it, reject a roll as a Butter Bean target, discard one canceled physical loot and zero synthetic copies. Metadata has no dependency on decisions; sequence/cancellation integration requires early R23 decisions for mode/target choice.
