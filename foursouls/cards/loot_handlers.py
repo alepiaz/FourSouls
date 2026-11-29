@@ -70,12 +70,20 @@ def _resolve_inline_loot_effect(cfg: dict, *, loot_deck=None, log=None, **_) -> 
 
 def _make_roll_branches(branches: dict):
     def make_effect(controller_id, *, rng, loot_deck=None, log=None, **_) -> "Effect":
-        from foursouls.rulesets.common.effects import LootRollEffect
+        from foursouls.engine.dice import RollBranches
         resolved = {
             roll_val: _resolve_inline_loot_effect(branch_cfg, loot_deck=loot_deck, log=log)
             for roll_val, branch_cfg in branches.items()
         }
-        return LootRollEffect(branches=resolved, rng=rng)
+        return RollBranches((), resolved)
+    return make_effect
+
+
+def _make_reroll():
+    def make_effect(controller_id, *, target, **_):
+        from foursouls.engine.dice import RollControl
+        from foursouls.model.rolls import RollOperation
+        return RollControl((), target, RollOperation.REROLL)
     return make_effect
 
 
@@ -85,6 +93,7 @@ LOOT_EFFECT_REGISTRY = {
     "prevent_damage_to_target": _make_prevent_damage_to_target,
     "cancel_stack_item":        _make_cancel_stack_item,
     "roll_branches":            _make_roll_branches,
+    "reroll":                   _make_reroll,
 }
 
 

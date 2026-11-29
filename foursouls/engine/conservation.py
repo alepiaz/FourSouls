@@ -62,7 +62,7 @@ def physical_locations(game: Game) -> Iterator[LocatedCard]:
                 yield f"monster_slots.covered[{index}][{depth}]", monster.card_ref
     if game.pending_deck_attack is not None:
         yield "pending_deck_attack", game.pending_deck_attack
-    for item in game.stack.items():
+    for item in (*game.stack.items(), *game.resolving_items()):
         if isinstance(item.effect, PlayLootEffect):
             yield f"stack[{item.stack_id}].physical_loot", item.effect.card_ref
 

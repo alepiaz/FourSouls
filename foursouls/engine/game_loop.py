@@ -23,6 +23,7 @@ from foursouls.engine.printed_sequence import PrintedSequence
 from foursouls.engine.continuation import (
     Continuation, ExecutionFrame, ExecutionStatus, Stop, StopReason, WaitForChild, WaitForDecision,
 )
+from foursouls.engine.dice import DiceSequence, pending_dice
 from foursouls.engine.replacement import ReplacementPipeline
 from foursouls.engine.rng import RNG
 from foursouls.engine.stack import Stack, StackItem
@@ -34,12 +35,13 @@ from foursouls.model.commands import ActivateCharacterAbility, ActivateItem, Att
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, PlayerId
+from foursouls.model.rolls import RollView
 from foursouls.model.stack_metadata import StackKind, StackMetadata
 from foursouls.model.target import AnyTarget, CharacterTarget, ItemTarget, MonsterTarget, SoulTarget
 from foursouls.rulesets.base_rules import BaseRuleset
 from foursouls.rulesets.common.combat import check_all_monster_deaths_out_of_combat, check_combat_attacker_death, check_combat_defender_death, enter_combat, reveal_deck_attack, place_revealed_monster, resolve_roll
 from foursouls.rulesets.common.combat import service_pending_monster_refills
-from foursouls.rulesets.common.effects import CombatMissDamageEffect, PlayLootEffect
+from foursouls.rulesets.common.effects import CombatMissDamageEffect, EventCardEffect, PlayLootEffect
 from foursouls.rulesets.common.loot import on_play_loot
 from foursouls.rulesets.common.shop import on_buy_shop
 from foursouls.rulesets.common.items import on_activate_item
@@ -88,6 +90,7 @@ class Game:
     _applying_command: bool = field(default=False, init=False)
     _placement_deferred: bool = field(default=False, init=False)
     _sequences: list[ResolvingSequence] = field(default_factory=list, init=False)
+    roll_priority: PlayerId | None = field(default=None, init=False)
     log: EventLog = field(default_factory=EventLog)
     event_dispatcher: EventDispatcher = field(default_factory=EventDispatcher)
     ability_engine: AbilityEngine = field(default_factory=AbilityEngine)
@@ -344,6 +347,19 @@ class Game:
         """Trusted inspection in resolution order."""
         return tuple(frame for sequence in self._sequences for frame in sequence.execution.frames())
 
+    def resolving_items(self) -> tuple[StackItem, ...]:
+        return tuple(item for sequence in self._sequences for item in sequence.chain)
+
+    def pending_rolls(self) -> tuple[RollView, ...]:
+        return tuple(die.roll.view() for die in pending_dice(self))
+
+    @staticmethod
+    def _printed_effect(item: StackItem) -> PrintedSequence | None:
+        effect = item.effect
+        if isinstance(effect, (PlayLootEffect, EventCardEffect)):
+            effect = effect.inner
+        return effect if isinstance(effect, PrintedSequence) else None
+
     def _resolve_stack_item(self, item: StackItem) -> None:
         if self._sequences:
             sequence = self._sequences[-1]
@@ -352,8 +368,9 @@ class Game:
                 self._admit_child(sequence, item)
                 self._drive_sequence(sequence)
                 return
-        if isinstance(item.effect, PrintedSequence):
-            sequence = ResolvingSequence(item.effect.start(item, self), [item])
+        effect = self._printed_effect(item)
+        if effect is not None:
+            sequence = ResolvingSequence(effect.start(replace(item, effect=effect), self), [item])
             self._sequences.append(sequence)
             self._drive_sequence(sequence)
             return
@@ -382,6 +399,8 @@ class Game:
             self._applying_command = True
             try:
                 self._admit_child(sequence, child)
+                if isinstance(child.effect, DiceSequence):
+                    child.effect.cancel(self, "child_removed")
                 sequence.execution.advance(child.stack_id, lambda *_: Stop(StopReason.CANCELLED))
                 self._drive_sequence(sequence)
             finally:
@@ -391,10 +410,11 @@ class Game:
         # A defective automatic child producer cannot keep a single command running forever.
         for _ in range(MAX_AUTOMATIC_SEQUENCE_TRANSITIONS):
             item = sequence.current
-            assert isinstance(item.effect, PrintedSequence)
+            effect = self._printed_effect(item)
+            assert effect is not None
             frame = sequence.execution.frame(item.stack_id)
             if frame.status is ExecutionStatus.READY:
-                frame = item.effect.advance(sequence.execution, item.stack_id, self)
+                frame = effect.advance(sequence.execution, item.stack_id, self)
             if isinstance(frame.waiting, WaitForDecision):
                 decision = frame.waiting.decision
                 if decision.candidates:
@@ -422,6 +442,10 @@ class Game:
                 raise RuntimeError("sequence returned without a wait or a terminal outcome")
             if frame.parent_stack_id is None:
                 self._sequences.pop()
+                if isinstance(item.effect, EventCardEffect) or (
+                    isinstance(item.effect, PlayLootEffect) and frame.status is ExecutionStatus.COMPLETED
+                ):
+                    item.effect.discard()
                 self._finish_stack_item(
                     item, fizzled=frame.status is not ExecutionStatus.COMPLETED,
                     committed=any(child.completed for child in sequence.execution.frames()),
@@ -503,7 +527,8 @@ class Game:
         # require a second empty-stack pass.
         if self.stack.empty() and not self._placement_deferred and not self._sequences:
             on_all_passed_empty_stack(self)
-        self.priority.reset_to(self.state.active_player_id)
+        self.priority.reset_to(self.roll_priority or self.state.active_player_id)
+        self.roll_priority = None
 
     def _apply_command(self, command: Command) -> None:
         if isinstance(command, PassPriority):

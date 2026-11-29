@@ -176,6 +176,9 @@ def render_stack(game: "Game") -> str:
         return "Stack: (empty)"
     top   = game.stack.top()
     label = (top.label if top and top.label else "effect")
+    roll = next((die for die in game.pending_rolls() if die.stack_id == top.stack_id), None)
+    if roll is not None:
+        label = f"{roll.roller}'s {roll.category.value.replace('_', '-')} roll #{roll.stack_id} ({roll.value})"
     return f"Stack: {len(game.stack)} item(s), top: {label}"
 
 
@@ -211,6 +214,10 @@ def render_event(event: "Event") -> str:
         PhaseChanged,
         PlayerDied,
         PriorityPassed,
+        RollCancelled,
+        RollFinalized,
+        RollModified,
+        RollPlaced,
         ShopBought,
         SoulGranted,
         StackItemPushed,
@@ -264,6 +271,14 @@ def render_event(event: "Event") -> str:
             f"  > Combat: {e.attacker_id} vs {e.monster_name}"
             f" (HP {e.monster_hp}, evade {e.monster_evade})"
         )
+    if isinstance(e, RollPlaced):
+        return f"{e.roller} rolled {e.value} (pending roll #{e.stack_id})."
+    if isinstance(e, RollModified):
+        return f"{e.actor} changed roll #{e.stack_id} from {e.before} to {e.value} ({e.operation.value})."
+    if isinstance(e, RollFinalized):
+        return f"{e.roller}'s roll #{e.stack_id} resolved to {e.value}."
+    if isinstance(e, RollCancelled):
+        return f"Roll #{e.stack_id} was cancelled."
     if isinstance(e, CombatRollResult):
         result = "HIT!" if e.is_hit else "miss"
         return f"  > Rolled {e.roll} vs evade {e.evade} -- {result}"

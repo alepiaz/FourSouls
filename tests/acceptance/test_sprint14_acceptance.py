@@ -22,6 +22,7 @@ The five tests exercise every stopping point in the following action sequence:
 """
 from __future__ import annotations
 
+from tests.roll_support import roll_and_pass
 from foursouls.cards.loot import BOMB_BANG, BUTTER_BEAN, SOUL_HEART
 from foursouls.engine.events import EffectFizzled, StackItemCancelled
 from foursouls.engine.game_loop import Game
@@ -128,7 +129,7 @@ def _resolve3(g: Game) -> list:
 def _attack_and_roll(g: Game) -> None:
     """Declare attack on slot 0, then roll (guaranteed miss)."""
     g.step(AttackMonster(slot_index=0))
-    g.step(RollCombat())
+    roll_and_pass(g)
     # After roll: CombatMissDamageEffect is now on the stack; priority at P1.
 
 

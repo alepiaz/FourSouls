@@ -33,17 +33,27 @@ YUM_HEART:
     type: prevent_damage_to_target
     amount: 1
 
-# ── Stub items (effects implemented in future sprints) ───────────────────────
-
 THE_D6:
   name: "The D6"
   eternal: true
   recharge_on: end_of_turn
-  tap_effect_description: "Choose a dice roll. Its controller rerolls it. (Stub — Sprint 16)"
+  tap_target_type: roll
+  tap_effect_description: "Choose a dice roll. Its controller rerolls it."
+  tap_effect: {type: control_roll, operation: reroll}
 
 LUCKY_FOOT:
   name: "Lucky Foot"
-  tap_effect_description: "Add up to 2 to a non-attack roll. (Stub — Sprint 16)"
+  tap_target_type: non_attack_roll
+  tap_effect_description: "Add up to 2 to a non-attack roll."
+  tap_effect: {type: control_roll, operation: add, options: [0, 1, 2], category: non_attack}
+
+GODHEAD:
+  name: "Godhead"
+  tap_target_type: roll
+  tap_effect_description: "Change the result of a dice roll to a 1 or 6."
+  tap_effect: {type: control_roll, operation: set, options: [1, 6]}
+
+# ── Stub items (effects implemented in future sprints) ───────────────────────
 
 SLEIGHT_OF_HAND:
   name: "Sleight Of Hand"

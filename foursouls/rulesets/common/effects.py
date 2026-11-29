@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, TYPE_CHECKING, Optional
+from typing import Callable, TYPE_CHECKING, Optional
 
 from foursouls.engine.zones import DeckZone, DiscardZone
 from foursouls.model.effects import Effect
@@ -10,6 +10,7 @@ from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.target import ItemTarget, MonsterTarget, SoulTarget
 
 if TYPE_CHECKING:
+    from foursouls.engine.printed_sequence import PrintedSequence
     from foursouls.engine.log import EventLog
     from foursouls.engine.stack import Stack
     from foursouls.engine.zone_identity import ZoneIdentityRegistry
@@ -393,28 +394,6 @@ class CancelStackItemEffect:
 
 
 @dataclass(slots=True)
-class LootRollEffect:
-    """
-    Roll a d6 and delegate to the matching branch effect.
-
-    branches: mapping from roll value (1–6) to Effect.
-    Missing keys are treated as no-ops.
-    """
-
-    branches: Dict[int, Any]   # Dict[int, Effect]
-    rng: Any                   # RNG
-
-    def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
-        return True
-
-    def apply(self, ctx: GameState) -> None:
-        roll = self.rng.roll_d6()
-        branch = self.branches.get(roll)
-        if branch is not None and branch.validate(ctx):
-            branch.apply(ctx)
-
-
-@dataclass(slots=True)
 class PlayLootEffect:
     """
     Wrapper that resolves a loot card's inner effect then discards the card.
@@ -423,7 +402,7 @@ class PlayLootEffect:
     """
 
     card_ref: CardRef
-    inner: Effect
+    inner: Effect | PrintedSequence
     loot_discard: DiscardZone
     player_id: Optional[PlayerId] = field(default=None)
     log: Optional[EventLog] = field(default=None)
@@ -459,7 +438,7 @@ class EventCardEffect:
 
     card_ref: CardRef
     slot_index: int
-    inner: Effect
+    inner: Effect | PrintedSequence
     monster_slots: object    # SlotsZone[MonsterInPlay]
     monster_discard: object  # DiscardZone[CardRef]
     on_uncover: object = None

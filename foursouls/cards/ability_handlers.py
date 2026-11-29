@@ -7,10 +7,6 @@ if TYPE_CHECKING:
     from foursouls.model.effects import Effect
 
 
-# Event-card effect factories remain imperative until their roll branches move
-# onto the shared dice stack in Sprint 15.
-
-
 def _resolve_inline_effect(cfg: dict, game: "Game") -> "Effect":
     from foursouls.rulesets.common.effects import (
         DealDamageEffect,
@@ -39,13 +35,13 @@ def _resolve_inline_effect(cfg: dict, game: "Game") -> "Effect":
 
 def _make_roll_branches(branches: dict):
     def event_effect(game: "Game") -> "Effect":
-        from foursouls.rulesets.common.effects import LootRollEffect
+        from foursouls.engine.dice import RollBranches
 
         resolved = {
             roll_val: _resolve_inline_effect(branch_cfg, game)
             for roll_val, branch_cfg in branches.items()
         }
-        return LootRollEffect(branches=resolved, rng=game.rng)
+        return RollBranches((), resolved)
 
     return event_effect
 

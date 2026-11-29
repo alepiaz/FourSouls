@@ -6,6 +6,7 @@ from typing import Optional, Tuple
 from foursouls.model.decisions import DecisionResult
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardId, CardRef, PlayerId
+from foursouls.model.rolls import RollCategory, RollOperation
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,6 +22,43 @@ class Event:
 
 
 # ---------------------------------------------------------------------------
+# Dice
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True, slots=True)
+class RollPlaced(Event):
+    stack_id: int
+    roller: PlayerId
+    category: RollCategory
+    value: int
+
+
+@dataclass(frozen=True, slots=True)
+class RollModified(Event):
+    stack_id: int
+    actor: PlayerId
+    operation: RollOperation
+    before: int
+    value: int
+
+
+@dataclass(frozen=True, slots=True)
+class RollFinalized(Event):
+    stack_id: int
+    roller: PlayerId
+    controller: PlayerId
+    category: RollCategory
+    value: int
+    cause_stack_id: int | None = None
+    source_ref: CardRef | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RollCancelled(Event):
+    stack_id: int
+    reason: str
+
+
 # Setup
 # ---------------------------------------------------------------------------
 

@@ -32,6 +32,7 @@ from foursouls.model.target import (
     ItemTarget,
     MonsterTarget,
     PlayerTarget,
+    RollTarget,
     SoulTarget,
 )
 
@@ -68,6 +69,9 @@ class TargetResolver:
         """Validate a previously offered choice without binding or registering anything."""
         if isinstance(target, PlayerTarget):
             return target.player_id in game.state.turn_order
+        if isinstance(target, RollTarget):
+            from foursouls.engine.dice import pending_roll
+            return pending_roll(game, target.stack_id) is not None
         if isinstance(target, MonsterTarget):
             monster = game.zones.monster_slots.get(target.slot_index) if game.zones is not None else None
             return (

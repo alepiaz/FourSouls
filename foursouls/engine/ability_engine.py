@@ -26,7 +26,7 @@ from foursouls.model.commands import ChooseTarget, DeclineDecision
 from foursouls.model.decisions import (
     BindingStage, DecisionKind, DecisionOutcome, DecisionResult, PendingDecision,
 )
-from foursouls.model.target import AnyTarget
+from foursouls.model.target import AnyTarget, RollTarget
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 
 if TYPE_CHECKING:
@@ -174,6 +174,14 @@ class AbilityEngine:
             return DecisionResult(decision.decision_id, actor, DecisionOutcome.DECLINED)
         return DecisionResult(decision.decision_id, actor, DecisionOutcome.SELECTED, command.target)
 
+    def roll_value_decision(
+        self, context: AbilityContext, *, stack_id: int, candidates: tuple[RollTarget, ...],
+    ) -> PendingDecision:
+        return self._allocate_decision(
+            context, context.controller_id, BindingStage.RESOLUTION, candidates,
+            optional=False, stack_id=stack_id,
+        )
+
     def answer(
         self, command: ChooseTarget | DeclineDecision, actor: PlayerId, game: "Game",
     ) -> None:
@@ -250,9 +258,19 @@ class AbilityEngine:
         candidates: tuple[AnyTarget, ...], *, trigger_id: int | None = None,
         stack_id: int | None = None,
     ) -> PendingDecision:
+        return self._allocate_decision(
+            context, owner_id, selector.stage, candidates,
+            optional=selector.optional, trigger_id=trigger_id, stack_id=stack_id,
+        )
+
+    def _allocate_decision(
+        self, context: AbilityContext, owner_id: PlayerId, stage: BindingStage,
+        candidates: tuple[AnyTarget, ...], *, optional: bool, trigger_id: int | None = None,
+        stack_id: int | None = None,
+    ) -> PendingDecision:
         decision = PendingDecision(
-            self._next_decision_id, owner_id, DecisionKind.TARGET, selector.stage,
-            candidates, selector.optional, replace(context, decision_owner_id=owner_id),
+            self._next_decision_id, owner_id, DecisionKind.TARGET, stage,
+            candidates, optional, replace(context, decision_owner_id=owner_id),
             trigger_id=trigger_id, stack_id=stack_id,
         )
         self._next_decision_id += 1

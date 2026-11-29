@@ -58,8 +58,10 @@ def _summary(game, *, continuation: Continuation | None = None):
     zones = game.zones
     decision = game.pending_decision
     frames = continuation.frames() if continuation is not None else game.execution_frames()
+    rolls = game.pending_rolls()
     return {
         **({"execution": [asdict(frame) for frame in frames]} if frames else {}),
+        **({"rolls": [asdict(roll) for roll in rolls]} if rolls else {}),
         **({"pending_decision": asdict(decision)} if decision is not None else {}),
         "turn": game.state.turn_number, "phase": game.state.phase.value,
         "active": game.state.active_player_id, "priority": game.priority.current(),

@@ -74,3 +74,9 @@ BUTTER_BEAN:
   allows_stack_target: true
   effect:
     type: cancel_stack_item
+
+DICE_SHARD:
+  requires_target: true
+  allows_roll_target: true
+  effect:
+    type: reroll

@@ -24,6 +24,7 @@ GOLD_BOMB_BANG_BANG = CardId("GOLD_BOMB!!")
 SOUL_HEART       = CardId("SOUL_HEART")
 BLANK_RUNE       = CardId("BLANK_RUNE")
 BUTTER_BEAN      = CardId("BUTTER_BEAN")
+DICE_SHARD       = CardId("DICE_SHARD")
 
 # ── Blueprint ─────────────────────────────────────────────────────────────────
 
@@ -34,6 +35,7 @@ class LootDef:
     allows_monster_target: bool = False
     allows_stack_target: bool = False
     make_effect: object = field(default=None, compare=False, hash=False)
+    allows_roll_target: bool = False
 
 
 # ── YAML schema (Pydantic) ────────────────────────────────────────────────────
@@ -47,6 +49,7 @@ class _LootEntry(BaseModel):
     requires_target: bool = False
     allows_monster_target: bool = False
     allows_stack_target: bool = False
+    allows_roll_target: bool = False
     effect: Optional[_LootEffect] = None
 
 
@@ -67,6 +70,7 @@ def _load_registry() -> Dict[CardId, LootDef]:
             requires_target=entry.requires_target,
             allows_monster_target=entry.allows_monster_target,
             allows_stack_target=entry.allows_stack_target,
+            allows_roll_target=entry.allows_roll_target,
             make_effect=build_loot_effect(entry.effect.model_dump()) if entry.effect else None,
         )
 
@@ -91,6 +95,11 @@ def allows_monster_target(card_id: CardId) -> bool:
 def allows_stack_target(card_id: CardId) -> bool:
     defn = _LOOT_REGISTRY.get(card_id)
     return defn.allows_stack_target if defn is not None else False
+
+
+def allows_roll_target(card_id: CardId) -> bool:
+    defn = _LOOT_REGISTRY.get(card_id)
+    return defn.allows_roll_target if defn is not None else False
 
 
 # ── Effect factory ────────────────────────────────────────────────────────────

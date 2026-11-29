@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests.roll_support import roll_and_pass
 from foursouls.cards.loot import BOMB_BANG
 from foursouls.cards.monsters import FLY, make_monster_in_play
 from foursouls.engine.events import MonsterDied
@@ -98,7 +99,7 @@ def _game(
 def _kill(g: Game) -> None:
     """Roll until the monster in slot 0 is dead (evade=1 → always hit)."""
     while g.combat is not None:
-        g.step(RollCombat())
+        roll_and_pass(g)
 
 
 # ---------------------------------------------------------------------------
@@ -107,7 +108,7 @@ def _kill(g: Game) -> None:
 
 def test_dead_monster_slot_is_none_no_deck():
     g = _game()
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.zones.monster_slots.get(0) is None
 
 
@@ -123,13 +124,13 @@ def test_slot_cleared_on_multi_hp_monster_death():
 
 def test_combat_none_after_monster_death():
     g = _game()
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.combat is None
 
 
 def test_roll_combat_illegal_after_monster_death():
     g = _game()
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert RollCombat() not in legal_commands(g)
 
 
@@ -139,7 +140,7 @@ def test_roll_combat_illegal_after_monster_death():
 
 def test_monster_died_event_emitted():
     g = _game()
-    events = g.step(RollCombat()).events
+    events = roll_and_pass(g).events
     death_events = [e for e in events if isinstance(e, MonsterDied)]
     assert len(death_events) == 1
 
@@ -147,7 +148,7 @@ def test_monster_died_event_emitted():
 def test_monster_died_event_fields():
     m = _monster("m-evt")
     g = _game(monsters=[m])
-    events = g.step(RollCombat()).events
+    events = roll_and_pass(g).events
     ev = next(e for e in events if isinstance(e, MonsterDied))
     assert ev.attacker_id == PlayerId("P1")
     assert ev.slot_index == 0
@@ -156,7 +157,7 @@ def test_monster_died_event_fields():
 
 def test_no_monster_died_event_on_surviving_monster():
     g = _game(monsters=[_monster("m-0", hp=3, evade=1)])
-    events = g.step(RollCombat()).events    # hp 3 → 2, still alive
+    events = roll_and_pass(g).events    # hp 3 → 2, still alive
     assert not any(isinstance(e, MonsterDied) for e in events)
 
 
@@ -167,7 +168,7 @@ def test_no_monster_died_event_on_surviving_monster():
 def test_dead_monster_card_ref_in_monster_discard():
     m = _monster("m-disc")
     g = _game(monsters=[m])
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert m.card_ref in g.zones.monster_discard.cards
 
 
@@ -183,7 +184,7 @@ def test_discard_empty_before_kill():
 def test_slot_refills_when_deck_has_cards():
     deck = _deck_refs(3)
     g = _game(deck=deck)
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.zones.monster_slots.is_occupied(0)
 
 
@@ -191,7 +192,7 @@ def test_refilled_monster_is_different_from_dead_one():
     dead = _monster("m-dead")
     deck = _deck_refs(1)
     g = _game(monsters=[dead], deck=deck)
-    g.step(RollCombat())
+    roll_and_pass(g)
     new_m = g.zones.monster_slots.get(0)
     assert new_m is not None
     assert new_m.card_ref != dead.card_ref
@@ -200,7 +201,7 @@ def test_refilled_monster_is_different_from_dead_one():
 def test_refilled_monster_has_full_hp():
     deck = _deck_refs(1)
     g = _game(deck=deck)
-    g.step(RollCombat())
+    roll_and_pass(g)
     new_m = g.zones.monster_slots.get(0)
     assert new_m.current_hp == new_m.base_hp
 
@@ -209,7 +210,7 @@ def test_deck_shrinks_by_one_on_refill():
     deck = _deck_refs(3)
     g = _game(deck=deck)
     deck_size_before = len(g.zones.monster_deck)
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert len(g.zones.monster_deck) == deck_size_before - 1
 
 
@@ -217,7 +218,7 @@ def test_refill_card_comes_from_deck():
     deck = _deck_refs(2)
     deck_ids = {r.instance_id for r in deck}
     g = _game(deck=deck)
-    g.step(RollCombat())
+    roll_and_pass(g)
     new_m = g.zones.monster_slots.get(0)
     assert new_m.card_ref.instance_id in deck_ids
 
@@ -228,13 +229,13 @@ def test_refill_card_comes_from_deck():
 
 def test_empty_deck_leaves_slot_empty():
     g = _game(deck=[])
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.zones.monster_slots.get(0) is None
 
 
 def test_empty_deck_does_not_raise():
     g = _game(deck=[])
-    g.step(RollCombat())   # must not raise
+    roll_and_pass(g)   # must not raise
 
 
 # ---------------------------------------------------------------------------
@@ -244,7 +245,7 @@ def test_empty_deck_does_not_raise():
 def test_neighboring_slot_unchanged_after_kill_no_refill():
     neighbor = _monster("m-neighbor", hp=2, evade=1)
     g = _game(monsters=[_monster("m-0"), neighbor], deck=[])
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.zones.monster_slots.get(1) is neighbor
 
 
@@ -252,7 +253,7 @@ def test_neighboring_slot_unchanged_after_kill_with_refill():
     neighbor = _monster("m-neighbor", hp=2, evade=1)
     deck = _deck_refs(1)
     g = _game(monsters=[_monster("m-0"), neighbor], deck=deck)
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.zones.monster_slots.get(1) is neighbor
 
 
@@ -272,7 +273,7 @@ def test_refill_deterministic_same_seed():
             rng=RNG(seed=seed),
         )
         g.step(AttackMonster(slot_index=0))
-        g.step(RollCombat())
+        roll_and_pass(g)
         m = g.zones.monster_slots.get(0)
         return m.card_ref if m is not None else None
 
@@ -296,7 +297,7 @@ def test_refill_varies_by_seed():
         # Monster deck is not shuffled here (no setup_game), so draw order is fixed.
         # Use setup_game to get shuffle effects.
         g.step(AttackMonster(slot_index=0))
-        g.step(RollCombat())
+        roll_and_pass(g)
         m = g.zones.monster_slots.get(0)
         return m.card_ref.instance_id if m is not None else None
 
@@ -315,15 +316,15 @@ def test_full_kill_sequence_multi_hp():
     g = _game(monsters=[_monster("m-tough", hp=3, evade=1)])
     assert g.combat is not None
 
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.zones.monster_slots.get(0).current_hp == 2
     assert g.combat is not None
 
-    g.step(RollCombat())
+    roll_and_pass(g)
     assert g.zones.monster_slots.get(0).current_hp == 1
     assert g.combat is not None
 
-    g.step(RollCombat())    # killing blow
+    roll_and_pass(g)    # killing blow
     assert g.combat is None
     assert g.zones.monster_slots.get(0) is None
 

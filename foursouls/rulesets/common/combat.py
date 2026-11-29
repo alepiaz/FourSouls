@@ -21,9 +21,12 @@ from foursouls.engine.events import (
     PhaseChanged,
     PlayerDied,
     RewardDrawShortfall,
+    RollFinalized,
     SoulGranted,
 )
-from foursouls.model.abilities import AbilityInstance
+from foursouls.model.abilities import AbilityContext, AbilityInstance
+from foursouls.engine.dice import DiceSequence, attack_roll_is_live, place_roll
+from foursouls.model.rolls import RollCategory
 from foursouls.model.phase import Phase
 from foursouls.model.combat_state import CombatState
 from foursouls.model.refs import CardRef
@@ -46,6 +49,7 @@ _MONSTER_ABILITY_EVENT_TYPES = {
         MonsterDeathWouldOccur,
         MonsterDied,
         MonsterEnteredActiveSlot,
+        RollFinalized,
     )
 }
 
@@ -176,6 +180,11 @@ def place_monster_card(game: Game, slot_index: int, card_ref: CardRef, *, cover:
             ),
             effect=wrapped,
             label=card_name,
+            context=AbilityContext(
+                f"{monster.zone_entry_id}:event",
+                game.zone_identities.active_source(card_ref, zone="monster_slot"),
+                game.state.active_player_id, ability_id="event",
+            ),
         )
 
 
@@ -278,6 +287,7 @@ def enter_combat(game: Game, slot_index: int, *, from_deck: bool = False) -> Non
         defender_slot=slot_index,
         monster_ref=monster.card_ref,
         from_deck=from_deck,
+        defender_entry_id=game.monster_target(slot_index).zone_entry_id,
     )
 
     monster_name = str(monster.card_ref.card_id or "unknown")
@@ -293,16 +303,28 @@ def enter_combat(game: Game, slot_index: int, *, from_deck: bool = False) -> Non
 
 
 def resolve_roll(game: Game) -> None:
-    """Resolve one combat roll through declarative trigger/replacement paths."""
+    """Generate the initial face and give the attacker priority over the die."""
     assert game.combat is not None and game.combat.is_active
     assert game.zones is not None
-
     combat = game.combat
+    if not attack_roll_is_live(game, combat):
+        raise ValueError("attack roll requires the original live defender")
+    target = game.monster_target(combat.defender_slot)
+    source = game.zone_identities.active_source(target.card_ref, zone="monster_slot")
+    assert source is not None
+    place_roll(game, AbilityContext(
+        f"{target.zone_entry_id}:attack", source, combat.attacker_id,
+        source_target=target, roller_id=combat.attacker_id,
+    ), roller=combat.attacker_id, category=RollCategory.ATTACK, combat=combat)
+    game.priority.reset_to(combat.attacker_id)
+
+
+def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
+    """Consume a finalized attack roll through the existing combat path."""
     monster = game.zones.monster_slots.get(combat.defender_slot)
     assert monster is not None, f"Monster slot {combat.defender_slot} is empty"
 
     attacker = game.state.get_player(combat.attacker_id)
-    roll = game.rng.roll_d6()
     combat.last_combat_roll = roll
 
     effective_evade = monster.evade + monster.evade_bonus
@@ -716,6 +738,8 @@ def resolve_player_death(game: Game) -> None:
     if attacker_id == game.state.active_player_id:
         while not game.stack.empty():
             item = game.stack.pop()
+            if isinstance(item.effect, DiceSequence):
+                item.effect.cancel(game, "active_player_death")
             from foursouls.rulesets.common.effects import EventCardEffect, PlayLootEffect
             if isinstance(item.effect, (PlayLootEffect, EventCardEffect)):
                 item.effect.discard()

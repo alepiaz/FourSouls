@@ -33,9 +33,31 @@ def _make_prevent_damage_to_target(amount):
     return make_tap_effect
 
 
+def _make_control_roll(operation, options=(), category=None):
+    from foursouls.model.rolls import RollCategory, RollOperation
+
+    op = RollOperation(operation)
+    allowed = tuple(options)
+    roll_category = RollCategory(category) if category is not None else None
+    if op in (RollOperation.ADD, RollOperation.SET):
+        if not allowed or any(type(option) is not int for option in allowed):
+            raise ValueError("roll value options must be integers")
+        if op is RollOperation.SET and any(not 1 <= option <= 6 for option in allowed):
+            raise ValueError("set options must be D6 faces")
+    elif allowed:
+        raise ValueError("reroll and flip do not take value options")
+
+    def make_tap_effect(target, game):
+        from foursouls.engine.dice import RollControl
+        return RollControl((), target, op, allowed, roll_category)
+
+    return make_tap_effect
+
+
 TAP_EFFECT_REGISTRY = {
     "aoe_damage":               _make_aoe_damage,
     "prevent_damage_to_target": _make_prevent_damage_to_target,
+    "control_roll":             _make_control_roll,
 }
 
 

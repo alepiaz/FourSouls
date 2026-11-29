@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests.roll_support import roll_and_pass
 from foursouls.engine.events import PlayerDied
 from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
@@ -76,7 +77,7 @@ def _roll_miss(g: Game) -> tuple:
     R14.1: miss damage is now a stack item, so damage only applies after the
     priority holder passes.  Single-player games need exactly one pass.
     """
-    roll_events = g.step(RollCombat()).events
+    roll_events = roll_and_pass(g).events
     resolve_events = g.step(PassPriority()).events
     return roll_events + resolve_events
 
@@ -163,7 +164,7 @@ def test_player_died_event_fields():
 def test_no_player_died_event_on_surviving_player():
     g = _game(player_hp=5, evade=7)   # survives the first miss
     # R14.1: roll step pushes miss damage; no PlayerDied yet
-    events = g.step(RollCombat()).events
+    events = roll_and_pass(g).events
     assert not any(isinstance(e, PlayerDied) for e in events)
     # Resolve — player loses 1 HP but still alive
     g.step(PassPriority())

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import agents.combat_bot as combat_bot
 from agents.pass_bot import choose_command as pass_command
+from tests.roll_support import roll_and_pass
 from foursouls.cli.app import build_demo_game
 from foursouls.engine.events import DeathPenaltyPaid, PhaseChanged, PlayerDied
 from foursouls.engine.game_loop import Game
@@ -105,7 +106,7 @@ def _game(
 def _die(g: Game):
     """Roll once → miss → player_hp=1 → death.
     Passes priority for every player until CombatMissDamageEffect resolves."""
-    roll = g.step(RollCombat())
+    roll = roll_and_pass(g)
     all_events = list(roll.events)
     for _ in range(len(g.state.turn_order)):
         result = g.step(PassPriority())
@@ -450,14 +451,14 @@ def test_died_this_turn_defaults_false():
 
 def test_died_this_turn_true_after_death():
     g = _game(player_hp=1)
-    g.step(RollCombat())
+    roll_and_pass(g)
     g.step(PassPriority())
     assert g.state.turn_flags.died_this_turn is True
 
 
 def test_exactly_one_player_died_event():
     g = _game(player_hp=1)
-    roll = g.step(RollCombat())
+    roll = roll_and_pass(g)
     resolve = g.step(PassPriority())
     events = roll.events + resolve.events
     assert len([e for e in events if isinstance(e, PlayerDied)]) == 1
@@ -465,7 +466,7 @@ def test_exactly_one_player_died_event():
 
 def test_exactly_one_death_penalty_event():
     g = _game(player_hp=1)
-    roll = g.step(RollCombat())
+    roll = roll_and_pass(g)
     resolve = g.step(PassPriority())
     events = roll.events + resolve.events
     assert len([e for e in events if isinstance(e, DeathPenaltyPaid)]) == 1
@@ -476,17 +477,17 @@ def test_guard_suppresses_second_death_trigger():
     Pre-set died_this_turn=True; a second miss must not fire PlayerDied.
     """
     g = _game(player_hp=2)
-    g.step(RollCombat())
+    roll_and_pass(g)
     g.step(PassPriority())   # hp 2→1
     assert g.state.get_player(PlayerId("P1")).hp == 1
     assert g.combat is not None
 
     g.state.turn_flags.died_this_turn = True
-    g.state.get_player(PlayerId("P1")).hp = 0
 
-    result = g.step(RollCombat())
-    assert not any(isinstance(e, PlayerDied) for e in result.events)
-    assert not any(isinstance(e, DeathPenaltyPaid) for e in result.events)
+    roll = roll_and_pass(g)
+    damage = g.step(PassPriority())
+    assert g.state.get_player(PlayerId("P1")).hp == 0
+    assert not any(isinstance(e, (PlayerDied, DeathPenaltyPaid)) for e in roll.events + damage.events)
 
 
 def test_died_this_turn_resets_on_new_turn():
@@ -509,7 +510,7 @@ def test_died_this_turn_resets_on_new_turn():
         g.step(pass_command(g))
 
     g.step(AttackMonster(slot_index=0))
-    g.step(RollCombat())
+    roll_and_pass(g)
     g.step(PassPriority())   # P1 passes
     g.step(PassPriority())   # P2 passes → effect resolves → P1 dies
     assert g.state.turn_flags.died_this_turn is True
@@ -553,7 +554,7 @@ def test_sprint7_acceptance_died_this_turn_lifecycle():
         g.step(pass_command(g))
 
     g.step(AttackMonster(slot_index=0))
-    g.step(RollCombat())
+    roll_and_pass(g)
     g.step(PassPriority())   # P1 passes
     g.step(PassPriority())   # P2 passes → effect resolves → P1 dies
 
