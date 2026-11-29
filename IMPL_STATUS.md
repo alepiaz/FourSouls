@@ -113,6 +113,10 @@ Limitations: seed 14 ends with a Cursed Chest effect still stacked after victory
 
 After correctness gates, at R15/R17/R18 compare median commands/s, games/s, cap rate and peak memory on the same seed panel, machine, Python and log policy; retain raw counts and replay mismatches. Cap results separately from wins. Profile `Game.emit` (currently scans every slot to sync) and per-command action/observation construction. Prefer registration on enter/exit and event-type indexed dispatch; compare to current idempotent sync under identical traces before removing the scan. Project only the acting seat on demand. Stream aggregate records for million-game runs, retain detailed logs only for selected seeds. Stop a performance optimization if ordered events or outcomes diverge.
 
+### Local onboarding verification
+
+On Windows with Python 3.12.14, the merged Demo Pack revision `7c8454ad` passed 690 tests with one existing empty Sprint 10 parameter set skipped. The fixed panel completed all 20 seeds per repetition in 14,767 commands (241–1,675 per game), with 10 wins per seat and zero caps, runtime errors, conservation failures, or replay divergences. Every per-seed command count and winner matched the table above. The diagnostic invocation took about 11 seconds including both repetitions, conservation checks, replay comparison, and report generation. Python 3.11 coverage is recorded in the final review CI above.
+
 ### R16.1 stack metadata
 
 `StackItem` retains its monotonic per-game ID and frozen controller. `StackMetadata` separates semantic kind from source category and captures the immutable card ref, optional existing zone incarnation, and ability identity. Card refs and incarnations remain available as source snapshots after departure. Legacy single abilities use definition-local IDs (`tap` and `event`). YAML triggers use their declared and runtime instance IDs. Activation mode distinguishes tap from paid. The current activation paths use tap.
