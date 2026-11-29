@@ -4,6 +4,8 @@ Use this index to choose engineering work. The [batch 055 audit](BASE_GAME_V2_AU
 
 ## What the numbers measure
 
+R16.1 adds typed stack classification for future ability targeting. Cancellation eligibility and card verification continue to follow their existing criteria. See the [stack metadata producer mapping](IMPL_STATUS.md#r161-stack-metadata).
+
 The 370 audit rows (including setup, keywords, reward boxes and designs without a printed ability) contain **287 distinct representative design IDs**. Use the exact backticked `b2-…` key in the first column. Several identical names denote different effects. The 340 physical catalog entries include 53 additional copies awaiting exact mapping. Twenty representative IDs remain provisional. Neither multiple abilities, physical copies, promo The Bloat nor Four Souls+ V2 Bony and Headless Horseman increase the design denominator.
 
 | Independent question | Baseline disposition | What changes the answer |

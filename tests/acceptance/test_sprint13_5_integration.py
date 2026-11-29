@@ -1,6 +1,7 @@
 """R13.5.8 deterministic integration and regression coverage."""
 from __future__ import annotations
 
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.monsters import (
     BONY,
     CURSED_PSY_HORF,
@@ -113,14 +114,18 @@ def test_simultaneous_monster_triggers_resolve_fifo():
     assert len(game.ability_engine.trigger_queue) == 2
     assert game.ability_engine.trigger_queue.peek().ability.source.card_ref == first.card_ref
 
+    pending = game.ability_engine.trigger_queue.peek()
+    captured_controller = pending.context.controller_id
+    pending.ability.controller_id = game.state.turn_order[1]
     assert game.activate_next_trigger()
-    assert game.stack.top().source == first.card_ref
+    assert game.stack.top().metadata.source_ref == first.card_ref
+    assert game.stack.top().controller_id == captured_controller
     assert len(game.ability_engine.trigger_queue) == 1
 
     _resolve_one(game)
     assert first.attack_bonus == 2
     assert second.attack_bonus == 0
-    assert game.stack.top().source == second.card_ref
+    assert game.stack.top().metadata.source_ref == second.card_ref
 
     _resolve_one(game)
     assert second.attack_bonus == 2
@@ -196,7 +201,7 @@ def test_trigger_stack_item_can_be_cancelled_without_applying_effect():
     ability_item = game.stack.top()
     game.push_to_stack(
         controller_id=game.state.active_player_id,
-        source="test:cancel",
+        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
         effect=CancelStackItemEffect(
             target_stack_id=ability_item.stack_id,
             stack=game.stack,

@@ -6,7 +6,7 @@ import pytest
 from foursouls.cards.characters import ISAAC, MAGDALENE
 from foursouls.cards.loot import BOMB_BANG, BUTTER_BEAN, DIME, GOLD_BOMB_BANG_BANG, LOOT_COIN
 from foursouls.cards.monsters import (
-    CLOTTY, CURSED_CHEST, DIP, FLY, MEGA_FATTY, MONSTRO, PALE_FATTY, RED_HOST,
+    BONY, CLOTTY, CURSED_CHEST, DIP, FLY, MEGA_FATTY, MONSTRO, PALE_FATTY, RED_HOST,
     WE_NEED_TO_GO_DEEPER,
 )
 from foursouls.cards.treasures import MAMA_MEGA
@@ -27,6 +27,7 @@ from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import ActivationMode, StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import MonsterTarget, StackItemTarget
 from foursouls.rulesets.common.setup import setup_game
 
@@ -65,6 +66,10 @@ def _card_game(monster_id=CLOTTY, *, loot_ids=(LOOT_COIN,) * 7, monster_ids=None
         check_conservation=True,
     )
     assert game.state.phase == Phase.START
+    start = game.stack.top()
+    assert start.controller_id == players[0].player_id
+    assert start.metadata == StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES)
+    assert not start.metadata.holds_physical_card
     for _ in players:
         _step(game, PassPriority())
     assert game.state.phase == Phase.ACTION
@@ -125,6 +130,11 @@ def test_clotty_miss_deals_one_damage_after_priority_passes(monkeypatch):
     assert attacker.hp == 2
     assert monster.current_hp == 2
     assert not game.stack.empty()
+    miss = game.stack.top()
+    assert miss.controller_id == attacker.player_id
+    assert miss.metadata == StackMetadata(
+        StackKind.COMBAT_DAMAGE, StackSourceKind.MONSTER, monster.card_ref,
+    )
 
     _step(game, PassPriority())
     assert attacker.hp == 2
@@ -277,6 +287,12 @@ def test_off_turn_dime_rewards_its_controller():
     other_before = opponent.cents
     _step(game, PassPriority())
     _step(game, ActivateCharacterAbility())
+    character_entry = game.stack.top()
+    assert character_entry.controller_id == opponent.player_id
+    assert character_entry.metadata == StackMetadata(
+        StackKind.ACTIVATED_ABILITY, StackSourceKind.CHARACTER, opponent.character.card_ref,
+        ability_id="tap", activation_mode=ActivationMode.TAP,
+    )
     _pass_round(game)
     _step(game, PassPriority())
     assert game.priority.current() == opponent.player_id
@@ -376,6 +392,7 @@ def test_off_turn_bomb_kills_monstro_and_rewards_active_player(monkeypatch):
     _step(game, PassPriority())
     assert game.priority.current() == opponent.player_id
     _step(game, PlayLoot(card_ref=bomb, target=MonsterTarget(0)))
+    assert game.stack.top().metadata == StackMetadata(StackKind.LOOT_PLAY, StackSourceKind.LOOT, bomb)
     events = _pass_round(game)
     _assert_unique_boss_destination(game, boss.card_ref, player, opponent, events, before)
     assert opponent.cents == other_before
@@ -388,6 +405,27 @@ def test_off_turn_bomb_kills_monstro_and_rewards_active_player(monkeypatch):
     ]
     assert game.zones.loot_discard.cards == [gold_bomb, bomb]
 
+
+
+def test_bony_trigger_captures_source_incarnation_and_controller(monkeypatch):
+    game, player, _ = _card_game(BONY)
+    monster = game.zones.monster_slots.get(0)
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
+    _step(game, AttackMonster(0))
+    _step(game, RollCombat())
+
+    trigger, = game.stack.matching(kind=StackKind.TRIGGERED_ABILITY)
+    assert trigger.controller_id == player.player_id
+    assert trigger.metadata == StackMetadata(
+        StackKind.TRIGGERED_ABILITY, StackSourceKind.MONSTER, monster.card_ref,
+        zone_entry_id=monster.zone_entry_id, ability_id="bony_attack_bonus",
+        ability_instance_id=f"{monster.zone_entry_id}:0:bony_attack_bonus",
+    )
+    miss, = game.stack.matching(kind=StackKind.COMBAT_DAMAGE)
+    assert miss.metadata.zone_entry_id == trigger.metadata.zone_entry_id
+    assert miss.stack_id < trigger.stack_id
+    assert game.stack.top() == trigger
+    game.assert_card_conservation()
 
 
 def _run_integrated_demo(monkeypatch):
@@ -405,7 +443,8 @@ def _run_integrated_demo(monkeypatch):
     def act(actor, command):
         assert game.priority.current() == actor
         events = _step(game, command).events
-        trace.append((actor, command, events))
+        stack = tuple((item.stack_id, item.controller_id, item.metadata) for item in game.stack.items())
+        trace.append((actor, command, events, stack))
         return events
 
     p1, p2 = player.player_id, opponent.player_id
@@ -420,6 +459,8 @@ def _run_integrated_demo(monkeypatch):
     assert [type(e) for e in events] == [LootPlayed, StackItemPushed]
     assert events[0].player_id == events[1].controller_id == p1
     dime_stack = events[1].stack_id
+    assert game.stack.top().metadata == StackMetadata(StackKind.LOOT_PLAY, StackSourceKind.LOOT, dime)
+    assert game.stack.top().metadata.holds_physical_card
     assert player.cents == before
     assert dime not in player.hand
     assert (f"stack[{dime_stack}].physical_loot", dime) in list(physical_locations(game))
@@ -455,6 +496,10 @@ def _run_integrated_demo(monkeypatch):
     assert death.card_ref == clotty.card_ref and death.attacker_id == p1
     assert gain.player_id == p1 and gain.cents == 4
     assert entered.card_ref == event and pushed.controller_id == p1
+    assert game.stack.top().metadata == StackMetadata(
+        StackKind.MONSTER_EVENT, StackSourceKind.MONSTER, event, ability_id="event",
+    )
+    assert not game.stack.top().metadata.holds_physical_card
     assert game.combat is None
     assert player.cents == before + 14 and opponent.cents == other_before
     assert not player.souls and not opponent.souls
@@ -484,7 +529,7 @@ def _run_integrated_demo(monkeypatch):
     assert AttackMonster(0) in game.legal_commands()
     assert game.stack.empty() and not game.pending_monster_refills
     assert game.priority.current() == p1
-    assert not any(isinstance(e, SoulGranted) for _, _, es in trace for e in es)
+    assert not any(isinstance(e, SoulGranted) for _, _, es, _ in trace for e in es)
     assert next(rolls, None) is None
     game.assert_card_conservation()
 
@@ -556,6 +601,12 @@ def test_event_cleanup_after_mama_mega_kills_active_attacker(monkeypatch, replac
     assert game.state.phase == Phase.ACTION
     _step(game, AttackMonster(0))
     _step(game, ActivateItem(instance_id=mama.instance_id))
+    item_entry = game.stack.top()
+    assert item_entry.controller_id == player.player_id
+    assert item_entry.metadata == StackMetadata(
+        StackKind.ACTIVATED_ABILITY, StackSourceKind.ITEM, mama,
+        ability_id="tap", activation_mode=ActivationMode.TAP,
+    )
     events = _pass_round(game)
     assert player.hp == 0 and game.combat is None
     assert game.state.phase == Phase.END

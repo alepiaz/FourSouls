@@ -14,6 +14,7 @@ Legality matrix:
 from __future__ import annotations
 
 
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.monsters import make_monster_in_play
 from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
@@ -112,7 +113,7 @@ def test_attack_illegal_in_end_phase():
 
 def test_attack_illegal_when_stack_not_empty():
     g = _game()
-    g.stack.push(controller_id=PlayerId("P1"), source="test", effect=AppendMarkerEffect("x"))
+    g.stack.push(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES), effect=AppendMarkerEffect("x"))
     assert not any(isinstance(c, AttackMonster) for c in legal_commands(g))
 
 

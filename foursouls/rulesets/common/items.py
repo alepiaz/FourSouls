@@ -7,6 +7,7 @@ from foursouls.engine.events import ItemActivated
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.refs import PlayerId
 from foursouls.model.target import AnyTarget
+from foursouls.model.stack_metadata import ActivationMode, StackKind, StackMetadata, StackSourceKind
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -68,6 +69,7 @@ def on_activate_item(game: Game, instance_id: InstanceId, target: Optional[AnyTa
     if defn is None or defn.make_tap_effect is None:
         return
 
+    item_source = game.zone_identities.active_source(item.card_ref, zone="item")
     item.tap()
     inner = defn.make_tap_effect(target, game)
 
@@ -82,7 +84,11 @@ def on_activate_item(game: Game, instance_id: InstanceId, target: Optional[AnyTa
 
     game.push_to_stack(
         controller_id=acting_id,
-        source=f"item:{card_id}",
+        metadata=StackMetadata(
+            StackKind.ACTIVATED_ABILITY, StackSourceKind.ITEM, item.card_ref,
+            zone_entry_id=item_source.zone_entry_id if item_source else None,
+            ability_id="tap", activation_mode=ActivationMode.TAP,
+        ),
         effect=wrapper,
         label=defn.name,
     )

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.characters import (
     CAIN, EVE, ISAAC, MAGDALENE,
     _DEFAULT,
@@ -105,7 +106,7 @@ def test_ability_legal_with_non_empty_stack():
     state = GameState.from_players([p1])
     state.phase = Phase.ACTION
     g = Game(state=state)
-    g.stack.push(controller_id=PlayerId("P1"), source="test", effect=AppendMarkerEffect("x"))
+    g.stack.push(controller_id=PlayerId("P1"), metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES), effect=AppendMarkerEffect("x"))
     assert ActivateCharacterAbility() in legal_commands(g)
 
 

@@ -5,20 +5,15 @@ from typing import Optional
 
 from foursouls.model.effects import Effect
 from foursouls.model.refs import PlayerId
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 
 
 @dataclass(frozen=True, slots=True)
 class StackItem:
-    """
-    A single item on the stack.
-
-    - controller_id: who controls this stack item (for later rules / ownership)
-    - source: where it came from (card ref, ability ref, etc.) - opaque for now
-    - effect: what will happen on resolution
-    """
+    """One pending effect with immutable identity, controller and provenance."""
     stack_id: int
     controller_id: PlayerId
-    source: object
+    metadata: StackMetadata
     effect: Effect
     label: str = ""
 
@@ -38,14 +33,26 @@ class Stack:
         """Read-only stack snapshot, bottom to top."""
         return tuple(self._items)
 
+    def matching(
+        self, *, kind: StackKind | None = None, source_kind: StackSourceKind | None = None,
+    ) -> tuple[StackItem, ...]:
+        """Return semantic matches bottom to top, without applying targeting rules."""
+        return tuple(
+            item for item in self._items
+            if (kind is None or item.metadata.kind is kind)
+            and (source_kind is None or item.metadata.source_kind is source_kind)
+        )
+
     def top(self) -> Optional[StackItem]:
         return self._items[-1] if self._items else None
 
-    def push(self, *, controller_id: PlayerId, source: object, effect: Effect, label: str = "") -> StackItem:
+    def push(
+        self, *, controller_id: PlayerId, metadata: StackMetadata, effect: Effect, label: str = "",
+    ) -> StackItem:
         item = StackItem(
             stack_id=self._next_id,
             controller_id=controller_id,
-            source=source,
+            metadata=metadata,
             effect=effect,
             label=label,
         )
