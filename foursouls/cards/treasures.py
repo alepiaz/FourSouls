@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -48,6 +49,7 @@ class ItemActivation:
     make_effect: Callable
     target_type: str | None = None
     cancellation_scope: CancellationScope | None = None
+    inspection_effect: str = ""
 
     @property
     def mode(self) -> ActivationMode:
@@ -104,6 +106,7 @@ class TreasureDef:
     activations: tuple[ItemActivation, ...] = ()
 
     abilities: tuple[AbilityDefinition, ...] = ()
+    inspection_effects: tuple[str, ...] = ()
 
     def activation(self, ability_id: str | None) -> ItemActivation | None:
         if ability_id is None and self.activations:
@@ -174,6 +177,7 @@ def _build_activation(entry: _ItemActivationEntry) -> ItemActivation:
         make_effect,
         entry.target_type,
         entry.cancellation_scope,
+        entry.effect.model_dump_json(),
     )
 
 
@@ -194,6 +198,19 @@ class _TreasureEntry(BaseModel):
     on_roll: Optional[_TreasureHook] = None
     on_character_tap: Optional[_TreasureHook] = None
     starting_counters: dict[str, int] = Field(default_factory=dict)
+
+    def inspection_effects(self) -> tuple[str, ...]:
+        return tuple(
+            json.dumps({"window": window, **effect.model_dump()}, ensure_ascii=False)
+            for window, effect in (
+                ("tap", self.tap_effect),
+                ("enters play", self.on_enters_play),
+                ("start of turn", self.on_start_of_turn),
+                ("roll", self.on_roll),
+                ("character tap", self.on_character_tap),
+            )
+            if effect is not None
+        )
 
     def build_activations(self, card_id: CardId) -> tuple[ItemActivation, ...]:
         ids = [ability.ability_id for ability in self.activations]
@@ -225,6 +242,7 @@ def _load_registry(data_path: Path | None = None) -> dict[CardId, TreasureDef]:
         registry[card_id] = TreasureDef(
             activations=entry.build_activations(card_id),
             abilities=entry.abilities,
+            inspection_effects=entry.inspection_effects(),
             card_id=card_id,
             name=entry.name,
             recharge_on=entry.recharge_on,

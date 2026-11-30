@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Optional
@@ -61,6 +62,7 @@ class MonsterDef:
     abilities: tuple[AbilityDefinition, ...] = ()
     # Callable[[Game], Effect] — not part of equality or hash
     event_effect: object = field(default=None, compare=False, hash=False)
+    inspection_effect: str = ""
 
 
 # ── YAML schema (Pydantic) ────────────────────────────────────────────────────
@@ -111,6 +113,11 @@ def _load_registry() -> Dict[CardId, MonsterDef]:
             is_boss=entry.is_boss,
             is_event=entry.is_event,
             abilities=entry.abilities,
+            inspection_effect=json.dumps(
+                entry.event_effect.model_dump(), ensure_ascii=False
+            )
+            if entry.event_effect
+            else "",
             event_effect=(
                 build_event_effect(entry.event_effect.model_dump())
                 if entry.event_effect

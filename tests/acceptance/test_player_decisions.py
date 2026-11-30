@@ -7,14 +7,7 @@ import pytest
 from foursouls.cards.loot import BUTTER_BEAN, LOOT_COIN
 from foursouls.cards.monsters import CURSED_PSY_HORF, FLY
 from foursouls.cards.treasures import MAMA_MEGA
-from foursouls.engine.events import (
-    CharacterActivated,
-    DecisionCompleted,
-    EffectFizzled,
-    ItemActivated,
-    StackItemCancelled,
-    StackItemResolved,
-)
+from foursouls.cli.controller import prompt_action
 from foursouls.engine.continuation import (
     ChildResult,
     Complete,
@@ -25,13 +18,20 @@ from foursouls.engine.continuation import (
     WaitForChild,
     WaitForDecision,
 )
+from foursouls.engine.events import (
+    CharacterActivated,
+    DecisionCompleted,
+    EffectFizzled,
+    ItemActivated,
+    StackItemCancelled,
+    StackItemResolved,
+)
 from foursouls.engine.printed_sequence import (
     PreparedInstruction,
     PrintedSequence,
     ResolutionChoice,
 )
 from foursouls.engine.rng import RNG
-from foursouls.rulesets.common.setup import setup_game
 from foursouls.engine.target_resolver import TargetResolutionError, TargetResolver
 from foursouls.model.abilities import (
     AbilityDefinition,
@@ -50,22 +50,23 @@ from foursouls.model.commands import (
 )
 from foursouls.model.decisions import BindingStage, DecisionOutcome
 from foursouls.model.effects import AppendMarkerEffect
+from foursouls.model.game_state import GameState
+from foursouls.model.item_in_play import ItemInPlay
+from foursouls.model.player_state import PlayerState
+from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.stack_metadata import (
     ActivationMode,
     StackKind,
     StackMetadata,
     StackSourceKind,
 )
-from foursouls.model.game_state import GameState
-from foursouls.model.item_in_play import ItemInPlay
-from foursouls.model.player_state import PlayerState
-from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.target import ItemTarget, PlayerTarget, SoulTarget, StackItemTarget
 from foursouls.rulesets.common.combat import (
     place_monster_card,
     unregister_monster_abilities,
 )
 from foursouls.rulesets.common.effects import CancelStackItemEffect
+from foursouls.rulesets.common.setup import setup_game
 
 A, B, C = map(PlayerId, ("A", "B", "C"))
 
@@ -706,7 +707,7 @@ def test_public_child_decision_delivers_its_result_to_parent_once(
     game.assert_card_conservation()
 
 
-def test_consecutive_resolution_decisions_keep_prior_instruction_and_owner():
+def test_consecutive_resolution_decisions_keep_prior_instruction_and_owner(monkeypatch):
     game, _, slot = _setup()
     source = game.zones.monster_slots.get(slot)
     source_target = game.monster_target(slot)
@@ -745,13 +746,23 @@ def test_consecutive_resolution_decisions_keep_prior_instruction_and_owner():
     game.step(first_command, actor=A)
     second = game.pending_decision
     assert second.owner_id == C and second.context.controller_id == A
+    assert game.pass_if_forced() is None
+    observer = game.observe(A)
+    assert observer.acting == C and observer.priority == A
+    assert observer.decision is None and observer.actions == ()
+    view = game.observe(C)
+    assert view.decision is not None and view.decision.owner == C
+    monkeypatch.setattr("builtins.input", lambda _: "1")
+    offered = prompt_action(view)
+    assert offered is not None
     (target,) = second.candidates
     assert target.card_ref == source.card_ref
     before = _snapshot(game)
     with pytest.raises(ValueError):
         game.step(first_command, actor=A)
     assert _snapshot(game) == before
-    events = game.step(ChooseTarget(second.decision_id, target), actor=C).events
+    assert offered.command == ChooseTarget(second.decision_id, target)
+    events = game.step(offered.command, actor=C).events
     assert game.state.debug_markers == ["grant"]
     assert not game.state.get_player(C).souls
     assert [

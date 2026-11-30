@@ -22,6 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Dict, List, Optional
 
+from foursouls.cards.names import pretty_name
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.model.commands import (
     ActivateCharacterAbility,
@@ -144,8 +145,6 @@ def _target_label(game: Game, target: Optional[AnyTarget]) -> str:
         if game.zones is not None:
             m = game.zones.monster_slots.get(target.slot_index)
             if m is not None and m.card_ref.card_id is not None:
-                from foursouls.cli.render import pretty_name
-
                 monster_name = pretty_name(str(m.card_ref.card_id))
         return f" \u2192 {monster_name}"
     return ""
@@ -280,8 +279,6 @@ def _end_turn(cmd: EndTurn) -> LegalAction:
 
 
 def _play_loot(game: Game, cmd: PlayLoot) -> LegalAction:
-    from foursouls.cli.render import pretty_name
-
     card_id = str(cmd.card_ref.card_id) if cmd.card_ref.card_id else "unknown"
     instance_id = str(cmd.card_ref.instance_id)
     display_name = pretty_name(card_id)
@@ -302,8 +299,6 @@ def _play_loot(game: Game, cmd: PlayLoot) -> LegalAction:
 
 
 def _activate_character(game: Game, cmd: ActivateCharacterAbility) -> LegalAction:
-    from foursouls.cli.render import pretty_name
-
     acting_id = game.priority.current()
     character = game.state.get_player(acting_id).character
     char_card_id: Optional[str] = None
@@ -347,11 +342,10 @@ def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
     item_name = definition.name
     costs = tuple(cost.model_dump() for cost in activation.costs)
     mode = activation.mode
-    detail = (
-        f" / {cmd.ability_id} ({mode}, {', '.join(map(_cost_label, costs))})"
-        if cmd.ability_id
-        else ""
+    ability_label = (
+        f"{activation.ability_id} ({mode}, {', '.join(map(_cost_label, costs))})"
     )
+    detail = f" / {ability_label}" if cmd.ability_id else ""
     target_label = _target_label(game, cmd.target)
     target_key = _target_key_suffix(cmd.target)
     iid = str(cmd.instance_id)
@@ -365,6 +359,7 @@ def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
             "item_name": item_name,
             "ability_id": activation.ability_id,
             "activation_mode": mode,
+            "ability_label": ability_label,
             "costs": costs,
             "target": str(cmd.target) if cmd.target is not None else None,
         },
@@ -372,8 +367,6 @@ def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
 
 
 def _buy_shop(game: Game, cmd: BuyShop) -> LegalAction:
-    from foursouls.cli.render import pretty_name
-
     item_id: Optional[str] = None
     if game.zones is not None:
         card_ref = game.zones.shop_slots.get(cmd.slot_index)
@@ -399,8 +392,6 @@ def _buy_shop(game: Game, cmd: BuyShop) -> LegalAction:
 
 
 def _attack_monster(game: Game, cmd: AttackMonster) -> LegalAction:
-    from foursouls.cli.render import pretty_name
-
     monster_name = "unknown"
     monster_id: Optional[str] = None
     monster_hp = 0
@@ -429,8 +420,6 @@ def _attack_monster(game: Game, cmd: AttackMonster) -> LegalAction:
 
 
 def _roll_combat(game: Game, cmd: RollCombat) -> LegalAction:
-    from foursouls.cli.render import pretty_name
-
     monster_name = "unknown"
     monster_id: Optional[str] = None
     monster_hp = 0

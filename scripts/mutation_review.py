@@ -15,6 +15,7 @@ TESTS = (
     "tests/acceptance/test_player_decisions.py",
     "tests/acceptance/test_r16_cancellation.py",
     "tests/acceptance/test_universal_roll_listeners.py",
+    "tests/acceptance/test_viewer_cli.py",
     "tests/acceptance/test_v2_demo_pack.py",
     "tests/unit/test_continuation.py",
     "tests/unit/test_kill_rewards.py",
@@ -23,6 +24,21 @@ TESTS = (
 )
 MUTATIONS = {
     "reverse_hit": (COMBAT, "roll >= effective_evade", "roll < effective_evade"),
+    "expose_private_draw": (
+        "foursouls/engine/observation.py",
+        'event.player_id == viewer or event.source == "monster_kill_treasure"',
+        "True",
+    ),
+    "skip_meaningful_priority": (
+        "foursouls/engine/game_loop.py",
+        "if self.legal_commands(actor=actor) != [command]:",
+        "if command not in self.legal_commands(actor=actor):",
+    ),
+    "collapse_physical_copies": (
+        "foursouls/cli/menus.py",
+        "            for card in cards\n        ),",
+        "            for card in cards[:1]\n        ),",
+    ),
     "skip_live_target_check": (
         "foursouls/engine/ability_engine.py",
         "            if resolver.is_eligible(target, game)\n",

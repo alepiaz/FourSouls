@@ -12,7 +12,6 @@ The final test is the integration target from the Sprint 3 design doc:
 
 from __future__ import annotations
 
-
 import agents.economy_bot as economy_bot
 from agents.pass_bot import choose_command
 from foursouls.cards.loot import LOOT_COIN
@@ -24,7 +23,6 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import TREASURE_COST
 from foursouls.rulesets.common.setup import setup_game
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -70,7 +68,7 @@ def _new_game(*, starting_cents: int = 0, p1_coins: int = 0):
 
 def _advance_to_action(g) -> None:
     while g.state.phase != Phase.ACTION:
-        g.step(choose_command(g))
+        g.step(choose_command(g.observe(g.acting_seat)))
 
 
 def _resolve_stack(g) -> None:
@@ -212,7 +210,7 @@ def test_p1_can_buy_again_on_second_turn():
 
     # P2's full turn (pass-bot)
     while g.state.active_player_id == PlayerId("P2"):
-        g.step(choose_command(g))
+        g.step(choose_command(g.observe(g.acting_seat)))
 
     # P1's second turn
     assert g.state.active_player_id == PlayerId("P1")
@@ -343,7 +341,7 @@ def test_sprint3_integration_full_flow():
 
     # ── P2's full turn (pass-bot) ──
     while g.state.active_player_id == PlayerId("P2"):
-        g.step(choose_command(g))
+        g.step(choose_command(g.observe(g.acting_seat)))
 
     # ── P1's second turn ──
     assert g.state.active_player_id == PlayerId("P1")
@@ -403,7 +401,7 @@ def test_sprint3_acceptance_economy_bot():
     for _ in range(MAX_STEPS):
         if g.state.active_player_id != PlayerId("P1"):
             break
-        g.step(economy_bot.choose_command(g))
+        g.step(economy_bot.choose_command(g.observe(g.acting_seat)))
     else:
         raise AssertionError("economy_bot did not finish P1's turn within step limit")
 

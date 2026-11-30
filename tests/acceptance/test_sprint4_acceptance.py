@@ -30,8 +30,6 @@ from __future__ import annotations
 
 import agents.combat_bot as combat_bot
 from agents.pass_bot import choose_command as pass_command
-from tests.roll_support import roll_and_pass
-from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.engine.events import (
     CoinsGained,
     CombatRollResult,
@@ -43,16 +41,16 @@ from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
 from foursouls.engine.rng import RNG
 from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
-from foursouls.model.combat_state import CombatState
 from foursouls.model.commands import AttackMonster, EndTurn, PassPriority, RollCombat
 from foursouls.model.game_state import GameState
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.rulesets.common.legality import legal_commands
 from foursouls.rulesets.common.setup import setup_game
-
+from tests.roll_support import roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Shared helpers — integration path
@@ -120,7 +118,7 @@ def _inject_monster(
 
 def _advance_to_action(g) -> None:
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
 
 def _drive_p1_turn(g, *, max_steps: int = 30) -> list:
@@ -135,7 +133,9 @@ def _drive_p1_turn(g, *, max_steps: int = 30) -> list:
     for _ in range(max_steps):
         if g.state.turn_number != turn_before:
             break
-        all_events.extend(g.step(combat_bot.choose_command(g)).events)
+        all_events.extend(
+            g.step(combat_bot.choose_command(g.observe(g.acting_seat))).events
+        )
     else:
         raise AssertionError("combat_bot did not finish P1's turn within step limit")
     return all_events
@@ -402,7 +402,7 @@ def test_attack_used_resets_on_p1_second_turn():
 
     # Drive P2's full turn with pass_bot
     while g.state.active_player_id == PlayerId("P2"):
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     # P1's second turn
     assert g.state.active_player_id == PlayerId("P1")
@@ -471,7 +471,7 @@ def test_sprint4_integration_full_win_flow():
 
     # Drive P2's full turn with pass_bot
     while g.state.active_player_id == PlayerId("P2"):
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     # P1's second turn — attack available again
     assert g.state.active_player_id == PlayerId("P1")
@@ -545,7 +545,7 @@ def test_sprint4_integration_full_death_flow():
 
     # Drive P2
     while g.state.active_player_id == PlayerId("P2"):
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     # P1's second turn — healed to max and attack available again
     assert g.state.active_player_id == PlayerId("P1")

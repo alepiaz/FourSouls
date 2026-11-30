@@ -15,23 +15,21 @@ from __future__ import annotations
 
 import pytest
 
-from tests.roll_support import pass_die, roll_and_pass
+from agents.pass_bot import choose_command as pass_command
 from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, GOLD_BOMB_BANG_BANG, SOUL_HEART
 from foursouls.cards.monsters import CURSED_CHEST, WE_NEED_TO_GO_DEEPER
 from foursouls.cli.app import build_demo_game
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import AttackMonster, PassPriority, PlayLoot
+from foursouls.model.game_state import GameState
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
+from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.target import MonsterTarget, PlayerTarget
 from foursouls.rulesets.common.combat import place_monster_card
 from foursouls.rulesets.common.setup import setup_game
-from foursouls.model.game_state import GameState
-from foursouls.model.player_state import PlayerState
-
-from agents.pass_bot import choose_command as pass_command
-
+from tests.roll_support import pass_die, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -60,7 +58,7 @@ def _game_at_action(extra_loot: list[CardRef] = ()):
         allow_synthetic_cards=True,
     )
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
     for card in extra_loot:
         g.state.get_player(PlayerId("P1")).hand.append(card)
     return g
@@ -295,7 +293,7 @@ def test_blank_rune_roll2_all_players_draw_2_loot():
 def test_cursed_chest_roll1_deals_1_damage():
     g = build_demo_game(["P1", "P2"], seed=0)
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     # Seed the shared roller before the event resolves.
     g.rng = RNG(seed=_seed_for_roll(None, 1))
@@ -314,7 +312,7 @@ def test_cursed_chest_roll1_deals_1_damage():
 def test_cursed_chest_roll6_is_noop():
     g = build_demo_game(["P1", "P2"], seed=0)
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     # Seed the shared roller before the event resolves.
     g.rng = RNG(seed=_seed_for_roll(None, 6))
@@ -332,7 +330,7 @@ def test_cursed_chest_roll6_is_noop():
 def test_we_need_to_go_deeper_resets_attack():
     g = build_demo_game(["P1", "P2"], seed=0)
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     g.state.turn_flags.attack_used = True
 

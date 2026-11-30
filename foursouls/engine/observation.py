@@ -1,0 +1,484 @@
+"""Seat-bound, immutable snapshots for clients and fair policies."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from foursouls.cards.loot import _LOOT_REGISTRY
+from foursouls.cards.monsters import _REGISTRY as MONSTERS
+from foursouls.cards.names import pretty_name
+from foursouls.cards.treasures import TREASURE_REGISTRY
+from foursouls.engine import events as ev
+from foursouls.engine.actions import _target_label
+from foursouls.model.commands import ActivateItem, Command, PlayLoot
+from foursouls.model.decisions import BindingStage
+from foursouls.model.phase import Phase
+from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.rolls import RollView
+from foursouls.model.stack_metadata import StackKind, StackSourceKind
+from foursouls.model.target import AnyTarget
+
+if TYPE_CHECKING:
+    from foursouls.engine.game_loop import Game
+    from foursouls.engine.stack import StackItem
+    from foursouls.model.item_in_play import ItemInPlay
+    from foursouls.model.monster_in_play import MonsterInPlay
+    from foursouls.model.player_state import PlayerState
+
+
+@dataclass(frozen=True, slots=True)
+class CardView:
+    ref: CardRef
+    name: str
+    zone_entry_id: str | None = None
+    charged: bool | None = None
+    eternal: bool = False
+    counters: tuple[tuple[str, int], ...] = ()
+    instructions: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class PlayerView:
+    seat: PlayerId
+    hp: int
+    max_hp: int
+    attack: int
+    attack_bonus: int
+    cents: int
+    prevent_damage: int
+    damage_cap: int
+    hand_size: int
+    character: CardView | None
+    items: tuple[CardView, ...]
+    souls: tuple[CardView, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ModifierView:
+    modifier_id: int
+    attack_delta: int
+    evade_delta: int
+    expires_turn: int
+    source: CardRef | None
+
+
+@dataclass(frozen=True, slots=True)
+class MonsterView:
+    slot: int
+    card: CardView
+    hp: int
+    max_hp: int
+    attack: int
+    evade: int
+    attack_bonus: int
+    evade_bonus: int
+    prevent_damage: int
+    reward: tuple[int, int, int, bool]
+    is_event: bool
+    covered: tuple[CardView, ...]
+    modifiers: tuple[ModifierView, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class StackView:
+    stack_id: int
+    label: str
+    controller: PlayerId
+    kind: StackKind
+    source_kind: StackSourceKind
+    source: CardView | None
+    ability: str | None
+    targets: tuple[AnyTarget, ...]
+    resolving: bool
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionView:
+    decision_id: int
+    owner: PlayerId
+    stage: BindingStage
+    optional: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ActionView:
+    key: str
+    description: str
+    command: Command
+    source_id: InstanceId | None
+    ability: str | None
+    target_label: str
+    ability_label: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class PileView:
+    name: str
+    size: int
+    discard: tuple[CardView, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Observation:
+    viewer: PlayerId
+    active: PlayerId
+    priority: PlayerId
+    acting: PlayerId
+    turn: int
+    phase: Phase
+    game_over: bool
+    players: tuple[PlayerView, ...]
+    hand: tuple[CardView, ...]
+    monsters: tuple[MonsterView, ...]
+    shop: tuple[tuple[int, CardView], ...]
+    piles: tuple[PileView, ...]
+    revealed_monster: CardView | None
+    stack: tuple[StackView, ...]
+    rolls: tuple[RollView, ...]
+    decision: DecisionView | None
+    actions: tuple[ActionView, ...]
+    events: tuple[ev.Event, ...]
+    forced_deck_attack: bool
+    combat_from_deck: bool
+
+
+@dataclass(frozen=True, slots=True)
+class HiddenDraw(ev.Event):
+    player_id: PlayerId
+    loot_reward: bool
+
+
+# Deliberately enumerate public producers. New event types start private.
+_PUBLIC_EVENTS = (
+    ev.GameSetupCompleted,
+    ev.TurnStarted,
+    ev.TurnEnded,
+    ev.ActivePlayerChanged,
+    ev.PhaseChanged,
+    ev.PriorityPassed,
+    ev.AllPlayersPassed,
+    ev.StackItemPushed,
+    ev.StackItemResolved,
+    ev.StackItemCancelled,
+    ev.EffectFizzled,
+    ev.LootPlayed,
+    ev.CardDiscarded,
+    ev.RewardDrawShortfall,
+    ev.ItemActivated,
+    ev.CharacterActivated,
+    ev.ShopBought,
+    ev.CoinsGained,
+    ev.CoinsSpent,
+    ev.AttackDeclared,
+    ev.CombatEntered,
+    ev.MonsterEnteredActiveSlot,
+    ev.EventEntered,
+    ev.CombatRollResult,
+    ev.DamageDealt,
+    ev.MonsterDied,
+    ev.PlayerDied,
+    ev.SoulGranted,
+    ev.DeathPenaltyPaid,
+    ev.GameWon,
+    ev.RollPlaced,
+    ev.RollModified,
+    ev.RollFinalized,
+    ev.RollCancelled,
+)
+
+
+def _visible_events(
+    source: Sequence[ev.Event], viewer: PlayerId
+) -> tuple[ev.Event, ...]:
+    events: list[ev.Event] = []
+    for event in source:
+        if type(event) in _PUBLIC_EVENTS:
+            events.append(event)
+        elif isinstance(event, ev.CardDrawn):
+            visible = (
+                event.player_id == viewer or event.source == "monster_kill_treasure"
+            )
+            events.append(
+                event
+                if visible
+                else HiddenDraw(event.player_id, event.source == "monster_kill_loot")
+            )
+        elif (
+            isinstance(event, ev.DecisionCompleted) and event.result.owner_id == viewer
+        ):
+            events.append(event)
+    return tuple(events)
+
+
+def _card(ref: CardRef, incarnation: str | None = None) -> CardView:
+    name = pretty_name(ref.card_id)
+    if ref.card_id is None:
+        return CardView(ref, name, incarnation)
+    loot = _LOOT_REGISTRY.get(ref.card_id)
+    if loot is not None:
+        return CardView(ref, name, incarnation, instructions=(loot.inspection_effect,))
+    monster = MONSTERS.get(ref.card_id)
+    if monster is not None:
+        stats = (
+            f"Base HP {monster.base_hp}, ATK {monster.attack}, evasion {monster.evade}"
+        )
+        reward = (
+            f"Reward preview: {monster.reward_coin}c, {monster.reward_loot} loot, "
+            f"{monster.reward_treasure} treasure, {int(monster.has_soul)} soul"
+        )
+        rules = tuple(
+            ability.model_dump_json(exclude_none=True, exclude_unset=True)
+            for ability in monster.abilities
+        )
+        return CardView(
+            ref,
+            name,
+            incarnation,
+            instructions=(stats, reward, monster.inspection_effect, *rules),
+        )
+    treasure = TREASURE_REGISTRY.get(ref.card_id)
+    if treasure is None:
+        return CardView(ref, name, incarnation)
+    return CardView(
+        ref,
+        treasure.name,
+        incarnation,
+        eternal=treasure.eternal,
+        instructions=(
+            treasure.tap_effect_description or "",
+            *treasure.inspection_effects,
+            *(
+                f"{ability.ability_id} ({ability.mode.value}): "
+                + ", ".join(cost.model_dump_json() for cost in ability.costs)
+                + f" → {ability.inspection_effect}"
+                for ability in treasure.activations
+            ),
+            *(
+                ability.model_dump_json(exclude_none=True, exclude_unset=True)
+                for ability in treasure.abilities
+            ),
+        ),
+    )
+
+
+def _controlled(game: Game, item: ItemInPlay, zone: str) -> CardView:
+    source = game.zone_identities.active_source(item.card_ref, zone=zone)
+    card = _card(item.card_ref, source.zone_entry_id if source else None)
+    instructions = card.instructions
+    if zone == "character":
+        instructions = ("Tap: gain an additional loot play this turn.",)
+    return CardView(
+        card.ref,
+        card.name,
+        card.zone_entry_id,
+        not item.is_tapped,
+        item.eternal,
+        tuple(sorted(item.counters.items())),
+        instructions,
+    )
+
+
+def _player(game: Game, player: PlayerState) -> PlayerView:
+    return PlayerView(
+        player.player_id,
+        player.hp,
+        player.max_hp,
+        player.attack,
+        player.attack_bonus,
+        player.cents,
+        player.prevent_damage,
+        player.damage_cap,
+        len(player.hand),
+        _controlled(game, player.character, "character") if player.character else None,
+        tuple(_controlled(game, item, "item") for item in player.items),
+        tuple(
+            _card(
+                ref,
+                source.zone_entry_id
+                if (source := game.zone_identities.active_source(ref, zone="soul"))
+                else None,
+            )
+            for ref in player.souls
+        ),
+    )
+
+
+def _monster(
+    game: Game, monster: MonsterInPlay, slot: int, covered: list[MonsterInPlay]
+) -> MonsterView:
+    return MonsterView(
+        slot,
+        _card(monster.card_ref, monster.zone_entry_id),
+        monster.current_hp,
+        monster.base_hp,
+        monster.attack,
+        monster.evade,
+        monster.attack_bonus,
+        monster.evade_bonus,
+        monster.prevent_damage,
+        (
+            monster.reward_coin,
+            monster.reward_loot,
+            monster.reward_treasure,
+            monster.has_soul,
+        ),
+        monster.is_event,
+        tuple(_card(item.card_ref) for item in covered),
+        tuple(
+            ModifierView(
+                item.modifier_id,
+                item.attack_delta,
+                item.evade_delta,
+                item.expires_turn,
+                item.source.card_ref if item.source else None,
+            )
+            for item in game.durations.modifiers_for(monster.zone_entry_id)
+        ),
+    )
+
+
+def _zones(
+    game: Game,
+) -> tuple[
+    tuple[MonsterView, ...], tuple[tuple[int, CardView], ...], tuple[PileView, ...]
+]:
+    zones = game.zones
+    if zones is None:
+        return (), (), ()
+    monsters = tuple(
+        _monster(game, monster, i, zones.monster_slots.covered[i])
+        for i in zones.monster_slots.filled_indices()
+        if (monster := zones.monster_slots.get(i)) is not None
+    )
+    shop = tuple(
+        (i, _card(ref))
+        for i in zones.shop_slots.filled_indices()
+        if (ref := zones.shop_slots.get(i)) is not None
+    )
+    piles = tuple(
+        PileView(name, len(deck.cards), tuple(_card(ref) for ref in discard.cards))
+        for name, deck, discard in (
+            ("Loot", zones.loot_deck, zones.loot_discard),
+            ("Treasure", zones.treasure_deck, zones.treasure_discard),
+            ("Monster", zones.monster_deck, zones.monster_discard),
+        )
+    )
+    return monsters, shop, piles
+
+
+def _public_cards(
+    players: tuple[PlayerView, ...],
+    monsters: tuple[MonsterView, ...],
+    shop: tuple[tuple[int, CardView], ...],
+    piles: tuple[PileView, ...],
+) -> frozenset[CardRef]:
+    return frozenset(
+        (
+            *(p.character.ref for p in players if p.character is not None),
+            *(card.ref for p in players for card in (*p.items, *p.souls)),
+            *(card.ref for m in monsters for card in (m.card, *m.covered)),
+            *(card.ref for _, card in shop),
+            *(card.ref for pile in piles for card in pile.discard),
+        )
+    )
+
+
+def _stack_view(
+    item: StackItem, public: frozenset[CardRef], *, resolving: bool
+) -> StackView:
+    meta = item.metadata
+    targets = item.context.selected_targets if item.context is not None else ()
+    return StackView(
+        item.stack_id,
+        item.label,
+        item.controller_id,
+        meta.kind,
+        meta.source_kind,
+        _card(meta.source_ref, meta.zone_entry_id) if meta.source_ref else None,
+        meta.ability_id,
+        tuple(
+            target
+            for target in targets
+            if (ref := getattr(target, "card_ref", None)) is None or ref in public
+        ),
+        resolving,
+    )
+
+
+def _actions(game: Game, viewer: PlayerId) -> tuple[ActionView, ...]:
+    actions = []
+    for action in game.get_legal_actions(actor=viewer):
+        command = action.command
+        source = None
+        ability = None
+        if isinstance(command, PlayLoot):
+            source = command.card_ref.instance_id
+        elif isinstance(command, ActivateItem):
+            source = command.instance_id
+            ability = command.ability_id or "tap"
+        target = (
+            _target_label(game, getattr(command, "target", None)).strip().lstrip("→- >")
+        )
+        actions.append(
+            ActionView(
+                action.key,
+                action.description,
+                command,
+                source,
+                ability,
+                target,
+                str(action.metadata.get("ability_label", "")),
+            )
+        )
+    return tuple(actions)
+
+
+def _decision(game: Game, viewer: PlayerId) -> DecisionView | None:
+    decision = game.pending_decision
+    if decision is None or decision.owner_id != viewer:
+        return None
+    return DecisionView(decision.decision_id, viewer, decision.stage, decision.optional)
+
+
+def observe(
+    game: Game, viewer: PlayerId, *, events: Sequence[ev.Event] | None = None
+) -> Observation:
+    own = game.state.get_player(viewer)
+    monsters, shop, piles = _zones(game)
+    players = tuple(
+        _player(game, game.state.get_player(seat)) for seat in game.state.turn_order
+    )
+    public = _public_cards(players, monsters, shop, piles)
+    return Observation(
+        viewer,
+        game.state.active_player_id,
+        game.priority.current(),
+        game.acting_seat,
+        game.state.turn_number,
+        game.state.phase,
+        game.game_over,
+        players,
+        tuple(_card(ref) for ref in own.hand),
+        monsters,
+        shop,
+        piles,
+        _card(game.pending_deck_attack) if game.pending_deck_attack else None,
+        (
+            *(
+                _stack_view(item, public, resolving=True)
+                for item in game.resolving_items()
+            ),
+            *(
+                _stack_view(item, public, resolving=False)
+                for item in game.stack.items()
+            ),
+        ),
+        game.pending_rolls(),
+        _decision(game, viewer),
+        _actions(game, viewer),
+        _visible_events(game.log.events if events is None else events, viewer),
+        bool(game.state.turn_flags.forced_deck_attacks),
+        game.combat is not None and game.combat.from_deck,
+    )

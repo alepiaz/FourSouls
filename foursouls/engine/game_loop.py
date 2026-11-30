@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
-from typing import Optional, TypeVar
+from typing import TYPE_CHECKING, Optional, TypeVar
 
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine.ability_engine import AbilityEngine
@@ -94,6 +95,10 @@ from foursouls.rulesets.common.turn import (
     on_all_passed_empty_stack,
     on_end_turn,
 )
+
+if TYPE_CHECKING:
+    from foursouls.engine.observation import Observation
+
 
 PlayCardTarget = TypeVar("PlayCardTarget", CharacterTarget, ItemTarget, SoulTarget)
 
@@ -242,6 +247,23 @@ class Game:
         from foursouls.engine.actions import get_legal_actions
 
         return get_legal_actions(self, actor=actor)
+
+    def observe(
+        self, viewer: PlayerId, *, events: Sequence[Event] | None = None
+    ) -> Observation:
+        from foursouls.engine.observation import observe
+
+        return observe(self, viewer, events=events)
+
+    def pass_if_forced(self) -> StepResult | None:
+        """Advance one pass at a stable public boundary."""
+        actor = self.acting_seat
+        if self.game_over or self.pending_decision is not None:
+            return None
+        command = PassPriority()
+        if self.legal_commands(actor=actor) != [command]:
+            return None
+        return self.step(command, actor=actor)
 
     def sync_monster_abilities(self) -> None:
         """Ensure every currently face-up monster has a live zone identity."""

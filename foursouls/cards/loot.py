@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -38,6 +39,7 @@ class LootDef:
     cancellation_scope: CancellationScope | None = None
     make_effect: object = field(default=None, compare=False, hash=False)
     allows_roll_target: bool = False
+    inspection_effect: str = ""
 
 
 # ── YAML schema (Pydantic) ────────────────────────────────────────────────────
@@ -75,6 +77,9 @@ def _load_registry() -> Dict[CardId, LootDef]:
             allows_monster_target=entry.allows_monster_target,
             cancellation_scope=entry.cancellation_scope,
             allows_roll_target=entry.allows_roll_target,
+            inspection_effect=json.dumps(entry.effect.model_dump(), ensure_ascii=False)
+            if entry.effect
+            else "",
             make_effect=build_loot_effect(entry.effect.model_dump())
             if entry.effect
             else None,

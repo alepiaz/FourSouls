@@ -20,7 +20,7 @@ Scenarios
 
 from __future__ import annotations
 
-from tests.roll_support import roll_and_pass
+from agents.pass_bot import choose_command as pass_command
 from foursouls.cards.monsters import HORF, make_monster_in_play
 from foursouls.cli.app import build_demo_game
 from foursouls.engine.events import CombatRollResult, DamageDealt
@@ -28,13 +28,12 @@ from foursouls.engine.rng import RNG
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
-
-from agents.pass_bot import choose_command as pass_command
+from tests.roll_support import roll_and_pass
 
 
 def _advance_to_action(g) -> None:
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
 
 def _plant_monster(g, *, base_hp, evade, attack, has_soul=False) -> None:

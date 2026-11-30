@@ -43,7 +43,6 @@ from foursouls.model.commands import (
     PassPriority,
     PlaceRevealedMonster,
     PlayLoot,
-    RollCombat,
 )
 from foursouls.model.game_state import GameState
 from foursouls.model.monster_in_play import MonsterInPlay
@@ -61,7 +60,7 @@ from tests.roll_support import pass_die, roll_and_pass
 
 def _advance_to_action(g) -> None:
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
 
 def _plant_event(g, card_id, slot=0) -> CardRef:
@@ -114,7 +113,6 @@ def test_event_entered_emitted_on_refill():
     When a monster dies and the replacement draw is an event card,
     EventEntered is emitted and the triggered ability is pushed onto the stack.
     """
-    from foursouls.rulesets.common.combat import place_monster_card
 
     g = build_demo_game(["P1", "P2"], seed=0)
     _advance_to_action(g)
@@ -390,7 +388,7 @@ def test_game_with_event_cards_completes():
     # that will clear a slot when they resolve. Plant the monster only after the
     # stack is empty to avoid having the plant overwritten by event resolution.
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     # Plant a guaranteed-kill soul monster into whichever slot is empty (or slot 0).
     target_slot = next(
@@ -411,7 +409,7 @@ def test_game_with_event_cards_completes():
     for _ in range(2000):
         if g.game_over:
             break
-        result = g.step(combat_bot.choose_command(g))
+        g.step(combat_bot.choose_command(g.observe(g.acting_seat)))
     else:
         raise AssertionError("Game did not terminate within step limit")
 
