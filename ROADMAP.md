@@ -2,7 +2,7 @@
 
 ## Playable baseline
 
-Two or more seats can run a seeded CLI demo, draw/play loot, activate selected items, buy from the shop, attack face-up monsters or the deck, pass priority, resolve combat and win at four one-point soul cards. Trusted CPU policies can submit the same commands. The default pools are hand-built and mix editions. Several registered cards have incomplete or incorrect effects; roll responses, general player decisions, death timing, deck recycling, fair private views and large-batch analysis remain incomplete.
+Two or more seats can run a seeded CLI demo, draw/play loot, activate supported tap and paid item abilities, buy from the shop, attack face-up monsters or the deck, respond to pending dice and abilities, make owner-bound decisions, pass priority and win at four one-point soul cards. Printed sequences can suspend and resume; finalized rolls feed shared listeners and temporary identity-bound monster modifiers. Trusted CPU policies can submit the same commands. The default pools are hand-built and mix editions. Full printed-card fidelity, general trigger ordering and death timing, deck recycling, fair private views, richer human interaction and large-batch research remain incomplete.
 
 | Reference | Status on 28 November 2026 |
 |---|---|
@@ -11,7 +11,42 @@ Two or more seats can run a seeded CLI demo, draw/play loot, activate selected i
 | Engineering review baseline | [PR #7](https://github.com/alepiaz/FourSouls/pull/7) merged at [`a8c9aa2`](https://github.com/alepiaz/FourSouls/commit/a8c9aa276af2fa78cc53ffbd84e86cf0ee38faf2). Compare to PR #6: five documentation files only, no engine/test changes. PR #7 reported 595 passed / 1 skipped; [main CI](https://github.com/alepiaz/FourSouls/actions/runs/46159250867) succeeded. This reconciliation is source-inspected, not a new local regression run. No open PR/issues at review baseline. |
 | Audit and planning | [Batch 055](BASE_GAME_V2_AUDIT.md), `audit-base-game-v2@0b3bef1`. 287 grouped designs, 370 ability/setup/reward rows. [Capability and wiring map](EFFECT_INVENTORY.md) · [Execution traces and tested baselines](IMPL_STATUS.md). |
 
-## Next playable milestone
+## Current main status and next delivery
+
+Snapshot: 30 November 2026 (UTC), [`main@d327fbc`](https://github.com/alepiaz/FourSouls/commit/d327fbc921229ff8853d44f13178c63172bbbefe), with no open PRs at inspection. The historical baseline below and the older engineering findings remain evidence of their recorded revisions, not assertions about current code.
+
+| Milestone / slice | Status at snapshot |
+|---|---|
+| Sprints 0–14.5; V2 Demo Pack | Merged; historical completion and demo exit evidence retained below. |
+| R16.1, R20.1 identity, R23.1, R23.2 contract, R16.2, R23.2 public integration | Merged and tested. R20 movement/piles and R23 timing remain open. |
+| R15.1–5/8 | Merged [PR #17](https://github.com/alepiaz/FourSouls/pull/17) at `9954c47`; optional R15.6–7 not counted as mandatory. |
+| QG1 | Merged [PR #18](https://github.com/alepiaz/FourSouls/pull/18) at `79e5d21`; quality ratchets apply to future code. See [CODE_QUALITY.md](CODE_QUALITY.md). |
+| R16.3–7 mandatory scope | Merged [PR #19](https://github.com/alepiaz/FourSouls/pull/19) at `51a75ff`; No!, Butter Bean restrictions and paid activation provider. Optional Battery Bum and The Bone remain gated. |
+| R23.5 | Merged [PR #21](https://github.com/alepiaz/FourSouls/pull/21) at `d327fbc`; Cursed Gaper demo-wired, controlled-item subscriptions and beneficiary expiry implemented. Charged Baby remains gated by in-play item targeting/recharge; R23.3–4 and R24 remain open. |
+| R27 | Planning merged [PR #20](https://github.com/alepiaz/FourSouls/pull/20) at `0ffebac`; no graphical implementation credit. |
+| R17, R18–19, R20 remaining, R21–22, R23.3–4/6, R24–26 | Remaining work; individual early providers and eligibility gates are described below. |
+
+**Verified main CI:** [Tests](https://github.com/alepiaz/FourSouls/actions/runs/46324477272) and [Engineering quality](https://github.com/alepiaz/FourSouls/actions/runs/46324477261) succeeded. Each Python 3.11/3.12 test job logged 782 passed / 1 skipped and a 20-seed demo panel with 20 wins, 25,154 commands, zero caps, errors or replay divergences. This is the current mixed-edition demo profile, not full catalog certification or an estimate of performance. The historical audit's 287 designs / 370 rows / 340 physical entries remain the certification scope; no new strict certification count is inferred from these tests.
+
+**Next recommended delivery: R17.2–3 early viewer boundary and CLI interaction slice (P1).** Establish the read-only viewer DTO and seat-bound legal actions/decisions first, then hierarchical menus, card inspection, board rendering, and identity-safe visual grouping for supported windows. Start any safe pass-only advancement only where the current referee contract proves it; complete R17.1 and the R17.6 exit after the relevant R23/R24 timing providers. In parallel, R20.1 public movement/draws and R23.3–4 timing remain critical-path work; do not delay confirmed P0 correctness fixes. R27 may consume the viewer contract but is not a prerequisite for CLI, engine or simulation work.
+
+## Human-playability integration
+
+| Existing owner | Additional scope | Priority |
+|---|---|---|
+| V2 Demo Pack follow-up / relevant card owner | Correct reproduced name, edition, stats, reward and ability mismatches in the supported demo. Compare exact printed definitions; fix confirmed correctness failures with normal-play regressions, without reopening the completed historical pack or claiming full catalog coverage. | P0 for confirmed correctness defects |
+| R24.1/3/5 | Verify actual reward amount, recipient, once-only commitment, shortfall and soul/discard destination through public gameplay; publish committed reward events for CLI/GUI. Immediate known incorrect reward values remain P0 fixes, not deferred merely because R24 is open. | P1 |
+| R17.1 | Context-aware referee-owned automatic passing only when pass is the sole legal command and no decision is pending; retain explicit pass when meaningful action exists. | P1 |
+| R17.2 | Hierarchical CLI action menus: action category → card/ability → eligible target/parameter → exact offered command. Support back/inspect without mutating state or consuming RNG. | P1 |
+| R17.3 | Board representation and edition-correct card inspection: active/acting seat, phase, HP/ATK/evasion, rewards, resources, souls, charge/counters, covered cards, stack/roll/decision state and meaningful available actions. Show actual committed rewards from permitted events, not inferred payouts. | P1 |
+| R17.3 consuming R20.1 | Group equivalent visible cards (e.g. Penny ×3) only in presentation. Preserve underlying physical instance and incarnation identities, distinguish different abilities, editions, counters, charge, modifiers or eligibility, and expand to exact selectable instances. Never group hidden information by undisclosed identity. | P1 |
+| R23.1–4 | Rules-defined selection, delegated ownership, trigger ordering, mandatory/optional response decisions and timing remain engine responsibilities; menu hierarchy is not a second rules engine. | P1 |
+| R26 and R17.6 | Printed-card fidelity and normal-play regression certification at R26; CLI interaction, private-view noninterference and legal-command round-trip regressions at R17.6. | P2 for catalog certification; P1 for R17 exit |
+| R27 | Graphical board, authentic permitted artwork and human-vs-AI interactions reuse the same viewer and action contracts. | P1 within R27 |
+
+**Early CLI acceptance:** a human can inspect their legal board, card text and stack, choose an action/card/ability/target through menus, back out without a command, and submit the same typed command exposed by the referee. Cover own and off-turn responses, a pending die, an activated paid ability, delegated choice, stale target and equivalent physical copies. Verify menu leaves match the entitled seat's offered commands, no private hand/deck leakage, and no extra RNG or commands for inspection/back navigation. Display reward previews distinctly from committed reward events; do not simulate reward logic in the client. Compare scripted selections to direct public-command traces and preserve QG1 gates. Later R17.6 adds complete pass-only advancement and supported timing coverage; R26 remains the full fidelity gate.
+
+## V2 Demo Pack — completed historical milestone
 
 **Final review closure (`734b7dd`):** F01 bounded reward draws with explicit shortfalls, F02 physical event cleanup on active-player death with deferred refill, F03 diagnostic error preservation if final snapshots fail. [CI](https://github.com/alepiaz/FourSouls/actions/runs/46225503212): 690 passed, 1 skipped on each Python version; unchanged 20 wins / 0 caps / 0 errors / 0 divergences / 14,767 commands per panel. F04 broader policy coverage remains R18/R19. No change to milestone IDs or dependencies.
 
@@ -49,8 +84,8 @@ Sprint and release IDs remain ownership keys, not a serial schedule. Parenthetic
 | R23.2 (continuation contract, P0) | R23.1 | Implemented and contract-tested. [Execution frame and R16.2 adapter interface](IMPL_STATUS.md#r232-execution-continuation-contract). |
 | R16.2 (sequence, P0) | R23.2 contract | Implemented and tested. [Printed sequence adapter and public integration handoff](IMPL_STATUS.md#r162-printed-ability-sequences). |
 | R23.2 (integration, P0) | R16.2 sequence | Implemented and tested with delegated public choices, stale rejection and scripted child results. [Public integration](IMPL_STATUS.md#r232-public-command-integration). |
-| R17.1–3 (viewer boundary, P1) | R23.1, R16.1 | Viewer DTO, actor/decision options and private events; complete suspension projection after R23.2 integration. Can begin before roll/death work. |
-| R15.1–5/8 + R16.3–7 + R23.5 (P1) | R23.2 integration, R16.2; R15 roll producer before R23.5 listener and roll-dependent cards | Pending attack/noncombat die, responses, final-only event, eligible cancellation pack. R16 filters can land before full roll path but exit tests exercise roll exclusions. R15.8 checks roll replay, including decision responses. |
+| R17.2–3 (early viewer/CLI slice, P1; next recommended) | R23.1, R16.1; R23.2 integration for suspended decisions; relevant R15/R16 windows | Viewer DTO, actor/decision options and private events; hierarchical menus, board/inspection and identity-safe grouping for supported windows. Complete R17.1/6 with later timing providers. |
+| R15.1–5/8 + R16.3–7 + R23.5 (P1, mandatory slices merged) | R23.2 integration, R16.2; R15 roll producer before R23.5 listener and roll-dependent cards | Delivered pending attack/noncombat dice, responses, final-only event, cancellation eligibility, paid activation, Cursed Gaper and roll/decision replay. Optional packs and card-specific outstanding dependencies remain open. |
 | R20.1 (movement/piles), R20.2 (trinket), R20.6 (P1) | Identity slice; R23.1 and R17 viewer slice for private choices | Origin-aware moves, bounded draws/recycle, public vs private pile operations, conservation. Public draw/move provider need not wait for private reorder or trinkets. R20.3 deck-attack cards depend on R23.4 grants. |
 | R23.3–4 (timing), R24.1–2 (operations/damage), R25.1–2 (fundamental queries) (P1) | R23 timing requires decision/sequence integration; R24 operations require the timing contract and R20 movement; R25 basic queries need identity only, R15 for roll-specific portions | R23 ordering/timing contract first, R24 producers consume it; R25 base query independent of R24 death and R15 roll-dependent query. R23.4 attack declarations/allowances may ship before death; reward-stage integration follows R24.3. |
 | R24.3–5 (P1) | R24.1–2, public movement/draw, R23 ordering/continuations, R16 metadata; R15 only for rolled rewards/prevention | Staged death, reward, exact destinations, ordinary soul values and held slots. R24.4 order provider can be used during transaction/death integration. No dependency on curses or full statics. |
@@ -166,17 +201,19 @@ R15 merged in PR #17 at `9954c47`. QG1 precedes further gameplay implementation 
 | QG1.6 — Prioritized technical debt remediation | Fix confirmed critical defects with regressions and route larger work to existing owners. |
 | QG1.7 — CI integration and quality gate verification | Publish reports and verify both supported interpreters, the fixed diagnostic panel, and R15/R23 public regressions against the pre-QG1 baseline. |
 
-See [CODE_QUALITY.md](CODE_QUALITY.md) for measurements, commands and remaining exit work.
+QG1 merged in PR #18 at `79e5d21`; its executable quality gates apply to subsequent releases. See [CODE_QUALITY.md](CODE_QUALITY.md) for measured baseline, ratchets, commands and tracked debt; latest main quality CI is linked in the status snapshot above.
 
 ### Sprint 16 — Cancel / response stack interaction
 
 Pull R16.1 stack-kind metadata ahead of R15 and implement it in parallel with R20.1 identity. R16.2 consumes the early R23.2 continuation contract; the R23.2 integration slice follows it. Use the shared execution contracts above. Expose tap/paid item IDs and explicit costs here for The Bone, Battery Bum and No!; compound payments wait for R21. R16.3 wires No!, R16.4 filters Butter Bean targets, R16.5–6 remain optional. R16.7 exit: cancel a paid item ability without refunding it, reject a roll as a Butter Bean target, discard one canceled physical loot and zero synthetic copies. Metadata has no dependency on decisions; sequence/cancellation integration requires early R23 decisions for mode/target choice.
 
-The R16.3–7 feature branch implements the mandatory cancellation scope and public paid-activation provider. The [architecture and acceptance evidence](IMPL_STATUS.md#r1637-cancellation-and-item-activation) records the test profile and boundaries. The optional Battery Bum and The Bone integrations remain gated by the [card requirements](EFFECT_INVENTORY.md#r1637-content-decisions).
+R16.3–7 mandatory scope and public paid-activation provider merged in PR #19 at `51a75ff`. The [architecture and acceptance evidence](IMPL_STATUS.md#r1637-cancellation-and-item-activation) records the test profile and boundaries. The optional Battery Bum and The Bone integrations remain gated by the [card requirements](EFFECT_INVENTORY.md#r1637-content-decisions).
 
 ### Sprint 17 — Priority auto-advance
 
 R17.1–3 put pass-only advancement in the referee, bind legal actions/decisions to a viewer, project private hands and events, and adapt `cli/render.py`, `cli/app.py` and trusted bots. Bring the viewer DTO and ownership boundary of R17.3 forward (with R17.2's explicit-action/decision contract); implement R17.1 quiescence and finish R17.2 meaningful-pass behavior after the integrated timing providers; complete R17.3 CLI/bot migration against the same DTO. No separate observation API for each agent. Retain explicit passing anywhere another action is legal; support entitled loot/item responses during START/END. R17.4–5 reserved; R17.6 exit: two states differing only in an opponent hand or secret order serialize identically to the viewer. A character-granted off-turn play remains available to its owner. Current priority, active player and decision owner can differ. An interactive handoff must avoid leaving private cards on a shared terminal. The viewer slice depends on R23.1; priority completion consumes the integrated timing/continuation providers. R18/19 consume the public interface.
+
+**Early viewer/CLI delivery (R17.2–3):** see [Human-playability integration](#human-playability-integration). Hierarchical menus are projections of the entitled seat's flat typed legal commands; inspection and back navigation never mutate the referee. Group only equivalent visible objects, retain exact instance/incarnation references, and display committed reward events separately from printed reward previews. Keep automatic passing in R17.1, not in the client or R16. Finish the full R17.6 exit when the relevant timing providers are integrated.
 
 ### Sprint 18 — Statistics pipeline
 
