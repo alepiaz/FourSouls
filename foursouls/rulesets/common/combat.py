@@ -34,6 +34,7 @@ from foursouls.rulesets.common.resources import draw_cards, gain_cents, lose_cen
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
+    from foursouls.model.monster_in_play import MonsterInPlay
 
 SOULS_TO_WIN = 4
 
@@ -384,35 +385,7 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
 
     if is_hit:
         proposed_damage = attacker.attack + attacker.attack_bonus
-        would_deal = DamageWouldBeDealt(
-            source_player_id=combat.attacker_id,
-            source_monster_slot=None,
-            target_player_id=None,
-            target_monster_slot=combat.defender_slot,
-            amount=proposed_damage,
-            reason="combat_hit",
-            roll=roll,
-            target_card_ref=monster.card_ref,
-        )
-        game.log.append(would_deal)
-        damage = game.replacements.apply_damage(would_deal, game).amount
-        if damage > 0:
-            monster.take_damage(damage)
-            game.emit(
-                DamageDealt(
-                    source_player_id=combat.attacker_id,
-                    source_monster_slot=None,
-                    target_player_id=None,
-                    target_monster_slot=combat.defender_slot,
-                    amount=damage,
-                    reason="combat_hit",
-                    damage_type="combat",
-                    target_card_ref=monster.card_ref,
-                    target_zone_entry_id=monster.zone_entry_id,
-                )
-            )
-            game.activate_next_trigger()
-        attack_stat = damage
+        attack_stat = _commit_combat_hit(game, combat, monster, proposed_damage, roll)
     else:
         proposed_damage = monster.attack + monster.attack_bonus
         would_deal = DamageWouldBeDealt(
@@ -461,6 +434,45 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
         pass
     else:
         game.priority.reset_to(combat.attacker_id)
+
+
+def _commit_combat_hit(
+    game: Game,
+    combat: CombatState,
+    monster: MonsterInPlay,
+    proposed_damage: int,
+    roll: int,
+) -> int:
+    """Apply replacement and emit only committed positive hit damage."""
+    would_deal = DamageWouldBeDealt(
+        source_player_id=combat.attacker_id,
+        source_monster_slot=None,
+        target_player_id=None,
+        target_monster_slot=combat.defender_slot,
+        amount=proposed_damage,
+        reason="combat_hit",
+        roll=roll,
+        target_card_ref=monster.card_ref,
+    )
+    game.log.append(would_deal)
+    damage = game.replacements.apply_damage(would_deal, game).amount
+    if damage > 0:
+        monster.take_damage(damage)
+        game.emit(
+            DamageDealt(
+                source_player_id=combat.attacker_id,
+                source_monster_slot=None,
+                target_player_id=None,
+                target_monster_slot=combat.defender_slot,
+                amount=damage,
+                reason="combat_hit",
+                damage_type="combat",
+                target_card_ref=monster.card_ref,
+                target_zone_entry_id=monster.zone_entry_id,
+            )
+        )
+        game.activate_next_trigger()
+    return damage
 
 
 def _prevent_monster_death(
