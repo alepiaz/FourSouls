@@ -333,12 +333,9 @@ class CoinsSpent(Event):
 
 @dataclass(frozen=True, slots=True)
 class AttackDeclared(Event):
-    """Fired the moment a player declares an attack (before combat state is set)."""
+    """An attack declaration before the attacker chooses a target."""
 
     player_id: PlayerId
-    monster_slot: int
-    monster_id: Optional[CardId]
-    monster_name: str
 
 
 @dataclass(frozen=True, slots=True)

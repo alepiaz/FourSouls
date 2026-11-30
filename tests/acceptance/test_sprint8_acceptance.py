@@ -28,7 +28,7 @@ from foursouls.engine.rng import RNG
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
-from tests.roll_support import roll_and_pass
+from tests.roll_support import choose_attack, roll_and_pass
 
 
 def _advance_to_action(g) -> None:
@@ -87,7 +87,7 @@ def test_hit_deals_attack_plus_bonus_damage():
     from foursouls.model.commands import AttackMonster
 
     # Attack
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     # Roll
     result = roll_and_pass(g)
 
@@ -133,7 +133,7 @@ def test_miss_deals_monster_attack_damage(monkeypatch):
 
     from foursouls.model.commands import AttackMonster, PassPriority
 
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     roll_result = roll_and_pass(g)
     # Resolve CombatMissDamageEffect — 2-player game requires 2 passes
     for _ in range(2):
@@ -176,7 +176,7 @@ def test_horf_miss_deals_2_damage(monkeypatch):
 
     from foursouls.model.commands import AttackMonster, PassPriority
 
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     roll_result = roll_and_pass(g)
     all_events = list(roll_result.events)
     for _ in range(2):
@@ -207,7 +207,7 @@ def test_zero_damage_hit_skips_damage_event():
 
     from foursouls.model.commands import AttackMonster
 
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     result = roll_and_pass(g)
 
     roll_events = [e for e in result.events if isinstance(e, CombatRollResult)]

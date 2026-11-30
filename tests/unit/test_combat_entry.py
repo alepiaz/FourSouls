@@ -26,6 +26,7 @@ from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import legal_commands
+from tests.roll_support import choose_attack
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -77,13 +78,13 @@ def _game(
 def test_attack_creates_combat_state():
     g = _game()
     assert g.combat is None
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.combat is not None
 
 
 def test_combat_attacker_id_is_active_player():
     g = _game()
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.combat.attacker_id == PlayerId("P1")
 
 
@@ -91,20 +92,20 @@ def test_combat_defender_slot_matches_command():
     m0 = _monster("m-0")
     m1 = _monster("m-1", GAPER)
     g = _game(monsters=[m0, m1])
-    g.step(AttackMonster(slot_index=1))
+    choose_attack(g, AttackMonster(slot_index=1))
     assert g.combat.defender_slot == 1
 
 
 def test_combat_monster_ref_matches_slot_content():
     m = _monster("m-0")
     g = _game(monsters=[m])
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.combat.monster_ref == m.card_ref
 
 
 def test_combat_is_active_on_entry():
     g = _game()
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.combat.is_active is True
 
 
@@ -115,13 +116,13 @@ def test_combat_is_active_on_entry():
 
 def test_attack_sets_attack_used():
     g = _game()
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.state.turn_flags.attack_used is True
 
 
 def test_second_attack_illegal_while_combat_active():
     g = _game(monsters=[_monster("m-0"), _monster("m-1")])
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     # combat is active AND attack_used — both guards block it
     assert not any(isinstance(c, AttackMonster) for c in legal_commands(g))
 
@@ -147,14 +148,14 @@ def test_attack_illegal_combat_active_even_if_attack_not_consumed():
 
 def test_combat_entered_event_emitted():
     g = _game()
-    events = g.step(AttackMonster(slot_index=0)).events
+    events = choose_attack(g, AttackMonster(slot_index=0)).events
     combat_events = [e for e in events if isinstance(e, CombatEntered)]
     assert len(combat_events) == 1
 
 
 def test_combat_entered_event_has_correct_fields():
     g = _game()
-    events = g.step(AttackMonster(slot_index=0)).events
+    events = choose_attack(g, AttackMonster(slot_index=0)).events
     ev = next(e for e in events if isinstance(e, CombatEntered))
     assert ev.attacker_id == PlayerId("P1")
     assert ev.defender_slot == 0
@@ -167,7 +168,7 @@ def test_combat_entered_event_has_correct_fields():
 
 def test_priority_resets_to_attacker_after_combat_entry():
     g = _game(n_players=2)
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.priority.current() == PlayerId("P1")
 
 
@@ -178,21 +179,21 @@ def test_priority_resets_to_attacker_after_combat_entry():
 
 def test_combat_entry_does_not_change_phase():
     g = _game()
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.state.phase == Phase.ACTION
 
 
 def test_combat_entry_does_not_change_player_hp():
     g = _game()
     hp_before = g.state.get_player(PlayerId("P1")).hp
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.state.get_player(PlayerId("P1")).hp == hp_before
 
 
 def test_combat_entry_does_not_change_player_cents():
     g = _game()
     g.state.get_player(PlayerId("P1")).cents = 7
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.state.get_player(PlayerId("P1")).cents == 7
 
 
@@ -200,7 +201,7 @@ def test_combat_entry_does_not_mutate_monster_hp():
     m = _monster("m-0")
     hp_before = m.current_hp
     g = _game(monsters=[m])
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.zones.monster_slots.get(0).current_hp == hp_before
 
 
@@ -208,7 +209,7 @@ def test_combat_entry_does_not_mutate_other_flags():
     g = _game()
     g.state.turn_flags.purchase_used = False
     g.state.turn_flags.loot_plays_used = 0
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.state.turn_flags.purchase_used is False
     assert g.state.turn_flags.loot_plays_used == 0
 
@@ -218,7 +219,7 @@ def test_combat_entry_does_not_mutate_other_flags():
 # ---------------------------------------------------------------------------
 
 
-def test_combat_cleared_after_end_turn():
+def test_voluntary_end_is_unavailable_in_combat():
     from foursouls.engine.rng import RNG
     from foursouls.model.refs import CardRef, InstanceId
     from foursouls.rulesets.common.setup import setup_game
@@ -246,8 +247,8 @@ def test_combat_cleared_after_end_turn():
     while g.state.phase != Phase.ACTION:
         g.step(choose_command(g.observe(g.acting_seat)))
 
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.combat is not None
 
-    g.step(EndTurn())
-    assert g.combat is None
+    assert EndTurn() not in g.legal_commands()
+    assert g.combat is not None

@@ -10,6 +10,7 @@ from foursouls.rulesets.common.effects import (
     ForceAttackEffect,
     HealEffect,
 )
+from tests.roll_support import choose_attack, declare_attack
 
 
 def test_heal_caps_hp_and_fizzles_on_dead_player():
@@ -52,11 +53,12 @@ def test_forced_attack_is_restricted_and_consumed_on_declaration():
     effect = ForceAttackEffect(0, ref, game.zones.monster_slots)
     assert effect.validate(game.state)
     effect.apply(game.state)
+    declare_attack(game)
     commands = game.legal_commands()
     assert AttackMonster(0) in commands
     assert AttackMonster(1) not in commands
     assert AttackMonsterDeck() not in commands
     assert EndTurn() not in commands
-    game.step(AttackMonster(0))
+    choose_attack(game, AttackMonster(0))
     assert flags.forced_attack_slot is None
     assert game.combat.monster_ref == ref

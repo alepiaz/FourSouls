@@ -68,7 +68,6 @@ GODHEAD:
 SLEIGHT_OF_HAND:
   name: "Sleight Of Hand"
   eternal: true
-  recharge_on: end_of_turn
   tap_effect_description: >
     Look at the top 5 cards of a deck. Put them back in any order.
     (Stub — auto-shuffle Sprint 11; full reorder Sprint 16)
@@ -76,7 +75,6 @@ SLEIGHT_OF_HAND:
 THE_CURSE:
   name: "The Curse"
   eternal: true
-  recharge_on: end_of_turn
   tap_effect_description: >
     Put the top card of any discard on top of its deck.
     (Stub — DeckTarget system in R11.4)

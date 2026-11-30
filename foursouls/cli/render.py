@@ -104,7 +104,7 @@ def render_event(event: "Event") -> str:
             return f"  > {e.player_id} taps character (+1 loot play queued)"
         return f"  > {e.player_id} activates ability"
     if isinstance(e, AttackDeclared):
-        return f"  > {e.player_id} attacks {e.monster_name}!"
+        return f"  > {e.player_id} declares an attack"
     if isinstance(e, CombatEntered):
         return (
             f"  > Combat: {e.attacker_id} vs {e.monster_name}"

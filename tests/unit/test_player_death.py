@@ -19,9 +19,6 @@ Covers:
 
 from __future__ import annotations
 
-import pytest
-
-from tests.roll_support import roll_and_pass
 from foursouls.engine.events import PlayerDied
 from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
@@ -34,7 +31,7 @@ from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import legal_commands
-
+from tests.roll_support import choose_attack, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -95,7 +92,7 @@ def _game(*, player_hp: int = 1, monster_hp: int = 5, evade: int = 7) -> Game:
     gs = GameState.from_players([p1], active_player_id=PlayerId("P1"))
     gs.phase = Phase.ACTION
     g = Game(state=gs, zones=_make_zones(monsters), rng=RNG(seed=0))
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     return g
 
 
@@ -196,10 +193,10 @@ def test_player_death_emits_exactly_one_event():
 # ---------------------------------------------------------------------------
 
 
-def test_end_turn_legal_after_player_death():
+def test_end_turn_unavailable_after_player_death():
     g = _game(player_hp=1)
     _roll_miss(g)
-    assert EndTurn() in legal_commands(g)
+    assert EndTurn() not in legal_commands(g)
 
 
 def test_phase_is_end_after_active_player_death():

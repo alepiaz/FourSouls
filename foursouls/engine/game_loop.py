@@ -21,9 +21,11 @@ from foursouls.engine.duration import DurationManager
 from foursouls.engine.event_dispatcher import EventDispatcher
 from foursouls.engine.events import (
     AllPlayersPassed,
+    AttackDeclared,
     DecisionCompleted,
     EffectFizzled,
     Event,
+    GameSetupCompleted,
     PriorityPassed,
     StackItemPushed,
     StackItemResolved,
@@ -46,12 +48,12 @@ from foursouls.model.commands import (
     BuyShop,
     ChooseTarget,
     Command,
+    DeclareAttack,
     DeclineDecision,
     EndTurn,
     PassPriority,
     PlaceRevealedMonster,
     PlayLoot,
-    RollCombat,
 )
 from foursouls.model.decisions import (
     BindingStage,
@@ -78,7 +80,6 @@ from foursouls.rulesets.common.combat import (
     check_combat_defender_death,
     enter_combat,
     place_revealed_monster,
-    resolve_roll,
     reveal_deck_attack,
     service_pending_monster_refills,
 )
@@ -92,6 +93,7 @@ from foursouls.rulesets.common.loot import on_play_loot
 from foursouls.rulesets.common.shop import on_buy_shop, service_pending_shop_refills
 from foursouls.rulesets.common.turn import (
     declare_end_turn,
+    enter_start_phase,
     on_activate_character_ability,
     on_all_passed_empty_stack,
 )
@@ -144,8 +146,12 @@ class Game:
     stack: Stack = field(default_factory=Stack)
     priority: PriorityManager = field(init=False)
     _applying_command: bool = field(default=False, init=False)
+    setup_completion: GameSetupCompleted | None = field(default=None, init=False)
+    start_loot_pending: bool = field(default=False, init=False)
+    end_declared: bool = field(default=False, init=False)
+    attack_declared: bool = field(default=False, init=False)
+    attack_target_pending: bool = field(default=False, init=False)
     end_cleanup_pending: bool = field(default=False, init=False)
-    _placement_deferred: bool = field(default=False, init=False)
     _sequences: list[ResolvingSequence] = field(default_factory=list, init=False)
     roll_priority: PlayerId | None = field(default=None, init=False)
     log: EventLog = field(default_factory=EventLog)
@@ -343,11 +349,26 @@ class Game:
             is not None
         ):
             placed = True
-        self._placement_deferred = (
-            self._applying_command
-            and self.ability_engine.trigger_queue.peek() is not None
-        )
         return placed
+
+    def resolve_setup_triggers(self) -> None:
+        """Resolve setup entries without priority and stop for required decisions."""
+        completion = self.setup_completion
+        if completion is None:
+            raise RuntimeError("setup is not pending")
+        for _ in range(MAX_AUTOMATIC_SEQUENCE_TRANSITIONS):
+            if self.pending_decision is not None:
+                return
+            self.activate_next_trigger()
+            if self.pending_decision is not None:
+                return
+            if self.stack.empty():
+                self.log.append(completion)
+                self.setup_completion = None
+                enter_start_phase(self)
+                return
+            self._resolve_stack_item(self.stack.pop())
+        raise RuntimeError("too many automatic setup transitions")
 
     def leave_zone_entry(self, zone_entry_id: str) -> bool:
         """Remove all runtime state tied to one card-zone incarnation."""
@@ -380,6 +401,15 @@ class Game:
                 label=item.label,
             )
         )
+        if metadata.kind is not StackKind.SYSTEM or not self._sequences:
+            player_placed = metadata.kind in (
+                StackKind.LOOT_PLAY,
+                StackKind.ACTIVATED_ABILITY,
+                StackKind.DIE_ROLL,
+            )
+            self.priority.reset_to(
+                controller_id if player_placed else self.state.active_player_id
+            )
         return item
 
     def step(self, command: Command, *, actor: PlayerId | None = None) -> StepResult:
@@ -425,17 +455,7 @@ class Game:
                     self._applying_command = False
                 return self._complete_command()
             self.ability_engine.answer(command, actor, self)
-            # Finish placement at the existing priority holder.
-            if self.activate_next_trigger():
-                self.priority.reset_to(self.priority.current())
-            elif (
-                self.stack.empty()
-                and self.pending_decision is None
-                and not self._sequences
-            ):
-                on_all_passed_empty_stack(self)
-            self.assert_card_conservation()
-            return StepResult(events=tuple(self.log.events))
+            return self._complete_command()
 
         legal = self.legal_commands()
         if isinstance(command, (ActivateItem, PlayLoot)) and isinstance(
@@ -471,16 +491,10 @@ class Game:
         placement_open = (
             not self._sequences or self._sequences[-1].queued_child is not None
         )
-        if not self.game_over and placement_open:
-            deferred = self._placement_deferred
+        if self.setup_completion is not None:
+            self.resolve_setup_triggers()
+        elif not self.game_over and placement_open:
             self.activate_next_trigger()
-            if (
-                deferred
-                and self.stack.empty()
-                and self.pending_decision is None
-                and not self._sequences
-            ):
-                on_all_passed_empty_stack(self)
         self.assert_card_conservation()
         return StepResult(events=tuple(self.log.events))
 
@@ -694,14 +708,10 @@ class Game:
         # Refill after this resolution/death cleanup, before phase flow.
         service_pending_monster_refills(self)
         service_pending_shop_refills(self)
-        # Continue deterministic queued triggers before phase flow.
-        self.activate_next_trigger()
-        # Auto-advance phase after resolution so START does not
-        # require a second empty-stack pass.
-        if self.stack.empty() and not self._placement_deferred and not self._sequences:
-            on_all_passed_empty_stack(self)
+        # Reopen at the rules boundary, including after cancellation or fizzle.
         self.priority.reset_to(self.roll_priority or self.state.active_player_id)
         self.roll_priority = None
+        self.activate_next_trigger()
 
     def _apply_command(self, command: Command) -> None:
         if isinstance(command, PassPriority):
@@ -714,8 +724,8 @@ class Game:
                     self._resolve_stack_item(self.stack.pop())
                 elif not self._sequences:
                     self.log.append(AllPlayersPassed())
-                    on_all_passed_empty_stack(self)
                     self.priority.reset_to(self.state.active_player_id)
+                    on_all_passed_empty_stack(self)
 
         elif isinstance(command, EndTurn):
             declare_end_turn(self)
@@ -736,15 +746,21 @@ class Game:
 
         elif isinstance(command, AttackMonsterDeck):
             reveal_deck_attack(self)
+            self.attack_target_pending = False
 
         elif isinstance(command, PlaceRevealedMonster):
             place_revealed_monster(self, command.slot_index)
 
         elif isinstance(command, AttackMonster):
+            self.attack_target_pending = False
             enter_combat(self, command.slot_index)
 
-        elif isinstance(command, RollCombat):
-            resolve_roll(self)
+        elif isinstance(command, DeclareAttack):
+            self.attack_declared = True
+            self.attack_target_pending = False
+            active_id = self.state.active_player_id
+            self.priority.reset_to(active_id)
+            self.emit(AttackDeclared(active_id))
 
         else:
             raise NotImplementedError(f"Unsupported command: {command}")

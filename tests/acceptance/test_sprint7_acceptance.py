@@ -30,7 +30,7 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import legal_commands
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import roll_and_pass
+from tests.roll_support import choose_attack, complete_turn, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -102,7 +102,7 @@ def _game(
         monster_slots=ms,
     )
     g = Game(state=state, zones=zones, rng=RNG(seed=0))
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     return g
 
 
@@ -321,10 +321,10 @@ def test_phase_changed_event_action_to_end():
     )
 
 
-def test_end_turn_legal_in_end_phase():
+def test_end_turn_unavailable_in_end_phase():
     g = _game()
     _die(g)
-    assert EndTurn() in legal_commands(g)
+    assert EndTurn() not in legal_commands(g)
 
 
 def test_pass_priority_legal_in_end_phase():
@@ -370,7 +370,7 @@ def test_end_turn_from_end_phase_advances_turn():
     _die(g)
     assert g.state.phase == Phase.END
 
-    g.step(EndTurn())
+    complete_turn(g)
 
     assert g.state.active_player_id == PlayerId("P2")
 
@@ -379,7 +379,7 @@ def test_phase_changed_end_to_start_on_end_turn():
     g = _game(n_players=2)
     _die(g)
 
-    result = g.step(EndTurn())
+    result = complete_turn(g)
 
     phase_evts = [e for e in result.events if isinstance(e, PhaseChanged)]
     assert any(
@@ -391,7 +391,7 @@ def test_turn_number_increments_after_end_phase_end_turn():
     g = _game(n_players=2)
     turn_before = g.state.turn_number
     _die(g)
-    g.step(EndTurn())
+    complete_turn(g)
 
     while g.state.phase != Phase.ACTION:
         g.step(pass_command(g.observe(g.acting_seat)))
@@ -521,7 +521,7 @@ def test_died_this_turn_resets_on_new_turn():
     while g.state.phase != Phase.ACTION:
         g.step(pass_command(g.observe(g.acting_seat)))
 
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     roll_and_pass(g)
     g.step(PassPriority())  # P1 passes
     g.step(PassPriority())  # P2 passes → effect resolves → P1 dies
@@ -565,7 +565,7 @@ def test_sprint7_acceptance_died_this_turn_lifecycle():
     while g.state.phase != Phase.ACTION:
         g.step(pass_command(g.observe(g.acting_seat)))
 
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     roll_and_pass(g)
     g.step(PassPriority())  # P1 passes
     g.step(PassPriority())  # P2 passes → effect resolves → P1 dies

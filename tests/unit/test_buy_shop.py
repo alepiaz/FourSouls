@@ -18,13 +18,13 @@ from foursouls.engine.events import ShopBought
 from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
 from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
-from foursouls.model.commands import BuyShop, EndTurn
+from foursouls.model.commands import BuyShop
 from foursouls.model.game_state import GameState
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import TREASURE_COST
-
+from tests.roll_support import complete_turn
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -222,7 +222,7 @@ def test_purchase_flag_resets_for_next_turn():
     g.step(BuyShop(slot_index=0))
     assert g.state.turn_flags.purchase_used
 
-    g.step(EndTurn())
+    complete_turn(g)
 
     assert g.state.active_player_id == PlayerId("P2")
     assert not g.state.turn_flags.purchase_used

@@ -18,10 +18,8 @@ from foursouls.model.commands import (
     ActivateItem,
     AttackMonster,
     BuyShop,
-    EndTurn,
     PassPriority,
     PlayLoot,
-    RollCombat,
 )
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
@@ -37,6 +35,7 @@ from foursouls.model.stack_metadata import (
 from foursouls.model.target import ItemTarget, PlayerTarget, RollTarget, StackItemTarget
 from foursouls.rulesets.common.effects import CancelStackItemEffect, GainCentsEffect
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import choose_attack, complete_turn, place_die, reach_action
 
 PAID_FIXTURE = CardId("R16_PAID_TEST")
 
@@ -114,7 +113,7 @@ def setup(*, cards=(NO, NO), seed=9, shop=(), loot=(BUTTER_BEAN,) * 6, monster=C
         rng=RNG(seed=seed),
         check_conservation=True,
     )
-    resolve(game)
+    reach_action(game)
     return game, *players
 
 
@@ -199,8 +198,8 @@ def test_cost_is_committed_when_item_roll_modifier_is_cancelled(
     item.counters["charge"] = 1
     if ability_id != "tap_flip":
         item.tap()
-    step(game, AttackMonster(0))
-    step(game, RollCombat())
+    choose_attack(game, AttackMonster(0))
+    place_die(game)
     roll = game.pending_rolls()[0]
     modifier = ActivateItem(
         item.card_ref.instance_id, RollTarget(roll.stack_id), ability_id=ability_id
@@ -277,6 +276,7 @@ def test_no_is_available_from_shop_and_can_cancel_another_no():
         ),
         effect=GainCentsEffect(other.player_id, 1),
     )
+    step(game, PassPriority())
     step(game, no_command(player.items[0], root))
     pending = game.stack.top()
     step(game, PassPriority())
@@ -304,6 +304,7 @@ def test_stale_target_fizzles_and_cancelled_virtual_loot_does_not_discard():
         effect=GainCentsEffect(other.player_id, 10),
     )
     game.assert_card_conservation()
+    step(game, PassPriority())
     step(game, PlayLoot(player.hand[0], StackItemTarget(virtual.stack_id)))
     cancellation = game.stack.top()
     # Simulate another cancellation before this response resolves.
@@ -366,8 +367,8 @@ def test_unaffordable_activations_and_ambiguous_command_preserve_state(paid_card
     game, player, _ = setup(cards=(PAID_FIXTURE, NO))
     item = player.items[0]
     player.cents = 3
-    step(game, AttackMonster(0))
-    step(game, RollCombat())
+    choose_attack(game, AttackMonster(0))
+    place_die(game)
     target = RollTarget(game.pending_rolls()[0].stack_id)
     legal = game.legal_commands()
     stack = game.stack.items()
@@ -477,8 +478,8 @@ def test_cursed_psy_horf_observes_each_committed_paid_activation(paid_card):
     )
     roller_responder.max_hp = roller_responder.hp = 5
     item = roller_responder.items[0]
-    step(game, AttackMonster(0))
-    step(game, RollCombat())
+    choose_attack(game, AttackMonster(0))
+    place_die(game)
     (roll,) = game.pending_rolls()
     step(game, PassPriority())
 
@@ -524,7 +525,7 @@ def test_cursed_psy_horf_ignores_turn_recharge():
     item = next_player.items[0]
     item.tap()
 
-    events = step(game, EndTurn())
+    events = complete_turn(game).events
     assert not item.is_tapped
     assert not any(isinstance(event, ItemActivated) for event in events)
     resolve(game)

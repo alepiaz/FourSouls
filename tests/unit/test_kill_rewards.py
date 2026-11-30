@@ -26,7 +26,6 @@ Covers:
 
 from __future__ import annotations
 
-from tests.roll_support import roll_and_pass
 from foursouls.cards.monsters import FLY, GAPER, HORF, make_monster_in_play
 from foursouls.engine.events import CoinsGained, SoulGranted
 from foursouls.engine.game_loop import Game
@@ -39,7 +38,7 @@ from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
-
+from tests.roll_support import choose_attack, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -93,7 +92,7 @@ def _game(monster: MonsterInPlay, *, player_cents: int = 0, n_players: int = 1) 
     gs = GameState.from_players(players, active_player_id=PlayerId("P1"))
     gs.phase = Phase.ACTION
     g = Game(state=gs, zones=_make_zones([monster]), rng=RNG(seed=0))
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     return g
 
 

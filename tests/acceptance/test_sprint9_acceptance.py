@@ -51,7 +51,13 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.target import StackItemTarget
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import pass_die, roll_and_pass
+from tests.roll_support import (
+    choose_attack,
+    declare_attack,
+    pass_die,
+    reach_action,
+    roll_and_pass,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -137,7 +143,7 @@ def test_event_entered_emitted_on_refill():
     # Kill it: attack + repeated rolls until dead
     from foursouls.model.commands import AttackMonster
 
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
 
     all_events = []
     for _ in range(20):
@@ -187,15 +193,14 @@ def _ordered_game(monkeypatch, card_ids, *, start=True):
         check_conservation=True,
     )
     if start:
-        for _ in range(2):
-            g.step(PassPriority())
+        reach_action(g)
         assert g.state.phase == Phase.ACTION and g.stack.empty()
     return g, refs
 
 
 def _kill_fly(g, monkeypatch):
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
-    g.step(AttackMonster(0))
+    choose_attack(g, AttackMonster(0))
     return roll_and_pass(g).events
 
 
@@ -243,6 +248,9 @@ def test_event_slot_refilled_after_resolution_available_supply(monkeypatch):
         )
         == 1
     )
+    declare_attack(g)
+    if not g.attack_target_pending:
+        declare_attack(g)
     assert AttackMonster(0) in g.legal_commands()
     assert g.stack.empty() and not g.pending_monster_refills
 
@@ -283,6 +291,8 @@ def test_consecutive_events_have_separate_priority_windows(monkeypatch):
     assert g.zones.monster_discard.empty()
     assert set(g.zones.monster_deck.cards) == {fly, first, second}
     assert g.stack.empty() and not g.pending_monster_refills
+    if not g.attack_target_pending:
+        declare_attack(g)
     assert AttackMonster(0) in g.legal_commands()
 
 
@@ -294,7 +304,7 @@ def test_covered_event_restores_occupant_without_drawing(monkeypatch):
     covered = g.zones.monster_slots.get(0)
     old_entry = covered.zone_entry_id
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
-    g.step(AttackMonsterDeck())
+    choose_attack(g, AttackMonsterDeck())
     g.step(PlaceRevealedMonster(0))
     assert g.zones.monster_slots.get(0).card_ref == event
     assert not g.zone_identities.is_active(old_entry)
@@ -319,15 +329,14 @@ def test_setup_event_refills_before_action(monkeypatch):
         start=False,
     )
     assert g.state.phase == Phase.START
-    # Start-of-turn loot is above the setup event.
-    _pass_round(g)
-    assert g.state.phase == Phase.START
-    assert g.zones.monster_slots.get(0).card_ref == event
-    _pass_round(g)
+    assert g.zones.monster_slots.get(0).card_ref == replacement
+    reach_action(g)
     assert g.state.phase == Phase.ACTION
     assert g.zones.monster_slots.get(0).card_ref == replacement
     assert g.zones.monster_deck.cards == [event]
     assert g.zones.monster_discard.empty()
+    if not g.attack_target_pending:
+        declare_attack(g)
     assert AttackMonster(0) in g.legal_commands()
 
 

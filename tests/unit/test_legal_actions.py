@@ -18,8 +18,6 @@ Covers:
 
 from __future__ import annotations
 
-import pytest
-
 from foursouls.cards.monsters import GAPER, make_monster_in_play
 from foursouls.engine.actions import LegalAction, get_legal_actions
 from foursouls.engine.game_loop import Game
@@ -27,11 +25,6 @@ from foursouls.engine.game_zones import GameZones
 from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
 from foursouls.model.commands import (
     AttackMonster,
-    BuyShop,
-    EndTurn,
-    PassPriority,
-    PlayLoot,
-    RollCombat,
 )
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
@@ -40,7 +33,7 @@ from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import TREASURE_COST
-
+from tests.roll_support import choose_attack, declare_attack, place_die
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -283,12 +276,14 @@ def test_buy_shop_metadata_item_name():
 
 def test_attack_monster_present_when_monsters_exist():
     g = _game_in_action(monsters=[_gaper(0)])
+    declare_attack(g)
     by_kind = _actions_by_kind(g)
     assert "ATTACK_MONSTER" in by_kind
 
 
 def test_attack_monster_key_encodes_slot():
     g = _game_in_action(monsters=[_gaper(0)])
+    declare_attack(g)
     a = _actions_by_kind(g)["ATTACK_MONSTER"][0]
     assert a.key == "attack:0"
 
@@ -297,6 +292,7 @@ def test_attack_monster_metadata_monster_name():
     from foursouls.cli.render import pretty_name
 
     g = _game_in_action(monsters=[_gaper(0)])
+    declare_attack(g)
     a = _actions_by_kind(g)["ATTACK_MONSTER"][0]
     assert a.metadata["monster_name"] == pretty_name(str(GAPER))
 
@@ -304,6 +300,7 @@ def test_attack_monster_metadata_monster_name():
 def test_attack_monster_metadata_hp():
     m = _gaper(0)
     g = _game_in_action(monsters=[m])
+    declare_attack(g)
     a = _actions_by_kind(g)["ATTACK_MONSTER"][0]
     assert a.metadata["monster_hp"] == m.current_hp
 
@@ -311,6 +308,7 @@ def test_attack_monster_metadata_hp():
 def test_attack_monster_metadata_evade():
     m = _gaper(0)
     g = _game_in_action(monsters=[m])
+    declare_attack(g)
     a = _actions_by_kind(g)["ATTACK_MONSTER"][0]
     assert a.metadata["monster_evade"] == m.evade
 
@@ -320,6 +318,7 @@ def test_attack_monster_one_action_per_slot():
     # Two monster slots
     m_slots = g.zones.monster_slots
     m_slots.set(1, _gaper(1))
+    declare_attack(g)
     by_kind = _actions_by_kind(g)
     assert len(by_kind["ATTACK_MONSTER"]) == 2
 
@@ -329,36 +328,18 @@ def test_attack_monster_one_action_per_slot():
 # ---------------------------------------------------------------------------
 
 
-def test_roll_combat_present_during_active_combat():
-    from foursouls.model.commands import AttackMonster
-
+def test_pass_action_advances_to_respondable_combat_roll():
     g = _game_in_action(monsters=[_gaper(0)])
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     by_kind = _actions_by_kind(g)
-    assert "ROLL_COMBAT" in by_kind
-
-
-def test_roll_combat_key():
-    g = _game_in_action(monsters=[_gaper(0)])
-    g.step(AttackMonster(slot_index=0))
-    a = _actions_by_kind(g)["ROLL_COMBAT"][0]
-    assert a.key == "roll_combat"
-
-
-def test_roll_combat_metadata_monster_name():
-    from foursouls.cli.render import pretty_name
-
-    g = _game_in_action(monsters=[_gaper(0)])
-    g.step(AttackMonster(slot_index=0))
-    a = _actions_by_kind(g)["ROLL_COMBAT"][0]
-    assert a.metadata["monster_name"] == pretty_name(str(GAPER))
-
-
-def test_roll_combat_metadata_attacker_hp():
-    g = _game_in_action(monsters=[_gaper(0)])
-    g.step(AttackMonster(slot_index=0))
-    a = _actions_by_kind(g)["ROLL_COMBAT"][0]
-    assert a.metadata["attacker_hp"] == 4
+    assert "ROLL_COMBAT" not in by_kind
+    assert by_kind["PASS"][0].key == "pass"
+    place_die(g)
+    view = g.observe(g.acting_seat)
+    assert len(view.rolls) == 1
+    assert view.rolls[0].roller == g.state.active_player_id
+    assert view.monsters[0].card.name == "Gaper"
+    assert view.players[0].hp == 4
 
 
 # ---------------------------------------------------------------------------

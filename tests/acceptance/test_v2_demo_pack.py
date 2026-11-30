@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pytest
 
-from tests.roll_support import pass_die, roll_and_pass
 from foursouls.cards.characters import ISAAC, MAGDALENE
 from foursouls.cards.loot import (
     BOMB_BANG,
@@ -52,6 +51,7 @@ from foursouls.model.commands import (
     ActivateItem,
     AttackMonster,
     AttackMonsterDeck,
+    DeclareAttack,
     EndTurn,
     PassPriority,
     PlaceRevealedMonster,
@@ -69,8 +69,15 @@ from foursouls.model.stack_metadata import (
     StackMetadata,
     StackSourceKind,
 )
-from foursouls.model.target import MonsterTarget, StackItemTarget
+from foursouls.model.target import StackItemTarget
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import (
+    choose_attack,
+    complete_turn,
+    pass_die,
+    reach_action,
+    roll_and_pass,
+)
 
 
 def _step(game, command):
@@ -109,12 +116,8 @@ def _card_game(monster_id=CLOTTY, *, loot_ids=(LOOT_COIN,) * 7, monster_ids=None
         check_conservation=True,
     )
     assert game.state.phase == Phase.START
-    start = game.stack.top()
-    assert start.controller_id == players[0].player_id
-    assert start.metadata == StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES)
-    assert not start.metadata.holds_physical_card
-    for _ in players:
-        _step(game, PassPriority())
+    assert game.stack.empty()
+    reach_action(game)
     assert game.state.phase == Phase.ACTION
     assert game.stack.empty()
     return game, players[0], players[1]
@@ -132,7 +135,7 @@ def test_clotty_takes_two_hits_and_pays_four_cents_once(monkeypatch):
     cents_before = attacker.cents
     opponent_cents = opponent.cents
 
-    _step(game, AttackMonster(slot_index=0))
+    choose_attack(game, AttackMonster(slot_index=0))
     first = roll_and_pass(game).events
     assert monster.current_hp == 1
     assert game.combat is not None
@@ -169,7 +172,7 @@ def test_clotty_miss_deals_one_damage_after_priority_passes(monkeypatch):
     monster = game.zones.monster_slots.get(0)
     assert monster is not None
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 2)
-    _step(game, AttackMonster(slot_index=0))
+    choose_attack(game, AttackMonster(slot_index=0))
     roll_and_pass(game)
     assert attacker.hp == 2
     assert monster.current_hp == 2
@@ -222,7 +225,7 @@ def test_basic_monster_threshold_kill_and_reward(
     before = attacker.cents
     other_before = opponent.cents
 
-    _step(game, AttackMonster(slot_index=0))
+    choose_attack(game, AttackMonster(slot_index=0))
     for remaining in range(hp - 1, -1, -1):
         events = roll_and_pass(game).events
         assert monster.current_hp == remaining
@@ -265,7 +268,7 @@ def test_basic_monster_miss_damage(monkeypatch, card_id, evade, attack):
     assert monster is not None
     initial_hp = monster.current_hp
     monkeypatch.setattr(RNG, "roll_d6", lambda self: evade - 1)
-    _step(game, AttackMonster(slot_index=0))
+    choose_attack(game, AttackMonster(slot_index=0))
     roll_and_pass(game)
     assert attacker.hp == 2
     assert monster.current_hp == initial_hp
@@ -318,6 +321,7 @@ def test_cancelled_dime_pays_nothing_and_discards_once():
     _step(game, PlayLoot(card_ref=dime))
     target = StackItemTarget(stack_id=game.stack.top().stack_id)
     _step(game, PassPriority())
+    opponent.character.untap()  # Charged during an earlier turn in this fixture.
     _step(game, ActivateCharacterAbility())
     _pass_round(game)
     _step(game, PassPriority())
@@ -342,6 +346,7 @@ def test_off_turn_dime_rewards_its_controller():
     before = player.cents
     other_before = opponent.cents
     _step(game, PassPriority())
+    opponent.character.untap()  # Charged during an earlier turn in this fixture.
     _step(game, ActivateCharacterAbility())
     character_entry = game.stack.top()
     assert character_entry.controller_id == opponent.player_id
@@ -402,11 +407,11 @@ def test_monstro_combat_kill_has_unique_soul_destination(monkeypatch, covered):
     )
     if covered:
         previous = game.zones.monster_slots.get(0)
-        _step(game, AttackMonsterDeck())
+        choose_attack(game, AttackMonsterDeck())
         _step(game, PlaceRevealedMonster(0))
     else:
         previous = None
-        _step(game, AttackMonster(0))
+        choose_attack(game, AttackMonster(0))
     boss = game.zones.monster_slots.get(0)
     assert boss.card_ref.card_id == MONSTRO
     replacement_ref = game.zones.monster_deck.peek()
@@ -463,6 +468,7 @@ def test_off_turn_bomb_kills_monstro_and_rewards_active_player(monkeypatch):
     assert game.combat is None
 
     _step(game, PassPriority())
+    opponent.character.untap()  # Charged during an earlier turn in this fixture.
     _step(game, ActivateCharacterAbility())
     _pass_round(game)
     _step(game, PassPriority())
@@ -490,7 +496,7 @@ def test_bony_trigger_captures_source_incarnation_and_controller(monkeypatch):
     game, player, _ = _card_game(BONY)
     monster = game.zones.monster_slots.get(0)
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
-    _step(game, AttackMonster(0))
+    choose_attack(game, AttackMonster(0))
     roll_and_pass(game)
 
     (trigger,) = game.stack.matching(kind=StackKind.TRIGGERED_ABILITY)
@@ -530,6 +536,7 @@ def test_bomb_fizzles_after_higher_stack_entry_replaces_monster(monkeypatch):
     gold = next(ref for ref in opponent.hand if ref.card_id == GOLD_BOMB_BANG_BANG)
 
     _step(game, PassPriority())
+    opponent.character.untap()  # Charged during an earlier turn in this fixture.
     _step(game, ActivateCharacterAbility())
     _pass_round(game)
     push = _step(game, PlayLoot(bomb, old))
@@ -568,7 +575,7 @@ def test_deck_event_covers_and_uncover_reregisters_same_bony(monkeypatch):
     subscriptions = game.event_dispatcher.subscriptions_for(CombatRollResult)
     assert [sub.zone_entry_id for sub in subscriptions] == [old.zone_entry_id]
 
-    _step(game, AttackMonsterDeck())
+    choose_attack(game, AttackMonsterDeck())
     _step(game, PlaceRevealedMonster(0))
     event = game.zones.monster_slots.get(0)
     event_entry = event.zone_entry_id
@@ -653,9 +660,13 @@ def _run_integrated_demo(monkeypatch):
     assert game.zones.loot_discard.cards == [dime]
     assert game.stack.empty()
 
+    act(p1, DeclareAttack())
+    act(p1, PassPriority())
+    act(p2, PassPriority())
     events = act(p1, AttackMonster(0))
     assert any(isinstance(e, CombatEntered) and e.attacker_id == p1 for e in events)
-    first = act(p1, RollCombat())
+    act(p1, PassPriority())
+    first = act(p2, PassPriority())
     assert not any(isinstance(e, CombatRollResult) for e in first)
     act(p1, PassPriority())
     first = act(p2, PassPriority())
@@ -664,7 +675,8 @@ def _run_integrated_demo(monkeypatch):
     assert clotty.current_hp == 1 and game.combat is not None
     assert player.cents == before + 10
     assert not game.zones.monster_discard.cards
-    act(p1, RollCombat())
+    act(p1, PassPriority())
+    act(p2, PassPriority())
     act(p1, PassPriority())
     second = act(p2, PassPriority())
     relevant = [
@@ -723,6 +735,9 @@ def _run_integrated_demo(monkeypatch):
     assert game.zones.monster_slots.get(0).card_ref == dip
     assert game.zones.monster_slots.get(0).current_hp == 1
     assert not game.state.turn_flags.attack_used
+    act(p1, DeclareAttack())
+    act(p1, PassPriority())
+    act(p2, PassPriority())
     assert AttackMonster(0) in game.legal_commands()
     assert game.stack.empty() and not game.pending_monster_refills
     assert game.priority.current() == p1
@@ -763,7 +778,7 @@ def test_mega_fatty_reward_with_bounded_supply(monkeypatch, available, discard_c
         zones.loot_discard.add(zones.loot_deck.cards.pop(0))
     expected = (zones.loot_deck.cards[::-1] + zones.loot_discard.cards[::-1])[:2]
     before = list(player.hand)
-    _step(game, AttackMonster(0))
+    choose_attack(game, AttackMonster(0))
     for _ in range(3):
         events = roll_and_pass(game).events
     assert player.hand == before + expected
@@ -813,9 +828,9 @@ def test_event_cleanup_after_mama_mega_kills_active_attacker(
         rng=RNG(seed=0),
         check_conservation=True,
     )
-    _pass_round(game)
+    reach_action(game)
     assert game.state.phase == Phase.ACTION
-    _step(game, AttackMonster(0))
+    choose_attack(game, AttackMonster(0))
     _step(game, ActivateItem(instance_id=mama.instance_id))
     item_entry = game.stack.top()
     assert item_entry.controller_id == player.player_id
@@ -871,7 +886,7 @@ def test_event_cleanup_after_mama_mega_kills_active_attacker(
         assert game.zones.monster_deck.cards == [refs[-2], refs[-3], refs[1]]
         assert game.zones.monster_slots.get(1).card_ref == refs[0]
         assert game.stack.empty()
-    assert EndTurn() in game.legal_commands()
-    _step(game, EndTurn())
+    assert EndTurn() not in game.legal_commands()
+    complete_turn(game)
     assert game.state.active_player_id == opponent.player_id
     game.assert_card_conservation()

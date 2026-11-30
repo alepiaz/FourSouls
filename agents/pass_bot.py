@@ -7,4 +7,4 @@ from foursouls.model.commands import Command, EndTurn
 
 def choose_command(view: Observation) -> Command:
     """Pass and end-turn policy."""
-    return choose(view, (EndTurn,), roll_deck_combat=True)
+    return choose(view, (EndTurn,))

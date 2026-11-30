@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import TypeVar
 
 from foursouls.engine.events import (
+    AttackDeclared,
     CardsWouldBeDrawn,
     CardWouldBeDestroyed,
     CoinsWouldBeGained,
@@ -41,6 +42,7 @@ EventT = TypeVar("EventT", bound=Event)
 _ABILITY_EVENT_TYPES = {
     event_type.__name__: event_type
     for event_type in (
+        AttackDeclared,
         CombatRollResult,
         DamageDealt,
         CardsWouldBeDrawn,
@@ -190,7 +192,9 @@ class EventDispatcher:
     ) -> tuple[AbilityContext, ...]:
         subscriptions = tuple(self._subscriptions.get(type(event), ()))
         triggering_player = (
-            event.player_id if isinstance(event, (TurnStarted, TurnEnding)) else None
+            event.player_id
+            if isinstance(event, (TurnStarted, TurnEnding, AttackDeclared))
+            else None
         )
         return tuple(
             AbilityContext.capture(

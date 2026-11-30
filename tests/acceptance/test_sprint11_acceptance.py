@@ -20,7 +20,7 @@ from foursouls.cards.treasures import (
 )
 from foursouls.engine.game_loop import Game
 from foursouls.engine.rng import RNG
-from foursouls.model.commands import ActivateItem, EndTurn, PassPriority
+from foursouls.model.commands import ActivateItem, PassPriority
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
@@ -28,6 +28,7 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.target import MonsterTarget, PlayerTarget
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import complete_turn
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -296,7 +297,7 @@ def test_end_of_turn_item_recharges_at_end_of_turn():
     yum.tap()
     g = _game_at_action(items_p1=[yum])
 
-    g.step(EndTurn())
+    complete_turn(g)
 
     # After EndTurn the item should be untapped (owner's turn just ended)
     assert not yum.is_tapped
@@ -313,7 +314,7 @@ def test_start_of_turn_item_recharges_at_start_of_turn():
     g = _game_at_action(items_p1=[item])
 
     # End P1's turn → P2's turn
-    g.step(EndTurn())
+    complete_turn(g)
     while g.state.phase != Phase.ACTION:
         g.step(pass_command(g.observe(g.acting_seat)))
 
@@ -321,7 +322,7 @@ def test_start_of_turn_item_recharges_at_start_of_turn():
     assert item.is_tapped
 
     # End P2's turn → back to P1's turn; item should now be untapped
-    g.step(EndTurn())
+    complete_turn(g)
     while g.state.phase != Phase.ACTION:
         g.step(pass_command(g.observe(g.acting_seat)))
 

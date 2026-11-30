@@ -19,7 +19,12 @@ from foursouls.model.game_state import GameState
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import roll_and_pass
+from tests.roll_support import (
+    choose_attack,
+    declare_attack,
+    reach_action,
+    roll_and_pass,
+)
 
 
 def _ref(name, card_id):
@@ -97,7 +102,7 @@ def test_empty_shop_deck_refills_from_its_own_discard():
     treasures = [_ref("shop", DRY_BABY), _ref("replacement", DRY_BABY)]
     monsters = [_ref("slot", FLY), _ref("reserve", FLY)]
     game, player = _game(treasures=treasures, monsters=monsters)
-    _step(game, PassPriority())
+    reach_action(game)
     zones = game.zones
     purchased = zones.shop_slots.get(0)
     replacement = zones.treasure_deck.cards.pop()
@@ -116,7 +121,7 @@ def test_empty_shop_deck_refills_from_its_own_discard():
     assert zones.loot_discard.cards == [loot_discard]
     game.assert_card_conservation()
 
-    _step(game, AttackMonsterDeck())
+    choose_attack(game, AttackMonsterDeck())
     assert game.pending_deck_attack == monster_discard
     assert zones.monster_discard.empty()
     assert zones.loot_discard.cards == [loot_discard]
@@ -130,9 +135,8 @@ def test_event_only_supply_cannot_recursively_refill_a_vacant_slot():
     _step(game, PassPriority())  # Initial monster-slot event.
     assert game.stack.empty()
     assert game.zones.monster_slots.get(0) is None
-    assert AttackMonsterDeck() in [
-        action.command for action in game.get_legal_actions()
-    ]
+    declare_attack(game)
+    assert game.legal_commands() == [AttackMonsterDeck()]
     game.assert_card_conservation()
 
 
@@ -142,14 +146,14 @@ def test_treasure_reward_draws_from_discard(monkeypatch):
         treasures=[_ref("first", DRY_BABY), _ref("second", DRY_BABY)],
         monsters=[queen],
     )
-    _step(game, PassPriority())
+    reach_action(game)
     zones = game.zones
     reward = zones.treasure_deck.cards.pop()
     zones.treasure_discard.add(reward)
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
     player.attack = zones.monster_slots.get(0).current_hp
 
-    _step(game, AttackMonster(0))
+    choose_attack(game, AttackMonster(0))
     events = roll_and_pass(game).events
 
     assert [item.card_ref for item in player.items] == [reward]

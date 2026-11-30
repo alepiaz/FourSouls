@@ -14,7 +14,6 @@ R6.3: When a player kills their 4th soul monster:
 
 from __future__ import annotations
 
-from tests.roll_support import roll_and_pass
 from foursouls.engine.events import GameWon
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import AttackMonster, PassPriority
@@ -24,6 +23,7 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.combat import SOULS_TO_WIN
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import choose_attack, reach_action, roll_and_pass
 
 
 def _make_cards(prefix: str, n: int) -> list[CardRef]:
@@ -77,8 +77,7 @@ def test_game_over_rejects_any_step():
 def _game_at_action():
     """Game in ACTION phase with P1 as active player."""
     g = _game()
-    g.step(PassPriority())  # P1 passes
-    g.step(PassPriority())  # P2 passes → Loot1 resolves → ACTION
+    reach_action(g)
     return g
 
 
@@ -104,7 +103,7 @@ def test_killing_4th_soul_sets_game_over():
         ),
     )
 
-    result = g.step(AttackMonster(slot_index=0))
+    result = choose_attack(g, AttackMonster(slot_index=0))
     result = roll_and_pass(g)  # evade=1, always hits → monster dies
 
     assert game_won_in(result), "GameWon not emitted"
@@ -128,7 +127,7 @@ def test_killing_non_winning_soul_does_not_set_game_over():
         ),
     )
 
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     roll_and_pass(g)
 
     assert g.game_over is False
@@ -155,7 +154,7 @@ def test_killing_non_soul_monster_never_sets_game_over():
         ),
     )
 
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     roll_and_pass(g)
 
     assert g.game_over is False

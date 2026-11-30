@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from foursouls.cards.treasures import TREASURE_REGISTRY, ItemActivation
@@ -10,7 +11,6 @@ from foursouls.engine.events import ItemActivated
 from foursouls.engine.printed_sequence import PreparedInstruction, PrintedSequence
 from foursouls.model.commands import ActivateItem
 from foursouls.model.item_in_play import ItemInPlay
-from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, PlayerId
 from foursouls.model.rolls import RollCategory, RollView
 from foursouls.model.stack_metadata import (
@@ -28,6 +28,7 @@ from foursouls.model.target import (
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
+    from foursouls.model.game_state import GameState
     from foursouls.model.refs import InstanceId
 
 
@@ -70,6 +71,38 @@ def fire_on_start_of_turn(game: Game) -> None:
             defn.on_start_of_turn(game)
 
 
+@dataclass(slots=True)
+class EndRechargeEffect:
+    player_id: PlayerId
+    item: ItemInPlay
+
+    def validate(self, ctx: GameState) -> bool:
+        return any(item is self.item for item in ctx.get_player(self.player_id).items)
+
+    def apply(self, ctx: GameState) -> None:
+        self.item.untap()
+
+
+def queue_end_recharges(game: Game) -> None:
+    owner = game.state.active_player_id
+    for item in game.state.get_player(owner).items:
+        if item.recharge_on != "end_of_turn":
+            continue
+        source = game.register_play_card("item", ItemTarget(owner, item.card_ref))
+        game.push_to_stack(
+            controller_id=owner,
+            metadata=StackMetadata(
+                StackKind.TRIGGERED_ABILITY,
+                StackSourceKind.ITEM,
+                item.card_ref,
+                zone_entry_id=source.zone_entry_id,
+                ability_id="end_recharge",
+            ),
+            effect=EndRechargeEffect(owner, item),
+            label="Recharge",
+        )
+
+
 _COSTS = CostEngine()
 
 
@@ -86,7 +119,7 @@ def _activation_targets(
                 or roll.category is RollCategory.NON_ATTACK
             ):
                 yield RollTarget(roll.stack_id)
-    elif game.state.phase is Phase.ACTION:
+    else:
         yield from _action_phase_targets(game, activation.target_type)
 
 
@@ -164,7 +197,6 @@ def on_activate_item(
         TreasureActivateEffect,
     )
 
-    active_id = game.state.active_player_id
     acting_id = game.priority.current()
     prepared = _prepare_activation(game, instance_id, target, ability_id)
     if prepared is None or game.zones is None:
@@ -242,4 +274,3 @@ def on_activate_item(
         )
     )
     game.activate_next_trigger()
-    game.priority.reset_to(active_id)

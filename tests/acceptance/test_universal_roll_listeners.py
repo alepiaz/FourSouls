@@ -18,13 +18,15 @@ from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
     ActivateItem,
     AttackMonster,
+    AttackMonsterDeck,
     BuyShop,
     ChooseTarget,
+    DeclareAttack,
     DeclineDecision,
     EndTurn,
     PassPriority,
+    PlaceRevealedMonster,
     PlayLoot,
-    RollCombat,
 )
 from foursouls.model.decisions import DecisionKind
 from foursouls.model.game_state import GameState
@@ -40,6 +42,7 @@ from foursouls.model.target import (
 from foursouls.rulesets.common.combat import place_monster_card
 from foursouls.rulesets.common.effects import GainCentsEffect
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import choose_attack, complete_turn, place_die, reach_action
 
 A, B, C = map(PlayerId, ("A", "B", "C"))
 
@@ -72,7 +75,7 @@ def setup(monkeypatch, faces, players, monsters, *, slots=3, shop=(), active=Non
     )
     rolls = iter(faces)
     monkeypatch.setattr(RNG, "roll_d6", lambda _: next(rolls))
-    cycle(game)
+    reach_action(game)
     return game
 
 
@@ -164,7 +167,7 @@ def test_gaper_off_turn_modified_roll_binds_current_group_and_expires(monkeypatc
     assert len(game.event_dispatcher.subscriptions_for(RollFinalized)) == 1
     assert (entered.attack_bonus, late.attack_bonus) == (2, 1)
     assert game.durations.active_count() == 3
-    submit(game, EndTurn())
+    complete_turn(game)
     assert game.durations.active_count() == 0
     assert (entered.attack_bonus, late.attack_bonus) == (0, 0)
     assert game.durations.expire_end_of_turn(game.state.turn_number) == 0
@@ -190,8 +193,8 @@ def test_gaper_reroll_away_and_miss_use_single_final_value(monkeypatch):
     slot = 1 - gaper_slot
     defender = runner.zones.monster_slots.get(slot)
     defender.evade = 5
-    submit(runner, AttackMonster(slot))
-    submit(runner, RollCombat())
+    choose_attack(runner, AttackMonster(slot))
+    place_die(runner)
     (first,) = runner.pending_rolls()
     submit(runner, ActivateItem(d6.instance_id, RollTarget(first.stack_id)))
     assert not any(isinstance(e, RollFinalized) for e in cycle(runner))
@@ -200,7 +203,7 @@ def test_gaper_reroll_away_and_miss_use_single_final_value(monkeypatch):
     cycle(runner)
     assert a.hp == 4 and defender.attack_bonus == 0
 
-    submit(runner, RollCombat())
+    place_die(runner)
     events = cycle(runner)
     assert len([e for e in events if isinstance(e, RollFinalized)]) == 1
     (outcome,) = [e for e in events if isinstance(e, CombatRollResult)]
@@ -393,8 +396,10 @@ def test_off_turn_listener_panel_replays_command_events_and_modifier_identity(
             for index in range(3)
             if game.zones.monster_slots.get(index).card_ref.card_id == FLY
         )
+        record(DeclareAttack())
+        pass_window()
         record(AttackMonster(fly_slot))
-        record(RollCombat())
+        pass_window()
         pass_window()
         drain_listener_stack()
         assert game.durations.active_count() == 10
@@ -406,6 +411,8 @@ def test_off_turn_listener_panel_replays_command_events_and_modifier_identity(
         assert len({modifier[3] for modifier in modifiers}) == 4
 
         record(EndTurn())
+        pass_window()
+        pass_window()
         assert game.durations.active_count() == 0
         final_rolls = [
             event
@@ -428,6 +435,8 @@ def test_monster_event_roll_triggers_gaper_after_the_event_consumer(monkeypatch)
     a, b = [PlayerState(seat, 5, 5) for seat in (A, B)]
     chest = ref("chest", CURSED_CHEST)
     game = setup(monkeypatch, [4], [a, b], [chest, ref("gaper", CURSED_GAPER)], slots=2)
+    choose_attack(game, AttackMonsterDeck())
+    game.step(PlaceRevealedMonster(1), actor=A)
     cycle(game)
     (die,) = game.pending_rolls()
     assert die.category is RollCategory.NON_ATTACK
@@ -449,8 +458,8 @@ def test_invalidated_attack_four_does_not_trigger_surviving_gaper(monkeypatch):
     fly_slot = next(
         i for i in range(2) if game.zones.monster_slots.get(i).card_ref.card_id == FLY
     )
-    submit(game, AttackMonster(fly_slot))
-    submit(game, RollCombat())
+    choose_attack(game, AttackMonster(fly_slot))
+    place_die(game)
     (die,) = game.pending_rolls()
     submit(game, PlayLoot(bomb, game.monster_target(fly_slot)))
     cycle(game)

@@ -24,7 +24,6 @@ from foursouls.model.commands import (
     ChooseTarget,
     DeclineDecision,
     PassPriority,
-    RollCombat,
 )
 from foursouls.model.decisions import BindingStage
 from foursouls.model.game_state import GameState
@@ -33,6 +32,7 @@ from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import PileCardTarget
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import choose_attack, place_die, reach_action
 
 A, B = PlayerId("A"), PlayerId("B")
 
@@ -197,9 +197,8 @@ def test_single_declarative_pile_effect_uses_the_normal_trigger_path(monkeypatch
     )
     monkeypatch.setitem(_REGISTRY, FLY, replace(_REGISTRY[FLY], abilities=(ability,)))
     game = _game()
-    _pass(game)
-    _pass(game)
     assert game.pending_decision is not None
+    assert not any(event.name == "TurnStarted" for event in game.log.events)
     assert len(game.get_legal_actions(actor=A)) == 2
     assert not game.get_legal_actions(actor=B)
     command = game.get_legal_actions(actor=A)[1].command
@@ -258,10 +257,10 @@ def test_moving_a_monster_to_its_deck_retires_the_original_incarnation():
 def test_moving_the_defender_invalidates_its_pending_attack_roll():
     game = _game()
     _pass(game)
+    reach_action(game)
     old = game.monster_target(0)
-    for command in (AttackMonster(0), RollCombat()):
-        action = next(a for a in game.get_legal_actions() if a.command == command)
-        game.step(action.command, actor=game.acting_seat)
+    choose_attack(game, AttackMonster(0))
+    place_die(game)
     (roll,) = game.pending_rolls()
     _resolve(game, MoveCardEffect(destination="top"), targets=(old,))
     assert game.combat is None

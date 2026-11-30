@@ -14,5 +14,4 @@ def choose_command(view: Observation) -> Command:
             PlayLoot,
             EndTurn,
         ),
-        roll_deck_combat=True,
     )

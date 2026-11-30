@@ -23,6 +23,7 @@ from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.target import RollTarget, StackItemTarget
 from foursouls.rulesets.common.combat import place_monster_card
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import choose_attack, place_die, reach_action
 
 A, B = PlayerId("A"), PlayerId("B")
 
@@ -127,7 +128,7 @@ def test_grouped_copies_expand_to_exact_command_and_inspection_is_read_only(
 ):
     first, second = ref("coin-1", LOOT_COIN), ref("coin-2", LOOT_COIN)
     game = setup(own=(first, second), monsters=(ref("fly", FLY),))
-    cycle(game)
+    reach_action(game)
     view = game.observe(A)
     before = snapshot(game)
     assert "Loot Coin \u00d72" in render_board(view)
@@ -139,7 +140,7 @@ def test_grouped_copies_expand_to_exact_command_and_inspection_is_read_only(
     assert "gain cents" in output
     assert snapshot(game) == before
     direct = setup(own=(first, second), monsters=(ref("fly", FLY),))
-    cycle(direct)
+    reach_action(direct)
     assert (
         game.step(command, actor=A).events
         == direct.step(PlayLoot(second), actor=A).events
@@ -169,7 +170,7 @@ VIEWER_PAID_CANCEL:
     monkeypatch.setitem(TREASURE_REGISTRY, card, _load_registry(path)[card])
     rune, d6, no = ref("rune", BLANK_RUNE), ref("d6", THE_D6), ref("no", card)
     game = setup(own=(rune,), items=((A, d6), (B, no)), monsters=(ref("fly", FLY),))
-    cycle(game)
+    reach_action(game)
     game.step(PlayLoot(rune), actor=A)
     cycle(game)
     (die,) = game.pending_rolls()
@@ -199,7 +200,7 @@ VIEWER_PAID_CANCEL:
 def test_stale_menu_target_keeps_its_original_incarnation(monkeypatch):
     bomb = ref("bomb", BOMB_BANG)
     game = setup(own=(bomb,), monsters=(ref("fly", FLY), ref("clotty", CLOTTY)))
-    cycle(game)
+    reach_action(game)
     original = game.monster_target(0)
     view = game.observe(A)
     command = choose_in_terminal(monkeypatch, view, PlayLoot(bomb, original))
@@ -216,8 +217,8 @@ def test_stale_menu_target_keeps_its_original_incarnation(monkeypatch):
 def test_terminal_pass_only_boundary_and_private_handoff(monkeypatch, capsys):
     a, b = ref("a-coin", LOOT_COIN), ref("b-rare", DIME)
     game = setup(own=(a,), other=(b,))
-    assert game.pass_if_forced() is not None
-    assert game.pass_if_forced() is not None
+    for _ in range(4):
+        assert game.pass_if_forced() is not None
     assert game.pass_if_forced() is None
     before = snapshot(game)
     answers = iter(("", "q"))
@@ -233,20 +234,20 @@ def test_terminal_pass_only_boundary_and_private_handoff(monkeypatch, capsys):
 def test_reward_preview_and_committed_loot_respect_visibility(monkeypatch):
     from foursouls.cards.monsters import SPIDER
     from foursouls.cli.render import render_events
-    from foursouls.model.commands import AttackMonster, RollCombat
+    from foursouls.model.commands import AttackMonster
 
     private_reward = ref("private-reward", DIME)
     game = setup(monsters=(ref("spider", SPIDER),), loot=(private_reward,))
     # Put the sole loot in supply after the initial draw, preserving its identity.
-    cycle(game)
+    reach_action(game)
     game.state.get_player(A).hand.remove(private_reward)
     game.zones.loot_deck.cards.append(private_reward)
     game.assert_card_conservation()
 
     assert "Reward preview: 0¢, 1 loot" in render_board(game.observe(B))
     monkeypatch.setattr(RNG, "roll_d6", lambda _: 6)
-    game.step(AttackMonster(0), actor=A)
-    game.step(RollCombat(), actor=A)
+    choose_attack(game, AttackMonster(0), actor=A)
+    place_die(game)
     cycle(game)
     mine, other = game.observe(A), game.observe(B)
     assert "gains A Dime!! as a loot reward" in render_events(mine.events)
@@ -265,7 +266,7 @@ def test_public_temporary_modifier_and_charged_item_groups(monkeypatch):
         items=((A, first), (A, second)),
         monsters=(ref("gaper", CURSED_GAPER),),
     )
-    cycle(game)
+    reach_action(game)
     assert "The D6 \u00d72" in render_board(game.observe(A))
     game.state.get_player(A).items[0].tap()
     split = render_board(game.observe(A))

@@ -29,7 +29,7 @@ from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.target import MonsterTarget, PlayerTarget
 from foursouls.rulesets.common.combat import place_monster_card
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import pass_die, roll_and_pass
+from tests.roll_support import choose_attack, complete_turn, pass_die, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -186,9 +186,7 @@ def test_prevent_damage_resets_at_end_turn():
     p1 = g.state.get_player(PlayerId("P1"))
     p1.prevent_damage = 3
 
-    from foursouls.model.commands import EndTurn
-
-    g.step(EndTurn())
+    complete_turn(g)
 
     # After end turn the new active player is P2; check P1's shield is gone
     assert p1.prevent_damage == 0
@@ -213,7 +211,7 @@ def test_combat_miss_consumes_shield():
             attack=2,
         ),
     )
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     from foursouls.engine.rng import RNG as _RNG
 
     g.rng = _RNG(seed=99)  # deterministic roll

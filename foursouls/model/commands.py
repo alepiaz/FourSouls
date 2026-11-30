@@ -53,6 +53,11 @@ class BuyShop(Command):
 
 
 @dataclass(frozen=True, slots=True)
+class DeclareAttack(Command):
+    kind: str = "DECLARE_ATTACK"
+
+
+@dataclass(frozen=True, slots=True)
 class AttackMonster(Command):
     slot_index: int
     kind: str = "ATTACK_MONSTER"

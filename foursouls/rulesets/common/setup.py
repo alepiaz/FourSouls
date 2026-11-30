@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional, Sequence
 
 from foursouls.cards.characters import get_character_def
+from foursouls.cards.monsters import get_monster_def
 from foursouls.cards.validation import validate_card_id, validate_card_ref
 from foursouls.engine.conservation import PhysicalCardManifest, player_locations
 from foursouls.engine.events import GameSetupCompleted
@@ -16,7 +17,6 @@ from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.piles import DeckKind
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.combat import place_monster_card
-from foursouls.rulesets.common.turn import enter_start_phase
 
 
 def _validate_setup_cards(
@@ -240,27 +240,41 @@ def setup_game(
         physical_manifest=manifest,
     )
 
-    # Assign starting Eternal items from each player's character definition.
+    for player in state.players.values():
+        if player.character is not None:
+            player.character.tap()
     _assign_starting_eternals(game)
 
-    # Fill initial monster slots before entering START phase so the board
-    # exists when the first turn begins.
-    for idx in range(monster_slot_count):
-        if not game.zones.monster_deck.empty():
-            ref = game.zones.monster_deck.draw(1)[0]
-            place_monster_card(game, idx, ref)
+    _fill_initial_monster_slots(game, monster_slot_count)
 
-    # Phase transition is enter_start_phase's responsibility.
-    enter_start_phase(game)
-
-    game.log.append(
-        GameSetupCompleted(
-            player_ids=tuple(state.turn_order),
-            starting_hand_size=starting_hand_size,
-            shop_size=shop_size,
-            monster_slot_count=monster_slot_count,
-        )
+    game.setup_completion = GameSetupCompleted(
+        player_ids=tuple(state.turn_order),
+        starting_hand_size=starting_hand_size,
+        shop_size=shop_size,
+        monster_slot_count=monster_slot_count,
     )
+    game.resolve_setup_triggers()
 
     game.assert_card_conservation()
     return game
+
+
+def _fill_initial_monster_slots(game: Game, monster_slot_count: int) -> None:
+    # Setup skips events, inspecting each original card at most once.
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("setup requires game zones")
+    deck = zones.monster_deck
+    slot_index = 0
+    for _ in range(len(deck)):
+        if slot_index == monster_slot_count:
+            break
+        ref = deck.draw(1)[0]
+        definition = get_monster_def(
+            ref.card_id, allow_synthetic_cards=game.allow_synthetic_cards
+        )
+        if definition.is_event:
+            deck.put_on_bottom(ref)
+        else:
+            place_monster_card(game, slot_index, ref)
+            slot_index += 1

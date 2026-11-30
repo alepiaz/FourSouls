@@ -67,6 +67,7 @@ from foursouls.rulesets.common.combat import (
 )
 from foursouls.rulesets.common.effects import CancelStackItemEffect
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import complete_turn, reach_action
 
 A, B, C = map(PlayerId, ("A", "B", "C"))
 
@@ -100,7 +101,7 @@ def _setup(monster_id=FLY, *, bonus_loot=None, loot_count=10):
         rng=RNG(seed=4),
         check_conservation=True,
     )
-    _round(game)
+    reach_action(game)
     slot = next(
         i
         for i in game.zones.monster_slots.filled_indices()
@@ -293,6 +294,8 @@ def test_butter_bean_cancels_entire_one_use_activation_without_refund():
     _activate_off_turn(game, mama)
     (activation,) = game.stack.items()
     cancel = PlayLoot(bean, StackItemTarget(activation.stack_id))
+    game.step(PassPriority(), actor=B)
+    game.step(PassPriority(), actor=C)
     assert cancel in [action.command for action in game.get_legal_actions(actor=A)]
     game.step(cancel, actor=A)
     events = _round(game)
@@ -911,6 +914,7 @@ def test_covered_and_returned_monster_cannot_answer_old_choice(return_same_card)
 def test_cursed_psy_horf_distinguishes_item_from_character_activation():
     game, mama, slot = _setup(CURSED_PSY_HORF)
     game.step(PassPriority(), actor=A)
+    game.state.get_player(B).character.untap()  # Charged from a previous turn.
     result = game.step(ActivateCharacterAbility(), actor=B)
     assert any(isinstance(e, CharacterActivated) for e in result.events)
     assert game.stack.top().context.beneficiary_id == B
@@ -1045,7 +1049,6 @@ def test_delegated_decision_owner_is_independent_of_controller_and_priority():
 
 def test_turn_started_listener_resolves_before_loot_for_new_active_player():
     from foursouls.engine.events import TurnStarted
-    from foursouls.model.commands import EndTurn
 
     game, _, slot = _setup(loot_count=12)
     monster = game.zones.monster_slots.get(slot)
@@ -1063,7 +1066,7 @@ def test_turn_started_listener_resolves_before_loot_for_new_active_player():
     )
     game.sync_monster_abilities()
     before = len(game.state.get_player(B).hand)
-    game.step(EndTurn(), actor=A)
+    complete_turn(game)
     trigger = game.stack.top()
     assert isinstance(trigger.context.triggering_event, TurnStarted)
     assert trigger.context.triggering_player_id == B
@@ -1095,11 +1098,14 @@ def test_end_trigger_resolves_for_old_seat_before_cleanup_and_rotation():
     game.sync_monster_abilities()
     game.state.get_player(A).hp = 2
     game.step(EndTurn(), actor=A)
+    _round(game)
     trigger = game.stack.top()
     assert isinstance(trigger.context.triggering_event, TurnEnding)
     assert trigger.context.triggering_player_id == A
     assert game.state.active_player_id == A
     assert game.state.get_player(A).hp == 2
+    _round(game)
+    assert game.state.turn_number == 1
     _round(game)
     assert game.state.active_player_id == A
     assert game.state.turn_number == 2
@@ -1118,5 +1124,7 @@ def test_forced_end_preserves_an_unrelated_entry_until_it_resolves():
     assert game.state.phase is Phase.END
     assert game.state.active_player_id == A
     assert game.stack.items() == (underneath,)
+    _round(game)
+    assert game.state.active_player_id == A
     _round(game)
     assert game.state.active_player_id == B

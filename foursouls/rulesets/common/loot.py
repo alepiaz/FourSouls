@@ -8,9 +8,9 @@ from foursouls.engine.events import LootPlayed
 from foursouls.engine.printed_sequence import PrintedSequence
 from foursouls.model.abilities import AbilityContext, AbilitySource
 from foursouls.model.refs import CardRef
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import AnyTarget
 from foursouls.rulesets.common.effects import PlayLootEffect
-from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -28,7 +28,6 @@ def on_play_loot(
       4. Emit LootPlayed.
       5. Build the card's effect, wrapped in PlayLootEffect for discard.
       6. Push onto the stack.
-      7. Reset priority to active player so a response window opens.
     """
     assert game.zones is not None, "on_play_loot requires game.zones"
     validate_card_ref(card_ref, "loot", location="loot play")
@@ -90,4 +89,3 @@ def on_play_loot(
         if isinstance(inner, PrintedSequence)
         else None,
     )
-    game.priority.reset_to(active_id)

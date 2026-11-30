@@ -23,7 +23,6 @@ The five tests exercise every stopping point in the following action sequence:
 
 from __future__ import annotations
 
-from tests.roll_support import roll_and_pass
 from foursouls.cards.loot import BOMB_BANG, BUTTER_BEAN, SOUL_HEART
 from foursouls.engine.events import EffectFizzled, StackItemCancelled
 from foursouls.engine.game_loop import Game
@@ -35,7 +34,6 @@ from foursouls.model.commands import (
     AttackMonster,
     PassPriority,
     PlayLoot,
-    RollCombat,
 )
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
@@ -43,8 +41,8 @@ from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
-from foursouls.model.target import MonsterTarget, PlayerTarget, StackItemTarget
-
+from foursouls.model.target import MonsterTarget, StackItemTarget
+from tests.roll_support import choose_attack, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -134,7 +132,7 @@ def _resolve3(g: Game) -> list:
 
 def _attack_and_roll(g: Game) -> None:
     """Declare attack on slot 0, then roll (guaranteed miss)."""
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     roll_and_pass(g)
     # After roll: CombatMissDamageEffect is now on the stack; priority at P1.
 
@@ -285,6 +283,8 @@ def test_butter_bean_cancels_soul_heart_then_bomb_kills_fly():
     g.step(PlayLoot(card_ref=soul_heart, target=MonsterTarget(slot_index=0)))
     sh_stack_id = g.stack.top().stack_id  # capture SH's stack ID before responding
 
+    g.step(PassPriority())  # B → C
+    g.step(PassPriority())  # C → A
     # A taps → gets extra loot.  Stack: [CombatMissDamage, Bomb, SH, GrantExtraLoot(A)]
     g.step(ActivateCharacterAbility())
     _resolve3(g)  # GrantExtraLoot(A) resolves; A gets 1 extra loot play
@@ -350,6 +350,8 @@ def test_counter_butter_bean_restores_soul_heart_and_a_dies():
     g.step(PlayLoot(card_ref=soul_heart, target=MonsterTarget(slot_index=0)))
     sh_stack_id = g.stack.top().stack_id
 
+    g.step(PassPriority())  # B → C
+    g.step(PassPriority())  # C → A
     # A taps + BB → SH
     g.step(ActivateCharacterAbility())  # A taps
     _resolve3(g)  # GrantExtraLoot(A) resolves

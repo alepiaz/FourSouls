@@ -38,6 +38,7 @@ from foursouls.model.rolls import RollCategory, RollOperation
 from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import RollTarget, StackItemTarget
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import choose_attack, place_die, reach_action
 
 A, B = PlayerId("A"), PlayerId("B")
 
@@ -60,7 +61,7 @@ def setup(monkeypatch, values, *, loot=(), a_items=(), b_items=(), monster=CLOTT
         rng=RNG(seed=0),
         check_conservation=True,
     )
-    cycle(game)
+    reach_action(game)
     if values is not None:
         faces = iter(values)
         monkeypatch.setattr(RNG, "roll_d6", lambda _: next(faces))
@@ -96,8 +97,8 @@ def test_attack_reroll_preserves_identity_owner_and_final_only_observer(monkeypa
         A,
     )
     game.event_dispatcher.subscribe(RollFinalized, observer)
-    game.step(AttackMonster(0), actor=A)
-    events = game.step(RollCombat(), actor=A).events
+    choose_attack(game, AttackMonster(0), actor=A)
+    events = place_die(game).events
     (original,) = game.pending_rolls()
     assert original.category is RollCategory.ATTACK and original.value == 1
     assert game.stack.top().metadata.kind is StackKind.DIE_ROLL
@@ -235,8 +236,8 @@ def test_cancelled_source_never_rolls_and_defeated_attack_target_invalidates_die
     game.step(PlayLoot(bean, StackItemTarget(game.stack.top().stack_id)), actor=A)
     cycle(game)
     assert not game.pending_rolls()
-    game.step(AttackMonster(0), actor=A)
-    game.step(RollCombat(), actor=A)
+    choose_attack(game, AttackMonster(0), actor=A)
+    place_die(game)
     (roll,) = game.pending_rolls()
     assert roll.value == 4
     game.step(ActivateItem(d6.instance_id, RollTarget(roll.stack_id)), actor=A)
@@ -260,8 +261,8 @@ def test_cancelled_source_never_rolls_and_defeated_attack_target_invalidates_die
 
 def test_shared_flip_and_signed_add_clamp_without_consuming_rng(monkeypatch):
     game, _, _ = setup(monkeypatch, [2])
-    game.step(AttackMonster(0), actor=A)
-    game.step(RollCombat(), actor=A)
+    choose_attack(game, AttackMonster(0), actor=A)
+    place_die(game)
     (roll,) = game.pending_rolls()
     assert modify_roll(game, roll.stack_id, RollOperation.FLIP, B)
     assert game.pending_rolls()[0].value == 5
@@ -286,9 +287,10 @@ def test_recorded_seeded_roll_and_decision_replay(monkeypatch):
         commands.append((actor, command))
         result = first.step(command, actor=actor)
         trace.append((result.events, _digest(_summary(first))))
+        return result
 
-    send(AttackMonster(0))
-    send(RollCombat())
+    choose_attack(first, AttackMonster(0), submit=send)
+    place_die(first, send)
     (die,) = first.pending_rolls()
     send(ActivateItem(godhead.instance_id, RollTarget(die.stack_id)))
     send(PassPriority())
