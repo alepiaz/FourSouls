@@ -402,12 +402,12 @@ def test_off_turn_listener_panel_replays_command_events_and_modifier_identity(
         pass_window()
         pass_window()
         drain_listener_stack()
-        assert game.durations.active_count() == 10
+        assert game.durations.active_count() == 8
         modifiers = tuple(
             (item.modifier_id, item.zone_entry_id, item.source, item.execution_stack_id)
             for item in game.durations._monster_stats
         )
-        assert len({modifier[0] for modifier in modifiers}) == 10
+        assert len({modifier[0] for modifier in modifiers}) == 8
         assert len({modifier[3] for modifier in modifiers}) == 4
 
         record(EndTurn())

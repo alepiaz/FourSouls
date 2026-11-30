@@ -133,12 +133,16 @@ def test_attack_reroll_preserves_identity_owner_and_final_only_observer(monkeypa
     events = cycle(game)
     (result,) = [e for e in events if isinstance(e, RollFinalized)]
     assert (result.stack_id, result.roller, result.value) == (original.stack_id, A, 5)
-    assert monster.current_hp == 1 and a.hp == 5
+    assert monster.current_hp == 2 and a.hp == 5
     assert observer.uses == 1
     assert game.stack.top().context.roller_id == A
     assert not modify_roll(game, original.stack_id, RollOperation.SET, A, 6)
     assert not game.pending_rolls()
     assert not any(isinstance(e, RollFinalized) for e in cycle(game))
+    assert game.stack.top().metadata.kind is StackKind.COMBAT_DAMAGE
+    assert monster.current_hp == 2
+    cycle(game)
+    assert monster.current_hp == 1
     game.assert_card_conservation()
 
 

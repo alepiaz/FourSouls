@@ -672,6 +672,9 @@ def _run_integrated_demo(monkeypatch):
     first = act(p2, PassPriority())
     result = next(e for e in first if isinstance(e, CombatRollResult))
     assert (result.attacker_id, result.roll, result.is_hit) == (p1, 3, True)
+    assert clotty.current_hp == 2
+    act(p1, PassPriority())
+    act(p2, PassPriority())
     assert clotty.current_hp == 1 and game.combat is not None
     assert player.cents == before + 10
     assert not game.zones.monster_discard.cards
@@ -679,22 +682,25 @@ def _run_integrated_demo(monkeypatch):
     act(p2, PassPriority())
     act(p1, PassPriority())
     second = act(p2, PassPriority())
+    roll = next(e for e in second if isinstance(e, CombatRollResult))
+    assert clotty.current_hp == 1
+    act(p1, PassPriority())
+    second = act(p2, PassPriority())
     relevant = [
         e
         for e in second
         if isinstance(
             e,
-            (CombatRollResult, MonsterDied, CoinsGained, EventEntered, StackItemPushed),
+            (MonsterDied, CoinsGained, EventEntered, StackItemPushed),
         )
     ]
     assert [type(e) for e in relevant] == [
-        CombatRollResult,
         MonsterDied,
         CoinsGained,
         EventEntered,
         StackItemPushed,
     ]
-    roll, death, gain, entered, pushed = relevant
+    death, gain, entered, pushed = relevant
     assert (roll.attacker_id, roll.roll, roll.is_hit) == (p1, 6, True)
     assert death.card_ref == clotty.card_ref and death.attacker_id == p1
     assert gain.player_id == p1 and gain.cents == 4

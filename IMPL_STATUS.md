@@ -1365,6 +1365,12 @@ Turn start listeners observe the recharged board and resolve above the draw. Tur
 
 The milestone remains open for unconditional start/end priority windows, attack and purchase declarations before target selection, and the full action-grant and obligation contract. Invalid combat rolls and miss damage currently fizzle during resolution. Reward-stage integration belongs to R24.
 
+### R24.2 combat hit response window
+
+A positive combat hit now places a typed damage entry after the attack roll finalizes. The entry captures the combat, original defender incarnation, amount, and roll. A response that ends the combat or invalidates the defender causes the entry to fizzle. Replacement and HP commitment occur when the entry resolves. Combat roll events describe the proposed hit, while damage events describe the amount applied.
+
+The reroll and demo acceptance scenarios assert unchanged HP during the new response window. The miss path still evaluates replacement before placement. Shared ability damage, replacement ordering, and staged death remain open.
+
 ### R24.1 resource transactions
 
 Loot plays, coin effects, and monster coin rewards use the shared gain operation. The referee evaluates `CoinsWouldBeGained` in the existing amount replacement pipeline, then changes the balance and reports `CoinsGained` with the committed amount. The public loot test verifies that the gain event appears once on resolution and reports the modified balance change.

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from foursouls.cards.monsters import get_monster_def, make_monster_in_play
@@ -34,6 +35,7 @@ from foursouls.rulesets.common.resources import draw_cards, gain_cents, lose_cen
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
+    from foursouls.model.game_state import GameState
     from foursouls.model.monster_in_play import MonsterInPlay
 
 SOULS_TO_WIN = 4
@@ -384,8 +386,14 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
     is_hit = roll >= effective_evade
 
     if is_hit:
-        proposed_damage = attacker.attack + attacker.attack_bonus
-        attack_stat = _commit_combat_hit(game, combat, monster, proposed_damage, roll)
+        attack_stat = attacker.attack + attacker.attack_bonus
+        if attack_stat > 0:
+            game.push_to_stack(
+                controller_id=combat.attacker_id,
+                metadata=StackMetadata(StackKind.COMBAT_DAMAGE, StackSourceKind.RULES),
+                effect=CombatHitDamageEffect(game, combat, attack_stat, roll),
+                label="CombatHitDamage",
+            )
     else:
         proposed_damage = monster.attack + monster.attack_bonus
         would_deal = DamageWouldBeDealt(
@@ -430,10 +438,26 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
     )
     game.activate_next_trigger()
 
-    if check_combat_defender_death(game, kill_roll=roll):
-        pass
-    else:
-        game.priority.reset_to(combat.attacker_id)
+    game.priority.reset_to(combat.attacker_id)
+
+
+@dataclass(frozen=True, slots=True)
+class CombatHitDamageEffect:
+    game: Game
+    combat: CombatState
+    amount: int
+    roll: int
+
+    def validate(self, ctx: GameState) -> bool:
+        return ctx is self.game.state and attack_roll_is_live(self.game, self.combat)
+
+    def apply(self, _ctx: GameState) -> None:
+        zones = self.game.zones
+        assert zones is not None
+        monster = zones.monster_slots.get(self.combat.defender_slot)
+        assert monster is not None
+        _commit_combat_hit(self.game, self.combat, monster, self.amount, self.roll)
+        check_combat_defender_death(self.game, kill_roll=self.roll)
 
 
 def _commit_combat_hit(
@@ -442,7 +466,7 @@ def _commit_combat_hit(
     monster: MonsterInPlay,
     proposed_damage: int,
     roll: int,
-) -> int:
+) -> None:
     """Apply replacement and emit only committed positive hit damage."""
     would_deal = DamageWouldBeDealt(
         source_player_id=combat.attacker_id,
@@ -472,7 +496,6 @@ def _commit_combat_hit(
             )
         )
         game.activate_next_trigger()
-    return damage
 
 
 def _prevent_monster_death(

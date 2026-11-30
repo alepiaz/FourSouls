@@ -249,6 +249,7 @@ def test_reward_preview_and_committed_loot_respect_visibility(monkeypatch):
     choose_attack(game, AttackMonster(0), actor=A)
     place_die(game)
     cycle(game)
+    cycle(game)
     mine, other = game.observe(A), game.observe(B)
     assert "gains A Dime!! as a loot reward" in render_events(mine.events)
     assert "gains 1 loot as a reward" in render_events(other.events)
