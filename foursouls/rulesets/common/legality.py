@@ -54,42 +54,55 @@ def _forced_attack_slot(game: Game) -> int | None:
     return None
 
 
+def _face_up_attack_targets(game: Game) -> list[Command]:
+    if game.zones is None:
+        return []
+    slots = game.zones.monster_slots
+    targets: list[Command] = []
+    for index in slots.filled_indices():
+        monster = slots.get(index)
+        if monster is not None and not monster.is_event and monster.is_alive():
+            targets.append(AttackMonster(slot_index=index))
+    return targets
+
+
+def _deck_attack_available(game: Game) -> bool:
+    return (
+        game.zones is not None
+        and game.zones.draw_source("monster", game.rng).available()
+    )
+
+
 def attack_targets(game: Game) -> tuple[list[Command], bool]:
     """Return current attack target commands and whether an attack is required."""
     state = game.state
     flags = state.turn_flags
-    deck_available = (
-        game.zones is not None
-        and game.zones.draw_source("monster", game.rng).available()
-    )
+    deck_available = _deck_attack_available(game)
     forced_deck_attack = flags.forced_deck_attacks > 0 and deck_available
     forced_slot = _forced_attack_slot(game)
     active = state.get_player(state.active_player_id)
     targets: list[Command] = []
+    required = forced_deck_attack or forced_slot is not None
     if not active.is_alive():
         return targets, False
-    if game.combat is None:
-        if forced_slot is not None:
-            targets.append(AttackMonster(slot_index=forced_slot))
-        elif (
-            not forced_deck_attack and not flags.attack_used and game.zones is not None
-        ):
-            for idx in game.zones.monster_slots.filled_indices():
-                monster = game.zones.monster_slots.get(idx)
-                if monster is not None and not monster.is_event and monster.is_alive():
-                    targets.append(AttackMonster(slot_index=idx))
+    if game.combat is not None:
+        return targets, required
+    if forced_slot is not None:
+        targets.append(AttackMonster(slot_index=forced_slot))
+    elif not (forced_deck_attack or flags.attack_used):
+        targets.extend(_face_up_attack_targets(game))
 
-        if (
-            (forced_slot is None or forced_deck_attack)
-            and deck_available
-            and (
-                not flags.attack_used
-                or flags.forced_deck_attacks
-                or flags.optional_deck_attacks
-            )
-        ):
-            targets.append(AttackMonsterDeck())
-    return targets, forced_deck_attack or forced_slot is not None
+    if _can_attack_deck(game, deck_available, forced_deck_attack, forced_slot):
+        targets.append(AttackMonsterDeck())
+    return targets, required
+
+
+def _can_attack_deck(
+    game: Game, available: bool, forced: bool, forced_slot: int | None
+) -> bool:
+    flags = game.state.turn_flags
+    allowance = not flags.attack_used or bool(flags.optional_deck_attacks)
+    return forced or (forced_slot is None and available and allowance)
 
 
 def legal_commands(game: Game) -> List[Command]:
