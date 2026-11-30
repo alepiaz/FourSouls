@@ -641,12 +641,14 @@ def _run_integrated_demo(monkeypatch):
     events = act(p2, PassPriority())
     assert [type(e) for e in events] == [
         PriorityPassed,
+        CoinsGained,
         CardDiscarded,
         StackItemResolved,
     ]
     assert events[0].player_id == p2
-    assert events[1].card_id == DIME and events[1].player_id == p1
-    assert events[2].stack_id == dime_stack
+    assert events[1].cents == 10 and events[1].player_id == p1
+    assert events[2].card_id == DIME and events[2].player_id == p1
+    assert events[3].stack_id == dime_stack
     assert player.cents == before + 10
     assert game.zones.loot_discard.cards == [dime]
     assert game.stack.empty()

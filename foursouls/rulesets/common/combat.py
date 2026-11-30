@@ -6,7 +6,6 @@ from foursouls.cards.monsters import get_monster_def, make_monster_in_play
 from foursouls.cards.validation import validate_card_ref
 from foursouls.engine.dice import DiceSequence, attack_roll_is_live, place_roll
 from foursouls.engine.events import (
-    CoinsGained,
     CombatEntered,
     CombatRollResult,
     DamageDealt,
@@ -29,8 +28,10 @@ from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef
 from foursouls.model.rolls import RollCategory
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
-from foursouls.model.target import ItemTarget, MonsterTarget, SoulTarget
+from foursouls.model.target import MonsterTarget, SoulTarget
 from foursouls.rulesets.common.effects import CombatMissDamageEffect
+from foursouls.rulesets.common.items import acquire_treasure
+from foursouls.rulesets.common.resources import draw_cards, gain_cents
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -572,30 +573,24 @@ def _do_resolve_monster_death(
     )
     game.activate_next_trigger()
 
-    # Grant cent reward (always, even if 0 — keeps the path uniform).
-    attacker.cents += dead_monster.reward_coin
-    game.log.append(
-        CoinsGained(
-            player_id=attacker_id,  # type: ignore[arg-type]
-            cents=dead_monster.reward_coin,
-            reason="monster_kill",
-        )
+    gain_cents(
+        game.state,
+        attacker.player_id,
+        dead_monster.reward_coin,
+        "monster_kill",
+        game.log.append,
+        game=game,
     )
 
-    # Grant loot reward (e.g. Spider: draw 1 loot on kill).
     if dead_monster.reward_loot > 0:
-        from foursouls.engine.events import CardDrawn
-
-        drawn = loot.draw(dead_monster.reward_loot)
-        attacker.hand.extend(drawn.cards)
-        for card_ref in drawn.cards:
-            game.log.append(
-                CardDrawn(
-                    player_id=attacker_id,  # type: ignore[arg-type]
-                    card_ref=card_ref,
-                    source="monster_kill_loot",
-                )
-            )
+        drawn = draw_cards(
+            loot,
+            dead_monster.reward_loot,
+            attacker.player_id,
+            "monster_kill_loot",
+            attacker.hand.append,
+            game.log.append,
+        )
         if drawn.shortfall:
             game.log.append(
                 RewardDrawShortfall(
@@ -609,19 +604,14 @@ def _do_resolve_monster_death(
 
     # Grant treasure reward (e.g. Headless Horseman: draw 1 treasure on kill).
     if dead_monster.reward_treasure > 0:
-        from foursouls.engine.events import CardDrawn
-
-        drawn = treasure.draw(dead_monster.reward_treasure)
-        for card_ref in drawn.cards:
-            attacker.gain_treasure(card_ref)
-            game.register_play_card("item", ItemTarget(attacker_id, card_ref))
-            game.log.append(
-                CardDrawn(
-                    player_id=attacker_id,  # type: ignore[arg-type]
-                    card_ref=card_ref,
-                    source="monster_kill_treasure",
-                )
-            )
+        drawn = draw_cards(
+            treasure,
+            dead_monster.reward_treasure,
+            attacker.player_id,
+            "monster_kill_treasure",
+            lambda card: acquire_treasure(game, attacker.player_id, card),
+            game.log.append,
+        )
         if drawn.shortfall:
             game.log.append(
                 RewardDrawShortfall(

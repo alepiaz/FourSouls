@@ -7,6 +7,7 @@ from foursouls.engine.condition_evaluator import (
     ConditionEvaluator,
 )
 from foursouls.engine.events import (
+    CoinsWouldBeGained,
     DamageWouldBeDealt,
     Event,
     MonsterDeathWouldOccur,
@@ -44,9 +45,15 @@ class ReplacementPipeline:
     ) -> None:
         self.condition_evaluator = condition_evaluator or ConditionEvaluator()
 
-    def apply_damage(
+    def apply_coin_gain(self, event: CoinsWouldBeGained, game) -> int:
+        return self.apply_amount(event, game).amount
+
+    def apply_damage(self, event: DamageWouldBeDealt, game) -> DamageReplacementResult:
+        return self.apply_amount(event, game)
+
+    def apply_amount(
         self,
-        event: DamageWouldBeDealt,
+        event: DamageWouldBeDealt | CoinsWouldBeGained,
         game,
     ) -> DamageReplacementResult:
         amount = event.amount

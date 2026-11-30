@@ -127,6 +127,7 @@ def make_loot_effect(
     loot_deck: Any = None,
     log: Any = None,
     stack: Any = None,
+    game: Any = None,
 ) -> Effect:
     """Return the resolved effect for a loot card played by controller_id."""
     defn = _LOOT_REGISTRY.get(card_id)
@@ -140,5 +141,6 @@ def make_loot_effect(
         loot_deck=loot_deck,
         log=log,
         stack=stack,
+        game=game,
         cancellation_scope=defn.cancellation_scope,
     )

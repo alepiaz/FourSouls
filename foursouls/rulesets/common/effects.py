@@ -11,6 +11,7 @@ from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.stack_metadata import CancellationScope, StackKind
 from foursouls.model.target import AnyTarget, ItemTarget, MonsterTarget, SoulTarget
+from foursouls.rulesets.common.resources import draw_cards, gain_cents
 
 if TYPE_CHECKING:
     from foursouls.engine.deck_draw import DeckDraw
@@ -33,19 +34,14 @@ class DrawLoot1Effect:
         return self.loot_deck.available()
 
     def apply(self, ctx: GameState) -> None:
-        from foursouls.engine.events import CardDrawn
-
-        drawn = self.loot_deck.draw().cards
-        ctx.get_player(self.player_id).hand.extend(drawn)
-        if self.log is not None:
-            for card_ref in drawn:
-                self.log.append(
-                    CardDrawn(
-                        player_id=self.player_id,
-                        card_ref=card_ref,
-                        source="loot_deck",
-                    )
-                )
+        draw_cards(
+            self.loot_deck,
+            1,
+            self.player_id,
+            "loot_deck",
+            ctx.get_player(self.player_id).hand.append,
+            self.log.append if self.log is not None else None,
+        )
 
 
 @dataclass(slots=True)
@@ -54,12 +50,21 @@ class GainCentsEffect:
 
     player_id: PlayerId
     amount: int
+    log: EventLog | None = None
+    game: Game | None = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
 
     def apply(self, ctx: GameState) -> None:
-        ctx.get_player(self.player_id).cents += self.amount
+        gain_cents(
+            ctx,
+            self.player_id,
+            self.amount,
+            "ability",
+            self.log.append if self.log is not None else None,
+            game=self.game,
+        )
 
 
 @dataclass(slots=True)
@@ -193,13 +198,22 @@ class AllPlayersGainCentsEffect:
     """Each player in turn order gains a fixed number of cents."""
 
     amount: int
+    log: EventLog | None = None
+    game: Game | None = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
 
     def apply(self, ctx: GameState) -> None:
         for pid in ctx.turn_order:
-            ctx.get_player(pid).cents += self.amount
+            gain_cents(
+                ctx,
+                pid,
+                self.amount,
+                "ability",
+                self.log.append if self.log is not None else None,
+                game=self.game,
+            )
 
 
 @dataclass(slots=True)
@@ -235,16 +249,15 @@ class AllPlayersDrawLootEffect:
         return True
 
     def apply(self, ctx: GameState) -> None:
-        from foursouls.engine.events import CardDrawn
-
         for pid in ctx.turn_order:
-            drawn = self.loot_deck.draw(self.count).cards
-            ctx.get_player(pid).hand.extend(drawn)
-            if self.log is not None:
-                for ref in drawn:
-                    self.log.append(
-                        CardDrawn(player_id=pid, card_ref=ref, source="loot_rune")
-                    )
+            draw_cards(
+                self.loot_deck,
+                self.count,
+                pid,
+                "loot_rune",
+                ctx.get_player(pid).hand.append,
+                self.log.append if self.log is not None else None,
+            )
 
 
 @dataclass(slots=True)

@@ -16,16 +16,18 @@ if TYPE_CHECKING:
 
 
 def _make_gain_cents(amount):
-    def make_effect(controller_id, *, target=None, **_) -> "Effect":
+    def make_effect(controller_id, *, target=None, log=None, game=None, **_) -> Effect:
         from foursouls.rulesets.common.effects import GainCentsEffect
 
-        return GainCentsEffect(player_id=controller_id, amount=amount)
+        return GainCentsEffect(
+            player_id=controller_id, amount=amount, log=log, game=game
+        )
 
     return make_effect
 
 
 def _make_deal_damage_to_target(amount):
-    def make_effect(controller_id, *, target, monster_slots=None, **_) -> "Effect":
+    def make_effect(controller_id, *, target, monster_slots=None, **_) -> Effect:
         from foursouls.model.target import PlayerTarget
         from foursouls.rulesets.common.effects import (
             DealDamageEffect,
@@ -47,7 +49,7 @@ def _make_deal_damage_to_target(amount):
 
 
 def _make_prevent_damage_to_target(amount):
-    def make_effect(controller_id, *, target, monster_slots=None, **_) -> "Effect":
+    def make_effect(controller_id, *, target, monster_slots=None, **_) -> Effect:
         from foursouls.model.target import PlayerTarget
         from foursouls.rulesets.common.effects import (
             PreventDamageEffect,
@@ -78,8 +80,8 @@ def _make_cancel_stack_item():
 
 
 def _resolve_inline_loot_effect(
-    cfg: dict, *, loot_deck=None, log=None, **_
-) -> "Effect":
+    cfg: dict, *, loot_deck=None, log=None, game=None, **_
+) -> Effect:
     cfg = dict(cfg)
     effect_type = cfg.pop("type")
     from foursouls.rulesets.common.effects import (
@@ -89,7 +91,7 @@ def _resolve_inline_loot_effect(
     )
 
     if effect_type == "all_gain_cents":
-        return AllPlayersGainCentsEffect(**cfg)
+        return AllPlayersGainCentsEffect(log=log, game=game, **cfg)
     if effect_type == "all_draw_loot":
         if loot_deck is None:
             raise ValueError("All-player loot draw requires a draw source")
@@ -100,12 +102,14 @@ def _resolve_inline_loot_effect(
 
 
 def _make_roll_branches(branches: dict):
-    def make_effect(controller_id, *, rng, loot_deck=None, log=None, **_) -> "Effect":
+    def make_effect(
+        controller_id, *, rng, loot_deck=None, log=None, game=None, **_
+    ) -> Effect:
         from foursouls.engine.dice import RollBranches
 
         resolved = {
             roll_val: _resolve_inline_loot_effect(
-                branch_cfg, loot_deck=loot_deck, log=log
+                branch_cfg, loot_deck=loot_deck, log=log, game=game
             )
             for roll_val, branch_cfg in branches.items()
         }

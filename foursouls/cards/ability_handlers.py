@@ -21,7 +21,7 @@ def _resolve_inline_effect(cfg: dict, game: "Game") -> "Effect":
     if effect_type == "deal_damage":
         return DealDamageEffect(player_id=active_id, **cfg)
     if effect_type == "gain_cents":
-        return GainCentsEffect(player_id=active_id, **cfg)
+        return GainCentsEffect(player_id=active_id, log=game.log, game=game, **cfg)
     if effect_type == "draw_loot":
         if game.zones is None:
             raise RuntimeError("Loot draw requires game zones")

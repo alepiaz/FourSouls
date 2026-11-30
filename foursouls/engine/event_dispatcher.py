@@ -6,6 +6,7 @@ from typing import TypeVar
 from foursouls.engine.events import (
     CombatRollResult,
     DamageDealt,
+    CoinsWouldBeGained,
     DamageWouldBeDealt,
     DebugEvent,
     Event,
@@ -40,6 +41,7 @@ _ABILITY_EVENT_TYPES = {
     for event_type in (
         CombatRollResult,
         DamageDealt,
+        CoinsWouldBeGained,
         DamageWouldBeDealt,
         ItemActivated,
         MonsterDeathWouldOccur,
