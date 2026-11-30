@@ -51,6 +51,7 @@ from foursouls.model.target import (
     RollTarget,
     SoulTarget,
     StackItemTarget,
+    TriggerOrderTarget,
 )
 from foursouls.rulesets.common.legality import TREASURE_COST
 
@@ -136,6 +137,13 @@ def _target_label(game: Game, target: DecisionTarget | None) -> str:
         return ""
     if isinstance(target, PlayerTarget):
         return f" \u2192 {target.player_id}"
+    if isinstance(target, TriggerOrderTarget):
+        pending = game.ability_engine.trigger_queue.get(target)
+        source = pending.context.source
+        return (
+            f" → {pretty_name(source.card_ref.card_id)} "
+            f"({pending.context.ability_id}, {source.zone_entry_id})"
+        )
     if isinstance(target, PileCardTarget):
         return (
             f" → {pretty_name(target.card_ref.card_id)} (position {target.offset + 1})"
@@ -203,20 +211,23 @@ def _target_key_suffix(target: Optional[AnyTarget]) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _decision_action(game: Game, cmd: ChooseTarget | DeclineDecision) -> LegalAction:
+    decision = game.pending_decision
+    assert decision is not None
+    if isinstance(cmd, ChooseTarget):
+        index = decision.candidates.index(cmd.target)
+        key = f"decision:{decision.decision_id}:{index}"
+        verb = "stack next" if isinstance(cmd.target, TriggerOrderTarget) else "choose"
+        description = f"{decision.owner_id}: {verb}{_target_label(game, cmd.target)}"
+    else:
+        key = f"decision:{decision.decision_id}:decline"
+        description = f"{decision.owner_id}: decline"
+    return LegalAction(key, cmd.kind, description, cmd, decision=decision)
+
+
 def _build_action(game: Game, cmd: Command) -> LegalAction:
     if isinstance(cmd, (ChooseTarget, DeclineDecision)):
-        decision = game.pending_decision
-        assert decision is not None
-        if isinstance(cmd, ChooseTarget):
-            index = decision.candidates.index(cmd.target)
-            key = f"decision:{decision.decision_id}:{index}"
-            description = (
-                f"{decision.owner_id}: choose{_target_label(game, cmd.target)}"
-            )
-        else:
-            key = f"decision:{decision.decision_id}:decline"
-            description = f"{decision.owner_id}: decline"
-        return LegalAction(key, cmd.kind, description, cmd, decision=decision)
+        return _decision_action(game, cmd)
     if isinstance(cmd, PassPriority):
         return _pass(game, cmd)
     if isinstance(cmd, EndTurn):

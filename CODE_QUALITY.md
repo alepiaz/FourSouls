@@ -127,3 +127,11 @@ Main at ae9d500 includes the roadmap reconciliation from PR #22. Local QG1 and t
 The fixed demo panel used the same two seats, combat policy, seeds 0–19 and 4,000-command cap. Both interpreters matched every merged-baseline command trace, final state, winner and command count. Each ran 25,154 commands with 20 wins, zero errors or caps, conservation checked and zero replay divergences.
 
 The CLI acceptance exercises exact command leaves, hands and hidden draws, optional response windows, a paid response over a pending roll, delegated ownership, stale targets, modifier visibility and reward display. The menu-driven grouped loot play matches a direct public command at both the command and subsequent snapshot boundaries. Inspection and back navigation preserve the RNG, events and active bindings. The CLI smoke test also exercised inspection, back and quit. Dependency audits on both interpreters and the repository history scan passed. The mutation runner caught all 25 defects, including private draw disclosure, skipping meaningful priority, and collapsing equivalent physical copies.
+
+## R23.3 verification
+
+Local Python 3.11.18 and 3.12.14 each passed 815 tests with one existing skip. Both fixed panels matched the R20.1 merge tree for every seed's command count, winner, trace hash and final-state digest. Each panel recorded 20 wins in 24,249 commands with no errors, caps or replay divergences.
+
+The QG1 runner passed with 5,488/5,891 lines and 1,403/1,770 branches covered. The existing ratchet applies without edits. Bandit, the dependency audit and Gitleaks passed. The mutation control passed and all 26 existing mutants were killed. The CLI rendered the demo menu and quit.
+
+Local review followed the dispatcher, captured roles, public ordering commands, stack placement and resolution. The mixed-group test proves active-first placement, an off-turn selection, the reverse resolution order and survival after a source retires before placement. The source-only Bony test verifies the printed stat changes for both copies. Repeated off-turn roll scenarios compare the exact commands, events and modifier identities. There are no open critical findings from the local review. Hosted CI and maintainer review are tracked on the PR.

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field, replace
+from itertools import takewhile
 from typing import TYPE_CHECKING
 
 from foursouls.engine.condition_evaluator import (
@@ -38,7 +39,13 @@ from foursouls.model.decisions import (
 from foursouls.model.effects import Effect
 from foursouls.model.refs import PlayerId
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
-from foursouls.model.target import AnyTarget, DecisionTarget, PileCardTarget, RollTarget
+from foursouls.model.target import (
+    AnyTarget,
+    DecisionTarget,
+    PileCardTarget,
+    RollTarget,
+    TriggerOrderTarget,
+)
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -47,6 +54,9 @@ if TYPE_CHECKING:
 def _decision_target_is_live(
     target: DecisionTarget, game: Game, resolver: TargetResolver
 ) -> bool:
+    if isinstance(target, TriggerOrderTarget):
+        decision = game.ability_engine.trigger_queue.order_choice
+        return decision is not None and target in decision.candidates
     if isinstance(target, PileCardTarget):
         return game.zones is not None and game.zones.matches_pile_card(target)
     return resolver.is_eligible(target, game)
@@ -59,26 +69,63 @@ class PendingTrigger:
     context: AbilityContext
     next_selector_index: int = 0
     choice: PendingDecision | None = None
+    order_group: int | None = None
 
 
 @dataclass(slots=True)
 class TriggerQueue:
     _items: deque[PendingTrigger] = field(default_factory=deque)
     _next_pending_id: int = 1
+    order_choice: PendingDecision | None = None
 
     def enqueue(
         self,
         ability: AbilityInstance,
         context: AbilityContext,
+        *,
+        order_group: int | None = None,
     ) -> PendingTrigger:
         pending = PendingTrigger(
             pending_id=self._next_pending_id,
             ability=ability,
             context=context,
+            order_group=order_group,
         )
         self._next_pending_id += 1
         self._items.append(pending)
         return pending
+
+    def enqueue_group(
+        self, group: list[tuple[AbilityInstance, AbilityContext]]
+    ) -> None:
+        order_group = self._next_pending_id if len(group) > 1 else None
+        for ability, context in group:
+            self.enqueue(ability, context, order_group=order_group)
+
+    def ordering_candidates(
+        self, pending: PendingTrigger, turn_number: int
+    ) -> tuple[TriggerOrderTarget, ...]:
+        if pending.order_group is None:
+            return ()
+        return tuple(
+            TriggerOrderTarget(item.pending_id)
+            for item in takewhile(
+                lambda item: item.order_group == pending.order_group, self._items
+            )
+            if item.ability.can_use(turn_number)
+        )
+
+    def choose_next(self, target: TriggerOrderTarget) -> None:
+        pending = self.get(target)
+        self._items.remove(pending)
+        pending.order_group = None
+        self._items.appendleft(pending)
+        self.order_choice = None
+
+    def get(self, target: TriggerOrderTarget) -> PendingTrigger:
+        return next(
+            item for item in self._items if item.pending_id == target.pending_id
+        )
 
     def peek(self) -> PendingTrigger | None:
         return self._items[0] if self._items else None
@@ -107,6 +154,7 @@ class AbilityEngine:
     ) -> tuple[AbilityContext, ...]:
         subscriptions = game.event_dispatcher.subscriptions_for(type(event))
         contexts = game.capture_event_contexts(event)
+        groups: dict[PlayerId | None, list[tuple[AbilityInstance, AbilityContext]]] = {}
         enqueued = []
 
         condition_state = ConditionEvaluationState(
@@ -131,8 +179,23 @@ class AbilityEngine:
             ):
                 continue
 
-            self.trigger_queue.enqueue(ability, context)
+            controller = (
+                None if context.source.zone == "monster_slot" else context.controller_id
+            )
+            groups.setdefault(controller, []).append((ability, context))
             enqueued.append(context)
+
+        if not enqueued:
+            return ()
+
+        turn_order = game.state.turn_order
+        active_index = turn_order.index(game.state.active_player_id)
+        for controller in (
+            None,
+            *turn_order[active_index:],
+            *turn_order[:active_index],
+        ):
+            self.trigger_queue.enqueue_group(groups.get(controller, []))
 
         return tuple(enqueued)
 
@@ -141,12 +204,34 @@ class AbilityEngine:
     ) -> PendingTrigger | None:
         """Bind at placement, retiring executions that cannot be placed."""
         while (pending := self.trigger_queue.peek()) is not None:
+            if self._await_order(
+                pending, game.state.turn_number, allow_choice=allow_choice
+            ):
+                return None
             if pending.ability.can_use(
                 game.state.turn_number
             ) and self._advance_targets(pending, game, allow_choice=allow_choice):
                 return pending
             self.trigger_queue.pop()
         return None
+
+    def _await_order(
+        self, pending: PendingTrigger, turn_number: int, *, allow_choice: bool
+    ) -> bool:
+        candidates = self.trigger_queue.ordering_candidates(pending, turn_number)
+        if len(candidates) < 2:
+            return False
+        if allow_choice and self.trigger_queue.order_choice is None:
+            context = pending.context
+            self.trigger_queue.order_choice = self._allocate_decision(
+                context,
+                context.controller_id,
+                BindingStage.PRE_STACK,
+                candidates,
+                optional=False,
+                kind=DecisionKind.TRIGGER_ORDER,
+            )
+        return True
 
     def decision_commands(
         self,
@@ -256,12 +341,19 @@ class AbilityEngine:
         game: "Game",
     ) -> None:
         pending = self.trigger_queue.peek()
-        decision = pending.choice if pending is not None else None
+        if pending is None:
+            raise TargetResolutionError("decision is no longer pending")
+        decision = self.trigger_queue.order_choice or pending.choice
         if decision is None or decision.stage is not BindingStage.PRE_STACK:
             raise TargetResolutionError("decision is no longer pending")
         result = self.validate_decision_response(decision, command, actor, game)
 
         game.log.clear()
+
+        if isinstance(result.target, TriggerOrderTarget):
+            self.trigger_queue.choose_next(result.target)
+            game.log.append(DecisionCompleted(result))
+            return
 
         self._complete(pending, decision, result, game)
         if result.outcome is DecisionOutcome.DECLINED:
@@ -376,13 +468,14 @@ class AbilityEngine:
         candidates: tuple[DecisionTarget, ...],
         *,
         optional: bool,
+        kind: DecisionKind = DecisionKind.TARGET,
         trigger_id: int | None = None,
         stack_id: int | None = None,
     ) -> PendingDecision:
         decision = PendingDecision(
             self._next_decision_id,
             owner_id,
-            DecisionKind.TARGET,
+            kind,
             stage,
             candidates,
             optional,

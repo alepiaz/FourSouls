@@ -973,12 +973,16 @@ def test_observation_on_later_turn_does_not_change_earlier_captured_roles():
     assert second.triggering_player_id == A
     assert ability.controller_id == A
     assert game.activate_next_trigger()
-    entry = game.stack.top()
+    entry, later = game.stack.items()
     assert entry.controller_id == A
     assert entry.context.selected_targets == (PlayerTarget(A),)
+    assert later.controller_id == C
+    assert later.context.selected_targets == (PlayerTarget(C),)
+    _round(game)
+    assert game.state.get_player(C).hp == 4
+    assert game.state.get_player(A).hp == 5
     _round(game)
     assert game.state.get_player(A).hp == 4
-    assert game.stack.top().controller_id == C
 
 
 def test_removed_item_target_is_rejected_without_consuming_decision():
