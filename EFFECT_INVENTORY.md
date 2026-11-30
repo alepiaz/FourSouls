@@ -75,6 +75,17 @@ Each row names an implementation owner, a usable part of the current system, and
 
 These release gates narrow the workload. An engineer can add a candidate to the demo earlier if its remaining interaction limits are recorded. Publish the strict newly eligible count only after checking the complete audit rows by design ID.
 
+### Manual-play evidence for existing capabilities
+
+| Design or family | Current evidence and remaining owner |
+|---|---|
+| Isaac, Maggy and starting items | Starting Eternals enter charged. The demo also starts off-turn characters charged, which conflicts with setup rules. R23.4 owns initial deactivation, first-turn recharge and charged-item timing. R26 retains edition-specific setup exceptions and exact titles. [Official setup](https://foursouls.com/rules/extended-rulebook/#setup) |
+| Yum Heart | Registered and demo-wired via MAGDALENE. The one-point shield reproduces an unchanged 3 HP after a 1-damage hit and an incorrect 2 HP after a 2-damage hit against a 3 HP Horseman. Base Game V2 calls for a whole-instance, turn-bound shield. R24.2/4/5 own pending damage, prevention and ordering acceptance. R23.4 owns the printed recharge timing. [Base Game V2](https://foursouls.com/cards/b2-yum_heart/) · [Retired printing](https://foursouls.com/cards/b-yum_heart/) |
+| Headless Horseman | The demo definition matches the Four Souls+ V2 stat line used in the probe. Preserve its first-death replacement separately from damage prevention and exercise it through R24.3/4 when a later hit is lethal. The scenario is a mixed-edition interaction probe outside the Base Game V2 certification count. [Four Souls+ V2 printing](https://foursouls.com/cards/fsp2-headless_horseman/) |
+| A Penny! and 2 Cents! | Both already use the shared coin-gain path. R17.3 owns display corrections for LOOT_COIN and TWO_CENTS and R26 owns the edition title audit. [A Penny!](https://foursouls.com/cards/b2-a_penny/) · [2 Cents!](https://foursouls.com/cards/b2-two_cents/) |
+
+See the [manual CLI acceptance criteria](ROADMAP.md#manual-cli-follow-up-and-acceptance) for the associated timing and viewer gates.
+
 ## Audit row routing
 
 Reconciliation check at `a8c9aa2`: programmatically parsed 370 audit table rows (lines 24–393 inclusive), 287 distinct representative IDs and the union of all 14 capability-family ranges. Every audit line is present, with zero missing or out-of-range indices. The row routing and family ownership remain unchanged. This checks index completeness, not proof that every card is correct or implemented.
