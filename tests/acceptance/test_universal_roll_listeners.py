@@ -2,6 +2,7 @@
 
 import pytest
 
+from agents.combat_bot import choose_command
 from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, GOLD_BOMB_BANG_BANG, LOOT_COIN
 from foursouls.cards.monsters import CLOTTY, CURSED_CHEST, CURSED_GAPER, FLY, SPIDER
 from foursouls.cards.treasures import (
@@ -19,16 +20,23 @@ from foursouls.model.commands import (
     AttackMonster,
     BuyShop,
     ChooseTarget,
+    DeclineDecision,
     EndTurn,
     PassPriority,
     PlayLoot,
     RollCombat,
 )
+from foursouls.model.decisions import DecisionKind
 from foursouls.model.game_state import GameState
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.rolls import RollCategory
-from foursouls.model.target import ItemTarget, PlayerTarget, RollTarget
+from foursouls.model.target import (
+    ItemTarget,
+    PlayerTarget,
+    RollTarget,
+    TriggerOrderTarget,
+)
 from foursouls.rulesets.common.combat import place_monster_card
 from foursouls.rulesets.common.effects import GainCentsEffect
 from foursouls.rulesets.common.setup import setup_game
@@ -52,9 +60,9 @@ def cycle(game):
     )
 
 
-def setup(monkeypatch, faces, players, monsters, *, slots=3, shop=()):
+def setup(monkeypatch, faces, players, monsters, *, slots=3, shop=(), active=None):
     game = setup_game(
-        GameState.from_players(players),
+        GameState.from_players(players, active_player_id=active),
         loot_cards=[ref(f"coin-{n}", LOOT_COIN) for n in range(12)],
         monster_cards=monsters,
         monster_slot_count=slots,
@@ -256,14 +264,16 @@ ROLL_LISTENER_TEST:
     submit(game, PassPriority())
     submit(game, PassPriority())
     submit(game, ActivateItem(first.instance_id, PlayerTarget(C)))
-    assert game.stack.top().context.controller_id == A
+    assert game.stack.top().context.controller_id == C
     cycle(game)
-    assert b.hp == 4
-    cycle(game)
+    assert b.hp == 3
     assert not c.items
     assert first in game.zones.treasure_discard.cards
     assert len(game.event_dispatcher.subscriptions_for(RollFinalized)) == 1
     assert game.stack.top().context == ctx
+    cycle(game)
+    assert b.hp == 4
+    assert game.stack.top().context.controller_id == A
     cycle(game)
     assert b.hp == 5
 
@@ -356,6 +366,9 @@ def test_off_turn_listener_panel_replays_command_events_and_modifier_identity(
                 record(PassPriority())
 
         def drain_listener_stack():
+            while game.pending_decision is not None:
+                options = game.observe(game.acting_seat).actions
+                record(options[-1].command)
             for _ in range(4):
                 if game.stack.empty():
                     return
@@ -488,3 +501,123 @@ def test_item_ability_roll_keeps_cause_and_controller_through_finalization(monke
     assert game.stack.top().context.triggering_event == event
     cycle(game)
     assert game.durations.active_count() == 1
+
+
+def test_simultaneous_roll_uses_game_group_then_active_first_seat_order(
+    monkeypatch, tmp_path
+):
+    listener = CardId("ORDER_LISTENER_TEST")
+    yaml = tmp_path / "treasure.yaml"
+    yaml.write_text(
+        """
+ORDER_LISTENER_TEST:
+  name: Trigger ordering fixture
+  abilities:
+    - ability_id: final_four
+      kind: triggered
+      trigger: {type: event, event_type: RollFinalized}
+      conditions: [{type: roll_in, values: [4]}]
+      targets: [{type: triggering_player}]
+      effects: [{type: heal, amount: 1}]
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(TREASURE_REGISTRY, listener, _load_registry(yaml)[listener])
+    monkeypatch.setattr(RNG, "shuffle", lambda *_: None)
+    a, b, c = (PlayerState(seat, 8, 8) for seat in (A, B, C))
+    a_item, b_item, c_first, c_second, c_third = (
+        ref(name, listener)
+        for name in ("a-item", "b-item", "c-first", "c-second", "c-third")
+    )
+    for player, item in (
+        (a, a_item),
+        (b, b_item),
+        (c, c_first),
+        (c, c_second),
+        (c, c_third),
+    ):
+        player.gain_treasure(item)
+    rune = ref("ordered-rune", BLANK_RUNE)
+    b.hand.append(rune)
+    gaper_one, gaper_two = (
+        ref(name, CURSED_GAPER) for name in ("gaper-one", "gaper-two")
+    )
+    game = setup(
+        monkeypatch,
+        [4],
+        [a, b, c],
+        [ref("cover", FLY), gaper_two, gaper_one],
+        slots=2,
+        active=B,
+    )
+    b.hp = 2
+    play_rune(game, rune)
+    (event,) = [event for event in cycle(game) if isinstance(event, RollFinalized)]
+    assert game.stack.empty()
+    assert game.pending_decision.kind is DecisionKind.TRIGGER_ORDER
+    assert game.acting_seat == B
+    assert game.observe(A).actions == ()
+    assert game.observe(B).decision.kind is DecisionKind.TRIGGER_ORDER
+    game_first, game_second = [action.command for action in game.observe(B).actions]
+    assert isinstance(game_second, ChooseTarget)
+    assert isinstance(game_second.target, TriggerOrderTarget)
+
+    before = (game.pending_decision, game.stack.items(), tuple(game.log.events))
+    for actor, command in (
+        (None, game_second),
+        (C, game_second),
+        (B, PassPriority()),
+        (B, DeclineDecision(game_second.decision_id)),
+        (B, ChooseTarget(game_second.decision_id, TriggerOrderTarget(999))),
+    ):
+        with pytest.raises(ValueError):
+            game.step(command, actor=actor)
+        assert (
+            game.pending_decision,
+            game.stack.items(),
+            tuple(game.log.events),
+        ) == before
+
+    # Retire a source while its trigger is pending. Its last-known identity and
+    # eligibility to be ordered survive the cover.
+    covered_slot = next(
+        i for i in range(2) if game.zones.monster_slots.get(i).card_ref == gaper_two
+    )
+    place_from_deck(game, covered_slot, cover=True)
+    assert [action.command for action in game.observe(B).actions] == [
+        game_first,
+        game_second,
+    ]
+    submit(game, game_second)
+    assert game.acting_seat == C
+    assert game.priority.current() == B
+    options = game.observe(C).actions
+    assert len(options) == 3
+    submit(game, options[-1].command)
+    remaining = game.observe(C).actions
+    assert len(remaining) == 2
+    with pytest.raises(ValueError, match="no longer pending"):
+        game.step(options[-1].command, actor=C)
+    choice = choose_command(game.observe(C))
+    assert choice == remaining[0].command
+    submit(game, choice)
+
+    entries = game.stack.items()
+    assert [entry.controller_id for entry in entries] == [B, B, B, C, C, C, A]
+    assert [entry.metadata.source_ref for entry in entries] == [
+        gaper_two,
+        gaper_one,
+        b_item,
+        c_third,
+        c_first,
+        c_second,
+        a_item,
+    ]
+    assert all(entry.context.triggering_event is event for entry in entries)
+    assert all(entry.context.active_player_id == B for entry in entries)
+    for entry in reversed(entries):
+        assert game.stack.top() == entry
+        cycle(game)
+    assert b.hp == 7
+    assert game.durations.active_count() == 4
+    game.assert_card_conservation()

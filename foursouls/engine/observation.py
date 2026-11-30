@@ -13,7 +13,7 @@ from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine import events as ev
 from foursouls.engine.actions import _target_label
 from foursouls.model.commands import ActivateItem, Command, PlayLoot
-from foursouls.model.decisions import BindingStage
+from foursouls.model.decisions import BindingStage, DecisionKind
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.rolls import RollView
@@ -100,6 +100,7 @@ class DecisionView:
     owner: PlayerId
     stage: BindingStage
     optional: bool
+    kind: DecisionKind = DecisionKind.TARGET
 
 
 @dataclass(frozen=True, slots=True)
@@ -440,7 +441,9 @@ def _decision(game: Game, viewer: PlayerId) -> DecisionView | None:
     decision = game.pending_decision
     if decision is None or decision.owner_id != viewer:
         return None
-    return DecisionView(decision.decision_id, viewer, decision.stage, decision.optional)
+    return DecisionView(
+        decision.decision_id, viewer, decision.stage, decision.optional, decision.kind
+    )
 
 
 def observe(

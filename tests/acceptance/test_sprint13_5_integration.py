@@ -23,7 +23,7 @@ from foursouls.engine.game_zones import GameZones
 from foursouls.engine.rng import RNG
 from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
 from foursouls.model.abilities import AbilityDefinition
-from foursouls.model.commands import PassPriority
+from foursouls.model.commands import ChooseTarget, PassPriority
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.monster_in_play import MonsterInPlay
@@ -104,7 +104,7 @@ def _roll_event(game, roll=1):
     )
 
 
-def test_simultaneous_monster_triggers_resolve_fifo():
+def test_simultaneous_monster_triggers_resolve_in_reverse_placement_order():
     game = _game()
     place_monster_card(game, 0, _ref("bony-1", BONY))
     place_monster_card(game, 1, _ref("bony-2", BONY))
@@ -121,18 +121,25 @@ def test_simultaneous_monster_triggers_resolve_fifo():
     pending = game.ability_engine.trigger_queue.peek()
     captured_controller = pending.context.controller_id
     pending.ability.controller_id = game.state.turn_order[1]
-    assert game.activate_next_trigger()
-    assert game.stack.top().metadata.source_ref == first.card_ref
-    assert game.stack.top().controller_id == captured_controller
-    assert len(game.ability_engine.trigger_queue) == 1
+    assert not game.activate_next_trigger()
+    commands = game.legal_commands(actor=captured_controller)
+    assert len(commands) == 2
+    assert all(isinstance(command, ChooseTarget) for command in commands)
+    game.step(commands[0], actor=captured_controller)
+    assert [entry.metadata.source_ref for entry in game.stack.items()] == [
+        first.card_ref,
+        second.card_ref,
+    ]
+    assert all(
+        entry.controller_id == captured_controller for entry in game.stack.items()
+    )
+    assert len(game.ability_engine.trigger_queue) == 0
 
+    _resolve_one(game)
+    assert first.attack_bonus == 0
+    assert second.attack_bonus == 2
     _resolve_one(game)
     assert first.attack_bonus == 2
-    assert second.attack_bonus == 0
-    assert game.stack.top().metadata.source_ref == second.card_ref
-
-    _resolve_one(game)
-    assert second.attack_bonus == 2
     assert game.stack.empty()
 
 

@@ -226,8 +226,9 @@ class Game:
             wait = sequence.execution.frame(sequence.current.stack_id).waiting
             if isinstance(wait, WaitForDecision):
                 return wait.decision
-        pending = self.ability_engine.trigger_queue.peek()
-        return pending.choice if pending is not None else None
+        queue = self.ability_engine.trigger_queue
+        pending = queue.peek()
+        return queue.order_choice or (pending.choice if pending is not None else None)
 
     @property
     def acting_seat(self) -> PlayerId:
@@ -296,6 +297,7 @@ class Game:
                     context,
                     source_target=target,
                     source_controller_id=source_controller,
+                    controller_id=source_controller or context.controller_id,
                 )
             )
         return tuple(captured)
@@ -331,16 +333,20 @@ class Game:
         return self.ability_engine.observe(event, self)
 
     def activate_next_trigger(self) -> bool:
-        """Place the oldest trigger or open its pre-stack choice at the command boundary."""
-        placed = self.ability_engine.resolve_next(
-            self, allow_choice=not self._applying_command
-        )
+        """Place queued triggers before priority, pausing for mandatory choices."""
+        placed = False
+        while (
+            self.ability_engine.resolve_next(
+                self, allow_choice=not self._applying_command
+            )
+            is not None
+        ):
+            placed = True
         self._placement_deferred = (
             self._applying_command
-            and placed is None
             and self.ability_engine.trigger_queue.peek() is not None
         )
-        return placed is not None
+        return placed
 
     def leave_zone_entry(self, zone_entry_id: str) -> bool:
         """Remove all runtime state tied to one card-zone incarnation."""
@@ -464,11 +470,7 @@ class Game:
         placement_open = (
             not self._sequences or self._sequences[-1].queued_child is not None
         )
-        if (
-            not self.game_over
-            and placement_open
-            and (self._placement_deferred or self.stack.empty())
-        ):
+        if not self.game_over and placement_open:
             deferred = self._placement_deferred
             self.activate_next_trigger()
             if (

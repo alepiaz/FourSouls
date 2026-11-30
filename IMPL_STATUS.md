@@ -60,7 +60,17 @@ The demo substitutes one Cursed Gaper for one ordinary Gaper at the same physica
 
 [The printed sequence](foursouls/engine/printed_sequence.py) binds the current group of living, face-up, non-event monsters when the ability resolves. It retains those bound targets in the continuation. [DurationManager](foursouls/engine/duration.py) records each delta under the beneficiary's incarnation, with a deterministic modifier ID and source and execution provenance. Beneficiary exit and turn end remove each applied delta once. Gaper's source retirement leaves other beneficiaries' durations in force. The attack roll consumer commits the damage amount before the Gaper ability resolves.
 
-Multiple simultaneous listeners retain separate occurrences in the existing deterministic queue. R23.3 still owns rules-defined placement ordering and ordering decisions. R24 owns damage, healing and reward transactions. R25 owns live continuous modifiers.
+Multiple simultaneous listeners retain separate occurrences and use the R23.3 placement contract. R24 owns damage, healing and reward transactions. R25 owns live continuous modifiers.
+
+### R23.3 simultaneous trigger ordering
+
+One dispatcher emission collects the matching occurrences. Place game-controlled monster triggers first in the active player's chosen order. Then place player-controlled triggers in turn order starting at the active seat. Each player orders their own group. The stack resolves these entries from top to bottom. [Extended rulebook](https://foursouls.com/rules/extended-rulebook/#triggered-abilities)
+
+Ordering uses a mandatory pre-stack decision naming a pending occurrence. The public interface asks which trigger to stack next and places the final remaining occurrence without a choice. Placement still binds targets through the normal decision path. Priority resumes after placement. Queued occurrences retain their event, controller and last-known source when the subscription retires. Effects that refer to the live source still require its original incarnation.
+
+The local public-command tests cover multiple physical copies, mixed game and player groups, a non-first active seat, off-turn ownership, stale and unauthorized responses, source retirement, last-in-first-out resolution and deterministic replay. The existing combat bot answers from the same seat observation as the CLI. Existing producer events define simultaneity. R23.4 and R24 own additional timing windows and event producers.
+
+Python 3.11 and 3.12 each ran 815 tests successfully with one existing skip. Each fixed diagnostic panel finished all 20 games in 24,249 commands with conservation enabled and zero errors, caps or replay divergences. Per-seed command counts, winners, trace hashes and final-state digests match the R20.1 merge tree.
 
 ### Clotty — where a data correction reaches the player
 
@@ -688,7 +698,7 @@ The rules that depend on this zone:
   [Complex] — A trigger queue is needed. When a triggering condition is met, the callback should enqueue a `PendingTrigger` rather than executing immediately. At the next priority window, all pending triggers are pushed to the stack (game-controlled ones first, in active-player-chosen order; then player-controlled ones in turn order). This is a foundational change that touches every triggered ability site in the engine.
 
 **"If multiple triggered abilities trigger at once: game-controlled first (in active-player-chosen order), then player-controlled (in turn order starting from active player)."**
-- ❌ No simultaneous-trigger ordering system. Triggers currently fire in the order the code encounters them, which is deterministic but not rules-correct (and not player-controlled). [Complex] — depends on the trigger queue above; the queue must be sorted by controller type and turn order before pushing to the stack.
+- ✅ R23.3 places game-controlled and player-controlled trigger groups in rules order and exposes owner-bound placement decisions. [Implementation and verification](#r233-simultaneous-trigger-ordering)
 
 **"Circled-number triggers fire whenever any roll resolves as that number, regardless of context."**
 - ❌ Dice rolls are not first-class stack items; there is no roll-resolution event that circled-number triggers can listen to. [Hard] — depends on Sprint 14 dice-on-stack work; once rolls are stack items with a `resolved_value`, circled-number triggers can be checked after each roll resolves.

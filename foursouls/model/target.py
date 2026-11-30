@@ -87,6 +87,11 @@ class PileCardTarget:
     card_ref: CardRef
 
 
+@dataclass(frozen=True, slots=True)
+class TriggerOrderTarget:
+    pending_id: int
+
+
 AnyTarget = Union[
     PlayerTarget,
     MonsterTarget,
@@ -97,4 +102,4 @@ AnyTarget = Union[
     RollTarget,
 ]
 
-DecisionTarget = AnyTarget | PileCardTarget
+DecisionTarget = AnyTarget | PileCardTarget | TriggerOrderTarget

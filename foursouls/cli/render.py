@@ -261,9 +261,12 @@ def render_board(view: Observation) -> str:
         lines.append(f"Outside the game: {_card_row(view, view.retired)}")
     if view.decision is not None:
         optional = "optional" if view.decision.optional else "required"
-        lines.append(
-            f"Decision #{view.decision.decision_id} · {optional} · {view.decision.stage.value}"
+        stage = (
+            "choose which trigger to stack next"
+            if view.decision.kind.value == "trigger_order"
+            else view.decision.stage.value
         )
+        lines.append(f"Decision #{view.decision.decision_id} · {optional} · {stage}")
     return "\n".join(lines)
 
 
