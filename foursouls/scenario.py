@@ -20,12 +20,20 @@ VERSION = 1
 PROFILE = "mixed-edition-demo"
 
 
+def _matches_command(command: object, encoded: str) -> bool:
+    return (
+        is_dataclass(command)
+        and not isinstance(command, type)
+        and _json(asdict(command)) == encoded
+    )
+
+
 def _matching_commands(game, recorded):
     encoded = _json(recorded)
     return [
         command
         for command in game.legal_commands()
-        if is_dataclass(command) and _json(asdict(command)) == encoded
+        if _matches_command(command, encoded)
     ]
 
 
