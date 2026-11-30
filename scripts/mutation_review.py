@@ -13,6 +13,7 @@ COMBAT = "foursouls/rulesets/common/combat.py"
 TESTS = (
     "tests/acceptance/test_dice_on_stack.py",
     "tests/acceptance/test_player_decisions.py",
+    "tests/acceptance/test_pile_operations.py",
     "tests/acceptance/test_r16_cancellation.py",
     "tests/acceptance/test_universal_roll_listeners.py",
     "tests/acceptance/test_viewer_cli.py",
@@ -34,6 +35,11 @@ MUTATIONS = {
         "if self.legal_commands(actor=actor) != [command]:",
         "if command not in self.legal_commands(actor=actor):",
     ),
+    "expose_private_pile": (
+        "foursouls/engine/observation.py",
+        "isinstance(event, ev.PileObserved) and event.viewer in (None, viewer)",
+        "isinstance(event, ev.PileObserved)",
+    ),
     "collapse_physical_copies": (
         "foursouls/cli/menus.py",
         "            for card in cards\n        ),",
@@ -41,7 +47,7 @@ MUTATIONS = {
     ),
     "skip_live_target_check": (
         "foursouls/engine/ability_engine.py",
-        "            if resolver.is_eligible(target, game)\n",
+        "            if _decision_target_is_live(target, game, resolver)\n",
         "",
     ),
     "wrong_reward": (
