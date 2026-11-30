@@ -29,7 +29,22 @@ class TurnFlags:
     # their character on your turn).  Keyed by PlayerId (str); cleared each turn.
     extra_loot_plays: Dict[str, int] = field(default_factory=dict)
 
+    additional_attacks: int = 0
+
+    def grant_attack(self) -> None:
+        if self.attack_used:
+            self.attack_used = False
+        else:
+            self.additional_attacks += 1
+
+    def spend_attack(self) -> None:
+        if self.additional_attacks:
+            self.additional_attacks -= 1
+        else:
+            self.attack_used = True
+
     def reset(self) -> None:
+        self.additional_attacks = 0
         self.loot_plays_used = 0
         self.loot_plays_allowed = 1
         self.attack_used = False

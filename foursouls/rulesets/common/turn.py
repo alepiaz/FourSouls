@@ -8,6 +8,7 @@ from foursouls.engine.events import (
     CharacterActivated,
     PhaseChanged,
     TurnEnded,
+    TurnEnding,
     TurnStarted,
 )
 from foursouls.model.target import CharacterTarget
@@ -39,13 +40,6 @@ def enter_start_phase(game: Game) -> None:
     game.state.phase = Phase.START
     active_id = game.state.active_player_id
 
-    game.log.append(
-        TurnStarted(
-            turn_number=game.state.turn_number,
-            player_id=active_id,
-        )
-    )
-
     # Recharge: untap character and start_of_turn items at the start of the active player's turn
     player = game.state.get_player(active_id)
     if player.character is not None:
@@ -53,6 +47,13 @@ def enter_start_phase(game: Game) -> None:
     for item in player.items:
         if item.is_tapped and item.recharge_on == "start_of_turn":
             item.untap()
+
+    game.emit(
+        TurnStarted(
+            turn_number=game.state.turn_number,
+            player_id=active_id,
+        )
+    )
 
     # Fire on_start_of_turn hooks (e.g. The Curse auto-discard)
     fire_on_start_of_turn(game)
@@ -68,6 +69,7 @@ def enter_start_phase(game: Game) -> None:
         effect=effect,
         label="Loot1",
     )
+    game.activate_next_trigger()
 
 
 def on_activate_character_ability(game: Game) -> None:
@@ -130,9 +132,38 @@ def on_all_passed_empty_stack(game: Game) -> None:
     ACTION → nothing; player must issue EndTurn explicitly
     END    → should not normally occur; no-op
     """
-    if game.state.phase == Phase.START:
+    if game.end_cleanup_pending:
+        game.end_cleanup_pending = False
+        on_end_turn(game)
+    elif game.state.phase == Phase.START:
         game.log.append(PhaseChanged(old_phase=Phase.START, new_phase=Phase.ACTION))
         game.state.phase = Phase.ACTION
+
+
+def declare_end_turn(game: Game) -> None:
+    state = game.state
+    matched = game.emit(TurnEnding(state.active_player_id, state.turn_number))
+    if matched:
+        if state.phase is not Phase.END:
+            game.log.append(PhaseChanged(old_phase=state.phase, new_phase=Phase.END))
+            state.phase = Phase.END
+        game.end_cleanup_pending = True
+        game.activate_next_trigger()
+        game.priority.reset_to(state.active_player_id)
+    else:
+        on_end_turn(game)
+
+
+def force_end_turn(game: Game) -> None:
+    state = game.state
+    if game.combat is not None:
+        game.combat.is_active = False
+        game.combat = None
+    if state.phase is not Phase.END:
+        game.log.append(PhaseChanged(old_phase=state.phase, new_phase=Phase.END))
+        state.phase = Phase.END
+    game.end_cleanup_pending = True
+    game.emit(TurnEnding(state.active_player_id, state.turn_number))
 
 
 def on_end_turn(game: Game) -> None:
@@ -194,7 +225,7 @@ def on_end_turn(game: Game) -> None:
     game.log.append(TurnEnded(player_id=old_active_id, turn_number=old_turn_number))
 
     # Advance turn
-    next_id = state.next_player_id(old_active_id)
+    next_id = state.take_next_turn()
     old_phase = state.phase  # capture before reset_for_new_turn overwrites it
     state.reset_for_new_turn(
         next_id

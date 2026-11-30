@@ -1354,3 +1354,13 @@ Menus organize offered commands by action category. Card groups compare the visi
 The early pass helper takes one public priority pass only when it is the sole offer and no decision is pending. It works at existing referee command boundaries and preserves every currently offered response in start, action, combat and end windows. Private look, reveal and reorder events, broader trigger and reward timing, and the complete R17.1/R17.6 exit remain open.
 
 [Viewer DTO and projection](foursouls/engine/observation.py) · [Terminal menu](foursouls/cli/menus.py) · [Acceptance scenarios](tests/acceptance/test_viewer_cli.py)
+
+### R23.4 implementation in progress
+
+Turn rotation can insert extra turns and skip a seat's next turn. The ruleset takes the next scheduled seat during end-of-turn cleanup. The declarative effect registry accepts `extra_turn` and `skip_turn` with a bound player target. The scheduling tests exercise both effects and the return to the ordinary seat rotation.
+
+Additional unrestricted attacks now accumulate even when the player still has their ordinary attack. A player subject to both a live monster-slot obligation and a deck obligation can choose either target. Declaring the deck attack consumes the deck obligation and preserves the slot obligation. [Extended rulebook, attacking](https://foursouls.com/rules/extended-rulebook/#attacking)
+
+Turn start listeners observe the recharged board and resolve above the draw. Turn ending listeners resolve for the outgoing seat before cleanup and rotation. The `force_end_turn` effect enters END and invalidates active combat while unrelated stack entries can still resolve. Public tests cover these boundaries and an end listener that schedules an extra turn for the outgoing seat.
+
+The milestone remains open for unconditional start/end priority windows, attack and purchase declarations before target selection, and the full action-grant and obligation contract. Invalid combat rolls and miss damage currently fizzle during resolution. Reward-stage integration belongs to R24.

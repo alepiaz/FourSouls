@@ -98,6 +98,12 @@ class TurnStarted(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class TurnEnding(Event):
+    player_id: PlayerId
+    turn_number: int
+
+
+@dataclass(frozen=True, slots=True)
 class TurnEnded(Event):
     player_id: PlayerId
     turn_number: int

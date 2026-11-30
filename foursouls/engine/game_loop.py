@@ -91,9 +91,9 @@ from foursouls.rulesets.common.items import on_activate_item
 from foursouls.rulesets.common.loot import on_play_loot
 from foursouls.rulesets.common.shop import on_buy_shop, service_pending_shop_refills
 from foursouls.rulesets.common.turn import (
+    declare_end_turn,
     on_activate_character_ability,
     on_all_passed_empty_stack,
-    on_end_turn,
 )
 
 if TYPE_CHECKING:
@@ -144,6 +144,7 @@ class Game:
     stack: Stack = field(default_factory=Stack)
     priority: PriorityManager = field(init=False)
     _applying_command: bool = field(default=False, init=False)
+    end_cleanup_pending: bool = field(default=False, init=False)
     _placement_deferred: bool = field(default=False, init=False)
     _sequences: list[ResolvingSequence] = field(default_factory=list, init=False)
     roll_priority: PlayerId | None = field(default=None, init=False)
@@ -717,7 +718,7 @@ class Game:
                     self.priority.reset_to(self.state.active_player_id)
 
         elif isinstance(command, EndTurn):
-            on_end_turn(self)
+            declare_end_turn(self)
 
         elif isinstance(command, PlayLoot):
             on_play_loot(self, command.card_ref, target=command.target)

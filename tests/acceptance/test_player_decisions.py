@@ -82,7 +82,7 @@ def _round(game):
     return events
 
 
-def _setup(monster_id=FLY, *, bonus_loot=None):
+def _setup(monster_id=FLY, *, bonus_loot=None, loot_count=10):
     from foursouls.cards.characters import ISAAC
 
     a, b, c = (PlayerState(player_id=seat, hp=5, max_hp=5) for seat in (A, B, C))
@@ -94,7 +94,7 @@ def _setup(monster_id=FLY, *, bonus_loot=None):
     source, other = _ref("source", monster_id), _ref("other", FLY)
     game = setup_game(
         GameState.from_players([a, b, c]),
-        loot_cards=[_ref(f"loot-{i}", LOOT_COIN) for i in range(10)],
+        loot_cards=[_ref(f"loot-{i}", LOOT_COIN) for i in range(loot_count)],
         treasure_cards=[],
         monster_cards=[source, other],
         rng=RNG(seed=4),
@@ -1041,3 +1041,82 @@ def test_delegated_decision_owner_is_independent_of_controller_and_priority():
     assert game.stack.top().controller_id == B
     _round(game)
     assert monster.card_ref in game.zones.monster_discard.cards
+
+
+def test_turn_started_listener_resolves_before_loot_for_new_active_player():
+    from foursouls.engine.events import TurnStarted
+    from foursouls.model.commands import EndTurn
+
+    game, _, slot = _setup(loot_count=12)
+    monster = game.zones.monster_slots.get(slot)
+    unregister_monster_abilities(game, monster)
+    monster.abilities = (
+        AbilityDefinition.model_validate(
+            {
+                "ability_id": "start_damage",
+                "kind": "triggered",
+                "trigger": {"type": "event", "event_type": "TurnStarted"},
+                "targets": [{"type": "triggering_player"}],
+                "effects": [{"type": "deal_damage", "amount": 1}],
+            }
+        ),
+    )
+    game.sync_monster_abilities()
+    before = len(game.state.get_player(B).hand)
+    game.step(EndTurn(), actor=A)
+    trigger = game.stack.top()
+    assert isinstance(trigger.context.triggering_event, TurnStarted)
+    assert trigger.context.triggering_player_id == B
+    _round(game)
+    assert game.state.get_player(B).hp == 4
+    assert len(game.state.get_player(B).hand) == before
+    _round(game)
+    assert len(game.state.get_player(B).hand) == before + 1
+
+
+def test_end_trigger_resolves_for_old_seat_before_cleanup_and_rotation():
+    from foursouls.engine.events import TurnEnding
+    from foursouls.model.commands import EndTurn
+
+    game, _, slot = _setup()
+    monster = game.zones.monster_slots.get(slot)
+    unregister_monster_abilities(game, monster)
+    monster.abilities = (
+        AbilityDefinition.model_validate(
+            {
+                "ability_id": "end_skip_next",
+                "kind": "triggered",
+                "trigger": {"type": "event", "event_type": "TurnEnding"},
+                "targets": [{"type": "triggering_player"}],
+                "effects": [{"type": "extra_turn"}],
+            }
+        ),
+    )
+    game.sync_monster_abilities()
+    game.state.get_player(A).hp = 2
+    game.step(EndTurn(), actor=A)
+    trigger = game.stack.top()
+    assert isinstance(trigger.context.triggering_event, TurnEnding)
+    assert trigger.context.triggering_player_id == A
+    assert game.state.active_player_id == A
+    assert game.state.get_player(A).hp == 2
+    _round(game)
+    assert game.state.active_player_id == A
+    assert game.state.turn_number == 2
+    assert game.state.get_player(A).hp == 5
+
+
+def test_forced_end_preserves_an_unrelated_entry_until_it_resolves():
+    from foursouls.model.phase import Phase
+
+    game, mama, slot = _setup()
+    ability = _install(game, slot, selectors=[], effect={"type": "force_end_turn"})
+    _activate_off_turn(game, mama)
+    underneath, trigger = game.stack.items()
+    assert trigger.metadata.ability_id == ability.definition.ability_id
+    _round(game)
+    assert game.state.phase is Phase.END
+    assert game.state.active_player_id == A
+    assert game.stack.items() == (underneath,)
+    _round(game)
+    assert game.state.active_player_id == B
