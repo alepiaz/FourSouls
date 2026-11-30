@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from dataclasses import asdict
+from dataclasses import asdict, is_dataclass
 from pathlib import Path
 
 from foursouls.diagnostics import (
@@ -32,12 +32,13 @@ def _replay(seed, trace):
         matching = [
             command
             for command in game.legal_commands()
-            if _json(asdict(command)) == _json(entry["command"])
+            if is_dataclass(command)
+            and _json(asdict(command)) == _json(entry["command"])
         ]
         if actor != entry["actor"] or len(matching) != 1:
             yield {"actor": actor, "error": "recorded command is not uniquely legal"}
             return
-        actual = {"actor": actor, "command": asdict(matching[0])}
+        actual = {"actor": actor, "command": entry["command"]}
         if game.pending_decision is not None:
             actual["decision"] = asdict(game.pending_decision)
         if _json(actual) != _json({k: v for k, v in entry.items() if k != "events"}):
