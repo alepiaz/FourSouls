@@ -8,6 +8,7 @@ from foursouls.model.abilities import (
     EffectDefinition,
     ModifyEventAmountEffect,
     PreventEventEffect,
+    ScheduleTurnDefinition,
 )
 from foursouls.model.abilities import (
     DealDamageEffect as DealDamageDefinition,
@@ -54,6 +55,7 @@ from foursouls.rulesets.common.effects import (
     HealMonsterEffect,
     ModifyMonsterGroupStatsEffect,
     ModifyMonsterStatsEffect,
+    ScheduleTurnEffect,
 )
 from foursouls.rulesets.common.movement import MoveCardEffect
 from foursouls.rulesets.common.shop import ExpandSlotsEffect
@@ -74,6 +76,7 @@ class EffectRegistry:
         self._builders: dict[type[object], EffectBuilder] = {}
         self.register(GrantDeckAttackDefinition, self._build_grant_deck_attack)
         self.register(DealDamageDefinition, self._build_deal_damage)
+        self.register(ScheduleTurnDefinition, self._build_schedule_turn)
         self.register(HealDefinition, self._build_heal)
         self.register(HealSourceDefinition, self._build_heal_source)
         self.register(DestroyItemDefinition, self._build_destroy_item)
@@ -88,6 +91,13 @@ class EffectRegistry:
         self.register(PreventEventEffect, self._replacement_only)
         self.register(MoveCardDefinition, self._build_move_card)
         self.register(ExpandSlotsDefinition, self._build_expand_slots)
+
+    @staticmethod
+    def _build_schedule_turn(definition, context, game) -> Effect:
+        target = _single_target(context, PlayerTarget)
+        if not isinstance(target, PlayerTarget):
+            raise EffectBuildError("turn scheduling requires a player")
+        return ScheduleTurnEffect(target.player_id, skip=definition.type == "skip_turn")
 
     @staticmethod
     def _build_expand_slots(definition, context, game) -> Effect:

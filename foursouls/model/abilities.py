@@ -178,6 +178,10 @@ CostDefinition = Annotated[
 ]
 
 
+class ScheduleTurnDefinition(_StrictDefinition):
+    type: Literal["extra_turn", "skip_turn"]
+
+
 class GrantDeckAttackEffect(_StrictDefinition):
     type: Literal["grant_deck_attack"] = "grant_deck_attack"
     required: bool = False
@@ -275,6 +279,7 @@ class MoveCardEffect(_StrictDefinition):
 
 EffectDefinition = Annotated[
     GrantDeckAttackEffect
+    | ScheduleTurnDefinition
     | DealDamageEffect
     | ModifyEventAmountEffect
     | PreventEventEffect

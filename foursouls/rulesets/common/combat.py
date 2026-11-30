@@ -252,7 +252,7 @@ def reveal_deck_attack(game: Game) -> None:
     elif flags.optional_deck_attacks:
         flags.optional_deck_attacks -= 1
     else:
-        flags.attack_used = True
+        flags.spend_attack()
     game.pending_deck_attack = drawn.cards[0]
 
 
@@ -310,7 +310,7 @@ def enter_combat(game: Game, slot_index: int, *, from_deck: bool = False) -> Non
             flags.forced_attack_card = None
             flags.forced_attack_entry_id = None
         else:
-            flags.attack_used = True
+            flags.spend_attack()
 
     game.combat = CombatState(
         attacker_id=attacker_id,

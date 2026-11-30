@@ -181,3 +181,21 @@ def test_event_remains_until_its_own_effect_resolves(monkeypatch):
     _resolve(g)
     assert g.zones.monster_slots.get(0) is covered
     assert g.zones.monster_discard.cards.count(event) == 1
+
+
+def test_player_can_choose_between_conflicting_slot_and_deck_obligations():
+    g = _game()
+    slot = g.zones.monster_slots.filled_indices()[0]
+    target = g.monster_target(slot)
+    flags = g.state.turn_flags
+    flags.forced_attack_slot = slot
+    flags.forced_attack_card = target.card_ref
+    flags.forced_attack_entry_id = target.zone_entry_id
+    flags.forced_deck_attacks = 1
+    offered = [action.command for action in g.get_legal_actions()]
+    assert AttackMonster(slot) in offered
+    assert AttackMonsterDeck() in offered
+    assert EndTurn() not in offered
+    g.step(AttackMonsterDeck(), actor=g.acting_seat)
+    assert flags.forced_attack_card == target.card_ref
+    assert flags.forced_deck_attacks == 0

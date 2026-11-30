@@ -200,7 +200,7 @@ def legal_commands(game: Game) -> List[Command]:
                         cmds.append(AttackMonster(slot_index=idx))
 
             if (
-                forced_slot is None
+                (forced_slot is None or forced_deck_attack)
                 and deck_available
                 and game.combat is None
                 and active.is_alive()

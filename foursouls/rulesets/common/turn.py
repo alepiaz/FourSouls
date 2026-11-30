@@ -194,7 +194,7 @@ def on_end_turn(game: Game) -> None:
     game.log.append(TurnEnded(player_id=old_active_id, turn_number=old_turn_number))
 
     # Advance turn
-    next_id = state.next_player_id(old_active_id)
+    next_id = state.take_next_turn()
     old_phase = state.phase  # capture before reset_for_new_turn overwrites it
     state.reset_for_new_turn(
         next_id

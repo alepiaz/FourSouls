@@ -47,6 +47,34 @@ class GameState:
         idx = self.turn_order.index(player_id)
         return self.turn_order[(idx + 1) % len(self.turn_order)]
 
+    extra_turns: list[PlayerId] = field(default_factory=list)
+    skipped_turns: dict[PlayerId, int] = field(default_factory=dict)
+    next_regular_seat: PlayerId | None = None
+
+    def add_extra_turn(self, seat: PlayerId) -> None:
+        self.get_player(seat)
+        self.extra_turns.append(seat)
+
+    def skip_next_turn(self, seat: PlayerId) -> None:
+        self.get_player(seat)
+        self.skipped_turns[seat] = self.skipped_turns.get(seat, 0) + 1
+
+    def take_next_turn(self) -> PlayerId:
+        regular = self.next_regular_seat or self.next_player_id(self.active_player_id)
+        while True:
+            if self.extra_turns:
+                seat = self.extra_turns.pop()
+                self.next_regular_seat = regular
+            else:
+                seat = regular
+                regular = self.next_player_id(seat)
+                self.next_regular_seat = None
+            skips = self.skipped_turns.pop(seat, 0)
+            if not skips:
+                return seat
+            if skips > 1:
+                self.skipped_turns[seat] = skips - 1
+
     def reset_for_new_turn(self, active_player_id: PlayerId) -> None:
         if active_player_id not in self.players:
             raise ValueError("active_player_id must be one of the players")

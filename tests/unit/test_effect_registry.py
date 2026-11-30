@@ -249,3 +249,19 @@ def test_destroy_source_marks_the_exact_monster_for_death_processing():
     effect.apply(game.state)
     assert monster.current_hp == 0
     assert not effect.validate(game.state)
+
+
+@pytest.mark.parametrize(
+    "operation,expected", [("extra_turn", "A"), ("skip_turn", "A")]
+)
+def test_registry_schedules_bound_players_turn(operation, expected):
+    from foursouls.model.abilities import ScheduleTurnDefinition
+
+    game = _game()
+    seat = "A" if operation == "extra_turn" else "B"
+    context = _context(CardRef(InstanceId("source")), (PlayerTarget(seat),))
+    effect = EffectRegistry().build(
+        ScheduleTurnDefinition(type=operation), context, game
+    )
+    effect.apply(game.state)
+    assert game.state.take_next_turn() == expected

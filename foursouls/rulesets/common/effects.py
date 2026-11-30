@@ -133,14 +133,29 @@ class PreventDamageEffect:
 
 
 @dataclass(slots=True)
+class ScheduleTurnEffect:
+    player_id: PlayerId
+    skip: bool
+
+    def validate(self, ctx: GameState) -> bool:
+        return self.player_id in ctx.players
+
+    def apply(self, ctx: GameState) -> None:
+        if self.skip:
+            ctx.skip_next_turn(self.player_id)
+        else:
+            ctx.add_extra_turn(self.player_id)
+
+
+@dataclass(slots=True)
 class ResetAttackEffect:
-    """Grant the active player one additional attack this turn (reset attack_used)."""
+    """Grant the active player one additional attack this turn."""
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
 
     def apply(self, ctx: GameState) -> None:
-        ctx.turn_flags.attack_used = False
+        ctx.turn_flags.grant_attack()
 
 
 @dataclass(slots=True)
