@@ -120,6 +120,14 @@ class SlotsZone(Generic[T]):
     def __len__(self) -> int:
         return self.size
 
+    def expand(self) -> int:
+        """Append one vacant slot and return its stable index."""
+        index = self.size
+        self.slots.append(None)
+        self.covered.append([])
+        self.size += 1
+        return index
+
     def get(self, idx: int) -> Optional[T]:
         self._check_idx(idx)
         return self.slots[idx]

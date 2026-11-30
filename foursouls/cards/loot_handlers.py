@@ -91,6 +91,8 @@ def _resolve_inline_loot_effect(
     if effect_type == "all_gain_cents":
         return AllPlayersGainCentsEffect(**cfg)
     if effect_type == "all_draw_loot":
+        if loot_deck is None:
+            raise ValueError("All-player loot draw requires a draw source")
         return AllPlayersDrawLootEffect(loot_deck=loot_deck, log=log, **cfg)
     if effect_type == "all_take_damage":
         return AllPlayersTakeDamageEffect(**cfg)

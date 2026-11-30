@@ -23,9 +23,11 @@ def _resolve_inline_effect(cfg: dict, game: "Game") -> "Effect":
     if effect_type == "gain_cents":
         return GainCentsEffect(player_id=active_id, **cfg)
     if effect_type == "draw_loot":
+        if game.zones is None:
+            raise RuntimeError("Loot draw requires game zones")
         return DrawLoot1Effect(
             player_id=active_id,
-            loot_deck=game.zones.loot_deck,
+            loot_deck=game.zones.draw_source("loot", game.rng),
             log=game.log,
         )
     if effect_type == "reset_attack":

@@ -204,20 +204,16 @@ def _pass_round(g):
     return g.step(PassPriority()).events
 
 
-def test_event_slot_cleared_after_resolution_empty_supply(monkeypatch):
+def test_event_slot_refills_from_discard(monkeypatch):
     g, (fly, event) = _ordered_game(monkeypatch, [FLY, CURSED_CHEST])
     _kill_fly(g, monkeypatch)
     assert g.zones.monster_slots.get(0).card_ref == event
     _pass_round(g)
     assert g.zones.monster_slots.get(0).card_ref == event
     pass_die(g)
-    assert g.zones.monster_slots.get(0) is None
-    assert g.zones.monster_discard.cards == [fly, event]
-    assert g.zones.monster_deck.empty()
+    assert g.zones.monster_slots.get(0).card_ref == fly
     assert not g.pending_monster_refills and g.stack.empty()
-    _pass_round(g)
-    assert g.zones.monster_discard.cards == [fly, event]
-    assert g.zones.monster_slots.get(0) is None
+    g.assert_card_conservation()
 
 
 def test_event_slot_refilled_after_resolution_available_supply(monkeypatch):
@@ -232,7 +228,8 @@ def test_event_slot_refilled_after_resolution_available_supply(monkeypatch):
     assert g.zones.monster_slots.get(0).card_ref == event
     assert g.zones.monster_deck.cards == [replacement]
     events = g.step(PassPriority()).events
-    assert g.zones.monster_discard.cards == [fly, event]
+    assert g.zones.monster_discard.empty()
+    assert set(g.zones.monster_deck.cards) == {fly, event}
     monster = g.zones.monster_slots.get(0)
     assert monster.card_ref == replacement
     assert g.zone_identities.is_active(monster.zone_entry_id)
@@ -283,8 +280,8 @@ def test_consecutive_events_have_separate_priority_windows(monkeypatch):
         second_stack_id,
     ]
     assert g.zones.monster_slots.get(0).card_ref == replacement
-    assert g.zones.monster_discard.cards == [fly, first, second]
-    assert g.zones.monster_deck.empty()
+    assert g.zones.monster_discard.empty()
+    assert set(g.zones.monster_deck.cards) == {fly, first, second}
     assert g.stack.empty() and not g.pending_monster_refills
     assert AttackMonster(0) in g.legal_commands()
 
@@ -329,7 +326,8 @@ def test_setup_event_refills_before_action(monkeypatch):
     _pass_round(g)
     assert g.state.phase == Phase.ACTION
     assert g.zones.monster_slots.get(0).card_ref == replacement
-    assert g.zones.monster_discard.cards == [event]
+    assert g.zones.monster_deck.cards == [event]
+    assert g.zones.monster_discard.empty()
     assert AttackMonster(0) in g.legal_commands()
 
 
@@ -359,7 +357,8 @@ def test_cancelled_event_refills_without_resolving_inner_effect(monkeypatch):
     assert any(isinstance(e, StackItemCancelled) for e in events)
     assert g.state.turn_flags.attack_used  # cancelled reset_attack did not run
     assert g.zones.monster_slots.get(0).card_ref == replacement
-    assert g.zones.monster_discard.cards == [fly, event]
+    assert g.zones.monster_discard.empty()
+    assert set(g.zones.monster_deck.cards) == {fly, event}
     assert bean not in g.zones.loot_discard.cards
     assert g.stack.empty() and not g.pending_monster_refills
 

@@ -149,12 +149,17 @@ def _render_draw(event: CardDrawn) -> str:
 def _render_result_event(event: Event) -> str:
     from foursouls.engine.events import (
         MonsterDied,
+        PileObserved,
         RewardDrawShortfall,
         StackItemCancelled,
     )
 
     if isinstance(event, MonsterDied):
         return f"  > {event.monster_name} dies"
+    if isinstance(event, PileObserved):
+        label = "Revealed" if event.viewer is None else "Looked at"
+        names = ", ".join(pretty_name(card.card_id) for card in event.cards) or "empty"
+        return f"  > {label} {event.deck} {event.pile}: {names}"
     if isinstance(event, RewardDrawShortfall):
         return f"  > {event.player_id} drew {event.drawn} of {event.requested} from {event.deck}"
     if isinstance(event, StackItemCancelled):
@@ -252,6 +257,8 @@ def render_board(view: Observation) -> str:
     ]
     if view.revealed_monster is not None:
         lines.append(f"Revealed monster: {view.revealed_monster.name}")
+    if view.retired:
+        lines.append(f"Outside the game: {_card_row(view, view.retired)}")
     if view.decision is not None:
         optional = "optional" if view.decision.optional else "required"
         lines.append(

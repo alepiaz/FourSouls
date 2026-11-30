@@ -20,9 +20,11 @@ from foursouls.model.abilities import (
     AllMonstersSelector,
     ChoiceSelector,
     EffectDefinition,
+    PileOperationEffect,
 )
 from foursouls.model.decisions import BindingStage, DecisionOutcome, DecisionResult
 from foursouls.model.effects import Effect
+from foursouls.model.target import PileCardTarget
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -96,6 +98,7 @@ class PrintedSequence:
                 for result in frame.context.decision_results:
                     if result.outcome is DecisionOutcome.SELECTED and (
                         result.target is None
+                        or isinstance(result.target, PileCardTarget)
                         or not resolver.is_eligible(result.target, game)
                     ):
                         return Stop(StopReason.INVALID)
@@ -108,6 +111,10 @@ class PrintedSequence:
                 for index, result in enumerate(frame.completed)
             ):
                 return Complete(False)
+            if isinstance(definition, PileOperationEffect):
+                from foursouls.engine.pile_operations import resolve_pile_operation
+
+                return resolve_pile_operation(definition, frame, response, game)
             targets = (
                 *frame.context.selected_targets,
                 *(
@@ -128,6 +135,7 @@ class PrintedSequence:
                     if (
                         response.outcome is DecisionOutcome.SELECTED
                         and selected is not None
+                        and not isinstance(selected, PileCardTarget)
                     ):
                         return Complete(True, bound_targets=(selected,))
                     return Complete(False)

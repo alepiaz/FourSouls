@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Union
 
+from .piles import DeckKind, PileKind
 from .refs import CardRef, PlayerId
 
 if TYPE_CHECKING:
@@ -78,6 +79,14 @@ class RollTarget:
             raise ValueError("roll target value must be an integer")
 
 
+@dataclass(frozen=True, slots=True)
+class PileCardTarget:
+    deck: DeckKind
+    pile: PileKind
+    offset: int
+    card_ref: CardRef
+
+
 AnyTarget = Union[
     PlayerTarget,
     MonsterTarget,
@@ -87,3 +96,5 @@ AnyTarget = Union[
     StackItemTarget,
     RollTarget,
 ]
+
+DecisionTarget = AnyTarget | PileCardTarget

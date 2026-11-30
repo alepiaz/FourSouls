@@ -43,8 +43,10 @@ from foursouls.model.decisions import PendingDecision
 from foursouls.model.refs import PlayerId
 from foursouls.model.target import (
     AnyTarget,
+    DecisionTarget,
     ItemTarget,
     MonsterTarget,
+    PileCardTarget,
     PlayerTarget,
     RollTarget,
     SoulTarget,
@@ -128,12 +130,16 @@ def get_legal_actions(
 # ---------------------------------------------------------------------------
 
 
-def _target_label(game: Game, target: Optional[AnyTarget]) -> str:
+def _target_label(game: Game, target: DecisionTarget | None) -> str:
     """Return a short human-readable suffix for a target, e.g. ' → P1'."""
     if target is None:
         return ""
     if isinstance(target, PlayerTarget):
         return f" \u2192 {target.player_id}"
+    if isinstance(target, PileCardTarget):
+        return (
+            f" → {pretty_name(target.card_ref.card_id)} (position {target.offset + 1})"
+        )
     if isinstance(target, StackItemTarget):
         return _stack_target_label(game, target)
     if isinstance(target, RollTarget):

@@ -6,6 +6,7 @@ from foursouls.cards.loot import BLANK_RUNE, BUTTER_BEAN, DICE_SHARD, DIME
 from foursouls.cards.monsters import CLOTTY, CURSED_PSY_HORF
 from foursouls.cards.treasures import NO, TREASURE_REGISTRY, YUM_HEART, _load_registry
 from foursouls.engine.events import (
+    CardDrawn,
     EffectFizzled,
     ItemActivated,
     RollFinalized,
@@ -455,7 +456,15 @@ def test_noncombat_cancellation_replays_through_public_commands(paid_card, seed)
         ]
         assert [e.value for e in events if isinstance(e, RollFinalized)] == [roll.value]
         assert not game.pending_rolls() and not game.execution_frames()
-        assert game.zones.loot_discard.cards == [shard, second_bean, bean, rune]
+        if roll.value in (2, 5):
+            assert game.zones.loot_discard.cards == [rune]
+            assert {
+                e.card_ref
+                for e in events
+                if isinstance(e, CardDrawn) and e.source == "loot_rune"
+            } == {shard, second_bean, bean}
+        else:
+            assert game.zones.loot_discard.cards == [shard, second_bean, bean, rune]
         game.assert_card_conservation()
         return transcript, player.cents, other.cents
 

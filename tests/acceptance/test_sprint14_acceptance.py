@@ -110,7 +110,12 @@ def _base_game() -> tuple[Game, MonsterInPlay]:
     state.phase = Phase.ACTION
 
     fly = _fly()
-    g = Game(state=state, zones=_make_zones(fly), rng=RNG(seed=0))
+    g = Game(
+        state=state,
+        zones=_make_zones(fly),
+        rng=RNG(seed=0),
+        allow_synthetic_cards=True,
+    )
 
     # Grant P1 1 loot play (needed for Bomb and Butter Bean plays)
     g.state.turn_flags.loot_plays_allowed = 1
@@ -180,9 +185,7 @@ def test_bomb_kills_fly_and_miss_damage_fizzles():
     _resolve3(g)
 
     assert g.combat is None, "Fly should have died; combat cleared"
-    assert g.zones.monster_slots.get(0) is None, (
-        "Fly's slot should be empty (empty deck)"
-    )
+    assert g.zones.monster_slots.get(0).current_hp == 1
 
     # All pass → CombatMissDamageEffect.validate() → False → fizzled
     fizzle_events = _resolve3(g)

@@ -5,6 +5,7 @@ from typing import Optional, Tuple
 
 from foursouls.model.decisions import DecisionResult
 from foursouls.model.phase import Phase
+from foursouls.model.piles import DeckKind, PileKind
 from foursouls.model.refs import CardId, CardRef, PlayerId
 from foursouls.model.rolls import RollCategory, RollOperation
 
@@ -20,6 +21,14 @@ class Event:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name", type(self).__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class PileObserved(Event):
+    deck: DeckKind
+    pile: PileKind
+    cards: tuple[CardRef, ...]
+    viewer: PlayerId | None
 
 
 # ---------------------------------------------------------------------------

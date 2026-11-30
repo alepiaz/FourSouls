@@ -2,7 +2,7 @@
 
 Only owning locations count. Stack sources/targets, combat references, event
 wrappers and subscription identities are aliases, not physical card copies.
-R20.1 will extend these same checks to new movement/holding locations.
+Held and retired cards remain part of the physical manifest.
 """
 
 from __future__ import annotations
@@ -48,6 +48,7 @@ def physical_locations(game: Game) -> Iterator[LocatedCard]:
     yield from player_locations(game.state)
     zones = game.zones
     if zones is not None:
+        yield from _inactive_locations(zones)
         for name in (
             "loot_deck",
             "loot_discard",
@@ -76,6 +77,12 @@ def physical_locations(game: Game) -> Iterator[LocatedCard]:
         ref = item.metadata.physical_card_ref
         if ref is not None:
             yield f"stack[{item.stack_id}].physical_loot", ref
+
+
+def _inactive_locations(zones) -> Iterator[LocatedCard]:
+    for name, pile in (("holding", zones.holding), ("retired", zones.retired)):
+        for iid, (_, ref) in pile.items():
+            yield f"{name}[{iid}]", ref
 
 
 @dataclass(frozen=True, slots=True)

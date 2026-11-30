@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from .refs import PlayerId
-from .target import AnyTarget
+from .target import DecisionTarget
 
 if TYPE_CHECKING:
     from .abilities import AbilityContext
@@ -32,7 +32,7 @@ class DecisionResult:
     decision_id: int
     owner_id: PlayerId
     outcome: DecisionOutcome
-    target: AnyTarget | None = None
+    target: DecisionTarget | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,7 +41,7 @@ class PendingDecision:
     owner_id: PlayerId
     kind: DecisionKind
     stage: BindingStage
-    candidates: tuple[AnyTarget, ...]
+    candidates: tuple[DecisionTarget, ...]
     optional: bool
     context: AbilityContext
     trigger_id: int | None = None

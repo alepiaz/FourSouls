@@ -21,6 +21,7 @@ from foursouls.model.abilities import (
 from foursouls.model.abilities import (
     DestroySourceEffect as DestroySourceDefinition,
 )
+from foursouls.model.abilities import ExpandSlotsEffect as ExpandSlotsDefinition
 from foursouls.model.abilities import (
     ForceAttackEffect as ForceAttackDefinition,
 )
@@ -39,6 +40,7 @@ from foursouls.model.abilities import (
 from foursouls.model.abilities import (
     ModifySourceStatsEffect as ModifySourceStatsDefinition,
 )
+from foursouls.model.abilities import MoveCardEffect as MoveCardDefinition
 from foursouls.model.effects import Effect
 from foursouls.model.target import ItemTarget, MonsterTarget, PlayerTarget, SoulTarget
 from foursouls.rulesets.common.effects import (
@@ -53,6 +55,8 @@ from foursouls.rulesets.common.effects import (
     ModifyMonsterGroupStatsEffect,
     ModifyMonsterStatsEffect,
 )
+from foursouls.rulesets.common.movement import MoveCardEffect
+from foursouls.rulesets.common.shop import ExpandSlotsEffect
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -82,6 +86,20 @@ class EffectRegistry:
         )
         self.register(ModifyEventAmountEffect, self._replacement_only)
         self.register(PreventEventEffect, self._replacement_only)
+        self.register(MoveCardDefinition, self._build_move_card)
+        self.register(ExpandSlotsDefinition, self._build_expand_slots)
+
+    @staticmethod
+    def _build_expand_slots(definition, context, game) -> Effect:
+        return ExpandSlotsEffect(game, definition.slots)
+
+    @staticmethod
+    def _build_move_card(definition, context, game) -> Effect:
+        try:
+            target = context.selected_targets[definition.target_index]
+        except IndexError as exc:
+            raise EffectBuildError("move_card requires a bound target") from exc
+        return MoveCardEffect(game, target, definition.destination)
 
     def register(
         self,

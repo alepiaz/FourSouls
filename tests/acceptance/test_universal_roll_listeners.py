@@ -149,8 +149,11 @@ def test_gaper_off_turn_modified_roll_binds_current_group_and_expires(monkeypatc
 
     submit(game, PlayLoot(bomb, game.monster_target(0)))
     cycle(game)
-    assert game.zones.monster_slots.get(0) is None
-    assert not game.event_dispatcher.subscriptions_for(RollFinalized)
+    replacement = game.zones.monster_slots.get(0)
+    assert replacement is not gaper
+    assert replacement.card_ref == gaper.card_ref
+    assert replacement.attack_bonus == 0
+    assert len(game.event_dispatcher.subscriptions_for(RollFinalized)) == 1
     assert (entered.attack_bonus, late.attack_bonus) == (2, 1)
     assert game.durations.active_count() == 3
     submit(game, EndTurn())
@@ -381,12 +384,12 @@ def test_off_turn_listener_panel_replays_command_events_and_modifier_identity(
         record(RollCombat())
         pass_window()
         drain_listener_stack()
-        assert game.durations.active_count() == 8
+        assert game.durations.active_count() == 10
         modifiers = tuple(
             (item.modifier_id, item.zone_entry_id, item.source, item.execution_stack_id)
             for item in game.durations._monster_stats
         )
-        assert len({modifier[0] for modifier in modifiers}) == 8
+        assert len({modifier[0] for modifier in modifiers}) == 10
         assert len({modifier[3] for modifier in modifiers}) == 4
 
         record(EndTurn())
