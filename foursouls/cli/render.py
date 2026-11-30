@@ -1,203 +1,31 @@
-"""
-Pure display functions for the FourSouls CLI.
-
-No I/O — every public function returns a string.  The controller layer is
-responsible for printing and for gathering user input.
-"""
+"""Pure terminal rendering from an entitled seat's snapshot."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Optional, Sequence
+import json
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+from foursouls.cards.names import pretty_name as pretty_name
+from foursouls.cli.menus import group_cards
+from foursouls.engine.observation import (
+    CardView,
+    HiddenDraw,
+    MonsterView,
+    Observation,
+    PlayerView,
+    StackView,
+)
+from foursouls.model.target import (
+    MonsterTarget,
+    PlayerTarget,
+    RollTarget,
+    StackItemTarget,
+)
 
 if TYPE_CHECKING:
-    from foursouls.engine.actions import LegalAction
-    from foursouls.engine.events import Event
-    from foursouls.engine.game_loop import Game
-
-_WIDTH = 72
-
-
-# ─── Card name pretty-printing ───────────────────────────────────────────────
-
-_CARD_NAMES: dict[str, str] = {
-    # Loot
-    "LOOT_COIN_1": "Loot Coin",
-    "LOOT_COIN_2": "2 Loot Coins",
-    "LOOT_COIN_3": "3 Loot Coins",
-    "BOMB!": "Bomb!",
-    "GOLD_BOMB!!": "Gold Bomb!!",
-    "SOUL_HEART": "Soul Heart",
-    "BLANK_RUNE": "Blank Rune",
-    "DIME": "A Dime!!",
-    # Event cards
-    "CURSED_CHEST": "Cursed Chest",
-    "WE_NEED_TO_GO_DEEPER": "We Need To Go Deeper!",
-    # Monsters
-    "FLY": "Fly",
-    "GAPER": "Gaper",
-    "SPIDER": "Spider",
-    "HORF": "Horf",
-    # Characters
-    "ISAAC": "Isaac",
-    "MAGDALENE": "Magdalene",
-    "CAIN": "Cain",
-    "EVE": "Eve",
-}
-
-
-def pretty_name(card_id_str: Optional[str]) -> str:
-    """Convert a raw CardId string to a human-readable display name."""
-    if not card_id_str:
-        return "?"
-    return _CARD_NAMES.get(card_id_str, card_id_str.replace("_", " ").title())
-
-
-# ─── Layout helpers ───────────────────────────────────────────────────────────
-
-
-def _sep(char: str = "-") -> str:
-    return char * _WIDTH
-
-
-# ─── Board sections ───────────────────────────────────────────────────────────
-
-
-def render_header(game: "Game") -> str:
-    """One-line turn/phase/priority summary."""
-    active = game.state.active_player_id
-    priority = game.priority.current()
-    phase = game.state.phase.value
-    turn = game.state.turn_number
-    return (
-        f"Turn {turn}  |  Phase: {phase:<6}  |  "
-        f"Active: {active}  |  Priority: {priority}"
-    )
-
-
-def render_player_row(game: "Game", player_id: str) -> str:
-    """Compact one-line summary for a single player."""
-    player = game.state.get_player(player_id)
-    souls = len(player.souls)
-    marker = ">" if player_id == game.state.active_player_id else " "
-
-    char_part = ""
-    if player.character is not None:
-        cid = player.character.card_ref.card_id
-        char_name = pretty_name(str(cid) if cid else None)
-        tap_state = " [TAPPED]" if player.character.is_tapped else " [tap: +1 loot]"
-        char_part = f"  Char: {char_name}{tap_state}"
-
-    item_names = [
-        pretty_name(str(r.card_ref.card_id) if r.card_ref.card_id else None)
-        for r in player.items
-    ]
-    items_part = ("  Items: " + ", ".join(item_names)) if item_names else ""
-
-    return (
-        f"{marker} {player_id:<6}"
-        f"HP: {player.hp}/{player.max_hp}  "
-        f"Coins: {player.cents}c  "
-        f"Souls: {souls}  "
-        f"Hand: {len(player.hand)}"
-        f"{char_part}{items_part}"
-    )
-
-
-def render_hand(game: "Game") -> str:
-    """Active player's hand as a single line with loot-plays remaining."""
-    player = game.state.get_player(game.state.active_player_id)
-    flags = game.state.turn_flags
-    plays_left = flags.loot_plays_allowed - flags.loot_plays_used
-    play_label = f"  ({plays_left} loot play{'s' if plays_left != 1 else ''} remaining)"
-    if not player.hand:
-        return f"Hand: (empty){play_label}"
-    cards = "  ".join(
-        f"[{i}] {pretty_name(str(r.card_id) if r.card_id else None)}"
-        for i, r in enumerate(player.hand)
-    )
-    return f"Hand: {cards}{play_label}"
-
-
-def render_monsters(game: "Game") -> str:
-    """Monster zone — one line per slot."""
-    if game.zones is None:
-        return "Monsters: (no zones)"
-    lines = ["Monsters:"]
-    for idx in range(game.zones.monster_slots.size):
-        m = game.zones.monster_slots.get(idx)
-        if m is None:
-            lines.append(f"  [{idx}] ---")
-        else:
-            name = pretty_name(str(m.card_ref.card_id) if m.card_ref.card_id else None)
-            soul = "  [soul]" if m.has_soul else ""
-            reward = f"  +{m.reward_coin}c" if m.reward_coin else ""
-            lines.append(
-                f"  [{idx}] {name:<12} HP {m.current_hp}/{m.base_hp}"
-                f"  Evade {m.evade}{reward}{soul}"
-            )
-    return "\n".join(lines)
-
-
-def render_shop(game: "Game") -> str:
-    """Shop zone — one line per slot."""
-    if game.zones is None:
-        return "Shop: (no zones)"
-    from foursouls.rulesets.common.legality import TREASURE_COST
-
-    lines = ["Shop:"]
-    for idx in range(game.zones.shop_slots.size):
-        card = game.zones.shop_slots.get(idx)
-        if card is None:
-            lines.append(f"  [{idx}] ---")
-        else:
-            name = pretty_name(str(card.card_id) if card.card_id else None)
-            lines.append(f"  [{idx}] {name}  ({TREASURE_COST}c)")
-    return "\n".join(lines)
-
-
-def render_combat(game: "Game") -> str:
-    """Active combat callout, or empty string when not in combat."""
-    if game.combat is None:
-        return ""
-    c = game.combat
-    if game.zones is not None:
-        m = game.zones.monster_slots.get(c.defender_slot)
-    else:
-        m = None
-    monster_name = pretty_name(
-        str(m.card_ref.card_id) if m and m.card_ref.card_id else None
-    )
-    hp_str = f"  HP {m.current_hp}/{m.base_hp}" if m else ""
-    return (
-        f"  !! COMBAT: {c.attacker_id} vs {monster_name}"
-        f" (slot {c.defender_slot}){hp_str}"
-    )
-
-
-def render_stack(game: "Game") -> str:
-    """Stack state summary."""
-    if game.stack.empty():
-        return "Stack: (empty)"
-    top = game.stack.top()
-    label = top.label if top and top.label else "effect"
-    roll = next(
-        (die for die in game.pending_rolls() if die.stack_id == top.stack_id), None
-    )
-    if roll is not None:
-        label = f"{roll.roller}'s {roll.category.value.replace('_', '-')} roll #{roll.stack_id} ({roll.value})"
-    return f"Stack: {len(game.stack)} item(s), top: {label}"
-
-
-def render_actions(actions: "Sequence[LegalAction]") -> str:
-    """Numbered action menu."""
-    lines = ["Actions:"]
-    for i, a in enumerate(actions):
-        lines.append(f"  [{i}] {a.description}")
-    lines.append("  [q] Quit")
-    return "\n".join(lines)
-
-
-# ─── Event narrative ─────────────────────────────────────────────────────────
+    from foursouls.engine.events import CardDrawn, Event
+    from foursouls.model.target import AnyTarget
 
 
 def render_event(event: "Event") -> str:
@@ -205,8 +33,9 @@ def render_event(event: "Event") -> str:
     from foursouls.engine.events import (
         AllPlayersPassed,
         AttackDeclared,
-        CardDrawn,
         CardDiscarded,
+        CardDrawn,
+        CharacterActivated,
         CoinsGained,
         CoinsSpent,
         CombatEntered,
@@ -214,10 +43,8 @@ def render_event(event: "Event") -> str:
         DamageDealt,
         EffectFizzled,
         GameWon,
-        CharacterActivated,
         ItemActivated,
         LootPlayed,
-        MonsterDied,
         PhaseChanged,
         PlayerDied,
         PriorityPassed,
@@ -258,8 +85,12 @@ def render_event(event: "Event") -> str:
         return f"  > [{label}] fizzles ({e.reason})"
     if isinstance(e, LootPlayed):
         return f"  > {e.player_id} plays {e.card_name}"
+    if isinstance(e, HiddenDraw):
+        return f"  > {e.player_id} " + (
+            "gains 1 loot as a reward" if e.loot_reward else "draws a card"
+        )
     if isinstance(e, CardDrawn):
-        return f"  > {e.player_id} draws a card"
+        return _render_draw(e)
     if isinstance(e, CardDiscarded):
         return f"  > {e.player_id} discards {e.card_name}"
     if isinstance(e, CoinsGained):
@@ -296,10 +127,6 @@ def render_event(event: "Event") -> str:
         if e.target_monster_slot is not None:
             return f"  > Monster (slot {e.target_monster_slot}) takes {e.amount} damage"
         return f"  > {e.amount} damage dealt"
-    if isinstance(e, MonsterDied):
-        soul_str = "  [soul claimed!]" if e.had_soul else ""
-        reward_str = f"  +{e.reward_coin}c" if e.reward_coin else ""
-        return f"  > {e.monster_name} dies!{reward_str}{soul_str}"
     if isinstance(e, SoulGranted):
         return f"  > {e.player_id} claims a soul!"
     if isinstance(e, PlayerDied):
@@ -307,8 +134,32 @@ def render_event(event: "Event") -> str:
     if isinstance(e, GameWon):
         return f"  *** {e.player_id} WINS with {e.soul_count} soul(s)! ***"
 
-    # Fallback for any event type not explicitly handled
-    return f"  > {e.name}"
+    return _render_result_event(e)
+
+
+def _render_draw(event: CardDrawn) -> str:
+    name = pretty_name(event.card_ref.card_id)
+    if event.source == "monster_kill_treasure":
+        return f"  > {event.player_id} gains {name} as a treasure reward"
+    if event.source == "monster_kill_loot":
+        return f"  > {event.player_id} gains {name} as a loot reward"
+    return f"  > {event.player_id} draws {name}"
+
+
+def _render_result_event(event: Event) -> str:
+    from foursouls.engine.events import (
+        MonsterDied,
+        RewardDrawShortfall,
+        StackItemCancelled,
+    )
+
+    if isinstance(event, MonsterDied):
+        return f"  > {event.monster_name} dies"
+    if isinstance(event, RewardDrawShortfall):
+        return f"  > {event.player_id} drew {event.drawn} of {event.requested} from {event.deck}"
+    if isinstance(event, StackItemCancelled):
+        return f"  > Stack entry #{event.stack_id} was cancelled"
+    return f"  > {event.name}"
 
 
 def render_events(events: "Sequence[Event]") -> str:
@@ -321,38 +172,161 @@ def render_events(events: "Sequence[Event]") -> str:
 # ─── Full board ───────────────────────────────────────────────────────────────
 
 
-def render_board(game: "Game", actions: "Sequence[LegalAction]") -> str:
-    """Assemble the complete board display as a single string."""
-    lines: list[str] = []
+def card_status(card: CardView) -> str:
+    parts = []
+    if card.charged is not None:
+        parts.append("charged" if card.charged else "exhausted")
+    if card.eternal:
+        parts.append("Eternal")
+    parts.extend(f"{name} {count}" for name, count in card.counters)
+    return f" [{', '.join(parts)}]" if parts else ""
 
-    lines.append(_sep("="))
-    lines.append(render_header(game))
-    lines.append(_sep())
 
-    for pid in game.state.turn_order:
-        lines.append(render_player_row(game, pid))
+def _card_row(view: Observation, cards: tuple[CardView, ...]) -> str:
+    names = []
+    for group in group_cards(view.actions, cards):
+        card = group[0]
+        count = f" \u00d7{len(group)}" if len(group) > 1 else ""
+        names.append(f"{card.name}{count}{card_status(card)}")
+    return ", ".join(names) or "—"
 
-    if game.pending_decision is None:
-        lines.append("")
-        lines.append(render_hand(game))
 
-    lines.append("")
-    lines.append(render_monsters(game))
+def _player_row(view: Observation, player: PlayerView) -> str:
+    character = player.character
+    name = f"{character.name}{card_status(character)}" if character else "—"
+    attack = player.attack + player.attack_bonus
+    resources = f"{player.cents}¢ | Souls {len(player.souls)} | Loot {player.hand_size}"
+    stats = f"HP {player.hp}/{player.max_hp} | ATK {attack}"
+    if player.prevent_damage:
+        stats += f" | Shield {player.prevent_damage}"
+    if player.damage_cap:
+        stats += f" | Damage cap {player.damage_cap}"
+    return (
+        f"{player.seat} · {name} | {stats} | {resources}\n"
+        f"  Items: {_card_row(view, player.items)}\n"
+        f"  Souls: {_card_row(view, player.souls)}"
+    )
 
-    lines.append("")
-    lines.append(render_shop(game))
 
-    combat_str = render_combat(game)
-    if combat_str:
-        lines.append("")
-        lines.append(combat_str)
-
-    lines.append("")
-    lines.append(render_stack(game))
-
-    lines.append("")
-    lines.append(_sep("-"))
-    lines.append(render_actions(actions))
-    lines.append(_sep("-"))
-
+def _monster_row(monster: MonsterView) -> str:
+    name = f"{monster.slot + 1}. {monster.card.name}"
+    if monster.is_event:
+        return f"{name} [event]"
+    coins, loot, treasure, soul = monster.reward
+    attack = monster.attack + monster.attack_bonus
+    evade = monster.evade + monster.evade_bonus
+    covered = ", ".join(card.name for card in monster.covered)
+    duration = "; ".join(
+        f"ATK {item.attack_delta:+d}, evasion {item.evade_delta:+d} until turn {item.expires_turn} ends"
+        for item in monster.modifiers
+    )
+    extras = (
+        ("Covered", covered),
+        ("Temporary", duration),
+        ("Shield", str(monster.prevent_damage) if monster.prevent_damage else ""),
+    )
+    lines = [
+        f"{name} | HP {monster.hp}/{monster.max_hp} | ATK {attack} | Evasion {evade}",
+        f"   Reward preview: {coins}¢, {loot} loot, {treasure} treasure, {int(soul)} soul",
+    ]
+    lines.extend(f"   {label}: {value}" for label, value in extras if value)
     return "\n".join(lines)
+
+
+def render_board(view: Observation) -> str:
+    lines = [
+        f"Turn {view.turn} · {view.phase.value} · Active {view.active}",
+        f"You are {view.viewer} · Priority {view.priority} · Acting {view.acting}",
+        *(_player_row(view, player) for player in view.players),
+        f"Your loot: {_card_row(view, view.hand)}",
+        "Monsters",
+        *(_monster_row(monster) for monster in view.monsters),
+        "Shop",
+        *(f"  {slot + 1}. {card.name}" for slot, card in view.shop),
+        "Piles: "
+        + " | ".join(
+            f"{pile.name} {pile.size} ({len(pile.discard)} discarded)"
+            for pile in view.piles
+        ),
+        *_stack_rows(view),
+    ]
+    if view.revealed_monster is not None:
+        lines.append(f"Revealed monster: {view.revealed_monster.name}")
+    if view.decision is not None:
+        optional = "optional" if view.decision.optional else "required"
+        lines.append(
+            f"Decision #{view.decision.decision_id} · {optional} · {view.decision.stage.value}"
+        )
+    return "\n".join(lines)
+
+
+def _stack_rows(view: Observation) -> tuple[str, ...]:
+    return (
+        "Stack (top first)",
+        *(_stack_label(entry) for entry in reversed(view.stack)),
+        *(
+            f"  Roll #{die.stack_id} · {die.roller} · {die.category.value} · {die.value}"
+            + (f" (initially {die.initial_value})" if die.changes else "")
+            for die in view.rolls
+        ),
+    )
+
+
+def _stack_label(entry: StackView) -> str:
+    resolving = " · resolving" if entry.resolving else ""
+    targets = ", ".join(map(_stack_target, entry.targets))
+    target_text = f" → {targets}" if targets else ""
+    return (
+        f"  #{entry.stack_id} {entry.label} · {entry.controller} [{entry.kind.value}]"
+        f"{resolving}{target_text}"
+    )
+
+
+def _stack_target(target: AnyTarget) -> str:
+    if isinstance(target, PlayerTarget):
+        return str(target.player_id)
+    if isinstance(target, MonsterTarget):
+        return f"{pretty_name(target.card_ref.card_id) if target.card_ref else 'monster'} (slot {target.slot_index + 1})"
+    if isinstance(target, RollTarget):
+        return f"roll #{target.stack_id}"
+    if isinstance(target, StackItemTarget):
+        return f"stack #{target.stack_id}"
+    return f"{pretty_name(target.card_ref.card_id)} ({target.player_id})"
+
+
+def render_inspection(card: CardView, current: str = "") -> str:
+    identity = f"Physical copy {card.ref.instance_id}"
+    if card.zone_entry_id:
+        identity += f" · {card.zone_entry_id}"
+    rules = (_instruction_text(line) for line in card.instructions if line)
+    text = (f"{card.name}{card_status(card)}", identity, current, *rules)
+    return "\n".join(line for line in text if line)
+
+
+def _instruction_text(line: str) -> str:
+    if not line.startswith("{"):
+        return line
+    return _describe_value(json.loads(line))
+
+
+def _describe_value(value: object) -> str:
+    if isinstance(value, dict):
+        return ", ".join(
+            f"{key.replace('_', ' ')} {_describe_value(part)}"
+            for key, part in value.items()
+        )
+    if isinstance(value, list):
+        return "; ".join(map(_describe_value, value))
+    if isinstance(value, str):
+        return value.replace("_", " ")
+    return str(value)
+
+
+def current_card_state(view: Observation, card: CardView) -> str:
+    for monster in view.monsters:
+        if monster.card == card:
+            return _monster_row(monster)
+    for player in view.players:
+        if player.character == card:
+            return _player_row(view, player)
+    return ""

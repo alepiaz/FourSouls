@@ -14,9 +14,7 @@ test_loot_play.py and test_activated_abilities.py:
 """
 
 from agents.pass_bot import choose_command
-from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.loot import BOMB_BANG, LOOT_COIN
-from foursouls.model.target import PlayerTarget
 from foursouls.engine.events import EffectFizzled, StackItemResolved
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
@@ -31,9 +29,10 @@ from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
+from foursouls.model.target import PlayerTarget
 from foursouls.rulesets.common.effects import PlayLootEffect
 from foursouls.rulesets.common.setup import setup_game
-
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -65,7 +64,7 @@ def _game_at_action(*, with_character: bool = False, extra_hand: list[CardRef] =
         allow_synthetic_cards=True,
     )
     while g.state.phase != Phase.ACTION:
-        g.step(choose_command(g))
+        g.step(choose_command(g.observe(g.acting_seat)))
     for card in extra_hand:
         g.state.get_player(PlayerId("P1")).hand.append(card)
     return g
@@ -339,13 +338,13 @@ class TestTapCost:
 
         # Drive through P2's full turn back to P1's START phase
         while g.state.active_player_id == PlayerId("P2"):
-            g.step(choose_command(g))
+            g.step(choose_command(g.observe(g.acting_seat)))
 
         # Character untaps as soon as P1's turn begins (enter_start_phase)
         assert not char.is_tapped
 
         # Advance through P1's START phase (Loot1 resolves) into ACTION
         while g.state.phase != Phase.ACTION:
-            g.step(choose_command(g))
+            g.step(choose_command(g.observe(g.acting_seat)))
 
         assert ActivateCharacterAbility() in g.legal_commands()

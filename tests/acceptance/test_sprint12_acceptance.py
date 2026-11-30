@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import pytest
 
-from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
+from agents.pass_bot import choose_command as pass_command
 from foursouls.cards.characters import (
+    _DEFAULT,
     CAIN,
     EVE,
     ISAAC,
     MAGDALENE,
-    _DEFAULT,
     get_character_def,
 )
 from foursouls.engine.game_loop import Game
@@ -28,11 +28,9 @@ from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.rulesets.common.legality import legal_commands
 from foursouls.rulesets.common.setup import setup_game
-
-from agents.pass_bot import choose_command as pass_command
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -65,7 +63,7 @@ def _two_player_game_at_action(*, p1_char: bool = True, p2_char: bool = True) ->
         allow_synthetic_cards=True,
     )
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
     return g
 
 

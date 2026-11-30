@@ -26,7 +26,6 @@ from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.combat import SOULS_TO_WIN
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -34,7 +33,7 @@ from foursouls.rulesets.common.combat import SOULS_TO_WIN
 
 def _advance_to_action(g) -> None:
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
 
 # ---------------------------------------------------------------------------
@@ -71,7 +70,7 @@ def test_sprint6_combat_bot_wins_at_four_souls():
     for _ in range(50):
         if g.game_over:
             break
-        result = g.step(combat_bot.choose_command(g))
+        result = g.step(combat_bot.choose_command(g.observe(g.acting_seat)))
         all_events.extend(result.events)
     else:
         raise AssertionError("Game did not end within the step limit")

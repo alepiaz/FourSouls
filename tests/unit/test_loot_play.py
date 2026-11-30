@@ -4,13 +4,13 @@ Tests for S2.5: PlayLoot dispatch, GainCentsEffect, DealDamageEffect, discard.
 
 from agents.pass_bot import choose_command
 from foursouls.cards.loot import BOMB_BANG, LOOT_COIN
-from foursouls.model.target import PlayerTarget
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import PassPriority, PlayLoot
 from foursouls.model.game_state import GameState
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.target import PlayerTarget
 from foursouls.rulesets.common.setup import setup_game
 
 
@@ -36,7 +36,7 @@ def _game_at_action(extra_loot: list[CardRef] = ()):
         allow_synthetic_cards=True,
     )
     while g.state.phase != Phase.ACTION:
-        g.step(choose_command(g))
+        g.step(choose_command(g.observe(g.acting_seat)))
     for card in extra_loot:
         g.state.get_player(PlayerId("P1")).hand.append(card)
     return g

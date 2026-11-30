@@ -69,5 +69,12 @@ class DurationManager:
         self._monster_stats = remaining
         return expired
 
+    def modifiers_for(
+        self, zone_entry_id: str | None
+    ) -> tuple[MonsterStatDuration, ...]:
+        return tuple(
+            item for item in self._monster_stats if item.zone_entry_id == zone_entry_id
+        )
+
     def active_count(self) -> int:
         return len(self._monster_stats)

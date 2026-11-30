@@ -94,8 +94,8 @@ def test_diagnostic_preserves_original_error_when_final_summary_fails(
             raise RuntimeError("secondary snapshot failure")
         return original_summary(game)
 
-    def failing_policy(game):
-        if game.state.phase.value == "ACTION":
+    def failing_policy(view):
+        if view.phase.value == "ACTION":
             raise ValueError("primary policy failure")
         return PassPriority()
 

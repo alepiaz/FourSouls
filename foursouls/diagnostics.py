@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
+import platform
+import subprocess
 from collections import Counter
 from dataclasses import asdict, dataclass
 from enum import Enum
 from hashlib import sha256
-import json
-import os
 from pathlib import Path
-import platform
-import subprocess
 from typing import TYPE_CHECKING
 
 from agents.combat_bot import choose_command
@@ -176,7 +176,7 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
             legal = game.legal_commands()
             if not legal:
                 raise AssertionError("no legal commands before game over")
-            cmd = choose_command(game)
+            cmd = choose_command(game.observe(game.acting_seat))
             actor = game.acting_seat
             attempted = {"actor": actor, "command": asdict(cmd)}
             if game.pending_decision is not None:

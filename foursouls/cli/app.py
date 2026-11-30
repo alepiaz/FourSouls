@@ -22,9 +22,9 @@ from foursouls.cards.loot import (
     BLANK_RUNE,
     BOMB_BANG,
     BUTTER_BEAN,
+    DIME,
     FOUR_CENTS,
     GOLD_BOMB_BANG_BANG,
-    DIME,
     LOOT_COIN,
     NICKEL,
     SOUL_HEART,
@@ -41,6 +41,7 @@ from foursouls.cards.monsters import (
     CURSED_CHEST,
     CURSED_GAPER,
     DINGA,
+    DIP,
     FLY,
     GAPER,
     HEADLESS_HORSEMAN,
@@ -48,7 +49,6 @@ from foursouls.cards.monsters import (
     MEGA_FATTY,
     MONSTRO,
     MULLIBOIL,
-    DIP,
     PALE_FATTY,
     RED_HOST,
     SPIDER,
@@ -56,24 +56,23 @@ from foursouls.cards.monsters import (
 )
 from foursouls.cards.treasures import DRY_BABY, MAMA_MEGA, MEAT_BANG
 from foursouls.cli.controller import (
+    clear_private_view,
     display_board,
     display_events,
+    handoff,
     prompt_action,
     prompt_num_players,
     prompt_player_name,
     prompt_seed,
 )
-from foursouls.engine.events import GameWon
+from foursouls.engine.events import Event, GameWon
 from foursouls.engine.game_loop import Game
-from foursouls.model.commands import PassPriority
-from foursouls.model.phase import Phase
 from foursouls.engine.rng import RNG
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
-
 
 # ─── Deck builders ────────────────────────────────────────────────────────────
 
@@ -225,72 +224,45 @@ def run(game: Optional[Game] = None) -> None:
 
         game = build_demo_game(player_ids, seed=seed)
 
-    winner: Optional[str] = None
+    _play(game)
 
-    while winner is None and not game.game_over:
-        acting_player_id = game.acting_seat
-        actions = game.get_legal_actions(actor=acting_player_id)
 
-        # Auto-pass when PassPriority is the only legal move, or during
-        # START/END phases where player input is never meaningful.
-        pass_action = next(
-            (a for a in actions if isinstance(a.command, PassPriority)), None
-        )
-        if pass_action is not None and (
-            len(actions) == 1
-            or (
-                game.state.phase in (Phase.START, Phase.END)
-                and not game.pending_rolls()
-            )
-        ):
-            result = game.step(pass_action.command, actor=acting_player_id)
-            if result.events:
-                print()
-                display_events(result.events)
-                print()
+def _play(game: Game) -> None:
+    seated = None
+    events = list(game.log.events)
+    while not game.game_over:
+        forced = game.pass_if_forced()
+        if forced is not None:
+            events.extend(forced.events)
             continue
 
-        display_board(game, actions)
-
-        chosen = prompt_action(actions)
+        actor = game.acting_seat
+        if actor != seated and len(game.state.turn_order) > 1 and not handoff(actor):
+            break
+        seated = actor
+        view = game.observe(actor, events=events)
+        display_board(view)
+        display_events(view.events)
+        chosen = prompt_action(view)
         if chosen is None:
-            print("\nQuit. Goodbye.")
-            return
+            break
+        events = list(game.step(chosen.command, actor=actor).events)
 
-        result = game.step(chosen.command, actor=acting_player_id)
+    _finish(game, seated, events)
 
-        # Check for game-over event before printing narrative
-        for event in result.events:
-            if isinstance(event, GameWon):
-                winner = event.player_id
-                break
 
-        if result.events:
-            print()
-            display_events(result.events)
-            print()
-
-        # After a stack-pushing action (PlayLoot, ActivateCharacterAbility,
-        # ActivateItem) the engine resets priority to the acting player. Auto-pass
-        # for them so the opponent immediately receives the response window instead
-        # of the acting player seeing a useless "Pass" prompt first.
-        if (
-            not isinstance(chosen.command, PassPriority)
-            and game.pending_decision is None
-            and not game.pending_rolls()
-            and not game.stack.empty()
-            and game.priority.current() == acting_player_id
-        ):
-            result2 = game.step(PassPriority(), actor=acting_player_id)
-            if result2.events:
-                print()
-                display_events(result2.events)
-                print()
-
-    _WIDTH = 72
-    print("═" * _WIDTH)
-    print(f"  GAME OVER — {winner} wins!")
-    print("═" * _WIDTH)
+def _finish(game: Game, seated: PlayerId | None, events: list[Event]) -> None:
+    clear_private_view()
+    if not game.game_over:
+        print("Quit. Goodbye.")
+        return
+    view = game.observe(seated or game.acting_seat, events=events)
+    if seated is not None:
+        display_events(view.events)
+    winner = next(
+        (event.player_id for event in view.events if isinstance(event, GameWon)), None
+    )
+    print(f"Game over. {winner} wins!" if winner else "Game over.")
 
 
 # ─── Entry point ──────────────────────────────────────────────────────────────

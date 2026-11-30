@@ -1,0 +1,282 @@
+"""R17 viewer contract through the public referee and terminal input."""
+
+import json
+from dataclasses import FrozenInstanceError, asdict
+
+import pytest
+
+from agents.combat_bot import choose_command
+from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, DIME, LOOT_COIN
+from foursouls.cards.monsters import CLOTTY, FLY
+from foursouls.cards.treasures import THE_D6, TREASURE_REGISTRY, _load_registry
+from foursouls.cli.app import run
+from foursouls.cli.controller import prompt_action
+from foursouls.cli.menus import build_menu
+from foursouls.cli.render import render_board
+from foursouls.engine.events import CardDrawn, DebugEvent, StackItemCancelled
+from foursouls.engine.observation import HiddenDraw
+from foursouls.engine.rng import RNG
+from foursouls.model.commands import ActivateItem, PassPriority, PlayLoot
+from foursouls.model.game_state import GameState
+from foursouls.model.player_state import PlayerState
+from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.target import RollTarget, StackItemTarget
+from foursouls.rulesets.common.combat import place_monster_card
+from foursouls.rulesets.common.setup import setup_game
+
+A, B = PlayerId("A"), PlayerId("B")
+
+
+def ref(name, card):
+    return CardRef(InstanceId(name), card)
+
+
+def setup(*, own=(), other=(), items=(), monsters=(), loot=()):
+    a, b = PlayerState(A, 5, 5, cents=10), PlayerState(B, 5, 5, cents=10)
+    a.hand.extend(own)
+    b.hand.extend(other)
+    for player, card in items:
+        (a if player == A else b).gain_treasure(card)
+    return setup_game(
+        GameState.from_players([a, b]),
+        loot_cards=loot,
+        treasure_cards=[],
+        monster_cards=monsters,
+        rng=RNG(seed=0),
+        starting_hand_size=0,
+        monster_slot_count=1,
+        check_conservation=True,
+    )
+
+
+def cycle(game):
+    return tuple(
+        event
+        for _ in game.state.turn_order
+        for event in game.step(PassPriority(), actor=game.acting_seat).events
+    )
+
+
+def leaves(options, prefix=()):
+    for index, option in enumerate(options, 1):
+        path = (*prefix, str(index))
+        if option.action is not None:
+            yield path, option.action
+        yield from leaves(option.children, path)
+
+
+def choose_in_terminal(monkeypatch, view, command, *, prefix=()):
+    menu = build_menu(view)
+    offered = list(leaves(menu))
+    assert {entry.command for _, entry in offered} == {
+        entry.command for entry in view.actions
+    }
+    assert len(offered) == len(view.actions)
+    path, action = next(
+        (path, entry) for path, entry in offered if entry.command == command
+    )
+    answers = iter((*prefix, *path))
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    assert prompt_action(view) is action
+    return action.command
+
+
+def snapshot(game):
+    return (
+        game.rng._r.getstate(),
+        game.zone_identities.active_bindings(),
+        game.stack.items(),
+        tuple(game.log.events),
+        game.state.turn_number,
+    )
+
+
+def test_opponent_hand_and_deck_order_do_not_change_view_or_policy():
+    own = ref("own-coin", LOOT_COIN)
+    first, second = ref("deck-secret-one", LOOT_COIN), ref("deck-secret-two", DIME)
+    games = [
+        setup(
+            own=(own,), other=(ref("b-private-rune", BLANK_RUNE),), loot=(first, second)
+        ),
+        setup(own=(own,), other=(ref("b-private-dime", DIME),), loot=(second, first)),
+    ]
+    views = []
+    for game in games:
+        private = game.state.get_player(B).hand[0]
+        game.log.append(CardDrawn(B, private, "loot_deck"))
+        game.log.append(DebugEvent({"private": private}))
+        serial_before = snapshot(game)
+        view = game.observe(A)
+        views.append(view)
+        assert snapshot(game) == serial_before
+        assert view.hand[0].ref == own
+        assert any(isinstance(event, HiddenDraw) for event in view.events)
+        wire = json.dumps(asdict(view), default=str)
+        assert "b-private" not in wire and "deck-secret" not in wire
+        assert not game.observe(B).actions
+        assert any(isinstance(event, CardDrawn) for event in game.observe(B).events)
+        with pytest.raises(FrozenInstanceError):
+            view.active = B
+        game.assert_card_conservation()
+    assert views[0] == views[1]
+    assert choose_command(views[0]) == choose_command(views[1])
+
+
+def test_grouped_copies_expand_to_exact_command_and_inspection_is_read_only(
+    monkeypatch, capsys
+):
+    first, second = ref("coin-1", LOOT_COIN), ref("coin-2", LOOT_COIN)
+    game = setup(own=(first, second), monsters=(ref("fly", FLY),))
+    cycle(game)
+    view = game.observe(A)
+    before = snapshot(game)
+    assert "Loot Coin \u00d72" in render_board(view)
+    command = choose_in_terminal(
+        monkeypatch, view, PlayLoot(second), prefix=("i", "1", "2", "b", "b", "99", "b")
+    )
+    output = capsys.readouterr().out
+    assert "Physical copy coin-2" in output
+    assert "gain cents" in output
+    assert snapshot(game) == before
+    direct = setup(own=(first, second), monsters=(ref("fly", FLY),))
+    cycle(direct)
+    assert (
+        game.step(command, actor=A).events
+        == direct.step(PlayLoot(second), actor=A).events
+    )
+    assert game.state.get_player(A).hand == [first]
+    assert cycle(game) == cycle(direct)
+    assert game.observe(A) == direct.observe(A)
+    assert game.zones.loot_discard.cards == [second]
+    game.assert_card_conservation()
+
+
+def test_off_turn_paid_response_to_item_over_pending_roll(monkeypatch, tmp_path):
+    card = CardId("VIEWER_PAID_CANCEL")
+    path = tmp_path / "fixture.yaml"
+    path.write_text(
+        """
+VIEWER_PAID_CANCEL:
+  name: Paid cancel fixture
+  activations:
+    - ability_id: cancel
+      costs: [{type: pay_cents, amount: 2}]
+      cancellation_scope: item_activation
+      effect: {type: cancel_stack_item}
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(TREASURE_REGISTRY, card, _load_registry(path)[card])
+    rune, d6, no = ref("rune", BLANK_RUNE), ref("d6", THE_D6), ref("no", card)
+    game = setup(own=(rune,), items=((A, d6), (B, no)), monsters=(ref("fly", FLY),))
+    cycle(game)
+    game.step(PlayLoot(rune), actor=A)
+    cycle(game)
+    (die,) = game.pending_rolls()
+    game.step(ActivateItem(d6.instance_id, RollTarget(die.stack_id)), actor=A)
+    activation = game.stack.top()
+    game.step(PassPriority(), actor=A)
+    view = game.observe(B)
+    assert (view.active, view.priority, view.acting) == (A, B, B)
+    assert view.rolls == (die,)
+    assert view.stack[-1].source.ref == d6
+    assert not game.observe(A).actions
+    assert game.pass_if_forced() is None
+    command = ActivateItem(
+        no.instance_id, StackItemTarget(activation.stack_id), ability_id="cancel"
+    )
+    assert game.observe(B).players[1].cents == 10
+    game.step(choose_in_terminal(monkeypatch, view, command), actor=B)
+    events = cycle(game)
+    assert any(
+        isinstance(event, StackItemCancelled) and event.stack_id == activation.stack_id
+        for event in events
+    )
+    assert game.state.get_player(B).cents == 8
+    assert game.pending_rolls() == (die,)
+
+
+def test_stale_menu_target_keeps_its_original_incarnation(monkeypatch):
+    bomb = ref("bomb", BOMB_BANG)
+    game = setup(own=(bomb,), monsters=(ref("fly", FLY), ref("clotty", CLOTTY)))
+    cycle(game)
+    original = game.monster_target(0)
+    view = game.observe(A)
+    command = choose_in_terminal(monkeypatch, view, PlayLoot(bomb, original))
+    incoming = game.zones.monster_deck.draw(1)[0]
+    place_monster_card(game, 0, incoming, cover=True)
+    assert game.observe(A).monsters[0].covered[0].ref == original.card_ref
+    before = snapshot(game)
+    with pytest.raises(ValueError, match="Illegal command"):
+        game.step(command, actor=A)
+    assert snapshot(game) == before
+    game.assert_card_conservation()
+
+
+def test_terminal_pass_only_boundary_and_private_handoff(monkeypatch, capsys):
+    a, b = ref("a-coin", LOOT_COIN), ref("b-rare", DIME)
+    game = setup(own=(a,), other=(b,))
+    assert game.pass_if_forced() is not None
+    assert game.pass_if_forced() is not None
+    assert game.pass_if_forced() is None
+    before = snapshot(game)
+    answers = iter(("", "q"))
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    run(game)
+    output = capsys.readouterr().out
+    assert "You are A" in output and "Your loot: Loot Coin" in output
+    assert "A Dime!!" not in output and "b-rare" not in output
+    assert "\x1b[3J" in output
+    assert snapshot(game) == before
+
+
+def test_reward_preview_and_committed_loot_respect_visibility(monkeypatch):
+    from foursouls.cards.monsters import SPIDER
+    from foursouls.cli.render import render_events
+    from foursouls.model.commands import AttackMonster, RollCombat
+
+    private_reward = ref("private-reward", DIME)
+    game = setup(monsters=(ref("spider", SPIDER),), loot=(private_reward,))
+    # Put the sole loot in supply after the initial draw, preserving its identity.
+    cycle(game)
+    game.state.get_player(A).hand.remove(private_reward)
+    game.zones.loot_deck.cards.append(private_reward)
+    game.assert_card_conservation()
+
+    assert "Reward preview: 0¢, 1 loot" in render_board(game.observe(B))
+    monkeypatch.setattr(RNG, "roll_d6", lambda _: 6)
+    game.step(AttackMonster(0), actor=A)
+    game.step(RollCombat(), actor=A)
+    cycle(game)
+    mine, other = game.observe(A), game.observe(B)
+    assert "gains A Dime!! as a loot reward" in render_events(mine.events)
+    assert "gains 1 loot as a reward" in render_events(other.events)
+    assert "private-reward" not in json.dumps(asdict(other), default=str)
+    game.assert_card_conservation()
+
+
+def test_public_temporary_modifier_and_charged_item_groups(monkeypatch):
+    from foursouls.cards.monsters import CURSED_GAPER
+
+    rune = ref("rune", BLANK_RUNE)
+    first, second = ref("d6-first", THE_D6), ref("d6-second", THE_D6)
+    game = setup(
+        own=(rune,),
+        items=((A, first), (A, second)),
+        monsters=(ref("gaper", CURSED_GAPER),),
+    )
+    cycle(game)
+    assert "The D6 \u00d72" in render_board(game.observe(A))
+    game.state.get_player(A).items[0].tap()
+    split = render_board(game.observe(A))
+    assert "The D6 [exhausted]" in split and "The D6 [charged]" in split
+    monkeypatch.setattr(RNG, "roll_d6", lambda _: 4)
+    game.step(PlayLoot(rune), actor=A)
+    cycle(game)
+    cycle(game)
+    cycle(game)
+    view = game.observe(B)
+    (modifier,) = view.monsters[0].modifiers
+    assert modifier.attack_delta == 1
+    assert modifier.source == view.monsters[0].card.ref
+    assert "ATK +1, evasion +0 until turn 1 ends" in render_board(view)

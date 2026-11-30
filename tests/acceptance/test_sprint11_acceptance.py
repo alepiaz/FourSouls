@@ -9,35 +9,25 @@ R11.3 — Starting Eternal items at setup; damage_cap (Dry Baby);
 
 from __future__ import annotations
 
-import pytest
-
-from foursouls.cards.characters import EVE, ISAAC, MAGDALENE
+from agents.pass_bot import choose_command as pass_command
 from foursouls.cards.treasures import (
     DRY_BABY,
-    LUCKY_FOOT,
     MAMA_MEGA,
     MEAT_BANG,
     SLEIGHT_OF_HAND,
-    THE_CURSE,
     THE_D6,
     YUM_HEART,
 )
+from foursouls.engine.game_loop import Game
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import ActivateItem, EndTurn, PassPriority
+from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
-from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
+from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.target import MonsterTarget, PlayerTarget
 from foursouls.rulesets.common.setup import setup_game
-from foursouls.model.game_state import GameState
-from foursouls.model.player_state import PlayerState
-from foursouls.engine.game_zones import GameZones
-from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
-from foursouls.engine.game_loop import Game
-
-from agents.pass_bot import choose_command as pass_command
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -81,7 +71,7 @@ def _game_at_action(items_p1: list[ItemInPlay] = ()) -> Game:
         allow_synthetic_cards=True,
     )
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     for it in items_p1:
         g.state.get_player(PlayerId("P1")).items.append(it)
@@ -325,7 +315,7 @@ def test_start_of_turn_item_recharges_at_start_of_turn():
     # End P1's turn → P2's turn
     g.step(EndTurn())
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     # Item still tapped (start_of_turn recharge fires when owner's turn starts)
     assert item.is_tapped
@@ -333,7 +323,7 @@ def test_start_of_turn_item_recharges_at_start_of_turn():
     # End P2's turn → back to P1's turn; item should now be untapped
     g.step(EndTurn())
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     assert not item.is_tapped
 
@@ -349,7 +339,7 @@ def _demo_game_at_action(player_ids=("P1", "P2")):
 
     g = build_demo_game(list(player_ids), seed=0)
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
     return g
 
 
@@ -387,7 +377,7 @@ def test_cain_starts_with_sleight_of_hand():
     # Build a 3-player game; P3 → Cain (index 2 in pool)
     g = build_demo_game(["P1", "P2", "P3"], seed=0)
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
     p3 = g.state.get_player(PlayerId("P3"))
     assert any(i.card_ref.card_id == SLEIGHT_OF_HAND for i in p3.items)
 

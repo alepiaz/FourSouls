@@ -51,7 +51,7 @@ def test_simulate_three_turns():
     for _ in range(60):  # hard ceiling to catch infinite loops
         if g.state.turn_number > 3:
             break
-        cmd = choose_command(g)
+        cmd = choose_command(g.observe(g.acting_seat))
         from foursouls.model.commands import EndTurn
 
         if isinstance(cmd, EndTurn):
@@ -86,9 +86,9 @@ def test_end_turn_step_emits_milestone_events():
 
     # Drive to ACTION phase
     while g.state.phase != Phase.ACTION:
-        g.step(choose_command(g))
+        g.step(choose_command(g.observe(g.acting_seat)))
 
-    events = g.step(choose_command(g)).events  # EndTurn step
+    events = g.step(choose_command(g.observe(g.acting_seat))).events  # EndTurn step
 
     names = [e.name for e in events]
 

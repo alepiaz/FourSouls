@@ -27,7 +27,6 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import legal_commands
 
-
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -245,7 +244,7 @@ def test_combat_cleared_after_end_turn():
     from agents.pass_bot import choose_command
 
     while g.state.phase != Phase.ACTION:
-        g.step(choose_command(g))
+        g.step(choose_command(g.observe(g.acting_seat)))
 
     g.step(AttackMonster(slot_index=0))
     assert g.combat is not None

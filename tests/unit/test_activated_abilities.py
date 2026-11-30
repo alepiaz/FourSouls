@@ -40,7 +40,7 @@ def _game_at_action(*, with_character: bool = True):
     )
     # Drive through START phase → ACTION
     while g.state.phase != Phase.ACTION:
-        g.step(choose_command(g))
+        g.step(choose_command(g.observe(g.acting_seat)))
     return g
 
 
@@ -162,7 +162,7 @@ def _game_at_action_two_players():
         allow_synthetic_cards=True,
     )
     while g.state.phase != Phase.ACTION:
-        g.step(choose_command(g))
+        g.step(choose_command(g.observe(g.acting_seat)))
     return g
 
 

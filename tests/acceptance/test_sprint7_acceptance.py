@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import agents.combat_bot as combat_bot
 from agents.pass_bot import choose_command as pass_command
-from tests.roll_support import roll_and_pass
 from foursouls.cli.app import build_demo_game
 from foursouls.engine.events import DeathPenaltyPaid, PhaseChanged, PlayerDied
 from foursouls.engine.game_loop import Game
@@ -31,7 +30,7 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import legal_commands
 from foursouls.rulesets.common.setup import setup_game
-
+from tests.roll_support import roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -395,7 +394,7 @@ def test_turn_number_increments_after_end_phase_end_turn():
     g.step(EndTurn())
 
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     assert g.state.turn_number == turn_before + 1
 
@@ -426,24 +425,24 @@ def test_combat_bot_drives_active_death_full_flow():
     g.zones.monster_slots.set(0, _miss_monster())
 
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     turn_before = g.state.turn_number
     for _ in range(20):
         if g.state.turn_number != turn_before:
             break
-        g.step(combat_bot.choose_command(g))
+        g.step(combat_bot.choose_command(g.observe(g.acting_seat)))
     else:
         raise AssertionError("P1's turn did not end")
 
     assert g.state.active_player_id == PlayerId("P2")
 
     while g.state.active_player_id == PlayerId("P2"):
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     assert g.state.active_player_id == PlayerId("P1")
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     assert g.state.get_player(PlayerId("P1")).hp == 1
     assert not g.state.turn_flags.attack_used
@@ -520,7 +519,7 @@ def test_died_this_turn_resets_on_new_turn():
     g.zones.monster_slots.set(0, _miss_monster())
 
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     g.step(AttackMonster(slot_index=0))
     roll_and_pass(g)
@@ -528,12 +527,12 @@ def test_died_this_turn_resets_on_new_turn():
     g.step(PassPriority())  # P2 passes → effect resolves → P1 dies
     assert g.state.turn_flags.died_this_turn is True
 
-    g.step(pass_command(g))
+    g.step(pass_command(g.observe(g.acting_seat)))
     turn_before = g.state.turn_number
     for _ in range(10):
         if g.state.active_player_id == PlayerId("P2"):
             break
-        g.step(combat_bot.choose_command(g))
+        g.step(combat_bot.choose_command(g.observe(g.acting_seat)))
 
     assert g.state.active_player_id == PlayerId("P2")
     assert g.state.turn_flags.died_this_turn is False
@@ -564,7 +563,7 @@ def test_sprint7_acceptance_died_this_turn_lifecycle():
     g.zones.monster_slots.set(0, _miss_monster())
 
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     g.step(AttackMonster(slot_index=0))
     roll_and_pass(g)
@@ -579,17 +578,17 @@ def test_sprint7_acceptance_died_this_turn_lifecycle():
     for _ in range(10):
         if g.state.turn_number != turn_start:
             break
-        g.step(combat_bot.choose_command(g))
+        g.step(combat_bot.choose_command(g.observe(g.acting_seat)))
 
     assert g.state.active_player_id == PlayerId("P2")
     assert g.state.turn_flags.died_this_turn is False
 
     while g.state.active_player_id == PlayerId("P2"):
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     assert g.state.active_player_id == PlayerId("P1")
     while g.state.phase != Phase.ACTION:
-        g.step(pass_command(g))
+        g.step(pass_command(g.observe(g.acting_seat)))
 
     assert g.state.get_player(PlayerId("P1")).hp == 1
     assert g.state.turn_flags.died_this_turn is False

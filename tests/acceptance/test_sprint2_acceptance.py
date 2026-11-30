@@ -9,7 +9,6 @@ living spec. The final test is the integration target from the Sprint 2 design:
 """
 
 from agents.pass_bot import choose_command
-from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.loot import LOOT_COIN
 from foursouls.engine.events import EffectFizzled
 from foursouls.engine.rng import RNG
@@ -25,9 +24,9 @@ from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.rulesets.common.effects import PlayLootEffect
 from foursouls.rulesets.common.setup import setup_game
-
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -58,7 +57,7 @@ def _new_game(*, p1_character: bool = False):
 
 def _advance_to_action(g):
     while g.state.phase != Phase.ACTION:
-        g.step(choose_command(g))
+        g.step(choose_command(g.observe(g.acting_seat)))
 
 
 # ── Acceptance tests ──────────────────────────────────────────────────────────
@@ -238,7 +237,7 @@ def test_recharge_resets_character_for_next_turn():
     # P2's turn — P1's character still tapped
     assert char.is_tapped
     while g.state.active_player_id == PlayerId("P2"):
-        g.step(choose_command(g))
+        g.step(choose_command(g.observe(g.acting_seat)))
 
     # P1's START phase begins → enter_start_phase untaps character
     assert not char.is_tapped
