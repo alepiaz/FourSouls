@@ -20,6 +20,15 @@ VERSION = 1
 PROFILE = "mixed-edition-demo"
 
 
+def _matching_commands(game, recorded):
+    encoded = _json(recorded)
+    return [
+        command
+        for command in game.legal_commands()
+        if is_dataclass(command) and _json(asdict(command)) == encoded
+    ]
+
+
 def _replay(seed, trace):
     game = build_demo_game(seed=seed, check_conservation=True)
     _check_board(game)
@@ -29,12 +38,7 @@ def _replay(seed, trace):
     }
     for entry in trace[1:]:
         actor = game.acting_seat
-        matching = [
-            command
-            for command in game.legal_commands()
-            if is_dataclass(command)
-            and _json(asdict(command)) == _json(entry["command"])
-        ]
+        matching = _matching_commands(game, entry["command"])
         if actor != entry["actor"] or len(matching) != 1:
             yield {"actor": actor, "error": "recorded command is not uniquely legal"}
             return
