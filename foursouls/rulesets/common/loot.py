@@ -43,7 +43,7 @@ def on_play_loot(
         target=target,
         monster_slots=game.zones.monster_slots,
         rng=game.rng,
-        loot_deck=game.zones.loot_deck,
+        loot_deck=game.zones.draw_source("loot", game.rng),
         log=game.log,
         stack=game.stack,
     )

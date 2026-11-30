@@ -6,7 +6,7 @@ Use this index to choose engineering work. The [batch 055 audit](BASE_GAME_V2_AU
 
 R16.1 adds typed stack classification for future ability targeting. Cancellation eligibility and card verification continue to follow their existing criteria. See the [stack metadata producer mapping](IMPL_STATUS.md#r161-stack-metadata).
 
-R20.1 identity binds currently targetable objects to their live incarnations, including ability-free monsters. Public movement and pile recycling remain separate from this identity work. See the [lifecycle and target contract](IMPL_STATUS.md#r201-identity).
+R20.1 identity binds currently targetable objects to their live incarnations, including ability-free monsters. The separate R20.1 draw provider now covers bounded loot, treasure and monster draws and immediate recycling. Origin-aware movement and private pile operations remain open. [Identity contract](IMPL_STATUS.md#r201-identity), [drawing and recycling](IMPL_STATUS.md#r201-drawing-and-recycling).
 
 The 370 audit rows (including setup, keywords, reward boxes and designs without a printed ability) contain **287 distinct representative design IDs**. Use the exact backticked `b2-…` key in the first column. Several identical names denote different effects. The 340 physical catalog entries include 53 additional copies awaiting exact mapping. Twenty representative IDs remain provisional. Neither multiple abilities, physical copies, promo The Bloat nor Four Souls+ V2 Bony and Headless Horseman increase the design denominator.
 

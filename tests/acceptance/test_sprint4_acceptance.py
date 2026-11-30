@@ -157,18 +157,20 @@ def test_win_combat_ends_after_kill():
     assert g.combat is None
 
 
-def test_win_monster_slot_cleared_after_kill():
-    """Dead monster's slot is empty when deck is exhausted."""
+def test_win_monster_slot_refills_from_discard_after_kill():
+    """The defeated non-soul card can refill its slot."""
     g = _setup()
     _inject_monster(g, hp=1, evade=1)
     _advance_to_action(g)
-    # Drain the monster deck so the slot stays empty after the kill.
+    original = g.zones.monster_slots.get(0)
+    # Exhaust the deck so the defeated card is the only refill supply.
     while not g.zones.monster_deck.empty():
         g.zones.monster_deck.draw(1)
 
     _drive_p1_turn(g)
 
-    assert g.zones.monster_slots.get(0) is None
+    assert g.zones.monster_slots.get(0) is not original
+    assert g.zones.monster_slots.get(0).card_ref == original.card_ref
 
 
 def test_win_slot_refills_from_deck():
@@ -606,7 +608,12 @@ def _combat_game(
     ]
     gs = GameState.from_players(players, active_player_id=PlayerId("P1"))
     gs.phase = Phase.ACTION
-    g = Game(state=gs, zones=_make_zones(monsters), rng=RNG(seed=0))
+    g = Game(
+        state=gs,
+        zones=_make_zones(monsters),
+        rng=RNG(seed=0),
+        allow_synthetic_cards=True,
+    )
     g.step(AttackMonster(slot_index=0))
     return g
 
@@ -773,5 +780,7 @@ def test_player_hp_never_goes_below_zero():
 
 def test_monster_hp_never_goes_below_zero():
     g = _combat_game(monster_hp=1, evade=1)
-    roll_and_pass(g)  # hp 1 → 0 → monster dies, slot cleared
-    assert g.zones.monster_slots.get(0) is None
+    defeated = g.zones.monster_slots.get(0)
+    roll_and_pass(g)
+    assert defeated.current_hp == 0
+    assert g.zones.monster_slots.get(0) is not defeated

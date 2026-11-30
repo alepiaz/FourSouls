@@ -59,7 +59,7 @@ def enter_start_phase(game: Game) -> None:
 
     effect = DrawLoot1Effect(
         player_id=active_id,
-        loot_deck=game.zones.loot_deck,
+        loot_deck=game.zones.draw_source("loot", game.rng),
         log=game.log,
     )
     game.push_to_stack(

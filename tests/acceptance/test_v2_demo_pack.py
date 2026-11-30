@@ -149,7 +149,7 @@ def test_clotty_takes_two_hits_and_pays_four_cents_once(monkeypatch):
     assert attacker.cents == cents_before + 4
     assert opponent.cents == opponent_cents
     assert not attacker.souls and not opponent.souls
-    assert game.zones.monster_discard.cards == [monster.card_ref]
+    assert game.zones.monster_discard.empty()
     assert not any(isinstance(e, SoulGranted) for e in second)
     deaths = [e for e in second if isinstance(e, MonsterDied)]
     rewards = [e for e in second if isinstance(e, CoinsGained)]
@@ -161,7 +161,7 @@ def test_clotty_takes_two_hits_and_pays_four_cents_once(monkeypatch):
     replacement = game.zones.monster_slots.get(0)
     assert replacement is not None and replacement.card_ref == replacement_ref
     assert replacement.current_hp == 2
-    assert game.zones.monster_deck.empty()
+    assert game.zones.monster_deck.cards == [monster.card_ref]
 
 
 def test_clotty_miss_deals_one_damage_after_priority_passes(monkeypatch):
@@ -244,11 +244,11 @@ def test_basic_monster_threshold_kill_and_reward(
     assert opponent.cents == other_before
     assert not attacker.souls and not opponent.souls
     assert not any(isinstance(e, SoulGranted) for e in events)
-    assert game.zones.monster_discard.cards == [monster.card_ref]
+    assert game.zones.monster_discard.empty()
     replacement = game.zones.monster_slots.get(0)
     assert replacement is not None and replacement.card_ref == next_ref
     assert replacement.current_hp == hp
-    assert game.zones.monster_deck.empty()
+    assert game.zones.monster_deck.cards == [monster.card_ref]
 
 
 @pytest.mark.parametrize(
@@ -716,10 +716,10 @@ def _run_integrated_demo(monkeypatch):
     assert events[2].card_ref == dip
     assert player.cents == before + 14 and opponent.cents == other_before
     assert not player.souls and not opponent.souls
-    assert game.zones.monster_discard.cards == [clotty.card_ref, event]
+    assert game.zones.monster_discard.empty()
+    assert set(game.zones.monster_deck.cards) == {clotty.card_ref, event}
     assert game.zones.monster_slots.get(0).card_ref == dip
     assert game.zones.monster_slots.get(0).current_hp == 1
-    assert game.zones.monster_deck.empty()
     assert not game.state.turn_flags.attack_used
     assert AttackMonster(0) in game.legal_commands()
     assert game.stack.empty() and not game.pending_monster_refills
@@ -744,8 +744,10 @@ def test_integrated_demo_pack_replays_dime_clotty_event_and_refill(monkeypatch):
     assert _run_integrated_demo(monkeypatch) == _run_integrated_demo(monkeypatch)
 
 
-@pytest.mark.parametrize("available", [0, 1, 2, 3])
-def test_mega_fatty_reward_with_bounded_supply(monkeypatch, available):
+@pytest.mark.parametrize(
+    ("available", "discard_count"), [(0, 0), (1, 0), (2, 0), (3, 0), (2, 1), (1, 1)]
+)
+def test_mega_fatty_reward_with_bounded_supply(monkeypatch, available, discard_count):
     """Real reward of two loot, including a nonempty but insufficient deck."""
     monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
     game, player, opponent = _card_game(
@@ -754,7 +756,10 @@ def test_mega_fatty_reward_with_bounded_supply(monkeypatch, available):
     )
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
     boss = game.zones.monster_slots.get(0).card_ref
-    expected = list(reversed(game.zones.loot_deck.cards))[:2]
+    zones = game.zones
+    for _ in range(discard_count):
+        zones.loot_discard.add(zones.loot_deck.cards.pop(0))
+    expected = (zones.loot_deck.cards[::-1] + zones.loot_discard.cards[::-1])[:2]
     before = list(player.hand)
     _step(game, AttackMonster(0))
     for _ in range(3):
@@ -825,7 +830,9 @@ def test_event_cleanup_after_mama_mega_kills_active_attacker(
     assert player.hp == 0 and game.combat is None
     assert game.state.phase == Phase.END
     assert game.zones.monster_slots.get(0).current_hp == 1
-    assert game.zones.monster_discard.cards == [refs[-2], refs[-3]]
+    assert game.zones.monster_discard.cards == (
+        [refs[-2], refs[-3]] if len(replacement_ids) == 2 else []
+    )
     assert game.zones.treasure_discard.cards == [mama]
     assert game.zone_identities.resolve(item_entry.metadata.zone_entry_id) is None
     assert game.state.turn_flags.attack_used  # canceled event did not reset attack
@@ -842,7 +849,9 @@ def test_event_cleanup_after_mama_mega_kills_active_attacker(
     )
     assert not game.pending_monster_refills
     if not replacement_ids:
-        assert game.zones.monster_slots.get(1) is None and game.stack.empty()
+        assert game.zones.monster_slots.get(1).card_ref == refs[-2]
+        assert game.zones.monster_deck.cards == [refs[-3]]
+        assert game.stack.empty()
     elif replacement_ids == (FLY,):
         assert game.zones.monster_slots.get(1).card_ref == refs[0]
         assert game.stack.empty()
@@ -856,7 +865,8 @@ def test_event_cleanup_after_mama_mega_kills_active_attacker(
         assert game.stack.top().stack_id == second.stack_id
         _step(game, PassPriority())
         pass_die(game)
-        assert game.zones.monster_discard.cards == [refs[-2], refs[-3], refs[1]]
+        assert game.zones.monster_discard.empty()
+        assert game.zones.monster_deck.cards == [refs[-2], refs[-3], refs[1]]
         assert game.zones.monster_slots.get(1).card_ref == refs[0]
         assert game.stack.empty()
     assert EndTurn() in game.legal_commands()

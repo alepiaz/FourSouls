@@ -18,7 +18,7 @@ def on_buy_shop(game: Game, slot_index: int) -> None:
       2. Deduct TREASURE_COST cents from the active player.
       3. Move the card to the active player's treasure area.
       4. Mark purchase as used for this turn.
-      5. Refill the emptied slot from the treasure deck (if non-empty).
+      5. Refill the emptied slot from treasure draw supply.
       6. Emit CoinsSpent then ShopBought.
 
     This is an immediate action — no stack push, no priority window.
@@ -39,9 +39,10 @@ def on_buy_shop(game: Game, slot_index: int) -> None:
         location=f"shop_slot[{slot_index}]",
         allow_synthetic_cards=game.allow_synthetic_cards,
     )
-    if not game.zones.treasure_deck.empty():
+    source = game.zones.draw_source("treasure", game.rng)
+    for ref in source.candidates(1):
         validate_card_ref(
-            game.zones.treasure_deck.peek(),
+            ref,
             "treasure",
             location="treasure_deck shop refill",
             allow_synthetic_cards=game.allow_synthetic_cards,
@@ -55,8 +56,9 @@ def on_buy_shop(game: Game, slot_index: int) -> None:
     fire_on_enters_play(game, active_id, new_item)
     game.state.turn_flags.purchase_used = True
 
-    if not game.zones.treasure_deck.empty():
-        game.zones.shop_slots.set(slot_index, game.zones.treasure_deck.draw(1)[0])
+    drawn = source.draw()
+    if drawn.cards:
+        game.zones.shop_slots.set(slot_index, drawn.cards[0])
 
     item_name = str(card_ref.card_id or "unknown")
 

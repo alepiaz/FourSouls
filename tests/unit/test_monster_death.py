@@ -45,7 +45,7 @@ from foursouls.rulesets.common.legality import legal_commands
 def _monster(name: str, *, hp: int = 1, evade: int = 1) -> MonsterInPlay:
     """hp=1, evade=1 → dies on the first roll by default."""
     return MonsterInPlay(
-        card_ref=CardRef(InstanceId(name)),
+        card_ref=CardRef(InstanceId(name), FLY),
         base_hp=hp,
         current_hp=hp,
         evade=evade,
@@ -109,16 +109,21 @@ def _kill(g: Game) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_dead_monster_slot_is_none_no_deck():
-    g = _game()
+def test_soul_monster_leaves_slot_empty_with_no_supply():
+    monster = _monster("m-soul")
+    monster.has_soul = True
+    g = _game(monsters=[monster])
     roll_and_pass(g)
     assert g.zones.monster_slots.get(0) is None
 
 
 def test_slot_cleared_on_multi_hp_monster_death():
     g = _game(monsters=[_monster("m-big", hp=3, evade=1)])  # takes 3 hits
+    original = g.zones.monster_slots.get(0)
     _kill(g)
-    assert g.zones.monster_slots.get(0) is None
+    replacement = g.zones.monster_slots.get(0)
+    assert replacement is not original
+    assert replacement.card_ref == original.card_ref
 
 
 # ---------------------------------------------------------------------------
@@ -173,7 +178,7 @@ def test_no_monster_died_event_on_surviving_monster():
 
 def test_dead_monster_card_ref_in_monster_discard():
     m = _monster("m-disc")
-    g = _game(monsters=[m])
+    g = _game(monsters=[m], deck=_deck_refs(2))
     roll_and_pass(g)
     assert m.card_ref in g.zones.monster_discard.cards
 
@@ -235,10 +240,15 @@ def test_refill_card_comes_from_deck():
 # ---------------------------------------------------------------------------
 
 
-def test_empty_deck_leaves_slot_empty():
+def test_empty_deck_recycles_defeated_non_soul_monster():
     g = _game(deck=[])
+    defeated = g.zones.monster_slots.get(0)
+    old_id = defeated.zone_entry_id
     roll_and_pass(g)
-    assert g.zones.monster_slots.get(0) is None
+    replacement = g.zones.monster_slots.get(0)
+    assert replacement.card_ref == defeated.card_ref
+    assert replacement.zone_entry_id != old_id
+    assert g.zone_identities.resolve(old_id) is None
 
 
 def test_empty_deck_does_not_raise():
@@ -338,7 +348,7 @@ def test_full_kill_sequence_multi_hp():
 
     roll_and_pass(g)  # killing blow
     assert g.combat is None
-    assert g.zones.monster_slots.get(0) is None
+    assert g.zones.monster_slots.get(0).current_hp == 1
 
 
 # ---------------------------------------------------------------------------
@@ -374,14 +384,14 @@ def test_bomb_kills_combat_monster_ends_combat():
     assert g.combat is None
 
 
-def test_bomb_kills_combat_monster_clears_slot():
-    """After Bomb! kills the combat monster the slot must be empty (no deck)."""
+def test_bomb_kills_combat_monster_and_refills_slot():
+    """Bomb! kills the original incarnation even if its card returns."""
     g, bomb = _game_with_bomb(monster_hp=1)
 
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
     g.step(PassPriority())
 
-    assert g.zones.monster_slots.get(0) is None
+    assert g.zones.monster_slots.get(0).current_hp == 1
 
 
 def test_bomb_kills_combat_monster_emits_monster_died():

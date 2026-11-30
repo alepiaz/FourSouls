@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
-from foursouls.engine.zones import DeckZone, DiscardZone
+from foursouls.engine.zones import DiscardZone
 from foursouls.model.abilities import AbilitySource
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
@@ -13,6 +13,7 @@ from foursouls.model.stack_metadata import CancellationScope, StackKind
 from foursouls.model.target import AnyTarget, ItemTarget, MonsterTarget, SoulTarget
 
 if TYPE_CHECKING:
+    from foursouls.engine.deck_draw import DeckDraw
     from foursouls.engine.log import EventLog
     from foursouls.engine.printed_sequence import PrintedSequence
     from foursouls.engine.stack import Stack
@@ -24,16 +25,16 @@ class DrawLoot1Effect:
     """Draw 1 card from the loot deck into the target player's hand."""
 
     player_id: PlayerId
-    loot_deck: DeckZone  # mutable reference; mutated on apply
+    loot_deck: DeckDraw
     log: Optional[EventLog] = field(default=None)
 
     def validate(self, ctx: GameState) -> bool:
-        return not self.loot_deck.empty()
+        return self.loot_deck.available()
 
     def apply(self, ctx: GameState) -> None:
         from foursouls.engine.events import CardDrawn
 
-        drawn = self.loot_deck.draw(1)
+        drawn = self.loot_deck.draw().cards
         ctx.get_player(self.player_id).hand.extend(drawn)
         if self.log is not None:
             for card_ref in drawn:
@@ -198,7 +199,7 @@ class AllPlayersDrawLootEffect:
     """Each player in turn order draws n loot cards."""
 
     count: int
-    loot_deck: DeckZone
+    loot_deck: DeckDraw
     log: Optional[EventLog] = field(default=None)
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
@@ -208,15 +209,13 @@ class AllPlayersDrawLootEffect:
         from foursouls.engine.events import CardDrawn
 
         for pid in ctx.turn_order:
-            n = min(self.count, len(self.loot_deck.cards))
-            if n > 0:
-                drawn = self.loot_deck.draw(n)
-                ctx.get_player(pid).hand.extend(drawn)
-                if self.log is not None:
-                    for ref in drawn:
-                        self.log.append(
-                            CardDrawn(player_id=pid, card_ref=ref, source="loot_rune")
-                        )
+            drawn = self.loot_deck.draw(self.count).cards
+            ctx.get_player(pid).hand.extend(drawn)
+            if self.log is not None:
+                for ref in drawn:
+                    self.log.append(
+                        CardDrawn(player_id=pid, card_ref=ref, source="loot_rune")
+                    )
 
 
 @dataclass(slots=True)

@@ -127,12 +127,14 @@ def _summary(game, *, continuation: Continuation | None = None):
 
 
 def _check_board(game):
-    # Demo has two filled slots at setup and no rules that hold a vacant slot.
+    from foursouls.rulesets.common.combat import has_monster_refill_supply
+
+    # A slot can stay vacant when there is no monster to fill it.
     # A pending reveal occupies its own physical location.
     if game.game_over or not game.stack.empty() or game.pending_deck_attack is not None:
         return
     zones = game.zones
-    if zones.monster_slots.empty_indices() and not zones.monster_deck.empty():
+    if zones.monster_slots.empty_indices() and has_monster_refill_supply(game):
         raise AssertionError("ordinary-event vacancy with eligible monster supply")
     if any(m is not None and m.is_event for m in zones.monster_slots.slots):
         raise AssertionError("event stranded in slot without a stack window")

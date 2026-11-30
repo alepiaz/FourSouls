@@ -55,7 +55,7 @@ def _make_monster(
     has_soul: bool = False,
 ) -> MonsterInPlay:
     return MonsterInPlay(
-        card_ref=CardRef(InstanceId(name)),
+        card_ref=CardRef(InstanceId(name), FLY),
         base_hp=hp,
         current_hp=hp,
         evade=evade,
@@ -211,7 +211,7 @@ def test_no_soul_for_non_soul_monster():
     g = _game(m)
     _kill(g)
     assert g.state.get_player(PlayerId("P1")).souls == []
-    assert g.zones.monster_discard.cards == [m.card_ref]
+    assert g.zones.monster_slots.get(0).card_ref == m.card_ref
 
 
 def test_soul_granted_not_emitted_for_non_soul_monster():

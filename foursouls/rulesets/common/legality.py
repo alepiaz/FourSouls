@@ -62,7 +62,10 @@ def legal_commands(game: Game) -> List[Command]:
             for i in range(game.zones.monster_slots.size)
         ]
     flags = state.turn_flags
-    deck_available = game.zones is not None and not game.zones.monster_deck.empty()
+    deck_available = (
+        game.zones is not None
+        and game.zones.draw_source("monster", game.rng).available()
+    )
     forced_deck_attack = (
         flags.forced_deck_attacks > 0
         and deck_available

@@ -171,6 +171,20 @@ def place_monster_card(
         )
 
 
+def has_monster_refill_supply(game: Game) -> bool:
+    """Check for a card that can stay in a vacant monster slot."""
+    zones = game.zones
+    if zones is None:
+        return False
+    return any(
+        not get_monster_def(
+            ref.card_id, allow_synthetic_cards=game.allow_synthetic_cards
+        ).is_event
+        for pile in (zones.monster_deck, zones.monster_discard)
+        for ref in reversed(pile.cards)
+    )
+
+
 def refill_vacant_monster_slot(game: Game, slot_index: int) -> bool:
     """Draw at most one card into an actually vacant slot using normal placement.
 
@@ -180,15 +194,21 @@ def refill_vacant_monster_slot(game: Game, slot_index: int) -> bool:
     zones = game.zones
     if zones is None or zones.monster_slots.is_occupied(slot_index):
         return False
-    if zones.monster_deck.empty():
+    source = zones.draw_source("monster", game.rng)
+    for ref in source.candidates(1):
+        validate_card_ref(
+            ref,
+            "monster",
+            location="monster_deck refill",
+            allow_synthetic_cards=game.allow_synthetic_cards,
+        )
+    # An event-only supply can otherwise keep recycling without filling a slot.
+    if not has_monster_refill_supply(game):
         return False
-    validate_card_ref(
-        zones.monster_deck.peek(),
-        "monster",
-        location="monster_deck refill",
-        allow_synthetic_cards=game.allow_synthetic_cards,
-    )
-    place_monster_card(game, slot_index, zones.monster_deck.draw(1)[0])
+    drawn = source.draw()
+    if drawn.shortfall:
+        return False
+    place_monster_card(game, slot_index, drawn.cards[0])
     return True
 
 
@@ -212,12 +232,20 @@ class _NoOpEffect:
 
 def reveal_deck_attack(game: Game) -> None:
     """Consume the appropriate attack allowance and reveal the top card."""
-    validate_card_ref(
-        game.zones.monster_deck.peek(),
-        "monster",
-        location="monster_deck reveal",
-        allow_synthetic_cards=game.allow_synthetic_cards,
-    )
+    zones = game.zones
+    if zones is None:
+        return
+    source = zones.draw_source("monster", game.rng)
+    for ref in source.candidates(1):
+        validate_card_ref(
+            ref,
+            "monster",
+            location="monster_deck reveal",
+            allow_synthetic_cards=game.allow_synthetic_cards,
+        )
+    drawn = source.draw()
+    if drawn.shortfall:
+        return
     flags = game.state.turn_flags
     if flags.forced_deck_attacks:
         flags.forced_deck_attacks -= 1
@@ -225,7 +253,7 @@ def reveal_deck_attack(game: Game) -> None:
         flags.optional_deck_attacks -= 1
     else:
         flags.attack_used = True
-    game.pending_deck_attack = game.zones.monster_deck.draw(1)[0]
+    game.pending_deck_attack = drawn.cards[0]
 
 
 def place_revealed_monster(game: Game, slot_index: int) -> None:
@@ -499,28 +527,27 @@ def _do_resolve_monster_death(
 
     # Check incoming rewards and the possible refill before moving the dead
     # monster or granting rewards. Normal setup has already validated them.
-    for deck, category, count in (
-        (game.zones.loot_deck, "loot", dead_monster.reward_loot),
-        (game.zones.treasure_deck, "treasure", dead_monster.reward_treasure),
+    loot = game.zones.draw_source("loot", game.rng)
+    treasure = game.zones.draw_source("treasure", game.rng)
+    for source, category, count in (
+        (loot, "loot", dead_monster.reward_loot),
+        (treasure, "treasure", dead_monster.reward_treasure),
     ):
-        if count:
-            for ref in deck.cards[-count:]:
-                validate_card_ref(
-                    ref,
-                    category,
-                    location=f"{category}_deck monster reward",
-                    allow_synthetic_cards=game.allow_synthetic_cards,
-                )
-    if (
-        not game.zones.monster_slots.covered[slot_index]
-        and not game.zones.monster_deck.empty()
-    ):
-        validate_card_ref(
-            game.zones.monster_deck.peek(),
-            "monster",
-            location="monster_deck refill",
-            allow_synthetic_cards=game.allow_synthetic_cards,
-        )
+        for ref in source.candidates(count):
+            validate_card_ref(
+                ref,
+                category,
+                location=f"{category}_deck monster reward",
+                allow_synthetic_cards=game.allow_synthetic_cards,
+            )
+    if not game.zones.monster_slots.covered[slot_index]:
+        for ref in game.zones.draw_source("monster", game.rng).candidates(1):
+            validate_card_ref(
+                ref,
+                "monster",
+                location="monster_deck refill",
+                allow_synthetic_cards=game.allow_synthetic_cards,
+            )
 
     # A defeated physical card has one destination: discard OR soul area.
     # Keep the existing reward timing; R24.3 owns staged death resolution.
@@ -559,11 +586,9 @@ def _do_resolve_monster_death(
     if dead_monster.reward_loot > 0:
         from foursouls.engine.events import CardDrawn
 
-        drawn = game.zones.loot_deck.draw(
-            min(dead_monster.reward_loot, len(game.zones.loot_deck))
-        )
-        attacker.hand.extend(drawn)
-        for card_ref in drawn:
+        drawn = loot.draw(dead_monster.reward_loot)
+        attacker.hand.extend(drawn.cards)
+        for card_ref in drawn.cards:
             game.log.append(
                 CardDrawn(
                     player_id=attacker_id,  # type: ignore[arg-type]
@@ -571,14 +596,14 @@ def _do_resolve_monster_death(
                     source="monster_kill_loot",
                 )
             )
-        if len(drawn) < dead_monster.reward_loot:
+        if drawn.shortfall:
             game.log.append(
                 RewardDrawShortfall(
                     player_id=attacker_id,
                     source_card_ref=dead_monster.card_ref,
                     deck="loot",
                     requested=dead_monster.reward_loot,
-                    drawn=len(drawn),
+                    drawn=len(drawn.cards),
                 )
             )
 
@@ -586,10 +611,8 @@ def _do_resolve_monster_death(
     if dead_monster.reward_treasure > 0:
         from foursouls.engine.events import CardDrawn
 
-        drawn = game.zones.treasure_deck.draw(
-            min(dead_monster.reward_treasure, len(game.zones.treasure_deck))
-        )
-        for card_ref in drawn:
+        drawn = treasure.draw(dead_monster.reward_treasure)
+        for card_ref in drawn.cards:
             attacker.gain_treasure(card_ref)
             game.register_play_card("item", ItemTarget(attacker_id, card_ref))
             game.log.append(
@@ -599,14 +622,14 @@ def _do_resolve_monster_death(
                     source="monster_kill_treasure",
                 )
             )
-        if len(drawn) < dead_monster.reward_treasure:
+        if drawn.shortfall:
             game.log.append(
                 RewardDrawShortfall(
                     player_id=attacker_id,
                     source_card_ref=dead_monster.card_ref,
                     deck="treasure",
                     requested=dead_monster.reward_treasure,
-                    drawn=len(drawn),
+                    drawn=len(drawn.cards),
                 )
             )
 
