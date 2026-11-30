@@ -23,6 +23,12 @@ class DeckDraw:
     def available(self) -> bool:
         return not self.deck.empty() or not self.discard.empty()
 
+    def recycle_if_empty(self) -> None:
+        if self.deck.empty() and not self.discard.empty():
+            self.deck.put_many_on_top(self.discard.cards)
+            self.discard.cards.clear()
+            self.deck.shuffle(self.rng)
+
     def candidates(self, count: int) -> Iterator[CardRef]:
         """Cards that could be drawn, for preflight checks before committing."""
         if count > 0:
@@ -39,9 +45,6 @@ class DeckDraw:
         from_deck = min(count, len(self.deck))
         cards = self.deck.draw(from_deck)
         remaining = count - from_deck
-        if self.deck.empty() and not self.discard.empty():
-            self.deck.put_many_on_top(self.discard.cards)
-            self.discard.cards.clear()
-            self.deck.shuffle(self.rng)
-            cards.extend(self.deck.draw(min(remaining, len(self.deck))))
+        self.recycle_if_empty()
+        cards.extend(self.deck.draw(min(remaining, len(self.deck))))
         return DrawResult(tuple(cards), count - len(cards))

@@ -1,14 +1,77 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal
 
 from foursouls.cards.validation import validate_card_ref
+from foursouls.engine.deck_draw import DeckDraw
 from foursouls.engine.events import CoinsSpent, ShopBought
 from foursouls.rulesets.common.items import fire_on_enters_play
 from foursouls.rulesets.common.legality import TREASURE_COST
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
+    from foursouls.model.game_state import GameState
+
+
+@dataclass(frozen=True, slots=True)
+class ExpandSlotsEffect:
+    game: Game
+    slots: Literal["shop", "monster"]
+
+    def validate(self, ctx: GameState) -> bool:
+        return self.game.zones is not None
+
+    def apply(self, ctx: GameState) -> None:
+        expand_slots(self.game, self.slots)
+
+
+def expand_slots(game: Game, slots: Literal["shop", "monster"]) -> int:
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("slot expansion requires game zones")
+    if slots == "monster":
+        index = zones.monster_slots.expand()
+        game.pending_monster_refills.add(index)
+        return index
+    index = zones.shop_slots.expand()
+    game.pending_shop_refills.add(index)
+    return index
+
+
+def service_pending_shop_refills(game: Game) -> None:
+    zones = game.zones
+    if zones is None:
+        return
+    due = sorted(game.pending_shop_refills)
+    game.pending_shop_refills.clear()
+    for index in due:
+        if zones.shop_slots.is_empty(index):
+            _place_shop_refill(game, index, _shop_refill_source(game))
+
+
+def _place_shop_refill(game: Game, slot_index: int, source: DeckDraw) -> None:
+    zones = game.zones
+    if zones is None:
+        return
+    drawn = source.draw()
+    if drawn.cards:
+        zones.shop_slots.set(slot_index, drawn.cards[0])
+
+
+def _shop_refill_source(game: Game) -> DeckDraw:
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("shop refill requires game zones")
+    source = zones.draw_source("treasure", game.rng)
+    for ref in source.candidates(1):
+        validate_card_ref(
+            ref,
+            "treasure",
+            location="treasure_deck shop refill",
+            allow_synthetic_cards=game.allow_synthetic_cards,
+        )
+    return source
 
 
 def on_buy_shop(game: Game, slot_index: int) -> None:
@@ -39,14 +102,7 @@ def on_buy_shop(game: Game, slot_index: int) -> None:
         location=f"shop_slot[{slot_index}]",
         allow_synthetic_cards=game.allow_synthetic_cards,
     )
-    source = game.zones.draw_source("treasure", game.rng)
-    for ref in source.candidates(1):
-        validate_card_ref(
-            ref,
-            "treasure",
-            location="treasure_deck shop refill",
-            allow_synthetic_cards=game.allow_synthetic_cards,
-        )
+    source = _shop_refill_source(game)
 
     game.zones.shop_slots.clear(slot_index)
     active.cents -= TREASURE_COST
@@ -56,9 +112,7 @@ def on_buy_shop(game: Game, slot_index: int) -> None:
     fire_on_enters_play(game, active_id, new_item)
     game.state.turn_flags.purchase_used = True
 
-    drawn = source.draw()
-    if drawn.cards:
-        game.zones.shop_slots.set(slot_index, drawn.cards[0])
+    _place_shop_refill(game, slot_index, source)
 
     item_name = str(card_ref.card_id or "unknown")
 

@@ -89,7 +89,7 @@ from foursouls.rulesets.common.effects import (
 )
 from foursouls.rulesets.common.items import on_activate_item
 from foursouls.rulesets.common.loot import on_play_loot
-from foursouls.rulesets.common.shop import on_buy_shop
+from foursouls.rulesets.common.shop import on_buy_shop, service_pending_shop_refills
 from foursouls.rulesets.common.turn import (
     on_activate_character_ability,
     on_all_passed_empty_stack,
@@ -139,6 +139,7 @@ class Game:
     game_over: bool = False
     pending_deck_attack: Optional[CardRef] = None
     pending_monster_refills: set[int] = field(default_factory=set, init=False)
+    pending_shop_refills: set[int] = field(default_factory=set, init=False)
     rng: RNG = field(default_factory=RNG)
     stack: Stack = field(default_factory=Stack)
     priority: PriorityManager = field(init=False)
@@ -689,6 +690,7 @@ class Game:
         # Event cleanup records only vacancies it actually created.
         # Refill after this resolution/death cleanup, before phase flow.
         service_pending_monster_refills(self)
+        service_pending_shop_refills(self)
         # Continue deterministic queued triggers before phase flow.
         self.activate_next_trigger()
         # Auto-advance phase after resolution so START does not

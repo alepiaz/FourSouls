@@ -142,6 +142,7 @@ class Observation:
     events: tuple[ev.Event, ...]
     forced_deck_attack: bool
     combat_from_deck: bool
+    retired: tuple[CardView, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -207,7 +208,7 @@ def _visible_events(
             )
         elif (
             isinstance(event, ev.DecisionCompleted) and event.result.owner_id == viewer
-        ):
+        ) or (isinstance(event, ev.PileObserved) and event.viewer in (None, viewer)):
             events.append(event)
     return tuple(events)
 
@@ -451,6 +452,11 @@ def observe(
         _player(game, game.state.get_player(seat)) for seat in game.state.turn_order
     )
     public = _public_cards(players, monsters, shop, piles)
+    retired = (
+        tuple(_card(ref) for _, ref in game.zones.retired.values())
+        if game.zones is not None
+        else ()
+    )
     return Observation(
         viewer,
         game.state.active_player_id,
@@ -481,4 +487,5 @@ def observe(
         _visible_events(game.log.events if events is None else events, viewer),
         bool(game.state.turn_flags.forced_deck_attacks),
         game.combat is not None and game.combat.from_deck,
+        retired,
     )

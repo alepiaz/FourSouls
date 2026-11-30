@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from .refs import CardRef, InstanceId
-from .target import AnyTarget
+from .target import AnyTarget, DecisionTarget
 
 
 class Command:
@@ -14,7 +14,7 @@ class Command:
 @dataclass(frozen=True, slots=True)
 class ChooseTarget(Command):
     decision_id: int
-    target: AnyTarget
+    target: DecisionTarget
     kind: str = field(default="CHOOSE_TARGET", init=False)
 
 

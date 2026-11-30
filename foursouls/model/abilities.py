@@ -18,6 +18,7 @@ from foursouls.engine.events import (
     RollFinalized,
 )
 from foursouls.model.decisions import BindingStage, DecisionResult
+from foursouls.model.piles import DeckKind, PileDestination, PileKind
 from foursouls.model.refs import CardRef, PlayerId
 from foursouls.model.target import AnyTarget
 
@@ -237,6 +238,41 @@ class ModifySourceStatsEffect(_StrictDefinition):
     duration: Literal["immediate", "end_of_turn", "permanent"] = "immediate"
 
 
+class PileOperationEffect(_StrictDefinition):
+    type: Literal["pile_operation"] = "pile_operation"
+    operation: Literal["look", "reveal", "reorder", "search"]
+    deck: DeckKind
+    pile: PileKind = "deck"
+    count: int | None = Field(default=None, ge=1)
+    card_ids: tuple[str, ...] = ()
+    destination: PileDestination = "top"
+    optional: bool = False
+    shuffle_after: bool = False
+
+    @model_validator(mode="after")
+    def validate_scope(self) -> PileOperationEffect:
+        if self.count is None and self.operation != "search":
+            raise ValueError("look, reveal and reorder require a finite count")
+        if self.operation != "search" and (
+            self.card_ids or self.destination != "top" or self.shuffle_after
+        ):
+            raise ValueError("search options require a search operation")
+        if self.pile != "deck" and self.shuffle_after:
+            raise ValueError("only a deck can be shuffled after searching")
+        return self
+
+
+class ExpandSlotsEffect(_StrictDefinition):
+    type: Literal["expand_slots"] = "expand_slots"
+    slots: Literal["shop", "monster"]
+
+
+class MoveCardEffect(_StrictDefinition):
+    type: Literal["move_card"] = "move_card"
+    destination: PileDestination
+    target_index: int = Field(default=0, ge=0)
+
+
 EffectDefinition = Annotated[
     GrantDeckAttackEffect
     | DealDamageEffect
@@ -249,7 +285,10 @@ EffectDefinition = Annotated[
     | DestroySoulEffect
     | DestroySourceEffect
     | ModifySourceStatsEffect
-    | ModifyMonsterGroupStatsEffect,
+    | ModifyMonsterGroupStatsEffect
+    | PileOperationEffect
+    | ExpandSlotsEffect
+    | MoveCardEffect,
     Field(discriminator="type"),
 ]
 

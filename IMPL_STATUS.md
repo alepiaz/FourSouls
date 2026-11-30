@@ -148,7 +148,15 @@ The turn-start loot draw, loot effects, loot and treasure death rewards, shop re
 
 Local regression and QG1 static and coverage checks passed on Python 3.11.18 and 3.12.14. On both interpreters the fixed seeds 0–19 produced identical command counts, winners, ordered trace hashes and final-state hashes. Both panels finished with 20 wins, 24,249 commands and zero caps, errors, conservation failures or replay divergences. Main at `01f3d1a` finished with 20 wins and 25,154 commands. All 19 changed traces matched main through the first loot recycle, and seven winners changed. The same RNG drives subsequent rolls and recycled loot changes what the policy can play. Seed 17 never recycled and matched main throughout.
 
-Origin-aware public movement, expanded slot management, holding and retirement zones, and viewer-authorized inspection, search, reveal and reorder remain R20.1 work. Card-specific outcomes for incomplete effects and exact costs need their own rules. Broader reward and death transactions remain in R24.
+### R20.1 movement and pile operations
+
+The referee tracks deck origin by physical instance. A bound item, soul or non-event monster can move from play to the top or bottom of its original deck, to its discard, or outside the game. The move retires the old play registration and uses the same cover, uncover and refill machinery as combat. A defender moving out of play invalidates its unresolved attack roll through the existing cancellation path. Held cards and public retired cards are counted by the existing conservation checker. Shop and monster expansions append stable slot indices and refill at the resolution boundary.
+
+A resolving instruction can look at or publicly reveal a bounded window, reorder its exact copies, or search for an eligible card and move it to the instruction's destination. Search can explicitly request a seeded shuffle. The look event and choice are visible only to the decision owner. The referee checks the seat, decision ID and live pile position and commits the reorder after all required picks. The separate public reveal event exposes the specified cards to every viewer. Inspection and reorder work over a short pile without drawing or recycling it. Moving the final card out of a deck checks for immediate recycling. [Extended Rulebook](https://foursouls.com/rules/extended-rulebook/)
+
+On Python 3.11 and 3.12, the fixed panel preserved every command count, winner, ordered trace digest and final-state digest from the drawing/recycling slice. The new acceptance cases exercise the providers independently of the demo policy, including wrong-seat and stale responses, declined prerequisite choices, returning monsters with fresh targets, and physical conservation through holding and retirement.
+
+These are engine providers for the current three decks. Tests route declarative effects through the existing trigger, continuation, legal-action and observation paths. The card catalog is unchanged. R20.2 trinkets, R20.3 card integration, R20.6 continuous permissions and the wider exit, transfer semantics, and staged reward and death transactions retain their roadmap gates. The current providers cover standard face-up retirement. Card-specific visibility, outcomes for incomplete effects and exact costs remain separate rules.
 
 ### R20.1 identity
 

@@ -25,6 +25,7 @@ from foursouls.model.abilities import (
     AbilityKind,
     AllMonstersSelector,
     ChoiceSelector,
+    PileOperationEffect,
 )
 from foursouls.model.commands import ChooseTarget, DeclineDecision
 from foursouls.model.decisions import (
@@ -37,10 +38,18 @@ from foursouls.model.decisions import (
 from foursouls.model.effects import Effect
 from foursouls.model.refs import PlayerId
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
-from foursouls.model.target import AnyTarget, RollTarget
+from foursouls.model.target import AnyTarget, DecisionTarget, PileCardTarget, RollTarget
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
+
+
+def _decision_target_is_live(
+    target: DecisionTarget, game: Game, resolver: TargetResolver
+) -> bool:
+    if isinstance(target, PileCardTarget):
+        return game.zones is not None and game.zones.matches_pile_card(target)
+    return resolver.is_eligible(target, game)
 
 
 @dataclass(slots=True)
@@ -148,7 +157,7 @@ class AbilityEngine:
         commands: list[ChooseTarget | DeclineDecision] = [
             ChooseTarget(decision.decision_id, target)
             for target in decision.candidates
-            if resolver.is_eligible(target, game)
+            if _decision_target_is_live(target, game, resolver)
         ]
         if decision.optional:
             commands.append(DeclineDecision(decision.decision_id))
@@ -223,6 +232,23 @@ class AbilityEngine:
             stack_id=stack_id,
         )
 
+    def pile_decision(
+        self,
+        context: AbilityContext,
+        stack_id: int,
+        candidates: tuple[PileCardTarget, ...],
+        *,
+        optional: bool,
+    ) -> PendingDecision:
+        return self._allocate_decision(
+            context,
+            context.controller_id,
+            BindingStage.RESOLUTION,
+            candidates,
+            optional=optional,
+            stack_id=stack_id,
+        )
+
     def answer(
         self,
         command: ChooseTarget | DeclineDecision,
@@ -242,7 +268,10 @@ class AbilityEngine:
             self.trigger_queue.pop()
             return
 
-        assert result.target is not None
+        if result.target is None or isinstance(result.target, PileCardTarget):
+            raise TargetResolutionError(
+                "placement requires a live card or player target"
+            )
         pending.context = replace(
             pending.context,
             selected_targets=pending.context.selected_targets + (result.target,),
@@ -299,7 +328,9 @@ class AbilityEngine:
         )
         return (
             self.effect_registry.build(definitions[0], pending.context, game)
-            if len(definitions) == 1 and not bindings
+            if len(definitions) == 1
+            and not bindings
+            and not isinstance(definitions[0], PileOperationEffect)
             else PrintedSequence((*bindings, *definitions))
         )
 
@@ -322,7 +353,7 @@ class AbilityEngine:
         context: AbilityContext,
         selector: ChoiceSelector,
         owner_id: PlayerId,
-        candidates: tuple[AnyTarget, ...],
+        candidates: tuple[DecisionTarget, ...],
         *,
         trigger_id: int | None = None,
         stack_id: int | None = None,
@@ -342,7 +373,7 @@ class AbilityEngine:
         context: AbilityContext,
         owner_id: PlayerId,
         stage: BindingStage,
-        candidates: tuple[AnyTarget, ...],
+        candidates: tuple[DecisionTarget, ...],
         *,
         optional: bool,
         trigger_id: int | None = None,

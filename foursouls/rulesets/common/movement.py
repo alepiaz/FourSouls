@@ -1,0 +1,85 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from foursouls.engine.target_resolver import TargetResolver
+from foursouls.model.piles import PileDestination
+from foursouls.model.target import AnyTarget, ItemTarget, MonsterTarget, SoulTarget
+
+if TYPE_CHECKING:
+    from foursouls.engine.game_loop import Game
+    from foursouls.model.game_state import GameState
+
+
+@dataclass(frozen=True, slots=True)
+class MoveCardEffect:
+    game: Game
+    target: AnyTarget
+    destination: PileDestination
+
+    def validate(self, ctx: GameState) -> bool:
+        target = self.target
+        if self.game.zones is None or not isinstance(
+            target, (ItemTarget, SoulTarget, MonsterTarget)
+        ):
+            return False
+        if isinstance(target, MonsterTarget) and (
+            target.card_ref is None
+            or not 0 <= target.slot_index < len(self.game.zones.monster_slots)
+        ):
+            return False
+        return (
+            target.card_ref is not None
+            and self.game.zones.can_hold(target.card_ref)
+            and TargetResolver(self.game.zone_identities).is_eligible(target, self.game)
+        )
+
+    def apply(self, ctx: GameState) -> None:
+        if not self.validate(ctx):
+            return
+        game, target = self.game, self.target
+        zones = game.zones
+        if zones is None:
+            return
+        if isinstance(target, MonsterTarget):
+            self._move_monster(target)
+        elif isinstance(target, ItemTarget):
+            items = ctx.get_player(target.player_id).items
+            items.remove(
+                next(item for item in items if item.card_ref == target.card_ref)
+            )
+            game.retire_play_card(target.card_ref, "item")
+            zones.hold_detached(target.card_ref, "treasure")
+            zones.move_held(target.card_ref.instance_id, self.destination, game.rng)
+        elif isinstance(target, SoulTarget):
+            ctx.get_player(target.player_id).souls.remove(target.card_ref)
+            game.retire_play_card(target.card_ref, "soul")
+            zones.hold_detached(target.card_ref, "monster")
+            zones.move_held(target.card_ref.instance_id, self.destination, game.rng)
+
+    def _move_monster(self, target: MonsterTarget) -> None:
+        from foursouls.rulesets.common.combat import (
+            activate_monster_in_slot,
+            unregister_monster_abilities,
+        )
+
+        game = self.game
+        zones = game.zones
+        if zones is None:
+            return
+        slot = target.slot_index
+        monster = zones.monster_slots.get(slot)
+        if monster is None:
+            return
+        if game.combat is not None and game.combat.defender_slot == slot:
+            game.combat.is_active = False
+            game.combat = None
+        unregister_monster_abilities(game, monster)
+        uncovered = zones.monster_slots.remove_top(slot)
+        zones.hold_detached(monster.card_ref, "monster")
+        zones.move_held(monster.card_ref.instance_id, self.destination, game.rng)
+        if uncovered is None:
+            game.pending_monster_refills.add(slot)
+        else:
+            activate_monster_in_slot(game, slot, uncovered)
