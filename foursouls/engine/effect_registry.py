@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from foursouls.model.abilities import (
     AbilityContext,
     EffectDefinition,
+    ForceEndTurnDefinition,
     ModifyEventAmountEffect,
     PreventEventEffect,
     ScheduleTurnDefinition,
@@ -50,6 +51,7 @@ from foursouls.rulesets.common.effects import (
     DestroyMonsterEffect,
     DestroySoulEffect,
     ForceAttackEffect,
+    ForceEndTurnEffect,
     GrantDeckAttackEffect,
     HealEffect,
     HealMonsterEffect,
@@ -76,6 +78,7 @@ class EffectRegistry:
         self._builders: dict[type[object], EffectBuilder] = {}
         self.register(GrantDeckAttackDefinition, self._build_grant_deck_attack)
         self.register(DealDamageDefinition, self._build_deal_damage)
+        self.register(ForceEndTurnDefinition, self._build_force_end_turn)
         self.register(ScheduleTurnDefinition, self._build_schedule_turn)
         self.register(HealDefinition, self._build_heal)
         self.register(HealSourceDefinition, self._build_heal_source)
@@ -91,6 +94,10 @@ class EffectRegistry:
         self.register(PreventEventEffect, self._replacement_only)
         self.register(MoveCardDefinition, self._build_move_card)
         self.register(ExpandSlotsDefinition, self._build_expand_slots)
+
+    @staticmethod
+    def _build_force_end_turn(definition, context, game) -> Effect:
+        return ForceEndTurnEffect(game)
 
     @staticmethod
     def _build_schedule_turn(definition, context, game) -> Effect:

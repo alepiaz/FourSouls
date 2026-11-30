@@ -178,6 +178,10 @@ CostDefinition = Annotated[
 ]
 
 
+class ForceEndTurnDefinition(_StrictDefinition):
+    type: Literal["force_end_turn"] = "force_end_turn"
+
+
 class ScheduleTurnDefinition(_StrictDefinition):
     type: Literal["extra_turn", "skip_turn"]
 
@@ -280,6 +284,7 @@ class MoveCardEffect(_StrictDefinition):
 EffectDefinition = Annotated[
     GrantDeckAttackEffect
     | ScheduleTurnDefinition
+    | ForceEndTurnDefinition
     | DealDamageEffect
     | ModifyEventAmountEffect
     | PreventEventEffect
@@ -395,13 +400,13 @@ class AbilityContext:
         event: Event,
         active_player_id: PlayerId | None,
         priority_holder_id: PlayerId | None,
+        triggering_player: PlayerId | None = None,
     ) -> AbilityContext:
         controller = (
             active_player_id
             if ability.source.zone == "monster_slot" and active_player_id is not None
             else ability.controller_id
         )
-        triggering_player = None
         if isinstance(event, (ItemActivated, CharacterActivated)):
             triggering_player = event.player_id
         elif isinstance(event, RollFinalized):

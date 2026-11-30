@@ -1361,4 +1361,6 @@ Turn rotation can insert extra turns and skip a seat's next turn. The ruleset ta
 
 Additional unrestricted attacks now accumulate even when the player still has their ordinary attack. A player subject to both a live monster-slot obligation and a deck obligation can choose either target. Declaring the deck attack consumes the deck obligation and preserves the slot obligation. [Extended rulebook, attacking](https://foursouls.com/rules/extended-rulebook/#attacking)
 
-The milestone remains open for start/end priority, attack and purchase declarations before target selection, the full action-grant and obligation contract, and forced termination. Reward-stage integration belongs to R24.
+Turn start listeners observe the recharged board and resolve above the draw. Turn ending listeners resolve for the outgoing seat before cleanup and rotation. The `force_end_turn` effect enters END and invalidates active combat while unrelated stack entries can still resolve. Public tests cover these boundaries and an end listener that schedules an extra turn for the outgoing seat.
+
+The milestone remains open for unconditional start/end priority windows, attack and purchase declarations before target selection, and the full action-grant and obligation contract. Invalid combat rolls and miss damage currently fizzle during resolution. Reward-stage integration belongs to R24.

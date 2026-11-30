@@ -14,6 +14,8 @@ from foursouls.engine.events import (
     MonsterDied,
     MonsterEnteredActiveSlot,
     RollFinalized,
+    TurnEnding,
+    TurnStarted,
 )
 from foursouls.model.abilities import (
     AbilityContext,
@@ -44,6 +46,8 @@ _ABILITY_EVENT_TYPES = {
         MonsterDied,
         MonsterEnteredActiveSlot,
         RollFinalized,
+        TurnEnding,
+        TurnStarted,
     )
 }
 
@@ -176,12 +180,16 @@ class EventDispatcher:
         priority_holder_id: PlayerId | None = None,
     ) -> tuple[AbilityContext, ...]:
         subscriptions = tuple(self._subscriptions.get(type(event), ()))
+        triggering_player = (
+            event.player_id if isinstance(event, (TurnStarted, TurnEnding)) else None
+        )
         return tuple(
             AbilityContext.capture(
                 item.ability,
                 event=event,
                 active_player_id=active_player_id,
                 priority_holder_id=priority_holder_id,
+                triggering_player=triggering_player,
             )
             for item in subscriptions
         )

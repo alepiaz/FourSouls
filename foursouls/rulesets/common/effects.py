@@ -14,6 +14,7 @@ from foursouls.model.target import AnyTarget, ItemTarget, MonsterTarget, SoulTar
 
 if TYPE_CHECKING:
     from foursouls.engine.deck_draw import DeckDraw
+    from foursouls.engine.game_loop import Game
     from foursouls.engine.log import EventLog
     from foursouls.engine.printed_sequence import PrintedSequence
     from foursouls.engine.stack import Stack
@@ -130,6 +131,19 @@ class PreventDamageEffect:
 
     def apply(self, ctx: GameState) -> None:
         ctx.get_player(self.player_id).prevent_damage += self.amount
+
+
+@dataclass(slots=True)
+class ForceEndTurnEffect:
+    game: Game
+
+    def validate(self, ctx: GameState) -> bool:
+        return not self.game.end_cleanup_pending
+
+    def apply(self, ctx: GameState) -> None:
+        from foursouls.rulesets.common.turn import force_end_turn
+
+        force_end_turn(self.game)
 
 
 @dataclass(slots=True)
