@@ -60,6 +60,7 @@ from foursouls.rulesets.common.effects import (
     ScheduleTurnEffect,
 )
 from foursouls.rulesets.common.movement import MoveCardEffect
+from foursouls.rulesets.common.resources import Destruction
 from foursouls.rulesets.common.shop import ExpandSlotsEffect
 
 if TYPE_CHECKING:
@@ -210,7 +211,7 @@ class EffectRegistry:
         target = _single_target(context, ItemTarget)
         if game.zones is None:
             raise EffectBuildError("game zones are not initialized")
-        return DestroyItemEffect(
+        operation = DestroyItemEffect(
             target.player_id,
             target.card_ref,
             game.zones.treasure_discard,
@@ -218,6 +219,7 @@ class EffectRegistry:
             zone_identities=game.zone_identities,
             on_remove=lambda ref: game.retire_play_card(ref, "item"),
         )
+        return Destruction(game, operation.card_ref, operation)
 
     @staticmethod
     def _build_force_attack(definition, context, game) -> Effect:
@@ -251,13 +253,14 @@ class EffectRegistry:
             # Bosses are the only soul source in the current production profile.
             game.zones.monster_discard.add(ref)
 
-        return DestroySoulEffect(
+        operation = DestroySoulEffect(
             player_id=target.player_id,
             card_ref=target.card_ref,
             target=target,
             zone_identities=game.zone_identities,
             on_remove=discard_boss_soul,
         )
+        return Destruction(game, operation.card_ref, operation)
 
     @staticmethod
     def _build_destroy_source(
@@ -268,12 +271,13 @@ class EffectRegistry:
         if not isinstance(definition, DestroySourceDefinition):
             raise TypeError("invalid destroy-source definition")
         target, monster = _source_monster(context, game)
-        return DestroyMonsterEffect(
+        operation = DestroyMonsterEffect(
             monster_slots=game.zones.monster_slots,
             slot_index=target.slot_index,
             monster=monster,
             target=target,
         )
+        return Destruction(game, context.source.card_ref, operation)
 
     @staticmethod
     def _build_modify_source_stats(

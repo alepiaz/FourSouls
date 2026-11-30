@@ -49,7 +49,9 @@ def _make_deal_damage_to_target(amount):
 
 
 def _make_prevent_damage_to_target(amount):
-    def make_effect(controller_id, *, target, monster_slots=None, **_) -> Effect:
+    def make_effect(
+        controller_id, *, target, monster_slots=None, game=None, **_
+    ) -> Effect:
         from foursouls.model.target import PlayerTarget
         from foursouls.rulesets.common.effects import (
             PreventDamageEffect,
@@ -57,12 +59,15 @@ def _make_prevent_damage_to_target(amount):
         )
 
         if isinstance(target, PlayerTarget):
-            return PreventDamageEffect(player_id=target.player_id, amount=amount)
+            return PreventDamageEffect(
+                player_id=target.player_id, amount=amount, game=game
+            )
         return PreventDamageToMonsterEffect(
             slot_index=target.slot_index,
             amount=amount,
             monster_slots=monster_slots,
             target=target,
+            game=game,
         )
 
     return make_effect
@@ -95,7 +100,7 @@ def _resolve_inline_loot_effect(
     if effect_type == "all_draw_loot":
         if loot_deck is None:
             raise ValueError("All-player loot draw requires a draw source")
-        return AllPlayersDrawLootEffect(loot_deck=loot_deck, log=log, **cfg)
+        return AllPlayersDrawLootEffect(loot_deck=loot_deck, log=log, game=game, **cfg)
     if effect_type == "all_take_damage":
         return AllPlayersTakeDamageEffect(**cfg)
     raise ValueError(f"Unknown inline loot effect type: {effect_type!r}")

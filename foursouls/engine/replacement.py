@@ -7,10 +7,15 @@ from foursouls.engine.condition_evaluator import (
     ConditionEvaluator,
 )
 from foursouls.engine.events import (
+    CardsWouldBeDrawn,
+    CardWouldBeDestroyed,
     CoinsWouldBeGained,
+    CoinsWouldBeLost,
     DamageWouldBeDealt,
     Event,
     MonsterDeathWouldOccur,
+    PreventionWouldBeGranted,
+    TreasureWouldBeAcquired,
 )
 from foursouls.engine.target_resolver import TargetResolver
 from foursouls.model.abilities import (
@@ -53,7 +58,13 @@ class ReplacementPipeline:
 
     def apply_amount(
         self,
-        event: DamageWouldBeDealt | CoinsWouldBeGained,
+        event: DamageWouldBeDealt
+        | CoinsWouldBeGained
+        | CoinsWouldBeLost
+        | CardsWouldBeDrawn
+        | TreasureWouldBeAcquired
+        | CardWouldBeDestroyed
+        | PreventionWouldBeGranted,
         game,
     ) -> DamageReplacementResult:
         amount = event.amount

@@ -62,6 +62,7 @@ def enter_start_phase(game: Game) -> None:
         player_id=active_id,
         loot_deck=game.zones.draw_source("loot", game.rng),
         log=game.log,
+        game=game,
     )
     game.push_to_stack(
         controller_id=active_id,

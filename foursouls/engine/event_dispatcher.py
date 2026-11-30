@@ -4,9 +4,12 @@ from dataclasses import dataclass, field
 from typing import TypeVar
 
 from foursouls.engine.events import (
+    CardsWouldBeDrawn,
+    CardWouldBeDestroyed,
+    CoinsWouldBeGained,
+    CoinsWouldBeLost,
     CombatRollResult,
     DamageDealt,
-    CoinsWouldBeGained,
     DamageWouldBeDealt,
     DebugEvent,
     Event,
@@ -14,7 +17,9 @@ from foursouls.engine.events import (
     MonsterDeathWouldOccur,
     MonsterDied,
     MonsterEnteredActiveSlot,
+    PreventionWouldBeGranted,
     RollFinalized,
+    TreasureWouldBeAcquired,
     TurnEnding,
     TurnStarted,
 )
@@ -28,10 +33,7 @@ from foursouls.model.abilities import (
     ChoiceSelector,
 )
 from foursouls.model.decisions import BindingStage
-
-
 from foursouls.model.refs import PlayerId
-
 
 EventT = TypeVar("EventT", bound=Event)
 
@@ -41,7 +43,12 @@ _ABILITY_EVENT_TYPES = {
     for event_type in (
         CombatRollResult,
         DamageDealt,
+        CardsWouldBeDrawn,
+        CardWouldBeDestroyed,
         CoinsWouldBeGained,
+        CoinsWouldBeLost,
+        TreasureWouldBeAcquired,
+        PreventionWouldBeGranted,
         DamageWouldBeDealt,
         ItemActivated,
         MonsterDeathWouldOccur,
