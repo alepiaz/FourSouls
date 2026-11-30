@@ -224,7 +224,7 @@ def test_destroy_soul_uses_the_preselected_soul_instance():
         game,
     )
 
-    assert isinstance(effect, DestroySoulEffect)
+    assert isinstance(effect.operation, DestroySoulEffect)
     assert effect.validate(game.state)
     effect.apply(game.state)
     assert soul not in player.souls
@@ -244,7 +244,7 @@ def test_destroy_source_marks_the_exact_monster_for_death_processing():
         game,
     )
 
-    assert isinstance(effect, DestroyMonsterEffect)
+    assert isinstance(effect.operation, DestroyMonsterEffect)
     assert effect.validate(game.state)
     effect.apply(game.state)
     assert monster.current_hp == 0

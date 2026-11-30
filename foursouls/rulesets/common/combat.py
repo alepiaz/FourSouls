@@ -21,6 +21,7 @@ from foursouls.engine.events import (
     PlayerDied,
     RewardDrawShortfall,
     SoulGranted,
+    TreasureWouldBeAcquired,
 )
 from foursouls.model.abilities import AbilityContext
 from foursouls.model.combat_state import CombatState
@@ -31,7 +32,7 @@ from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSource
 from foursouls.model.target import MonsterTarget, SoulTarget
 from foursouls.rulesets.common.effects import CombatMissDamageEffect
 from foursouls.rulesets.common.items import acquire_treasure
-from foursouls.rulesets.common.resources import draw_cards, gain_cents
+from foursouls.rulesets.common.resources import draw_cards, gain_cents, lose_cents
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -590,6 +591,7 @@ def _do_resolve_monster_death(
             "monster_kill_loot",
             attacker.hand.append,
             game.log.append,
+            game=game,
         )
         if drawn.shortfall:
             game.log.append(
@@ -604,13 +606,18 @@ def _do_resolve_monster_death(
 
     # Grant treasure reward (e.g. Headless Horseman: draw 1 treasure on kill).
     if dead_monster.reward_treasure > 0:
+        acquisition = TreasureWouldBeAcquired(
+            attacker.player_id, dead_monster.reward_treasure, "monster_kill_treasure"
+        )
+        count = game.replacements.apply_amount(acquisition, game).amount
         drawn = draw_cards(
             treasure,
-            dead_monster.reward_treasure,
+            count,
             attacker.player_id,
             "monster_kill_treasure",
             lambda card: acquire_treasure(game, attacker.player_id, card),
             game.log.append,
+            game=game,
         )
         if drawn.shortfall:
             game.log.append(
@@ -790,8 +797,7 @@ def resolve_player_death(game: Game) -> None:
         game.zones.loot_discard.add(loot_discarded)
 
     # 3. Lose 1¢
-    cents_lost = min(1, player.cents)
-    player.cents = max(0, player.cents - 1)
+    cents_lost = lose_cents(game, player.player_id, 1, "death_penalty")
 
     # 4. Deactivate (untap) all ↷ items
     items_deactivated = 0

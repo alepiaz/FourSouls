@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Literal
 
 from foursouls.cards.validation import validate_card_ref
 from foursouls.engine.deck_draw import DeckDraw
-from foursouls.engine.events import CoinsSpent, ShopBought
+from foursouls.engine.events import CoinsSpent, ShopBought, TreasureWouldBeAcquired
 from foursouls.rulesets.common.items import acquire_treasure
 from foursouls.rulesets.common.legality import TREASURE_COST
 
@@ -103,6 +103,11 @@ def on_buy_shop(game: Game, slot_index: int) -> None:
         allow_synthetic_cards=game.allow_synthetic_cards,
     )
     source = _shop_refill_source(game)
+
+    proposal = TreasureWouldBeAcquired(active_id, 1, "shop_buy", card_ref)
+    if game.replacements.apply_amount(proposal, game).amount == 0:
+        game.state.turn_flags.purchase_used = True
+        return
 
     game.zones.shop_slots.clear(slot_index)
     active.cents -= TREASURE_COST

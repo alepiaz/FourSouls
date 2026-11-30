@@ -10,8 +10,14 @@ from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.stack_metadata import CancellationScope, StackKind
-from foursouls.model.target import AnyTarget, ItemTarget, MonsterTarget, SoulTarget
-from foursouls.rulesets.common.resources import draw_cards, gain_cents
+from foursouls.model.target import (
+    AnyTarget,
+    ItemTarget,
+    MonsterTarget,
+    PlayerTarget,
+    SoulTarget,
+)
+from foursouls.rulesets.common.resources import draw_cards, gain_cents, grant_prevention
 
 if TYPE_CHECKING:
     from foursouls.engine.deck_draw import DeckDraw
@@ -30,6 +36,8 @@ class DrawLoot1Effect:
     loot_deck: DeckDraw
     log: Optional[EventLog] = field(default=None)
 
+    game: Game | None = None
+
     def validate(self, ctx: GameState) -> bool:
         return self.loot_deck.available()
 
@@ -41,6 +49,7 @@ class DrawLoot1Effect:
             "loot_deck",
             ctx.get_player(self.player_id).hand.append,
             self.log.append if self.log is not None else None,
+            game=self.game,
         )
 
 
@@ -131,11 +140,18 @@ class PreventDamageEffect:
     player_id: PlayerId
     amount: int
 
+    game: Game | None = None
+
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
 
     def apply(self, ctx: GameState) -> None:
-        ctx.get_player(self.player_id).prevent_damage += self.amount
+        grant_prevention(
+            ctx.get_player(self.player_id),
+            PlayerTarget(self.player_id),
+            self.amount,
+            self.game,
+        )
 
 
 @dataclass(slots=True)
@@ -245,6 +261,8 @@ class AllPlayersDrawLootEffect:
     loot_deck: DeckDraw
     log: Optional[EventLog] = field(default=None)
 
+    game: Game | None = None
+
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
 
@@ -257,6 +275,7 @@ class AllPlayersDrawLootEffect:
                 "loot_rune",
                 ctx.get_player(pid).hand.append,
                 self.log.append if self.log is not None else None,
+                game=self.game,
             )
 
 
@@ -434,6 +453,8 @@ class PreventDamageToMonsterEffect:
     monster_slots: object  # SlotsZone[MonsterInPlay]
     target: MonsterTarget | None = None
 
+    game: Game | None = None
+
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return (self.target or MonsterTarget(self.slot_index)).matches(
             self.monster_slots.get(self.slot_index)
@@ -442,7 +463,12 @@ class PreventDamageToMonsterEffect:
     def apply(self, ctx: GameState) -> None:  # noqa: ARG002
         monster = self.monster_slots.get(self.slot_index)  # type: ignore[union-attr]
         if (self.target or MonsterTarget(self.slot_index)).matches(monster):
-            monster.prevent_damage += self.amount
+            grant_prevention(
+                monster,
+                self.target or MonsterTarget(self.slot_index),
+                self.amount,
+                self.game,
+            )
 
 
 @dataclass(slots=True)

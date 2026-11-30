@@ -1365,12 +1365,14 @@ Turn start listeners observe the recharged board and resolve above the draw. Tur
 
 The milestone remains open for unconditional start/end priority windows, attack and purchase declarations before target selection, and the full action-grant and obligation contract. Invalid combat rolls and miss damage currently fizzle during resolution. Reward-stage integration belongs to R24.
 
-### R24.1 resource transactions in progress
+### R24.1 resource transactions
 
 Loot plays, coin effects, and monster coin rewards use the shared gain operation. The referee evaluates `CoinsWouldBeGained` in the existing amount replacement pipeline, then changes the balance and reports `CoinsGained` with the committed amount. The public loot test verifies that the gain event appears once on resolution and reports the modified balance change.
 
 Startup, Blank Rune, and monster reward draws use the bounded R20.1 draw provider and report cards after delivery. Treasure rewards and shop purchases share item acquisition and registration, including enter-play hooks. Shop payments and ability costs retain their existing payment paths.
 
-R24.1 remains open for shared loss, destruction and prevention transactions and for proposal and replacement coverage across draw and acquisition. Staged death and rewards remain in R24.3. Affected-player replacement ordering remains in R24.4.
+Coin loss reports the actual amount removed, capped by the player's available balance. Draws and treasure acquisitions run amount proposals before removing any card from supply. Shop acquisition prevention consumes the purchase allowance and leaves the card and payment in place. Existing draw delivery events retain their viewer-specific visibility. Declarative destruction and player or monster prevention grants evaluate proposals before committing and publish a committed event when applied.
 
-Both supported Python versions passed 825 tests with one skip. The fixed panel completed 20 games in 16,986 commands with no caps, errors or replay divergences. The control run before sharing treasure entry hooks matched the R23.4 command counts and winners. With the hooks enabled for rewards, 17 seeds changed command counts and five changed winners. The demo includes Dry Baby and Meat!, whose entry hooks affect combat stats.
+Legacy death cleanup still owns penalty item and hand selection. Destruction of a monster initiates the existing lethal transition. Staged death and rewards remain in R24.3. Affected-player replacement ordering remains in R24.4. The resource pipeline uses the existing replacement order and does not add independently staged damage.
+
+The closure pass ran 828 tests successfully with one existing skip on both supported Python versions. The current 20-seed panel matches the acquisition baseline for commands, winners and final-state digests. Committed coin-loss events change the event traces. The earlier acquisition pass ran 825 tests successfully with one existing skip. The fixed panel completed 20 games in 16,986 commands with no caps, errors or replay divergences. The control run before sharing treasure entry hooks matched the R23.4 command counts and winners. With the hooks enabled for rewards, 17 seeds changed command counts and five changed winners. The demo includes Dry Baby and Meat!, whose entry hooks affect combat stats.

@@ -8,6 +8,7 @@ from foursouls.model.phase import Phase
 from foursouls.model.piles import DeckKind, PileKind
 from foursouls.model.refs import CardId, CardRef, PlayerId
 from foursouls.model.rolls import RollCategory, RollOperation
+from foursouls.model.target import MonsterTarget, PlayerTarget
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,6 +247,58 @@ class ShopBought(Event):
     item_name: str
     slot_index: int
     cost: int
+
+
+@dataclass(frozen=True, slots=True)
+class CoinsWouldBeLost(Event):
+    player_id: PlayerId
+    amount: int
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class CoinsLost(Event):
+    player_id: PlayerId
+    amount: int
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class PreventionWouldBeGranted(Event):
+    target: PlayerTarget | MonsterTarget
+    amount: int
+
+
+@dataclass(frozen=True, slots=True)
+class PreventionGranted(Event):
+    target: PlayerTarget | MonsterTarget
+    amount: int
+
+
+@dataclass(frozen=True, slots=True)
+class CardWouldBeDestroyed(Event):
+    card_ref: CardRef
+    amount: int = 1
+
+
+@dataclass(frozen=True, slots=True)
+class DestructionCommitted(Event):
+    card_ref: CardRef
+
+
+@dataclass(frozen=True, slots=True)
+class TreasureWouldBeAcquired(Event):
+    player_id: PlayerId
+    amount: int
+    source: str
+    card_ref: CardRef | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CardsWouldBeDrawn(Event):
+    player_id: PlayerId
+    amount: int
+    source: str
 
 
 @dataclass(frozen=True, slots=True)

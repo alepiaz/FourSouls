@@ -1,12 +1,29 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from foursouls.engine.deck_draw import DeckDraw, DrawResult
-from foursouls.engine.events import CardDrawn, CoinsGained, CoinsWouldBeGained, Event
+from foursouls.engine.events import (
+    CardDrawn,
+    CardsWouldBeDrawn,
+    CardWouldBeDestroyed,
+    CoinsGained,
+    CoinsLost,
+    CoinsWouldBeGained,
+    CoinsWouldBeLost,
+    DestructionCommitted,
+    Event,
+    PreventionGranted,
+    PreventionWouldBeGranted,
+)
+from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
+from foursouls.model.monster_in_play import MonsterInPlay
+from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, PlayerId
+from foursouls.model.target import MonsterTarget, PlayerTarget
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -31,6 +48,18 @@ def gain_cents(
         publish(CoinsGained(player_id=player_id, cents=amount, reason=reason))
 
 
+def lose_cents(game: Game, player_id: PlayerId, amount: int, reason: str) -> int:
+    player = game.state.get_player(player_id)
+    amount = game.replacements.apply_amount(
+        CoinsWouldBeLost(player_id, amount, reason), game
+    ).amount
+    lost = min(amount, player.cents)
+    if lost:
+        player.cents -= lost
+        game.emit(CoinsLost(player_id, lost, reason))
+    return lost
+
+
 def draw_cards(
     deck: DeckDraw,
     count: int,
@@ -38,10 +67,48 @@ def draw_cards(
     source: str,
     receive: Callable[[CardRef], object],
     publish: Callable[[Event], object] | None,
+    *,
+    game: Game | None = None,
 ) -> DrawResult:
+    if game is not None:
+        count = game.replacements.apply_amount(
+            CardsWouldBeDrawn(player_id, count, source), game
+        ).amount
     result = deck.draw(count)
     for card in result.cards:
         receive(card)
         if publish is not None:
             publish(CardDrawn(player_id=player_id, card_ref=card, source=source))
     return result
+
+
+def grant_prevention(
+    recipient: PlayerState | MonsterInPlay,
+    target: PlayerTarget | MonsterTarget,
+    amount: int,
+    game: Game | None,
+) -> None:
+    if game is not None:
+        proposal = PreventionWouldBeGranted(target, amount)
+        amount = game.replacements.apply_amount(proposal, game).amount
+    recipient.prevent_damage += amount
+    if game is not None and amount:
+        game.emit(PreventionGranted(target, amount))
+
+
+@dataclass(frozen=True, slots=True)
+class Destruction:
+    game: Game
+    card: CardRef
+    operation: Effect
+
+    def validate(self, ctx: GameState) -> bool:
+        return self.operation.validate(ctx)
+
+    def apply(self, ctx: GameState) -> None:
+        proposal = CardWouldBeDestroyed(self.card)
+        if self.game.replacements.apply_amount(
+            proposal, self.game
+        ).amount and self.operation.validate(ctx):
+            self.operation.apply(ctx)
+            self.game.emit(DestructionCommitted(self.card))
