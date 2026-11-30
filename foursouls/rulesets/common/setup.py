@@ -261,7 +261,10 @@ def setup_game(
 
 def _fill_initial_monster_slots(game: Game, monster_slot_count: int) -> None:
     # Setup skips events, inspecting each original card at most once.
-    deck = game.zones.monster_deck
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("setup requires game zones")
+    deck = zones.monster_deck
     slot_index = 0
     for _ in range(len(deck)):
         if slot_index == monster_slot_count:

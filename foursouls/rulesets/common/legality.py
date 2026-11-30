@@ -36,16 +36,8 @@ if TYPE_CHECKING:
 TREASURE_COST = 10
 
 
-def attack_targets(game: Game) -> tuple[list[Command], bool]:
-    """Return current attack target commands and whether an attack is required."""
-    state = game.state
-    flags = state.turn_flags
-    deck_available = (
-        game.zones is not None
-        and game.zones.draw_source("monster", game.rng).available()
-    )
-    forced_deck_attack = flags.forced_deck_attacks > 0 and deck_available
-    forced_slot = None
+def _forced_attack_slot(game: Game) -> int | None:
+    flags = game.state.turn_flags
     if game.zones is not None and flags.forced_attack_slot is not None:
         target = game.zones.monster_slots.get(flags.forced_attack_slot)
         if (
@@ -58,7 +50,20 @@ def attack_targets(game: Game) -> tuple[list[Command], bool]:
             and not target.is_event
             and target.is_alive()
         ):
-            forced_slot = flags.forced_attack_slot
+            return flags.forced_attack_slot
+    return None
+
+
+def attack_targets(game: Game) -> tuple[list[Command], bool]:
+    """Return current attack target commands and whether an attack is required."""
+    state = game.state
+    flags = state.turn_flags
+    deck_available = (
+        game.zones is not None
+        and game.zones.draw_source("monster", game.rng).available()
+    )
+    forced_deck_attack = flags.forced_deck_attacks > 0 and deck_available
+    forced_slot = _forced_attack_slot(game)
     active = state.get_player(state.active_player_id)
     targets: list[Command] = []
     if not active.is_alive():
