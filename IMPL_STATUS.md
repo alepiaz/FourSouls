@@ -1364,3 +1364,13 @@ Additional unrestricted attacks now accumulate even when the player still has th
 Turn start listeners observe the recharged board and resolve above the draw. Turn ending listeners resolve for the outgoing seat before cleanup and rotation. The `force_end_turn` effect enters END and invalidates active combat while unrelated stack entries can still resolve. Public tests cover these boundaries and an end listener that schedules an extra turn for the outgoing seat.
 
 The milestone remains open for unconditional start/end priority windows, attack and purchase declarations before target selection, and the full action-grant and obligation contract. Invalid combat rolls and miss damage currently fizzle during resolution. Reward-stage integration belongs to R24.
+
+### R24.1 resource transactions in progress
+
+Loot plays, coin effects, and monster coin rewards use the shared gain operation. The referee evaluates `CoinsWouldBeGained` in the existing amount replacement pipeline, then changes the balance and reports `CoinsGained` with the committed amount. The public loot test verifies that the gain event appears once on resolution and reports the modified balance change.
+
+Startup, Blank Rune, and monster reward draws use the bounded R20.1 draw provider and report cards after delivery. Treasure rewards and shop purchases share item acquisition and registration, including enter-play hooks. Shop payments and ability costs retain their existing payment paths.
+
+R24.1 remains open for shared loss, destruction and prevention transactions and for proposal and replacement coverage across draw and acquisition. Staged death and rewards remain in R24.3. Affected-player replacement ordering remains in R24.4.
+
+Both supported Python versions passed 825 tests with one skip. The fixed panel completed 20 games in 16,986 commands with no caps, errors or replay divergences. The control run before sharing treasure entry hooks matched the R23.4 command counts and winners. With the hooks enabled for rewards, 17 seeds changed command counts and five changed winners. The demo includes Dry Baby and Meat!, whose entry hooks affect combat stats.

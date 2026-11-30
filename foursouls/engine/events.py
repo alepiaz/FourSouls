@@ -249,6 +249,13 @@ class ShopBought(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class CoinsWouldBeGained(Event):
+    player_id: PlayerId
+    amount: int
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
 class CoinsGained(Event):
     """Fired whenever a player gains coins (reward, loot, etc.)."""
 

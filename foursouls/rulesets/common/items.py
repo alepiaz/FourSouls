@@ -11,7 +11,7 @@ from foursouls.engine.printed_sequence import PreparedInstruction, PrintedSequen
 from foursouls.model.commands import ActivateItem
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
-from foursouls.model.refs import PlayerId
+from foursouls.model.refs import CardRef, PlayerId
 from foursouls.model.rolls import RollCategory, RollView
 from foursouls.model.stack_metadata import (
     StackKind,
@@ -29,6 +29,12 @@ from foursouls.model.target import (
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
     from foursouls.model.refs import InstanceId
+
+
+def acquire_treasure(game: Game, player_id: PlayerId, card: CardRef) -> None:
+    player = game.state.get_player(player_id)
+    player.gain_treasure(card)
+    fire_on_enters_play(game, player_id, player.items[-1])
 
 
 def fire_on_enters_play(game: Game, player_id: PlayerId, item: ItemInPlay) -> None:
