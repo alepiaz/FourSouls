@@ -6,20 +6,20 @@ from foursouls.model.commands import (
     AttackMonster,
     AttackMonsterDeck,
     Command,
+    DeclareAttack,
     EndTurn,
-    RollCombat,
 )
 
 
 def choose_command(view: Observation) -> Command:
     """Combat-focused policy."""
+    prefer_attack = any(action.face_up_target for action in view.actions)
     return choose(
         view,
         (
-            RollCombat,
+            *((DeclareAttack,) if prefer_attack else ()),
             AttackMonster,
             EndTurn,
             AttackMonsterDeck,
         ),
-        roll_deck_combat=False,
     )

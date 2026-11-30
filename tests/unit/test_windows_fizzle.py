@@ -33,6 +33,7 @@ from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSource
 from foursouls.model.target import PlayerTarget
 from foursouls.rulesets.common.effects import PlayLootEffect
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import complete_turn
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -279,11 +280,11 @@ class TestExtraLootIntegration:
         g.step(PassPriority())
         assert g.state.turn_flags.loot_plays_used == 1
 
-        g.step(EndTurn())
+        complete_turn(g)
 
         # Now it's P2's turn; on P2's turn the flags are reset
         assert g.state.turn_flags.loot_plays_used == 0
-        assert g.state.turn_flags.loot_plays_allowed == 1
+        assert g.state.turn_flags.loot_plays_allowed == 0
 
 
 # ── 4. Tap-cost guarantees ────────────────────────────────────────────────────
@@ -331,7 +332,7 @@ class TestTapCost:
         g.step(ActivateCharacterAbility())
         g.step(PassPriority())
         g.step(PassPriority())  # resolve
-        g.step(EndTurn())  # P2's turn begins
+        complete_turn(g)  # P2's turn begins
 
         # Still tapped — it's not P1's turn yet
         assert char.is_tapped

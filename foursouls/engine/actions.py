@@ -32,12 +32,12 @@ from foursouls.model.commands import (
     BuyShop,
     ChooseTarget,
     Command,
+    DeclareAttack,
     DeclineDecision,
     EndTurn,
     PassPriority,
     PlaceRevealedMonster,
     PlayLoot,
-    RollCombat,
 )
 from foursouls.model.decisions import PendingDecision
 from foursouls.model.refs import PlayerId
@@ -90,8 +90,6 @@ class LegalAction:
         - ``BUY_SHOP``    → slot_index, item_id, item_name, cost
         - ``ATTACK_MONSTER`` → slot_index, monster_id, monster_name,
                                monster_hp, monster_evade
-        - ``ROLL_COMBAT`` → monster_id, monster_name, monster_hp,
-                            monster_evade, attacker_hp
         - ``ACTIVATE_CHARACTER_ABILITY`` → character_card_id, character_name
         - ``ACTIVATE_ITEM`` → instance_id, item_name, target
     """
@@ -258,8 +256,19 @@ def _build_action(game: Game, cmd: Command) -> LegalAction:
         )
     if isinstance(cmd, AttackMonster):
         return _attack_monster(game, cmd)
-    if isinstance(cmd, RollCombat):
-        return _roll_combat(game, cmd)
+    if isinstance(cmd, DeclareAttack):
+        from foursouls.rulesets.common.legality import attack_targets
+
+        targets, _ = attack_targets(game)
+        return LegalAction(
+            key="declare_attack",
+            kind=cmd.kind,
+            description="Declare an attack",
+            command=cmd,
+            metadata={
+                "face_up_target": any(isinstance(t, AttackMonster) for t in targets)
+            },
+        )
     # Fallback for unknown future commands — still usable, just sparse
     return LegalAction(
         key=cmd.kind.lower(),
@@ -270,11 +279,7 @@ def _build_action(game: Game, cmd: Command) -> LegalAction:
 
 
 def _pass(game: Game, cmd: PassPriority) -> LegalAction:
-    from foursouls.model.phase import Phase
-
-    if game.state.phase == Phase.START and not game.stack.empty():
-        description = "Pass (let draw resolve)"
-    elif not game.stack.empty():
+    if not game.stack.empty():
         description = "Pass (let stack resolve)"
     else:
         description = "Pass priority"
@@ -432,40 +437,5 @@ def _attack_monster(game: Game, cmd: AttackMonster) -> LegalAction:
             "monster_name": monster_name,
             "monster_hp": monster_hp,
             "monster_evade": monster_evade,
-        },
-    )
-
-
-def _roll_combat(game: Game, cmd: RollCombat) -> LegalAction:
-    monster_name = "unknown"
-    monster_id: Optional[str] = None
-    monster_hp = 0
-    monster_evade = 0
-    attacker_hp = 0
-    if game.combat is not None and game.zones is not None:
-        monster = game.zones.monster_slots.get(game.combat.defender_slot)
-        if monster is not None:
-            if monster.card_ref.card_id is not None:
-                monster_id = str(monster.card_ref.card_id)
-                monster_name = pretty_name(monster_id)
-            monster_hp = monster.current_hp
-            monster_evade = monster.evade
-        attacker = game.state.get_player(game.combat.attacker_id)
-        attacker_hp = attacker.hp
-    return LegalAction(
-        key="roll_combat",
-        kind=cmd.kind,
-        description=(
-            f"Roll for combat vs {monster_name} "
-            f"(monster HP: {monster_hp}, evade: {monster_evade}, "
-            f"your HP: {attacker_hp})"
-        ),
-        command=cmd,
-        metadata={
-            "monster_id": monster_id,
-            "monster_name": monster_name,
-            "monster_hp": monster_hp,
-            "monster_evade": monster_evade,
-            "attacker_hp": attacker_hp,
         },
     )

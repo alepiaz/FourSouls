@@ -11,42 +11,34 @@ from foursouls.engine.events import (
     TurnEnding,
     TurnStarted,
 )
-from foursouls.model.target import CharacterTarget
 from foursouls.model.phase import Phase
-from foursouls.rulesets.common.effects import DrawLoot1Effect, GrantExtraLootPlayEffect
-from foursouls.rulesets.common.items import fire_on_start_of_turn
 from foursouls.model.stack_metadata import (
     ActivationMode,
     StackKind,
     StackMetadata,
     StackSourceKind,
 )
+from foursouls.model.target import CharacterTarget
+from foursouls.rulesets.common.effects import DrawLoot1Effect, GrantExtraLootPlayEffect
+from foursouls.rulesets.common.items import fire_on_start_of_turn, queue_end_recharges
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
 
 
 def enter_start_phase(game: Game) -> None:
-    """
-    Transition into START phase for the current active player:
-      - set phase = START
-      - untap the active player's character (recharge)
-      - emit TurnStarted
-      - push Loot1 (draw 1 loot) onto the stack
-
-    Requires game.zones to be initialised.
-    """
-    assert game.zones is not None, "enter_start_phase requires game.zones to be set up"
+    """Recharge before opening the start-trigger response window."""
     game.state.phase = Phase.START
     active_id = game.state.active_player_id
+    game.priority.reset_to(active_id)
+    game.start_loot_pending = True
+    game.state.turn_flags.loot_plays_allowed = 0
 
-    # Recharge: untap character and start_of_turn items at the start of the active player's turn
     player = game.state.get_player(active_id)
     if player.character is not None:
         player.character.untap()
     for item in player.items:
-        if item.is_tapped and item.recharge_on == "start_of_turn":
-            item.untap()
+        item.untap()
 
     game.emit(
         TurnStarted(
@@ -58,31 +50,28 @@ def enter_start_phase(game: Game) -> None:
     # Fire on_start_of_turn hooks (e.g. The Curse auto-discard)
     fire_on_start_of_turn(game)
 
-    effect = DrawLoot1Effect(
-        player_id=active_id,
-        loot_deck=game.zones.draw_source("loot", game.rng),
-        log=game.log,
-        game=game,
-    )
-    game.push_to_stack(
-        controller_id=active_id,
-        metadata=StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES),
-        effect=effect,
-        label="Loot1",
-    )
     game.activate_next_trigger()
+
+
+def draw_start_loot(game: Game) -> None:
+    if game.zones is not None:
+        DrawLoot1Effect(
+            player_id=game.state.active_player_id,
+            loot_deck=game.zones.draw_source("loot", game.rng),
+            log=game.log,
+            game=game,
+        ).apply(game.state)
 
 
 def on_activate_character_ability(game: Game) -> None:
     """
     Pay the tap cost, log the activation, push GrantExtraLootPlay onto the
-    stack, and give priority to the active player.
+    stack, and give priority to the acting player.
 
     The acting player is whoever currently holds priority (may differ from
     the active player when used as a response).  The extra loot play is
     granted to the acting player — their character, their benefit.
     """
-    active_id = game.state.active_player_id
     acting_id = game.priority.current()
     character = game.state.get_player(acting_id).character
     source_target = game.register_play_card(
@@ -122,67 +111,85 @@ def on_activate_character_ability(game: Game) -> None:
         )
     )
     game.activate_next_trigger()
-    game.priority.reset_to(active_id)
 
 
 def on_all_passed_empty_stack(game: Game) -> None:
-    """
-    Called from Game.step() after AllPlayersPassed fires with an empty stack.
-
-    START  → advance to ACTION (Loot1 has resolved)
-    ACTION → nothing; player must issue EndTurn explicitly
-    END    → should not normally occur; no-op
-    """
+    """Advance the rules window after every player has passed."""
     if game.end_cleanup_pending:
         game.end_cleanup_pending = False
         on_end_turn(game)
-    elif game.state.phase == Phase.START:
+    elif game.end_declared:
+        game.end_declared = False
+        force_end_turn(game)
+    elif game.start_loot_pending and game.state.phase is Phase.START:
+        game.start_loot_pending = False
+        draw_start_loot(game)
+    elif game.state.phase is Phase.START:
+        game.state.turn_flags.loot_plays_allowed += 1
         game.log.append(PhaseChanged(old_phase=Phase.START, new_phase=Phase.ACTION))
         game.state.phase = Phase.ACTION
+    else:
+        from foursouls.rulesets.common.combat import advance_combat
+
+        advance_combat(game)
 
 
 def declare_end_turn(game: Game) -> None:
-    state = game.state
-    matched = game.emit(TurnEnding(state.active_player_id, state.turn_number))
-    if matched:
-        if state.phase is not Phase.END:
-            game.log.append(PhaseChanged(old_phase=state.phase, new_phase=Phase.END))
-            state.phase = Phase.END
-        game.end_cleanup_pending = True
-        game.activate_next_trigger()
-        game.priority.reset_to(state.active_player_id)
-    else:
-        on_end_turn(game)
+    game.end_declared = True
+    game.priority.reset_to(game.state.active_player_id)
 
 
 def force_end_turn(game: Game) -> None:
     state = game.state
+    if game.end_cleanup_pending:
+        return
     if game.combat is not None:
         game.combat.is_active = False
         game.combat = None
-    if state.phase is not Phase.END:
-        game.log.append(PhaseChanged(old_phase=state.phase, new_phase=Phase.END))
-        state.phase = Phase.END
+    game.end_declared = False
+    game.start_loot_pending = False
+    game.attack_declared = False
+    game.attack_target_pending = False
+    game.log.append(PhaseChanged(old_phase=state.phase, new_phase=Phase.END))
+    state.phase = Phase.END
     game.end_cleanup_pending = True
+    game.priority.reset_to(state.active_player_id)
     game.emit(TurnEnding(state.active_player_id, state.turn_number))
+    queue_end_recharges(game)
 
 
 def on_end_turn(game: Game) -> None:
     """
     Execute end-of-turn sequence:
-      1. Heal active player to full HP.
-      2. Trim active player's hand to ≤ 10 cards.
+      1. Trim the active player's hand to 10 cards.
+      2. Heal all players and monsters and expire temporary effects.
       3. Emit TurnEnded.
       4. Advance active_player_id to next in turn order.
       5. Reset turn_number, turn_flags, and phase via reset_for_new_turn().
-      6. Emit ActivePlayerChanged + PhaseChanged(ACTION→START).
+      6. Emit ActivePlayerChanged + PhaseChanged(END→START).
       7. Reset priority to new active player.
-      8. Enter START phase (queues Loot1 for new active player).
+      8. Enter START phase.
     """
     state = game.state
     old_active_id = state.active_player_id
     old_turn_number = state.turn_number
     active = state.get_player(old_active_id)
+
+    # Preserve physical cards when applying the existing deterministic hand limit.
+    if len(active.hand) > 10:
+        assert game.zones is not None
+        excess = active.hand[10:]
+        game.zones.loot_discard.extend(excess)
+        del active.hand[10:]
+        for ref in excess:
+            game.log.append(
+                CardDiscarded(
+                    player_id=old_active_id,
+                    card_id=ref.card_id,
+                    card_name=str(ref.card_id or "unknown"),
+                    zone="loot_discard",
+                )
+            )
 
     # All players (including dead) heal to full and clear damage shields at end of every turn
     for player in state.players.values():
@@ -202,27 +209,6 @@ def on_end_turn(game: Game) -> None:
                 monster.evade_bonus = 0
                 monster.attack_bonus = 0
 
-    # Preserve physical cards when applying the existing deterministic hand limit.
-    if len(active.hand) > 10:
-        assert game.zones is not None
-        excess = active.hand[10:]
-        game.zones.loot_discard.extend(excess)
-        del active.hand[10:]
-        for ref in excess:
-            game.log.append(
-                CardDiscarded(
-                    player_id=old_active_id,
-                    card_id=ref.card_id,
-                    card_name=str(ref.card_id or "unknown"),
-                    zone="loot_discard",
-                )
-            )
-
-    # Recharge: untap end_of_turn items for the player whose turn just ended
-    for item in active.items:
-        if item.is_tapped and item.recharge_on == "end_of_turn":
-            item.untap()
-
     game.log.append(TurnEnded(player_id=old_active_id, turn_number=old_turn_number))
 
     # Advance turn
@@ -237,11 +223,5 @@ def on_end_turn(game: Game) -> None:
     )
     game.log.append(PhaseChanged(old_phase=old_phase, new_phase=Phase.START))
 
-    # Re-sync priority to new active player (reset_for_new_turn does not touch priority)
-    game.priority.reset_to(next_id)
-
-    # Clear any lingering combat context
-    game.combat = None
-
-    # Enter START phase: push Loot1 for the new active player
+    # Enter the new turn after cleanup.
     enter_start_phase(game)

@@ -16,13 +16,14 @@ import agents.economy_bot as economy_bot
 from agents.pass_bot import choose_command
 from foursouls.cards.loot import LOOT_COIN
 from foursouls.engine.rng import RNG
-from foursouls.model.commands import BuyShop, EndTurn, PassPriority, PlayLoot
+from foursouls.model.commands import BuyShop, PassPriority, PlayLoot
 from foursouls.model.game_state import GameState
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import TREASURE_COST
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import complete_turn
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -175,7 +176,7 @@ def test_end_turn_after_buy_resets_purchase_flag():
     g.step(BuyShop(slot_index=g.zones.shop_slots.filled_indices()[0]))
     assert g.state.turn_flags.purchase_used
 
-    g.step(EndTurn())
+    complete_turn(g)
 
     assert g.state.active_player_id == PlayerId("P2")
     assert not g.state.turn_flags.purchase_used
@@ -191,7 +192,7 @@ def test_end_turn_after_buy_still_heals_and_advances():
     g.step(BuyShop(slot_index=g.zones.shop_slots.filled_indices()[0]))
     old_turn = g.state.turn_number
 
-    g.step(EndTurn())
+    complete_turn(g)
 
     assert p1.hp == p1.max_hp  # healed
     assert g.state.active_player_id == PlayerId("P2")  # advanced
@@ -206,7 +207,7 @@ def test_p1_can_buy_again_on_second_turn():
 
     # P1 buys on turn 1
     g.step(BuyShop(slot_index=g.zones.shop_slots.filled_indices()[0]))
-    g.step(EndTurn())
+    complete_turn(g)
 
     # P2's full turn (pass-bot)
     while g.state.active_player_id == PlayerId("P2"):
@@ -334,7 +335,7 @@ def test_sprint3_integration_full_flow():
     assert not any(isinstance(c, BuyShop) for c in g.legal_commands())
 
     # ── End turn ──
-    g.step(EndTurn())
+    complete_turn(g)
     assert g.state.active_player_id == PlayerId("P2")
     assert g.state.turn_number == 2
     assert not g.state.turn_flags.purchase_used

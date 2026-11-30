@@ -17,11 +17,8 @@ Covers:
 
 from __future__ import annotations
 
-import pytest
-
-from tests.roll_support import roll_and_pass
 from foursouls.cards.loot import BOMB_BANG
-from foursouls.cards.monsters import FLY, make_monster_in_play
+from foursouls.cards.monsters import FLY
 from foursouls.engine.events import MonsterDied
 from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
@@ -32,10 +29,10 @@ from foursouls.model.game_state import GameState
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
-from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.target import MonsterTarget
 from foursouls.rulesets.common.legality import legal_commands
-
+from tests.roll_support import choose_attack, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -94,7 +91,7 @@ def _game(
     gs = GameState.from_players([p1], active_player_id=PlayerId("P1"))
     gs.phase = Phase.ACTION
     g = Game(state=gs, zones=_make_zones(monsters, deck=deck), rng=RNG(seed=0))
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     return g
 
 
@@ -292,7 +289,7 @@ def test_refill_deterministic_same_seed():
             zones=_make_zones([_monster("m-0")], deck=list(deck)),
             rng=RNG(seed=seed),
         )
-        g.step(AttackMonster(slot_index=0))
+        choose_attack(g, AttackMonster(slot_index=0))
         roll_and_pass(g)
         m = g.zones.monster_slots.get(0)
         return m.card_ref if m is not None else None
@@ -317,7 +314,7 @@ def test_refill_varies_by_seed():
         )
         # Monster deck is not shuffled here (no setup_game), so draw order is fixed.
         # Use setup_game to get shuffle effects.
-        g.step(AttackMonster(slot_index=0))
+        choose_attack(g, AttackMonster(slot_index=0))
         roll_and_pass(g)
         m = g.zones.monster_slots.get(0)
         return m.card_ref.instance_id if m is not None else None
@@ -369,7 +366,7 @@ def _game_with_bomb(monster_hp: int = 1) -> tuple:
         rng=RNG(seed=0),
     )
     g.state.get_player(PlayerId("P1")).hand.append(bomb_ref)
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     return g, bomb_ref
 
 

@@ -64,6 +64,8 @@ def _two_player_game_at_action(*, p1_char: bool = True, p2_char: bool = True) ->
     )
     while g.state.phase != Phase.ACTION:
         g.step(pass_command(g.observe(g.acting_seat)))
+    if p2.character is not None:
+        p2.character.untap()  # Fixture starts after P2 has recharged on a previous turn.
     return g
 
 

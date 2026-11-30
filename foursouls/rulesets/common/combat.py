@@ -17,7 +17,6 @@ from foursouls.engine.events import (
     MonsterDeathWouldOccur,
     MonsterDied,
     MonsterEnteredActiveSlot,
-    PhaseChanged,
     PlayerDied,
     RewardDrawShortfall,
     SoulGranted,
@@ -25,7 +24,6 @@ from foursouls.engine.events import (
 )
 from foursouls.model.abilities import AbilityContext
 from foursouls.model.combat_state import CombatState
-from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef
 from foursouls.model.rolls import RollCategory
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
@@ -359,7 +357,18 @@ def resolve_roll(game: Game) -> None:
         category=RollCategory.ATTACK,
         combat=combat,
     )
-    game.priority.reset_to(combat.attacker_id)
+
+
+def advance_combat(game: Game) -> None:
+    if game.attack_declared:
+        game.attack_declared = False
+        game.attack_target_pending = True
+    elif game.combat is not None:
+        if attack_roll_is_live(game, game.combat):
+            resolve_roll(game)
+        else:
+            game.combat.is_active = False
+            game.combat = None
 
 
 def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
@@ -840,8 +849,9 @@ def resolve_player_death(game: Game) -> None:
                     label=item.label,
                 )
             )
-        game.log.append(PhaseChanged(old_phase=Phase.ACTION, new_phase=Phase.END))
-        game.state.phase = Phase.END
+        from foursouls.rulesets.common.turn import force_end_turn
+
+        force_end_turn(game)
 
     game.priority.reset_to(attacker_id)
 

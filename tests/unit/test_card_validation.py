@@ -5,7 +5,8 @@ from dataclasses import replace
 
 import pytest
 
-from foursouls.cards.characters import ISAAC, _REGISTRY as characters, get_character_def
+from foursouls.cards.characters import _REGISTRY as characters
+from foursouls.cards.characters import ISAAC, get_character_def
 from foursouls.cards.loot import DIME, LOOT_COIN
 from foursouls.cards.monsters import FLY, MONSTRO, get_monster_def, make_monster_in_play
 from foursouls.cards.treasures import DRY_BABY, LUCKY_FOOT, THE_D6, TREASURE_REGISTRY
@@ -14,7 +15,6 @@ from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
     AttackMonsterDeck,
     BuyShop,
-    PassPriority,
     PlaceRevealedMonster,
     PlayLoot,
 )
@@ -28,6 +28,7 @@ from foursouls.rulesets.common.combat import (
     refill_vacant_monster_slot,
 )
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import choose_attack, reach_action
 
 
 def _ref(name, card_id):
@@ -187,8 +188,7 @@ def test_synthetic_fixtures_require_explicit_opt_in():
 
 def _action_game():
     game = setup_game(_state(), **_inputs(), rng=RNG(seed=0))
-    game.step(PassPriority())
-    game.step(PassPriority())
+    reach_action(game)
     assert game.state.phase == Phase.ACTION
     return game
 
@@ -221,7 +221,7 @@ def test_invalid_reveal_does_not_consume_attack_or_draw():
     bad = _ref("bad-reveal", DIME)
     game.zones.monster_deck.put_on_top(bad)
     with pytest.raises(InvalidCardDefinition, match="monster_deck reveal"):
-        game.step(AttackMonsterDeck())
+        choose_attack(game, AttackMonsterDeck())
     assert not game.state.turn_flags.attack_used
     assert game.pending_deck_attack is None
     assert game.zones.monster_deck.peek() == bad

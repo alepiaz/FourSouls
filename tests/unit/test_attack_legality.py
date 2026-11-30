@@ -14,21 +14,25 @@ Legality matrix:
 
 from __future__ import annotations
 
-
-from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.monsters import make_monster_in_play
 from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
 from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
-from foursouls.model.commands import AttackMonster, EndTurn
+from foursouls.model.commands import AttackMonster
 from foursouls.model.effects import AppendMarkerEffect
 from foursouls.model.game_state import GameState
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.rulesets.common.legality import legal_commands
-
+from tests.roll_support import (
+    choose_attack,
+    complete_turn,
+    declare_attack,
+    roll_and_pass,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -79,12 +83,14 @@ def _game(
 
 def test_attack_legal_in_action_occupied_slot():
     g = _game()
+    declare_attack(g)
     cmds = legal_commands(g)
     assert AttackMonster(slot_index=0) in cmds
 
 
 def test_one_attack_command_per_occupied_slot():
     g = _game(monsters=[_monster("m-0"), _monster("m-1")])
+    declare_attack(g)
     attack_cmds = [c for c in legal_commands(g) if isinstance(c, AttackMonster)]
     assert len(attack_cmds) == 2
     assert AttackMonster(slot_index=0) in attack_cmds
@@ -94,6 +100,7 @@ def test_one_attack_command_per_occupied_slot():
 def test_only_occupied_slots_produce_attack_commands():
     # slot 0 occupied, slot 1 empty
     g = _game(monsters=[_monster("m-0"), None])
+    declare_attack(g)
     attack_cmds = [c for c in legal_commands(g) if isinstance(c, AttackMonster)]
     assert len(attack_cmds) == 1
     assert AttackMonster(slot_index=0) in attack_cmds
@@ -150,21 +157,23 @@ def test_attack_illegal_when_no_zones():
 
 def test_dispatching_attack_sets_attack_used():
     g = _game()
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.state.turn_flags.attack_used is True
 
 
 def test_cannot_attack_twice_same_turn():
     g = _game()
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     assert not any(isinstance(c, AttackMonster) for c in legal_commands(g))
 
 
 def test_attack_used_resets_on_end_turn():
     g = _game()
-    g.step(AttackMonster(slot_index=0))
+    g.allow_synthetic_cards = True
+    choose_attack(g, AttackMonster(slot_index=0))
     assert g.state.turn_flags.attack_used
 
-    g.step(EndTurn())
+    roll_and_pass(g)
+    complete_turn(g)
 
     assert not g.state.turn_flags.attack_used

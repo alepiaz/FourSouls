@@ -112,6 +112,7 @@ class ActionView:
     ability: str | None
     target_label: str
     ability_label: str = ""
+    face_up_target: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -435,6 +436,7 @@ def _actions(game: Game, viewer: PlayerId) -> tuple[ActionView, ...]:
                 ability,
                 target,
                 str(action.metadata.get("ability_label", "")),
+                bool(action.metadata.get("face_up_target", False)),
             )
         )
     return tuple(actions)

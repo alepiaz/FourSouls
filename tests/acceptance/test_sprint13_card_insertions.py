@@ -2,20 +2,20 @@
 
 import pytest
 
-from tests.roll_support import roll_and_pass
 from foursouls.cards.monsters import (
     BONY,
-    MEGA_FATTY,
     FLY,
+    MEGA_FATTY,
     get_monster_def,
     make_monster_in_play,
 )
 from foursouls.cli.app import build_demo_game
 from foursouls.engine.rng import RNG
-from foursouls.model.commands import AttackMonster, EndTurn, PassPriority
+from foursouls.model.commands import AttackMonster, PassPriority
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId
 from foursouls.rulesets.common.effects import CombatMissDamageEffect
+from tests.roll_support import choose_attack, complete_turn, roll_and_pass
 
 
 def _setup(card_id, monkeypatch, roll):
@@ -28,7 +28,7 @@ def _setup(card_id, monkeypatch, roll):
     g.zones.monster_slots.set(0, m)
     g.zones.monster_slots.clear(1)
     monkeypatch.setattr(RNG, "roll_d6", lambda self: roll)
-    g.step(AttackMonster(0))
+    choose_attack(g, AttackMonster(0))
     return g, player, m
 
 
@@ -70,7 +70,10 @@ def test_bony_stacks_bonuses_and_resets(monkeypatch):
     _resolve(g)
     assert m.attack_bonus == 4
     assert p.hp == 16
-    g.step(EndTurn())
+    while g.combat is not None:
+        roll_and_pass(g)
+        _resolve(g)
+    complete_turn(g)
     assert m.attack_bonus == 0
 
 

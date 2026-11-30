@@ -1,19 +1,73 @@
-"""Public-command helpers for tests that do not respond to the die."""
+"""Public-command helpers for turn and combat windows."""
 
 from foursouls.engine.game_loop import StepResult
-from foursouls.model.commands import PassPriority, RollCombat
+from foursouls.model.commands import DeclareAttack, EndTurn, PassPriority
+from foursouls.model.phase import Phase
 from foursouls.model.stack_metadata import StackKind
+
+
+def pass_cycle(game, submit=None):
+    if submit is None:
+
+        def submit(command):
+            return game.step(command, actor=game.acting_seat)
+
+    events = []
+    for _ in game.state.turn_order:
+        events.extend(submit(PassPriority()).events)
+    return StepResult(events=tuple(events))
+
+
+def reach_action(game):
+    for _ in range(20):
+        if game.state.phase is Phase.ACTION:
+            return
+        pass_cycle(game)
+    raise AssertionError("did not reach the action phase")
+
+
+def complete_turn(game):
+    events = []
+    if game.state.phase is Phase.ACTION:
+        events.extend(game.step(EndTurn(), actor=game.acting_seat).events)
+        events.extend(pass_cycle(game).events)
+    for _ in range(20):
+        if game.state.phase is Phase.START:
+            return StepResult(events=tuple(events))
+        events.extend(pass_cycle(game).events)
+    raise AssertionError("did not complete the end phase")
+
+
+def declare_attack(game, submit=None):
+    if submit is None:
+
+        def submit(command):
+            return game.step(command, actor=game.acting_seat)
+
+    submit(DeclareAttack())
+    pass_cycle(game, submit)
+
+
+def choose_attack(game, command, *, actor=None, submit=None):
+    if not game.attack_target_pending:
+        declare_attack(game, submit)
+    if submit is not None:
+        return submit(command)
+    return game.step(command, actor=actor or game.acting_seat)
+
+
+def place_die(game, submit=None):
+    result = pass_cycle(game, submit)
+    assert game.stack.top().metadata.kind is StackKind.DIE_ROLL
+    return result
 
 
 def pass_die(game):
     assert game.stack.top().metadata.kind is StackKind.DIE_ROLL
-    events = []
-    for _ in game.state.turn_order:
-        events.extend(game.step(PassPriority(), actor=game.acting_seat).events)
-    return StepResult(events=tuple(events))
+    return pass_cycle(game)
 
 
 def roll_and_pass(game):
-    placed = game.step(RollCombat(), actor=game.acting_seat)
+    placed = place_die(game)
     resolved = pass_die(game)
     return StepResult(events=placed.events + resolved.events)

@@ -17,12 +17,12 @@ from typing import TYPE_CHECKING
 from agents.combat_bot import choose_command
 from foursouls.cli.app import _loot_deck, _monster_deck, _treasure_deck, build_demo_game
 from foursouls.engine.conservation import physical_locations
-from foursouls.engine.events import GameWon, MonsterDied, SoulGranted
+from foursouls.engine.events import GameWon, MonsterDied, RollPlaced, SoulGranted
 from foursouls.model.commands import (
     AttackMonster,
     AttackMonsterDeck,
+    DeclareAttack,
     EndTurn,
-    RollCombat,
 )
 
 if TYPE_CHECKING:
@@ -109,6 +109,13 @@ def _summary(game, *, continuation: Continuation | None = None):
         "pending_reveal": asdict(game.pending_deck_attack)
         if game.pending_deck_attack
         else None,
+        "windows": {
+            "start_loot": game.start_loot_pending,
+            "end_declared": game.end_declared,
+            "end_cleanup": game.end_cleanup_pending,
+            "attack_declared": game.attack_declared,
+            "attack_target": game.attack_target_pending,
+        },
         "pending_refills": sorted(game.pending_monster_refills),
         "pending_triggers": len(game.ability_engine.trigger_queue),
         "stack": [
@@ -140,6 +147,21 @@ def _check_board(game):
         raise AssertionError("event stranded in slot without a stack window")
     if game.pending_monster_refills:
         raise AssertionError("unserviced monster refill at quiescent boundary")
+
+
+def _declined_deck_attack(game, command):
+    if not isinstance(command, EndTurn):
+        return False
+    from foursouls.rulesets.common.legality import attack_targets
+
+    targets, _ = attack_targets(game)
+    return targets == [AttackMonsterDeck()]
+
+
+def _combat_progress(command, events):
+    return isinstance(
+        command, (DeclareAttack, AttackMonster, AttackMonsterDeck)
+    ) or any(isinstance(event, RollPlaced) for event in events)
 
 
 @dataclass
@@ -185,9 +207,7 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
                 attempted["decision"] = asdict(game.pending_decision)
             if cmd not in legal:
                 raise AssertionError(f"policy selected illegal command: {cmd}")
-            if isinstance(cmd, EndTurn) and any(
-                isinstance(c, AttackMonsterDeck) for c in legal
-            ):
+            if _declined_deck_attack(game, cmd):
                 declined_deck += 1
                 last_declined_deck = index
             result = game.step(cmd, actor=actor)
@@ -202,10 +222,7 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
                     last_death = index
                 elif isinstance(event, SoulGranted):
                     last_soul = index
-            if any(
-                isinstance(cmd, t)
-                for t in (AttackMonster, AttackMonsterDeck, RollCombat)
-            ):
+            if _combat_progress(cmd, result.events):
                 last_progress = index
             _check_board(game)
         if game.game_over and winner is None:
@@ -252,13 +269,11 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
             and not (
                 tail["ATTACK_MONSTER"]
                 or tail["ATTACK_MONSTER_DECK"]
-                or tail["ROLL_COMBAT"]
+                or tail["DECLARE_ATTACK"]
             )
         ):
             reason, owner = "policy_declines_optional_deck_attack", "R19 combat policy"
-        elif (
-            tail["ROLL_COMBAT"] or tail["ATTACK_MONSTER"] or tail["ATTACK_MONSTER_DECK"]
-        ):
+        elif last_progress > completed - 200:
             reason, owner = (
                 "continued_combat_at_cap_review_required",
                 "Demo cap review / R19",

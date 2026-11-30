@@ -1,5 +1,4 @@
 from foursouls.engine.rng import RNG
-from foursouls.model.commands import EndTurn, PassPriority
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.monster_in_play import MonsterInPlay
@@ -7,6 +6,7 @@ from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import complete_turn, pass_cycle, reach_action
 
 
 def _make_cards(prefix: str, n: int) -> list[CardRef]:
@@ -14,7 +14,7 @@ def _make_cards(prefix: str, n: int) -> list[CardRef]:
 
 
 def _game_two_players():
-    """Two-player game fully set up with zones; Loot1 already queued by setup_game."""
+    """Two-player game at the start-trigger window."""
     p1 = PlayerState(player_id=PlayerId("P1"), max_hp=3, hp=3)
     p2 = PlayerState(player_id=PlayerId("P2"), max_hp=3, hp=3)
     state = GameState.from_players([p1, p2], active_player_id=PlayerId("P1"))
@@ -28,26 +28,27 @@ def _game_two_players():
     )
 
 
-def test_start_phase_queues_loot1():
+def test_start_phase_opens_empty_response_window():
     g = _game_two_players()
 
-    assert not g.stack.empty()
-    assert g.stack.top().label == "Loot1"
-    assert g.stack.top().controller_id == PlayerId("P1")
+    assert g.stack.empty()
+    assert g.priority.current() == PlayerId("P1")
     assert g.state.phase == Phase.START
 
 
-def test_after_loot1_resolves_and_all_passed_phase_becomes_action():
-    g = _game_two_players()  # stack: [Loot1], phase: START
+def test_post_draw_pass_cycle_enters_action():
+    g = _game_two_players()
 
     hand_before = len(g.state.get_player(PlayerId("P1")).hand)
 
-    # Both pass → Loot1 resolves (draws 1 card), stack becomes empty, phase auto-advances
-    g.step(PassPriority())  # P1 passes
-    g.step(PassPriority())  # P2 passes → Loot1 resolved → START→ACTION automatically
+    pass_cycle(g)
     assert g.stack.empty()
-    assert g.state.phase == Phase.ACTION  # auto-advanced; no second pass cycle needed
+    assert g.state.phase is Phase.START
     assert len(g.state.get_player(PlayerId("P1")).hand) == hand_before + 1
+    assert g.state.turn_flags.loot_plays_allowed == 0
+    pass_cycle(g)
+    assert g.state.phase is Phase.ACTION
+    assert g.state.turn_flags.loot_plays_allowed == 1
 
 
 def _char(name: str) -> ItemInPlay:
@@ -65,16 +66,14 @@ def test_character_untaps_at_start_of_own_turn():
     assert p1.character.is_tapped
 
     # Advance P1's turn all the way through and end it → P2's START phase begins
-    g.step(PassPriority())
-    g.step(PassPriority())  # Loot1 resolves → auto-advance to ACTION
-    g.step(EndTurn())  # P2's turn starts; P1's char still tapped
+    reach_action(g)
+    complete_turn(g)  # P2's turn starts; P1's char still tapped
 
     assert p1.character.is_tapped  # P1's char does NOT untap on P2's turn
 
     # Advance P2's turn and end it → P1's START phase begins → untap
-    g.step(PassPriority())
-    g.step(PassPriority())  # P2 Loot1 resolves → auto-advance to ACTION
-    g.step(EndTurn())  # P1's turn starts → enter_start_phase untaps P1's char
+    reach_action(g)
+    complete_turn(g)  # P1's turn starts → enter_start_phase untaps P1's char
 
     assert not p1.character.is_tapped  # now untapped
 
@@ -84,16 +83,14 @@ def test_character_with_no_character_does_not_crash():
     g = _game_two_players()
     p1 = g.state.get_player(PlayerId("P1"))
     assert p1.character is None  # default
-    # Stack already has Loot1 — just verify no exception was raised during setup
-    assert not g.stack.empty()
+    reach_action(g)
 
 
-def test_end_turn_advances_player_and_phase_start_and_queues_loot1():
+def test_end_turn_advances_player_to_start_window():
     g = _game_two_players()
 
     # Advance through START phase so we can reach ACTION
-    g.step(PassPriority())
-    g.step(PassPriority())  # Loot1 resolves → auto-advance to ACTION
+    reach_action(g)
     assert g.state.phase == Phase.ACTION
 
     p1 = g.state.get_player(PlayerId("P1"))
@@ -101,7 +98,7 @@ def test_end_turn_advances_player_and_phase_start_and_queues_loot1():
     p1.hp = 1  # damage P1 to verify heal
     p2.hp = 1  # damage P2 to verify all players heal
 
-    g.step(EndTurn())
+    complete_turn(g)
 
     # Active player advanced to P2
     assert g.state.active_player_id == PlayerId("P2")
@@ -112,10 +109,8 @@ def test_end_turn_advances_player_and_phase_start_and_queues_loot1():
     # All players healed to full (not just active player)
     assert p1.hp == p1.max_hp
     assert p2.hp == p2.max_hp
-    # Loot1 queued for P2
-    assert not g.stack.empty()
-    assert g.stack.top().label == "Loot1"
-    assert g.stack.top().controller_id == PlayerId("P2")
+    assert g.stack.empty()
+    assert g.priority.current() == PlayerId("P2")
 
 
 def test_monsters_heal_to_full_at_end_of_turn():
@@ -134,9 +129,8 @@ def test_monsters_heal_to_full_at_end_of_turn():
     g.zones.monster_slots.set(0, monster)
 
     # Advance through START → ACTION → EndTurn
-    g.step(PassPriority())
-    g.step(PassPriority())  # Loot1 resolves → ACTION
-    g.step(EndTurn())
+    reach_action(g)
+    complete_turn(g)
 
     # Monster should have healed to base_hp
     assert g.zones.monster_slots.get(0).current_hp == 3

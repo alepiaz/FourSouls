@@ -4,11 +4,12 @@ from foursouls import diagnostics
 from foursouls.cards.loot import LOOT_COIN
 from foursouls.engine.events import CardDiscarded
 from foursouls.engine.rng import RNG
-from foursouls.model.commands import AttackMonster, EndTurn, PassPriority
+from foursouls.model.commands import AttackMonster, PassPriority
 from foursouls.model.game_state import GameState
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import complete_turn, reach_action
 
 
 def test_short_panel_replays_and_records_cap(tmp_path, monkeypatch):
@@ -73,9 +74,9 @@ def test_hand_limit_discards_instead_of_destroying_cards():
         rng=RNG(seed=0),
         check_conservation=True,
     )
-    game.step(PassPriority())
+    reach_action(game)
     excess = list(player.hand[10:])
-    result = game.step(EndTurn())
+    result = complete_turn(game)
     assert len(player.hand) == 10
     assert game.zones.loot_discard.cards == excess
     assert len([e for e in result.events if isinstance(e, CardDiscarded)]) == 2
@@ -103,13 +104,13 @@ def test_diagnostic_preserves_original_error_when_final_summary_fails(
     monkeypatch.setattr(diagnostics, "choose_command", failing_policy)
     report = diagnostics.run_panel([0], 5, output=tmp_path)
     row = report["results"][0]
-    assert row["outcome"] == "error" and row["commands"] == 2
+    assert row["outcome"] == "error" and row["commands"] == 4
     assert row["error"]["message"] == "primary policy failure"
     assert row["error"]["summary_error"]["message"] == "secondary snapshot failure"
     assert row["final"] is None
     assert report["divergences"] == []
     evidence = json.loads((tmp_path / "seed-0.json").read_text())
-    assert len(evidence["first"]["trace"]) == 3  # setup + two passes
+    assert len(evidence["first"]["trace"]) == 5  # setup and two two-seat pass cycles
     assert evidence["first"]["summary"]["error"] == row["error"]
     assert (tmp_path / "report.json").exists()
 
@@ -123,7 +124,7 @@ def test_final_summary_failure_alone_is_an_error(monkeypatch):
         return original_summary(game)
 
     monkeypatch.setattr(diagnostics, "_summary", broken_summary)
-    result = diagnostics.run_seed(0, 2)
+    result = diagnostics.run_seed(0, 4)
     assert result.summary["outcome"] == "error"
     assert result.summary["error"]["stage"] == "final_summary"
     assert result.summary["final"] is None

@@ -27,6 +27,7 @@ from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.rulesets.common.effects import PlayLootEffect
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import complete_turn
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -64,11 +65,11 @@ def _advance_to_action(g):
 
 
 def test_setup_game_returns_ready_to_play_game():
-    """setup_game returns a Game in START phase with Loot1 already on the stack."""
+    """Setup opens the start-trigger response window before drawing loot."""
     g = _new_game()
     assert g.state.phase == Phase.START
-    assert not g.stack.empty()
-    assert g.stack.top().label == "Loot1"
+    assert g.stack.empty()
+    assert g.state.turn_flags.loot_plays_allowed == 0
     assert g.state.turn_number == 1
     assert all(len(g.state.get_player(pid).hand) == 3 for pid in g.state.turn_order)
 
@@ -232,7 +233,7 @@ def test_recharge_resets_character_for_next_turn():
     g.step(PassPriority())
     assert char.is_tapped
 
-    g.step(EndTurn())
+    complete_turn(g)
 
     # P2's turn — P1's character still tapped
     assert char.is_tapped
@@ -302,11 +303,11 @@ def test_sprint2_integration_full_flow():
     assert g.state.turn_flags.loot_plays_used == 2
 
     # ── End turn ──
-    g.step(EndTurn())
+    complete_turn(g)
     assert g.state.active_player_id == PlayerId("P2")
     assert g.state.turn_number == 2
     assert g.state.turn_flags.loot_plays_used == 0
-    assert g.state.turn_flags.loot_plays_allowed == 1
+    assert g.state.turn_flags.loot_plays_allowed == 0
 
     # ── P2 starts with character recharged (P2 never tapped theirs) ──
     assert not p2.character.is_tapped

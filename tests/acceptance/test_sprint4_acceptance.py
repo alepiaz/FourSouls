@@ -41,7 +41,13 @@ from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
 from foursouls.engine.rng import RNG
 from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
-from foursouls.model.commands import AttackMonster, EndTurn, PassPriority, RollCombat
+from foursouls.model.commands import (
+    AttackMonster,
+    DeclareAttack,
+    EndTurn,
+    PassPriority,
+    RollCombat,
+)
 from foursouls.model.game_state import GameState
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
@@ -50,7 +56,7 @@ from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.rulesets.common.legality import legal_commands
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import roll_and_pass
+from tests.roll_support import choose_attack, place_die, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Shared helpers — integration path
@@ -261,7 +267,7 @@ def test_win_attack_used_true_after_kill():
     _advance_to_action(g)
     assert not g.state.turn_flags.attack_used  # precondition
 
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     roll_and_pass(g)  # monster dies
 
     assert g.state.turn_flags.attack_used
@@ -290,7 +296,7 @@ def test_death_combat_cleared_on_player_death():
     _inject_monster(g, hp=5, evade=7)
     _advance_to_action(g)
 
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     roll_and_pass(g)  # miss → CombatMissDamageEffect on stack
     g.step(PassPriority())  # resolves → hp 1→0 → player dies
 
@@ -350,22 +356,23 @@ def test_death_attack_used_true_after_death():
     _inject_monster(g, hp=5, evade=7)
     _advance_to_action(g)
 
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     roll_and_pass(g)  # player dies
 
     assert g.state.turn_flags.attack_used
 
 
-def test_death_end_turn_legal_after_player_death():
+def test_death_opens_end_window_without_end_turn_command():
     g = _setup(player_hp=1)
     _inject_monster(g, hp=5, evade=7)
     _advance_to_action(g)
     # Drive only through combat (AttackMonster + RollCombat), stop before EndTurn.
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     roll_and_pass(g)  # miss → CombatMissDamageEffect on stack
     g.step(PassPriority())  # resolves → hp 1→0 → player dies
 
-    assert EndTurn() in legal_commands(g)
+    assert PassPriority() in legal_commands(g)
+    assert EndTurn() not in legal_commands(g)
 
 
 def test_death_turn_advances_after_player_death():
@@ -479,7 +486,7 @@ def test_sprint4_integration_full_win_flow():
     assert g.state.active_player_id == PlayerId("P1")
     _advance_to_action(g)
     assert not g.state.turn_flags.attack_used
-    assert any(isinstance(c, AttackMonster) for c in legal_commands(g))
+    assert DeclareAttack() in legal_commands(g)
 
 
 # ---------------------------------------------------------------------------
@@ -509,7 +516,7 @@ def test_sprint4_integration_full_death_flow():
 
     # Drive only the combat (attack + one roll + resolve); stop before EndTurn.
     combat_events: list = []
-    combat_events.extend(g.step(AttackMonster(slot_index=0)).events)
+    combat_events.extend(choose_attack(g, AttackMonster(slot_index=0)).events)
     combat_events.extend(
         roll_and_pass(g).events
     )  # miss → CombatMissDamageEffect on stack
@@ -614,13 +621,15 @@ def _combat_game(
         rng=RNG(seed=0),
         allow_synthetic_cards=True,
     )
-    g.step(AttackMonster(slot_index=0))
+    choose_attack(g, AttackMonster(slot_index=0))
     return g
 
 
-def test_roll_combat_legal_while_combat_active():
+def test_first_roll_is_mandatory_while_combat_active():
     g = _combat_game()
-    assert RollCombat() in legal_commands(g)
+    assert RollCombat() not in legal_commands(g)
+    place_die(g)
+    assert len(g.pending_rolls()) == 1
 
 
 def test_roll_combat_illegal_before_attack():
@@ -737,10 +746,12 @@ def test_combat_state_persists_after_roll():
     assert g.combat.is_active
 
 
-def test_roll_legal_after_previous_roll():
+def test_next_roll_is_mandatory_after_previous_roll():
     g = _combat_game(monster_hp=5, evade=1)
     roll_and_pass(g)
-    assert RollCombat() in legal_commands(g)
+    assert RollCombat() not in legal_commands(g)
+    place_die(g)
+    assert len(g.pending_rolls()) == 1
 
 
 def test_alternating_hit_miss_sequence():

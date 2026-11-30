@@ -1,4 +1,3 @@
-from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
 from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
@@ -15,6 +14,7 @@ from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.rulesets.common.legality import TREASURE_COST, legal_commands
 
 
@@ -57,10 +57,9 @@ def test_end_turn_illegal_in_start_phase():
     assert not any(isinstance(c, EndTurn) for c in cmds)
 
 
-def test_end_turn_legal_in_end_phase():
-    # END phase: reached after active-player death (R7.3); EndTurn must be legal.
+def test_end_turn_unavailable_in_end_phase():
     cmds = legal_commands(_game(Phase.END))
-    assert any(isinstance(c, EndTurn) for c in cmds)
+    assert EndTurn() not in cmds
 
 
 # ── PlayLoot legality ──────────────────────────────────────────────────────────
@@ -88,12 +87,12 @@ def test_play_loot_illegal_when_quota_exhausted():
     assert not any(isinstance(c, PlayLoot) for c in cmds)
 
 
-def test_play_loot_illegal_outside_action_phase():
+def test_extra_loot_play_legal_in_start_phase():
     g = _game(Phase.START)
     g.state.get_player(PlayerId("P1")).hand = [_card("a")]
 
     cmds = legal_commands(g)
-    assert not any(isinstance(c, PlayLoot) for c in cmds)
+    assert any(isinstance(c, PlayLoot) for c in cmds)
 
 
 def test_play_loot_legal_when_stack_not_empty():

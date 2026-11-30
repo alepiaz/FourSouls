@@ -10,7 +10,6 @@ from agents.pass_bot import choose_command
 from foursouls.engine.events import (
     ActivePlayerChanged,
     PhaseChanged,
-    StackItemPushed,
     TurnEnded,
 )
 from foursouls.engine.rng import RNG
@@ -19,6 +18,7 @@ from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import complete_turn
 
 
 def _make_cards(prefix: str, n: int) -> list[CardRef]:
@@ -78,9 +78,7 @@ def test_simulate_three_turns():
 
 def test_end_turn_step_emits_milestone_events():
     """
-    D5 acceptance: the events returned from step(EndTurn) must include
-    TurnEnded, ActivePlayerChanged, PhaseChanged(ACTION→START),
-    and StackItemPushed(label='Loot1').
+    Declaration and end windows emit the turn and phase boundary events.
     """
     g = _new_game()
 
@@ -88,14 +86,14 @@ def test_end_turn_step_emits_milestone_events():
     while g.state.phase != Phase.ACTION:
         g.step(choose_command(g.observe(g.acting_seat)))
 
-    events = g.step(choose_command(g.observe(g.acting_seat))).events  # EndTurn step
+    events = complete_turn(g).events
 
     names = [e.name for e in events]
 
     assert "TurnEnded" in names
     assert "ActivePlayerChanged" in names
     assert "PhaseChanged" in names
-    assert "StackItemPushed" in names  # Loot1 queued for next player
+    assert "TurnStarted" in names
 
     turn_ended = next(e for e in events if isinstance(e, TurnEnded))
     assert turn_ended.player_id == PlayerId("P1")
@@ -105,10 +103,6 @@ def test_end_turn_step_emits_milestone_events():
     assert player_changed.old_player_id == PlayerId("P1")
     assert player_changed.new_player_id == PlayerId("P2")
 
-    phase_changed = next(e for e in events if isinstance(e, PhaseChanged))
-    assert phase_changed.old_phase == Phase.ACTION
-    assert phase_changed.new_phase == Phase.START
-
-    loot1_pushed = next(e for e in events if isinstance(e, StackItemPushed))
-    assert loot1_pushed.label == "Loot1"
-    assert loot1_pushed.controller_id == PlayerId("P2")
+    assert [
+        (e.old_phase, e.new_phase) for e in events if isinstance(e, PhaseChanged)
+    ] == [(Phase.ACTION, Phase.END), (Phase.END, Phase.START)]

@@ -2,15 +2,13 @@
 
 import pytest
 
-from tests.roll_support import roll_and_pass
-from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.monsters import (
-    GAPER,
     BIG_SPIDER,
-    FLY,
-    HEADLESS_HORSEMAN,
     CARRION_QUEEN,
     CURSED_CHEST,
+    FLY,
+    GAPER,
+    HEADLESS_HORSEMAN,
     make_monster_in_play,
 )
 from foursouls.cli.app import build_demo_game
@@ -18,14 +16,15 @@ from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
     AttackMonster,
     AttackMonsterDeck,
-    PlaceRevealedMonster,
     EndTurn,
     PassPriority,
-    RollCombat,
+    PlaceRevealedMonster,
 )
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.rulesets.common.effects import DealDamageToMonsterEffect
+from tests.roll_support import choose_attack, declare_attack, roll_and_pass
 
 
 def _ref(name, card_id):
@@ -52,7 +51,7 @@ def test_real_death_grants_deck_only_attack(monkeypatch, card_id, forced, option
     killed = make_monster_in_play(_ref("kill", card_id))
     killed.current_hp = 1
     g.zones.monster_slots.set(0, killed)
-    g.step(AttackMonster(0))
+    choose_attack(g, AttackMonster(0))
     roll_and_pass(g)
     _resolve(g)
     flags = g.state.turn_flags
@@ -60,14 +59,14 @@ def test_real_death_grants_deck_only_attack(monkeypatch, card_id, forced, option
     assert flags.forced_deck_attacks == forced
     assert flags.optional_deck_attacks == optional
     commands = g.legal_commands()
-    assert AttackMonsterDeck() in commands
-    assert not any(isinstance(c, AttackMonster) for c in commands)
     assert (EndTurn() in commands) == (not forced)
+    declare_attack(g)
+    assert g.legal_commands() == [AttackMonsterDeck()]
     covered = make_monster_in_play(_ref("covered", FLY))
     g.zones.monster_slots.set(1, covered)
     revealed = _ref("revealed", FLY)
     g.zones.monster_deck.put_on_top(revealed)
-    g.step(AttackMonsterDeck())
+    choose_attack(g, AttackMonsterDeck())
     assert g.pending_deck_attack == revealed
     assert g.legal_commands() == [PlaceRevealedMonster(0), PlaceRevealedMonster(1)]
     g.step(PlaceRevealedMonster(1))
@@ -86,7 +85,7 @@ def test_revealed_event_uncovers_previous_monster(monkeypatch):
     event = _ref("event", CURSED_CHEST)
     g.zones.monster_deck.put_on_top(event)
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
-    g.step(AttackMonsterDeck())
+    choose_attack(g, AttackMonsterDeck())
     g.step(PlaceRevealedMonster(0))
     assert g.combat is None
     _resolve(g)
@@ -119,7 +118,7 @@ def test_carrion_queen_real_combat(monkeypatch, roll, damage):
     queen = make_monster_in_play(_ref("queen", CARRION_QUEEN))
     g.zones.monster_slots.set(0, queen)
     monkeypatch.setattr(RNG, "roll_d6", lambda self: roll)
-    g.step(AttackMonster(0))
+    choose_attack(g, AttackMonster(0))
     roll_and_pass(g)
     assert queen.current_hp == queen.base_hp - damage
 
@@ -129,7 +128,7 @@ def test_gaper_not_triggered_by_non_roll_kill_after_six(monkeypatch):
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
     monster = make_monster_in_play(_ref("gaper", GAPER))
     g.zones.monster_slots.set(0, monster)
-    g.step(AttackMonster(0))
+    choose_attack(g, AttackMonster(0))
     roll_and_pass(g)
     assert monster.current_hp == 1
     g.push_to_stack(
@@ -151,7 +150,7 @@ def test_cover_resets_transient_state(monkeypatch):
     g.zones.monster_slots.set(0, covered)
     g.zones.monster_deck.put_on_top(_ref("covering-fly", FLY))
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
-    g.step(AttackMonsterDeck())
+    choose_attack(g, AttackMonsterDeck())
     g.step(PlaceRevealedMonster(0))
     roll_and_pass(g)
     assert g.zones.monster_slots.get(0) is covered
@@ -166,7 +165,7 @@ def test_event_remains_until_its_own_effect_resolves(monkeypatch):
     event = _ref("event-aoe", CURSED_CHEST)
     g.zones.monster_deck.put_on_top(event)
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
-    g.step(AttackMonsterDeck())
+    choose_attack(g, AttackMonsterDeck())
     g.step(PlaceRevealedMonster(0))
     from foursouls.rulesets.common.effects import AoDamageEffect
 
@@ -192,10 +191,12 @@ def test_player_can_choose_between_conflicting_slot_and_deck_obligations():
     flags.forced_attack_card = target.card_ref
     flags.forced_attack_entry_id = target.zone_entry_id
     flags.forced_deck_attacks = 1
+    assert EndTurn() not in g.legal_commands()
+    declare_attack(g)
     offered = [action.command for action in g.get_legal_actions()]
     assert AttackMonster(slot) in offered
     assert AttackMonsterDeck() in offered
     assert EndTurn() not in offered
-    g.step(AttackMonsterDeck(), actor=g.acting_seat)
+    choose_attack(g, AttackMonsterDeck(), actor=g.acting_seat)
     assert flags.forced_attack_card == target.card_ref
     assert flags.forced_deck_attacks == 0
