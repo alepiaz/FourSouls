@@ -23,7 +23,7 @@ from __future__ import annotations
 from agents.pass_bot import choose_command as pass_command
 from foursouls.cards.monsters import HORF, make_monster_in_play
 from foursouls.cli.app import build_demo_game
-from foursouls.engine.events import CombatRollResult, DamageDealt
+from foursouls.engine.events import CombatRollResult, DamageDealt, DamageWouldBeDealt
 from foursouls.engine.rng import RNG
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
@@ -178,6 +178,8 @@ def test_horf_miss_deals_2_damage(monkeypatch):
 
     choose_attack(g, AttackMonster(slot_index=0))
     roll_result = roll_and_pass(g)
+    assert p1.hp == initial_hp
+    assert not any(isinstance(e, DamageWouldBeDealt) for e in roll_result.events)
     all_events = list(roll_result.events)
     for _ in range(2):
         all_events.extend(g.step(PassPriority()).events)
@@ -185,7 +187,11 @@ def test_horf_miss_deals_2_damage(monkeypatch):
     roll_events = [e for e in all_events if isinstance(e, CombatRollResult)]
     assert roll_events and not roll_events[0].is_hit
     assert roll_events[0].roll == 2
-    assert roll_events[0].attack_stat == 2
+    assert roll_events[0].attack_stat == 1
+    (proposal,) = [e for e in all_events if isinstance(e, DamageWouldBeDealt)]
+    assert (proposal.amount, proposal.roll) == (1, 2)
+    (damage,) = [e for e in all_events if isinstance(e, DamageDealt)]
+    assert damage.amount == 2
     assert p1.hp == max(0, initial_hp - 2)
 
 

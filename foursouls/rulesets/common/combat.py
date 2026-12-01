@@ -395,20 +395,8 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
                 label="CombatHitDamage",
             )
     else:
-        proposed_damage = monster.attack + monster.attack_bonus
-        would_deal = DamageWouldBeDealt(
-            source_player_id=None,
-            source_monster_slot=combat.defender_slot,
-            target_player_id=combat.attacker_id,
-            target_monster_slot=None,
-            amount=proposed_damage,
-            reason="combat_miss",
-            roll=roll,
-            source_card_ref=monster.card_ref,
-        )
-        game.log.append(would_deal)
-        damage = game.replacements.apply_damage(would_deal, game).amount
-        if damage > 0:
+        attack_stat = monster.attack + monster.attack_bonus
+        if attack_stat > 0:
             game.push_to_stack(
                 controller_id=combat.attacker_id,
                 metadata=StackMetadata(
@@ -418,13 +406,13 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
                     zone_entry_id=monster.zone_entry_id,
                 ),
                 effect=CombatMissDamageEffect(
-                    attacker_id=combat.attacker_id,
-                    amount=damage,
-                    combat=game.combat,
+                    game=game,
+                    combat=combat,
+                    amount=attack_stat,
+                    roll=roll,
                 ),
                 label="CombatMissDamage",
             )
-        attack_stat = damage
 
     game.emit(
         CombatRollResult(

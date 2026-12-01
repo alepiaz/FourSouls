@@ -4,6 +4,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
+from foursouls.engine.dice import attack_roll_is_live
+from foursouls.engine.events import DamageWouldBeDealt
 from foursouls.engine.zones import DiscardZone
 from foursouls.model.abilities import AbilitySource
 from foursouls.model.effects import Effect
@@ -26,6 +28,7 @@ if TYPE_CHECKING:
     from foursouls.engine.printed_sequence import PrintedSequence
     from foursouls.engine.stack import Stack
     from foursouls.engine.zone_identity import ZoneIdentityRegistry
+    from foursouls.model.combat_state import CombatState
 
 
 @dataclass(slots=True)
@@ -281,31 +284,39 @@ class AllPlayersDrawLootEffect:
 
 @dataclass(slots=True)
 class CombatMissDamageEffect:
-    """
-    Represents pending combat-miss damage to an attacker.
+    """Resolve positive miss damage while the original engagement is live."""
 
-    Pushed onto the stack by resolve_roll() instead of being applied
-    directly, so players can respond (Soul Heart, Butter Bean, etc.).
-
-    Fizzles automatically if combat ends before this resolves (e.g.
-    the attacker's Bomb killed the monster first).
-    """
-
-    attacker_id: PlayerId
+    game: Game
+    combat: CombatState
     amount: int
-    combat: object  # CombatState — checked for is_active at resolve time
+    roll: int
     damage_dealt: int = field(default=0, init=False)
 
-    def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
-        return self.combat.is_active  # type: ignore[union-attr]
+    @property
+    def attacker_id(self) -> PlayerId:
+        return self.combat.attacker_id
+
+    def validate(self, ctx: GameState) -> bool:
+        return ctx is self.game.state and attack_roll_is_live(self.game, self.combat)
 
     def apply(self, ctx: GameState) -> None:
-        player = ctx.get_player(self.attacker_id)
-        amount = (
-            min(self.amount, player.damage_cap)
-            if player.damage_cap > 0
-            else self.amount
+        proposal = DamageWouldBeDealt(
+            source_player_id=None,
+            source_monster_slot=self.combat.defender_slot,
+            target_player_id=self.attacker_id,
+            target_monster_slot=None,
+            amount=self.amount,
+            reason="combat_miss",
+            roll=self.roll,
+            source_card_ref=self.combat.monster_ref,
         )
+        self.game.log.append(proposal)
+        amount = self.game.replacements.apply_damage(proposal, self.game).amount
+        if amount <= 0:
+            return
+        player = ctx.get_player(self.attacker_id)
+        if player.damage_cap > 0:
+            amount = min(amount, player.damage_cap)
         absorbed = min(player.prevent_damage, amount)
         player.prevent_damage = max(0, player.prevent_damage - amount)
         self.damage_dealt = amount - absorbed

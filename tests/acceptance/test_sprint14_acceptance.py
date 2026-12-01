@@ -24,7 +24,11 @@ The five tests exercise every stopping point in the following action sequence:
 from __future__ import annotations
 
 from foursouls.cards.loot import BOMB_BANG, BUTTER_BEAN, SOUL_HEART
-from foursouls.engine.events import EffectFizzled, StackItemCancelled
+from foursouls.engine.events import (
+    DamageWouldBeDealt,
+    EffectFizzled,
+    StackItemCancelled,
+)
 from foursouls.engine.game_loop import Game
 from foursouls.engine.game_zones import GameZones
 from foursouls.engine.rng import RNG
@@ -189,6 +193,7 @@ def test_bomb_kills_fly_and_miss_damage_fizzles():
     fizzle_events = _resolve3(g)
 
     assert p1.hp == 1, f"A should be alive (hp=1), got {p1.hp}"
+    assert not any(isinstance(e, DamageWouldBeDealt) for e in fizzle_events)
     assert any(isinstance(e, EffectFizzled) for e in fizzle_events), (
         "CombatMissDamageEffect should have fizzled"
     )
