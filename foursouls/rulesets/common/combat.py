@@ -442,7 +442,8 @@ class CombatHitDamageEffect:
     def validate(self, ctx: GameState) -> bool:
         return ctx is self.game.state and attack_roll_is_live(self.game, self.combat)
 
-    def apply(self, _ctx: GameState) -> None:
+    def apply(self, ctx: GameState) -> None:
+        del ctx
         zones = self.game.zones
         assert zones is not None
         monster = zones.monster_slots.get(self.combat.defender_slot)
