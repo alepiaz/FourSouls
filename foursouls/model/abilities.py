@@ -15,6 +15,7 @@ from foursouls.engine.events import (
     ItemActivated,
     MonsterDeathWouldOccur,
     MonsterDied,
+    MonsterRewardsGained,
     RollFinalized,
 )
 from foursouls.model.decisions import BindingStage, DecisionResult
@@ -411,7 +412,15 @@ class AbilityContext:
             triggering_player = event.player_id
         elif isinstance(event, RollFinalized):
             triggering_player = event.roller
-        elif isinstance(event, (CombatRollResult, MonsterDied, MonsterDeathWouldOccur)):
+        elif isinstance(
+            event,
+            (
+                CombatRollResult,
+                MonsterDied,
+                MonsterDeathWouldOccur,
+                MonsterRewardsGained,
+            ),
+        ):
             triggering_player = event.attacker_id
         elif isinstance(event, (DamageDealt, DamageWouldBeDealt)):
             triggering_player = event.source_player_id

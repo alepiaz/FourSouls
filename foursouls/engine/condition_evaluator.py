@@ -7,6 +7,7 @@ from foursouls.engine.events import (
     DamageDealt,
     DamageWouldBeDealt,
     MonsterDied,
+    MonsterRewardsGained,
     MonsterDeathWouldOccur,
     MonsterEnteredActiveSlot,
     RollFinalized,
@@ -98,6 +99,7 @@ class ConditionEvaluator:
                 event,
                 (
                     MonsterDied,
+                    MonsterRewardsGained,
                     MonsterDeathWouldOccur,
                     MonsterEnteredActiveSlot,
                 ),

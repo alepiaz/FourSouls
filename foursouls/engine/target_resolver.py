@@ -7,6 +7,7 @@ from foursouls.engine.events import (
     DamageDealt,
     ItemActivated,
     MonsterDied,
+    MonsterRewardsGained,
     RollFinalized,
 )
 from foursouls.engine.zone_identity import ZoneIdentityRegistry
@@ -247,7 +248,7 @@ def _triggering_player(context: AbilityContext) -> PlayerId:
         return event.attacker_id
     if isinstance(event, RollFinalized):
         return event.roller
-    if isinstance(event, MonsterDied):
+    if isinstance(event, (MonsterDied, MonsterRewardsGained)):
         return event.attacker_id
     if isinstance(event, DamageDealt) and event.source_player_id is not None:
         return event.source_player_id

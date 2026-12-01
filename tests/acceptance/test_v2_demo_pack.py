@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from foursouls.cards.characters import ISAAC, MAGDALENE
@@ -18,6 +20,7 @@ from foursouls.cards.monsters import (
     CURSED_CHEST,
     DIP,
     FLY,
+    GAPER,
     MEGA_FATTY,
     MONSTRO,
     PALE_FATTY,
@@ -37,6 +40,7 @@ from foursouls.engine.events import (
     LootPlayed,
     MonsterDied,
     MonsterEnteredActiveSlot,
+    MonsterRewardsGained,
     PlayerDied,
     PriorityPassed,
     RewardDrawShortfall,
@@ -46,6 +50,7 @@ from foursouls.engine.events import (
     StackItemResolved,
 )
 from foursouls.engine.rng import RNG
+from foursouls.model.abilities import AbilityDefinition
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
@@ -885,4 +890,53 @@ def test_simultaneous_monster_and_player_deaths_preserve_refill_events(
     assert EndTurn() not in game.legal_commands()
     complete_turn(game)
     assert game.state.active_player_id == opponent.player_id
+    game.assert_card_conservation()
+
+
+def test_monster_stays_held_through_both_reward_windows(monkeypatch):
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
+    game, player, _ = _card_game(monster_ids=(DIP, FLY, GAPER))
+    monster = game.zones.monster_slots.get(0)
+    monster.current_hp = 1
+    ref = monster.card_ref
+    original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    listener = AbilityDefinition.model_validate(
+        {
+            "ability_id": "after_rewards",
+            "kind": "triggered",
+            "trigger": {"type": "event", "event_type": "MonsterRewardsGained"},
+            "conditions": [{"type": "event_source_is_ability_source"}],
+            "effects": [{"type": "grant_deck_attack", "required": False}],
+        }
+    )
+    game.event_dispatcher.subscribe(
+        MonsterRewardsGained,
+        replace(original, instance_id="after_rewards", definition=listener),
+    )
+    before = player.cents
+    choose_attack(game, AttackMonster(0))
+    events = roll_and_pass(game).events
+    assert sum(isinstance(event, MonsterDied) for event in events) == 1
+    assert not any(isinstance(event, MonsterRewardsGained) for event in events)
+    assert game.stack.top().metadata.kind is StackKind.TRIGGERED_ABILITY
+    assert game.zones.monster_slots.get(0) is None
+    assert ref.instance_id in game.zones.holding
+    assert player.cents == before
+    game.assert_card_conservation()
+
+    events = _pass_round(game)
+    assert sum(isinstance(event, MonsterRewardsGained) for event in events) == 1
+    assert game.stack.top().metadata.ability_id == "after_rewards"
+    assert game.zones.monster_slots.get(0) is None
+    assert ref.instance_id in game.zones.holding
+    assert player.cents == before + monster.reward_coin
+    assert not game.event_dispatcher.subscriptions_for(MonsterRewardsGained)
+    game.assert_card_conservation()
+
+    events = _pass_round(game)
+    assert not any(isinstance(event, MonsterRewardsGained) for event in events)
+    assert ref.instance_id not in game.zones.holding
+    assert game.zones.monster_discard.cards.count(ref) == 1
+    assert game.zones.monster_slots.get(0).card_ref.card_id == FLY
     game.assert_card_conservation()

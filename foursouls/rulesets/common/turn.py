@@ -146,6 +146,7 @@ def finish_active_death_cleanup(game: Game) -> None:
         or not game.stack.empty()
         or game.pending_decision is not None
         or game.resolving_items()
+        or game.monster_death_frames
     ):
         return
     game.active_death_cleanup_pending = False

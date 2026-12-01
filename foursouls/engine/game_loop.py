@@ -80,6 +80,8 @@ from foursouls.model.target import (
 from foursouls.rulesets.base_rules import BaseRuleset
 from foursouls.rulesets.common.combat import (
     CombatHitDamageEffect,
+    MonsterDeathFrame,
+    advance_monster_death_frames,
     check_all_monster_deaths_out_of_combat,
     check_combat_defender_death,
     enter_combat,
@@ -159,6 +161,9 @@ class Game:
     attack_target_pending: bool = field(default=False, init=False)
     end_cleanup_pending: bool = field(default=False, init=False)
     active_death_cleanup_pending: bool = field(default=False, init=False)
+    monster_death_frames: list[MonsterDeathFrame] = field(
+        default_factory=list, init=False
+    )
     _sequences: list[ResolvingSequence] = field(default_factory=list, init=False)
     roll_priority: PlayerId | None = field(default=None, init=False)
     log: EventLog = field(default_factory=EventLog)
@@ -502,6 +507,7 @@ class Game:
             self.resolve_setup_triggers()
         elif not self.game_over and placement_open:
             self.activate_next_trigger()
+        advance_monster_death_frames(self)
         finish_active_death_cleanup(self)
         self.assert_card_conservation()
         return StepResult(events=tuple(self.log.events))

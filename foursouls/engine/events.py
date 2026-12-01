@@ -440,6 +440,13 @@ class MonsterDied(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class MonsterRewardsGained(Event):
+    attacker_id: PlayerId
+    slot_index: int
+    card_ref: CardRef
+
+
+@dataclass(frozen=True, slots=True)
 class PlayerDied(Event):
     player_id: PlayerId
     slot_index: int | None

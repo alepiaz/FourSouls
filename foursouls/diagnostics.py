@@ -68,6 +68,23 @@ def _monster(monster):
     }
 
 
+def _held_deaths(game):
+    frames = [
+        {
+            "slot": frame.slot_index,
+            "monster": _monster(frame.monster),
+            "recipient": frame.recipient_id,
+            "prior_entries": sorted(frame.prior_entries),
+            "rewards_committed": frame.rewards_committed,
+            "reward_listeners": [
+                ability.instance_id for ability in frame.reward_listeners
+            ],
+        }
+        for frame in game.monster_death_frames
+    ]
+    return {"held_deaths": frames} if frames else {}
+
+
 def _summary(game, *, continuation: Continuation | None = None):
     zones = game.zones
     decision = game.pending_decision
@@ -118,6 +135,7 @@ def _summary(game, *, continuation: Continuation | None = None):
             "attack_declared": game.attack_declared,
             "attack_target": game.attack_target_pending,
         },
+        **_held_deaths(game),
         "pending_refills": sorted(game.pending_monster_refills),
         "pending_triggers": len(game.ability_engine.trigger_queue),
         "stack": [
