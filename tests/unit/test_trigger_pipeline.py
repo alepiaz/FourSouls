@@ -20,7 +20,15 @@ from foursouls.model.abilities import (
 )
 from foursouls.model.commands import ChooseTarget, PassPriority
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
-from foursouls.model.target import MonsterTarget, PlayerTarget, SoulTarget
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
+from foursouls.model.target import (
+    MonsterTarget,
+    PlayerTarget,
+    ReplacementOrderTarget,
+    SoulTarget,
+)
+from foursouls.rulesets.common.effects import DealDamageEffect
+from tests.roll_support import pass_cycle, reach_action
 
 
 def _register_monster_ability(game, card_ref, definition, slot=0):
@@ -236,3 +244,51 @@ def test_damage_replacements_stop_when_the_modified_event_reaches_zero():
     assert result.amount == 0
     assert result.applied_ability_ids == tuple(a.instance_id for a in abilities[:2])
     assert [ability.uses for ability in abilities] == [1, 1, 0]
+
+
+@pytest.mark.parametrize(("first", "damage", "uses"), [(0, 1, [1, 1]), (1, 0, [0, 1])])
+def test_affected_player_orders_damage_replacements(first, damage, uses):
+    a, b = PlayerId("A"), PlayerId("B")
+    game = build_demo_game([a, b], seed=42)
+    reach_action(game)
+    abilities = []
+    for slot, delta in enumerate((1, -1)):
+        definition = AbilityDefinition.model_validate(
+            {
+                "ability_id": f"order_{slot}",
+                "kind": "replacement",
+                "trigger": {"type": "event", "event_type": "DamageWouldBeDealt"},
+                "conditions": [{"type": "positive_damage"}],
+                "effects": [{"type": "modify_event_amount", "delta": delta}],
+            }
+        )
+        _, ability = _register_monster_ability(
+            game, CardRef(InstanceId(f"order-{slot}"), FLY), definition, slot
+        )
+        abilities.append(ability)
+    target = game.state.get_player(b)
+    hp = target.hp
+    game.push_to_stack(
+        controller_id=a,
+        metadata=StackMetadata(StackKind.ABILITY_DAMAGE, StackSourceKind.RULES),
+        effect=DealDamageEffect(b, 1, game=game, controller_id=a),
+    )
+    pass_cycle(game)
+
+    decision = game.pending_decision
+    assert decision is not None and decision.owner_id == b
+    choice = ChooseTarget(
+        decision.decision_id, ReplacementOrderTarget(abilities[first].instance_id)
+    )
+    assert choice in game.legal_commands(actor=b)
+    assert target.hp == hp
+    with pytest.raises(ValueError):
+        game.step(choice, actor=a)
+    assert game.pending_decision == decision
+
+    game.step(choice, actor=b)
+    assert game.pending_decision is None
+    assert target.hp == hp - damage
+    assert [ability.uses for ability in abilities] == uses
+    with pytest.raises(ValueError):
+        game.step(choice, actor=b)

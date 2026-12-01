@@ -48,6 +48,7 @@ from foursouls.model.target import (
     MonsterTarget,
     PileCardTarget,
     PlayerTarget,
+    ReplacementOrderTarget,
     RollTarget,
     SoulTarget,
     StackItemTarget,
@@ -217,6 +218,10 @@ def _decision_action(game: Game, cmd: ChooseTarget | DeclineDecision) -> LegalAc
         key = f"decision:{decision.decision_id}:{index}"
         verb = "stack next" if isinstance(cmd.target, TriggerOrderTarget) else "choose"
         description = f"{decision.owner_id}: {verb}{_target_label(game, cmd.target)}"
+        if isinstance(cmd.target, ReplacementOrderTarget):
+            description = (
+                f"{decision.owner_id}: apply {cmd.target.ability_instance_id} next"
+            )
     else:
         key = f"decision:{decision.decision_id}:decline"
         description = f"{decision.owner_id}: decline"

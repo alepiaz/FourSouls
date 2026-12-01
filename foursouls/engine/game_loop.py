@@ -34,7 +34,11 @@ from foursouls.engine.game_zones import GameZones
 from foursouls.engine.log import EventLog
 from foursouls.engine.printed_sequence import PrintedSequence
 from foursouls.engine.priority import PriorityManager
-from foursouls.engine.replacement import ReplacementPipeline
+from foursouls.engine.replacement import (
+    DamageReplacementSequence,
+    ReplacementPipeline,
+    prepare_damage_resolution,
+)
 from foursouls.engine.rng import RNG
 from foursouls.engine.stack import Stack, StackItem
 from foursouls.engine.zone_identity import ZoneIdentityRegistry
@@ -527,6 +531,7 @@ class Game:
                 self._admit_child(sequence, item)
                 self._drive_sequence(sequence)
                 return
+        item = prepare_damage_resolution(item, self)
         effect = self._printed_effect(item)
         if effect is not None:
             sequence = ResolvingSequence(
@@ -678,15 +683,11 @@ class Game:
             # (e.g. Bomb! vs a non-combat slot, AoE effects).
             check_all_monster_deaths_out_of_combat(self)
             # Emit actual miss damage before death cleanup clears combat.
-            miss = (
-                item.effect if isinstance(item.effect, CombatMissDamageEffect) else None
-            )
-            source = None
-            if miss is not None and miss.damage_dealt > 0 and self.zones is not None:
-                source = self.zones.monster_slots.get(miss.combat.defender_slot)
-                if source is not None and source.card_ref != miss.combat.monster_ref:
-                    source = None
-            if source is not None:
+            damage = item.effect
+            if isinstance(damage, DamageReplacementSequence):
+                damage = damage.damage
+            miss = damage if isinstance(damage, CombatMissDamageEffect) else None
+            if miss is not None and miss.damage_dealt > 0:
                 from foursouls.engine.events import DamageDealt
 
                 self.emit(
@@ -698,7 +699,7 @@ class Game:
                         amount=miss.damage_dealt,
                         reason="combat_miss",
                         damage_type="combat",
-                        source_card_ref=source.card_ref,
+                        source_card_ref=miss.combat.monster_ref,
                     )
                 )
             # Player death may defensively drain the stack. Keep

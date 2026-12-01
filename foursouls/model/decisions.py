@@ -20,6 +20,7 @@ class BindingStage(StrEnum):
 class DecisionKind(StrEnum):
     TARGET = "target"
     TRIGGER_ORDER = "trigger_order"
+    REPLACEMENT_ORDER = "replacement_order"
 
 
 class DecisionOutcome(StrEnum):

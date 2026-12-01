@@ -157,7 +157,11 @@ class DealDamageEffect:
         return True
 
     def apply(self, ctx: GameState) -> None:
-        proposal = DamageWouldBeDealt(
+        proposal = self.damage_proposal()
+        self.commit_damage(ctx, proposal, replace_damage(self.game, proposal))
+
+    def damage_proposal(self) -> DamageWouldBeDealt:
+        return DamageWouldBeDealt(
             self.controller_id,
             None,
             self.player_id,
@@ -167,7 +171,10 @@ class DealDamageEffect:
             damage_type=self.damage_type,
             source_card_ref=self.source_card_ref,
         )
-        amount = replace_damage(self.game, proposal)
+
+    def commit_damage(
+        self, ctx: GameState, proposal: DamageWouldBeDealt, amount: int
+    ) -> None:
         dealt = _commit_player_damage(ctx.get_player(self.player_id), amount)
         emit_committed_damage(self.game, proposal, dealt)
 
@@ -190,21 +197,31 @@ class DealDamageToMonsterEffect:
             self.monster_slots.get(self.slot_index)
         )
 
-    def apply(self, ctx: GameState) -> None:  # noqa: ARG002
+    def apply(self, ctx: GameState) -> None:
+        if self.validate(ctx):
+            proposal = self.damage_proposal()
+            self.commit_damage(ctx, proposal, replace_damage(self.game, proposal))
+
+    def damage_proposal(self) -> DamageWouldBeDealt:
         monster = self.monster_slots.get(self.slot_index)  # type: ignore[union-attr]
-        if (self.target or MonsterTarget(self.slot_index)).matches(monster):
-            proposal = DamageWouldBeDealt(
-                self.controller_id,
-                None,
-                None,
-                self.slot_index,
-                self.amount,
-                "ability_damage",
-                damage_type=self.damage_type,
-                source_card_ref=self.source_card_ref,
-                target_card_ref=monster.card_ref,
-            )
-            damage = monster.take_damage(replace_damage(self.game, proposal))
+        return DamageWouldBeDealt(
+            self.controller_id,
+            None,
+            None,
+            self.slot_index,
+            self.amount,
+            "ability_damage",
+            damage_type=self.damage_type,
+            source_card_ref=self.source_card_ref,
+            target_card_ref=monster.card_ref,
+        )
+
+    def commit_damage(
+        self, ctx: GameState, proposal: DamageWouldBeDealt, amount: int
+    ) -> None:
+        if self.validate(ctx):
+            monster = self.monster_slots.get(self.slot_index)  # type: ignore[union-attr]
+            damage = monster.take_damage(amount)
             emit_committed_damage(
                 self.game, proposal, damage, target_zone_entry_id=monster.zone_entry_id
             )
@@ -398,7 +415,11 @@ class CombatMissDamageEffect:
         return ctx is self.game.state and attack_roll_is_live(self.game, self.combat)
 
     def apply(self, ctx: GameState) -> None:
-        proposal = DamageWouldBeDealt(
+        proposal = self.damage_proposal()
+        self.commit_damage(ctx, proposal, replace_damage(self.game, proposal))
+
+    def damage_proposal(self) -> DamageWouldBeDealt:
+        return DamageWouldBeDealt(
             source_player_id=None,
             source_monster_slot=self.combat.defender_slot,
             target_player_id=self.attacker_id,
@@ -408,7 +429,11 @@ class CombatMissDamageEffect:
             roll=self.roll,
             source_card_ref=self.combat.monster_ref,
         )
-        amount = replace_damage(self.game, proposal)
+
+    def commit_damage(
+        self, ctx: GameState, proposal: DamageWouldBeDealt, amount: int
+    ) -> None:
+        del proposal
         self.damage_dealt = _commit_player_damage(
             ctx.get_player(self.attacker_id), amount
         )

@@ -1375,7 +1375,7 @@ Player damage from ordinary effects and combat misses now shares the same cap, p
 
 The reroll and demo acceptance scenarios assert unchanged HP during the hit response window. Positive miss damage also waits on the stack before proposing damage to the replacement pipeline. The Horf test checks that the roll reports one proposed damage and resolution commits two. Loot damage, declarative player damage, and monster-event branch damage use the same replacement operation. The Bomb response test checks source and target identity in the damage events and confirms that ending combat fizzles the pending miss without a miss damage proposal. Replacement ordering and staged death remain open.
 
-The damage replacement pipeline now reevaluates eligibility against the current proposed amount after each replacement. Each subscribed instance has one opportunity per damage event, and a proposal reduced to zero ends processing. Until the R24.4 decision is integrated, multiple eligible replacements still use dispatcher order.
+The damage replacement pipeline reevaluates eligibility against the current proposed amount after each replacement. Each subscribed instance has one opportunity per damage event, and a proposal reduced to zero ends processing. When several subscribed replacements are eligible on a damage entry, the referee pauses resolution for the affected player to choose the next one. Damage to a monster uses the active player for that decision. Legacy caps, shields, and replacements on other event families still use their existing paths.
 
 ### R24.1 resource transactions
 
