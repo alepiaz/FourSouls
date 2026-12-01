@@ -21,7 +21,7 @@ def _make_aoe_damage(amount):
     return make_tap_effect
 
 
-def _make_prevent_damage_to_target(amount):
+def _make_prevent_damage_to_target(amount, entire_instance=False):
     def make_tap_effect(target: "AnyTarget", game: "Game") -> "Effect":
         from foursouls.model.target import PlayerTarget
         from foursouls.rulesets.common.effects import (
@@ -30,12 +30,19 @@ def _make_prevent_damage_to_target(amount):
         )
 
         if isinstance(target, PlayerTarget):
-            return PreventDamageEffect(player_id=target.player_id, amount=amount)
+            return PreventDamageEffect(
+                player_id=target.player_id,
+                amount=amount,
+                game=game,
+                entire_instance=entire_instance,
+            )
         return PreventDamageToMonsterEffect(
             slot_index=target.slot_index,
             amount=amount,
             monster_slots=game.zones.monster_slots,
             target=target,
+            game=game,
+            entire_instance=entire_instance,
         )
 
     return make_tap_effect

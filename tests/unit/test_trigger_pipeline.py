@@ -246,8 +246,18 @@ def test_damage_replacements_stop_when_the_modified_event_reaches_zero():
     assert [ability.uses for ability in abilities] == [1, 1, 0]
 
 
-@pytest.mark.parametrize(("first", "damage", "uses"), [(0, 1, [1, 1]), (1, 0, [0, 1])])
-def test_affected_player_orders_damage_replacements(first, damage, uses):
+@pytest.mark.parametrize(
+    ("shield", "first", "damage", "uses", "shield_after"),
+    [
+        (0, 0, 1, [1, 1], 0),
+        (0, 1, 0, [0, 1], 0),
+        (1, 1, 0, [0, 1], 1),
+        (1, 2, 0, [0, 0], 0),
+    ],
+)
+def test_affected_player_orders_damage_replacements(
+    shield, first, damage, uses, shield_after
+):
     a, b = PlayerId("A"), PlayerId("B")
     game = build_demo_game([a, b], seed=42)
     reach_action(game)
@@ -267,6 +277,7 @@ def test_affected_player_orders_damage_replacements(first, damage, uses):
         )
         abilities.append(ability)
     target = game.state.get_player(b)
+    target.prevent_damage_instances = shield
     hp = target.hp
     game.push_to_stack(
         controller_id=a,
@@ -277,9 +288,9 @@ def test_affected_player_orders_damage_replacements(first, damage, uses):
 
     decision = game.pending_decision
     assert decision is not None and decision.owner_id == b
-    choice = ChooseTarget(
-        decision.decision_id, ReplacementOrderTarget(abilities[first].instance_id)
-    )
+    selected = decision.candidates[first]
+    assert isinstance(selected, ReplacementOrderTarget)
+    choice = ChooseTarget(decision.decision_id, selected)
     assert choice in game.legal_commands(actor=b)
     assert target.hp == hp
     with pytest.raises(ValueError):
@@ -289,6 +300,7 @@ def test_affected_player_orders_damage_replacements(first, damage, uses):
     game.step(choice, actor=b)
     assert game.pending_decision is None
     assert target.hp == hp - damage
+    assert target.prevent_damage_instances == shield_after
     assert [ability.uses for ability in abilities] == uses
     with pytest.raises(ValueError):
         game.step(choice, actor=b)

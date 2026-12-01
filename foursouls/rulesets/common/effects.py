@@ -39,6 +39,9 @@ if TYPE_CHECKING:
 def _commit_player_damage(player: PlayerState, amount: int) -> int:
     if amount <= 0:
         return 0
+    if player.prevent_damage_instances:
+        player.prevent_damage_instances -= 1
+        return 0
     if player.damage_cap > 0:
         amount = min(amount, player.damage_cap)
     absorbed = min(player.prevent_damage, amount)
@@ -259,6 +262,7 @@ class PreventDamageEffect:
     amount: int
 
     game: Game | None = None
+    entire_instance: bool = False
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
@@ -269,6 +273,7 @@ class PreventDamageEffect:
             PlayerTarget(self.player_id),
             self.amount,
             self.game,
+            entire_instance=self.entire_instance,
         )
 
 
@@ -362,13 +367,7 @@ class AllPlayersTakeDamageEffect:
 
     def apply(self, ctx: GameState) -> None:
         for pid in ctx.turn_order:
-            player = ctx.get_player(pid)
-            amount = self.amount
-            if player.damage_cap > 0:
-                amount = min(amount, player.damage_cap)
-            absorbed = min(player.prevent_damage, amount)
-            player.prevent_damage = max(0, player.prevent_damage - amount)
-            player.hp = max(0, player.hp - (amount - absorbed))
+            _commit_player_damage(ctx.get_player(pid), self.amount)
 
 
 @dataclass(slots=True)
@@ -581,6 +580,7 @@ class PreventDamageToMonsterEffect:
     target: MonsterTarget | None = None
 
     game: Game | None = None
+    entire_instance: bool = False
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return (self.target or MonsterTarget(self.slot_index)).matches(
@@ -595,6 +595,7 @@ class PreventDamageToMonsterEffect:
                 self.target or MonsterTarget(self.slot_index),
                 self.amount,
                 self.game,
+                entire_instance=self.entire_instance,
             )
 
 
@@ -773,13 +774,7 @@ class AoDamageEffect:
         for pid in ctx.turn_order:
             if self.skip_player_id is not None and pid == self.skip_player_id:
                 continue
-            player = ctx.get_player(pid)
-            amount = self.amount
-            if player.damage_cap > 0:
-                amount = min(amount, player.damage_cap)
-            absorbed = min(player.prevent_damage, amount)
-            player.prevent_damage = max(0, player.prevent_damage - amount)
-            player.hp = max(0, player.hp - (amount - absorbed))
+            _commit_player_damage(ctx.get_player(pid), self.amount)
 
         for idx in self.monster_slots.filled_indices():  # type: ignore[union-attr]
             monster = self.monster_slots.get(idx)  # type: ignore[union-attr]

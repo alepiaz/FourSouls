@@ -195,6 +195,7 @@ def on_end_turn(game: Game) -> None:
     for player in state.players.values():
         player.hp = player.max_hp
         player.prevent_damage = 0
+        player.prevent_damage_instances = 0
 
     # Expire declarative modifiers before legacy per-turn fields are reset.
     game.durations.expire_end_of_turn(old_turn_number)
@@ -206,6 +207,7 @@ def on_end_turn(game: Game) -> None:
             if monster is not None:
                 monster.current_hp = monster.base_hp
                 monster.prevent_damage = 0
+                monster.prevent_damage_instances = 0
                 monster.evade_bonus = 0
                 monster.attack_bonus = 0
 

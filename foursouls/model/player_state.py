@@ -25,6 +25,7 @@ class PlayerState:
         default_factory=list
     )  # treasures/trinkets/etc in play
     souls: List[CardRef] = field(default_factory=list)  # collected souls (bosses/bonus)
+    prevent_damage_instances: int = 0
 
     def __post_init__(self) -> None:
         if self.max_hp <= 0:

@@ -121,6 +121,7 @@ def place_monster_card(
             # Covered objects leave play; transient state does not carry over.
             previous.current_hp = previous.base_hp
             previous.prevent_damage = 0
+            previous.prevent_damage_instances = 0
             previous.evade_bonus = 0
             previous.attack_bonus = 0
         game.zones.monster_slots.cover(slot_index, monster)

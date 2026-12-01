@@ -37,6 +37,40 @@ from foursouls.model.target import ReplacementOrderTarget
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
     from foursouls.engine.stack import StackItem
+    from foursouls.model.monster_in_play import MonsterInPlay
+    from foursouls.model.player_state import PlayerState
+
+
+_WHOLE_DAMAGE_SHIELD = "prevent next damage instance"
+
+
+@dataclass(frozen=True, slots=True)
+class WholeDamageShield:
+    recipient: PlayerState | MonsterInPlay
+
+
+ReplacementCandidate = tuple[AbilityInstance, AbilityContext] | WholeDamageShield
+
+
+def _whole_damage_shield(
+    event: DamageWouldBeDealt, game: Game
+) -> WholeDamageShield | None:
+    if event.target_player_id is not None:
+        recipient = game.state.get_player(event.target_player_id)
+        return (
+            WholeDamageShield(recipient) if recipient.prevent_damage_instances else None
+        )
+    zones = game.zones
+    if zones is None or event.target_monster_slot is None:
+        return None
+    monster = zones.monster_slots.get(event.target_monster_slot)
+    if (
+        monster is None
+        or monster.card_ref != event.target_card_ref
+        or not monster.prevent_damage_instances
+    ):
+        return None
+    return WholeDamageShield(monster)
 
 
 class ReplacementPipelineError(ValueError):
@@ -74,20 +108,28 @@ class DamageReplacementProgress:
     applied: list[str]
     prevented: bool = False
 
-    def candidates(
-        self, game: Game
-    ) -> dict[str, tuple[AbilityInstance, AbilityContext]]:
+    def candidates(self, game: Game) -> dict[str, ReplacementCandidate]:
         if self.current.amount <= 0 or self.prevented or not self.remaining:
             return {}
-        return {
+        candidates: dict[str, ReplacementCandidate] = {
             ability.instance_id: (ability, context)
             for ability, context in self.pipeline._matching(self.current, game)
             if ability.instance_id in self.remaining
         }
+        if _WHOLE_DAMAGE_SHIELD in self.remaining:
+            shield = _whole_damage_shield(self.current, game)
+            if shield is not None:
+                candidates[_WHOLE_DAMAGE_SHIELD] = shield
+        return candidates
 
-    def apply(
-        self, candidate: tuple[AbilityInstance, AbilityContext], game: Game
-    ) -> None:
+    def apply(self, candidate: ReplacementCandidate, game: Game) -> None:
+        if isinstance(candidate, WholeDamageShield):
+            candidate.recipient.prevent_damage_instances -= 1
+            self.remaining.remove(_WHOLE_DAMAGE_SHIELD)
+            self.applied.append(_WHOLE_DAMAGE_SHIELD)
+            self.current = replace(self.current, amount=0)
+            self.prevented = True
+            return
         ability, context = candidate
         self.remaining.remove(ability.instance_id)
         amount, self.prevented, changed = self.pipeline._apply_amount_replacement(
@@ -148,15 +190,24 @@ def prepare_damage_resolution(item: StackItem, game: Game) -> StackItem:
     damage = item.effect
     if not isinstance(damage, ReplaceableDamage) or not damage.validate(game.state):
         return item
-    if len(game.event_dispatcher.subscriptions_for(DamageWouldBeDealt)) < 2:
+    if not game.event_dispatcher.subscriptions_for(DamageWouldBeDealt):
         return item
     proposal = damage.damage_proposal()
     progress = game.replacements.begin_damage(proposal, game)
     candidates = progress.candidates(game)
     if not candidates or len(progress.remaining) < 2:
         return item
+    first = next(
+        (
+            candidate[1]
+            for candidate in candidates.values()
+            if isinstance(candidate, tuple)
+        ),
+        None,
+    )
+    if first is None:
+        return item
     game.log.append(proposal)
-    _, first = next(iter(candidates.values()))
     context = replace(first, controller_id=item.controller_id)
     return replace(
         item,
@@ -190,16 +241,14 @@ class ReplacementPipeline:
         self, event: DamageWouldBeDealt, game: Game
     ) -> DamageReplacementProgress:
         game.sync_monster_abilities()
-        return DamageReplacementProgress(
-            self,
-            event,
-            {
-                entry.ability.instance_id
-                for entry in game.event_dispatcher.subscriptions_for(DamageWouldBeDealt)
-                if entry.ability.definition.kind is AbilityKind.REPLACEMENT
-            },
-            [],
-        )
+        remaining = {
+            entry.ability.instance_id
+            for entry in game.event_dispatcher.subscriptions_for(DamageWouldBeDealt)
+            if entry.ability.definition.kind is AbilityKind.REPLACEMENT
+        }
+        if _whole_damage_shield(event, game) is not None:
+            remaining.add(_WHOLE_DAMAGE_SHIELD)
+        return DamageReplacementProgress(self, event, remaining, [])
 
     def _apply_amount_replacement(self, ability, context, amount: int, game):
         context = self._resolve_targets(ability, context, game)

@@ -9,7 +9,12 @@ R11.3 — Starting Eternal items at setup; damage_cap (Dry Baby);
 
 from __future__ import annotations
 
+import pytest
+
 from agents.pass_bot import choose_command as pass_command
+from foursouls.cards.characters import ISAAC, MAGDALENE
+from foursouls.cards.loot import LOOT_COIN
+from foursouls.cards.monsters import HEADLESS_HORSEMAN
 from foursouls.cards.treasures import (
     DRY_BABY,
     MAMA_MEGA,
@@ -18,9 +23,10 @@ from foursouls.cards.treasures import (
     THE_D6,
     YUM_HEART,
 )
+from foursouls.engine.events import DamageDealt
 from foursouls.engine.game_loop import Game
 from foursouls.engine.rng import RNG
-from foursouls.model.commands import ActivateItem, PassPriority
+from foursouls.model.commands import ActivateItem, AttackMonster, PassPriority
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
@@ -28,7 +34,14 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.target import MonsterTarget, PlayerTarget
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import complete_turn
+from tests.roll_support import (
+    choose_attack,
+    complete_turn,
+    pass_cycle,
+    pass_die,
+    place_die,
+    reach_action,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -234,7 +247,7 @@ def test_yum_heart_prevents_player_damage():
         )
     )
     _resolve(g)
-    assert p2.prevent_damage == 1
+    assert p2.prevent_damage_instances == 1
 
     # Bomb P2 — shield absorbs it
     g.step(PlayLoot(card_ref=bomb, target=PlayerTarget(PlayerId("P2"))))
@@ -242,7 +255,7 @@ def test_yum_heart_prevents_player_damage():
 
     _resolve(g)
     assert p2.hp == hp_before
-    assert p2.prevent_damage == 0
+    assert p2.prevent_damage_instances == 0
 
 
 def test_yum_heart_prevents_monster_damage():
@@ -267,14 +280,68 @@ def test_yum_heart_prevents_monster_damage():
         )
     )
     _resolve(g)
-    assert monster.prevent_damage == 1
+    assert monster.prevent_damage_instances == 1
 
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
     _resolve(g)
 
     _resolve(g)
     assert monster.current_hp == hp_before
-    assert monster.prevent_damage == 0
+    assert monster.prevent_damage_instances == 0
+
+
+@pytest.mark.parametrize("respond_to_roll", [True, False])
+def test_v2_yum_heart_prevents_entire_pending_hit(monkeypatch, respond_to_roll):
+    p1, p2 = PlayerId("Isaac"), PlayerId("Maggy")
+    isaac = PlayerState(p1, 2, 2, attack=2)
+    maggy = PlayerState(p2, 2, 2)
+    isaac.character = _item("isaac", ISAAC, eternal=True)
+    maggy.character = _item("maggy", MAGDALENE, eternal=True)
+    monkeypatch.setattr(RNG, "roll_d6", lambda _: 4)
+    game = setup_game(
+        GameState.from_players([isaac, maggy]),
+        loot_cards=[_ref(f"penny-{i}", LOOT_COIN) for i in range(10)],
+        treasure_cards=[_ref("shop-dry-baby", DRY_BABY)],
+        monster_cards=[_ref("horseman", HEADLESS_HORSEMAN)],
+        rng=RNG(seed=0),
+        shop_size=1,
+        monster_slot_count=1,
+        starter_id=p1,
+        check_conservation=True,
+    )
+    reach_action(game)
+    zones = game.zones
+    assert zones is not None
+    horseman = zones.monster_slots.get(0)
+    assert horseman is not None
+    (yum,) = maggy.items
+    choose_attack(game, AttackMonster(0))
+    place_die(game)
+    if not respond_to_roll:
+        pass_die(game)
+    game.step(PassPriority(), actor=p1)
+    target = game.monster_target(0)
+    response = next(
+        action.command
+        for action in game.get_legal_actions(actor=p2)
+        if isinstance(action.command, ActivateItem)
+        and action.command.instance_id == yum.card_ref.instance_id
+        and action.command.target == target
+    )
+    game.step(response, actor=p2)
+    assert yum.is_tapped and game.acting_seat == p2
+    pass_cycle(game)
+    if respond_to_roll:
+        pass_die(game)
+    assert horseman.current_hp == 3 and horseman.prevent_damage_instances == 1
+    assert not any(isinstance(event, DamageDealt) for event in pass_cycle(game).events)
+    assert horseman.current_hp == 3 and horseman.prevent_damage_instances == 0
+
+    place_die(game)
+    pass_die(game)
+    pass_cycle(game)
+    assert horseman.current_hp == 1
+    game.assert_card_conservation()
 
 
 def test_yum_heart_tapped_after_activation():
@@ -296,13 +363,17 @@ def test_yum_heart_tapped_after_activation():
 
 def test_end_of_turn_item_recharges_at_end_of_turn():
     yum = _item("yum-r", YUM_HEART, eternal=True, recharge_on="end_of_turn")
-    yum.tap()
     g = _game_at_action(items_p1=[yum])
+    target = g.state.get_player(PlayerId("P1"))
+    g.step(ActivateItem(yum.card_ref.instance_id, PlayerTarget(target.player_id)))
+    _resolve(g)
+    assert yum.is_tapped and target.prevent_damage_instances == 1
 
     complete_turn(g)
 
     # After EndTurn the item should be untapped (owner's turn just ended)
     assert not yum.is_tapped
+    assert target.prevent_damage_instances == 0
 
 
 def test_start_of_turn_item_recharges_at_start_of_turn():

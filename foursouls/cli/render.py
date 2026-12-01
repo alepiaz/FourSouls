@@ -204,6 +204,8 @@ def _player_row(view: Observation, player: PlayerView) -> str:
     stats = f"HP {player.hp}/{player.max_hp} | ATK {attack}"
     if player.prevent_damage:
         stats += f" | Shield {player.prevent_damage}"
+    if player.prevent_damage_instances:
+        stats += f" | Whole damage shields {player.prevent_damage_instances}"
     if player.damage_cap:
         stats += f" | Damage cap {player.damage_cap}"
     return (
@@ -229,6 +231,12 @@ def _monster_row(monster: MonsterView) -> str:
         ("Covered", covered),
         ("Temporary", duration),
         ("Shield", str(monster.prevent_damage) if monster.prevent_damage else ""),
+        (
+            "Whole damage shields",
+            str(monster.prevent_damage_instances)
+            if monster.prevent_damage_instances
+            else "",
+        ),
     )
     lines = [
         f"{name} | HP {monster.hp}/{monster.max_hp} | ATK {attack} | Evasion {evade}",
