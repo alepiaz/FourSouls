@@ -1371,7 +1371,7 @@ A positive combat hit now places a typed damage entry after the attack roll fina
 
 Player damage from ordinary effects and combat misses now shares the same cap, prevention, and HP commit logic. Monster damage reports the amount remaining after prevention. A Soul Heart response to a pending hit consumes the shield and produces no damage event when the entire hit is absorbed.
 
-The reroll and demo acceptance scenarios assert unchanged HP during the hit response window. Positive miss damage also waits on the stack before proposing damage to the replacement pipeline. The Horf test checks that the roll reports one proposed damage and resolution commits two. The Bomb response test confirms that ending combat fizzles the pending miss without a damage proposal. Shared ability damage, replacement ordering, and staged death remain open.
+The reroll and demo acceptance scenarios assert unchanged HP during the hit response window. Positive miss damage also waits on the stack before proposing damage to the replacement pipeline. The Horf test checks that the roll reports one proposed damage and resolution commits two. Loot damage, declarative player damage, and legacy inline player damage now use the same replacement operation during resolution. The Bomb response test checks source and target identity in the damage events and confirms that ending combat fizzles the pending miss without a miss damage proposal. Generic separate ability damage entries, replacement ordering, and staged death remain open.
 
 ### R24.1 resource transactions
 

@@ -176,6 +176,9 @@ class EffectRegistry:
             player_id=target.player_id,
             amount=definition.amount,
             damage_type=definition.damage_type,
+            game=game,
+            controller_id=context.controller_id,
+            source_card_ref=context.source.card_ref,
         )
 
     @staticmethod

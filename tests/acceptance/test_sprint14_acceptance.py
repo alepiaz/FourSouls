@@ -207,7 +207,12 @@ def test_bomb_kills_fly_and_miss_damage_fizzles():
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
 
     # All pass → Bomb resolves: Fly at 0 HP → combat ends (is_active=False)
-    _resolve3(g)
+    bomb_events = _resolve3(g)
+    (proposal,) = [e for e in bomb_events if isinstance(e, DamageWouldBeDealt)]
+    (damage,) = [e for e in bomb_events if isinstance(e, DamageDealt)]
+    assert proposal.source_card_ref == damage.source_card_ref == bomb
+    assert proposal.target_card_ref == damage.target_card_ref == fly.card_ref
+    assert damage.damage_type == "ability"
 
     assert g.combat is None, "Fly should have died; combat cleared"
     assert g.zones.monster_slots.get(0).current_hp == 1

@@ -9,7 +9,6 @@ from foursouls.engine.dice import DiceSequence, attack_roll_is_live, place_roll
 from foursouls.engine.events import (
     CombatEntered,
     CombatRollResult,
-    DamageDealt,
     DamageWouldBeDealt,
     DeathPenaltyPaid,
     EffectFizzled,
@@ -29,7 +28,11 @@ from foursouls.model.refs import CardRef
 from foursouls.model.rolls import RollCategory
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import MonsterTarget, SoulTarget
-from foursouls.rulesets.common.effects import CombatMissDamageEffect
+from foursouls.rulesets.common.effects import (
+    CombatMissDamageEffect,
+    emit_committed_damage,
+    replace_damage,
+)
 from foursouls.rulesets.common.items import acquire_treasure
 from foursouls.rulesets.common.resources import draw_cards, gain_cents, lose_cents
 
@@ -466,23 +469,11 @@ def _commit_combat_hit(
         roll=roll,
         target_card_ref=monster.card_ref,
     )
-    game.log.append(would_deal)
-    amount = game.replacements.apply_damage(would_deal, game).amount
-    damage = monster.take_damage(amount)
+    damage = monster.take_damage(replace_damage(game, would_deal))
+    emit_committed_damage(
+        game, would_deal, damage, target_zone_entry_id=monster.zone_entry_id
+    )
     if damage > 0:
-        game.emit(
-            DamageDealt(
-                source_player_id=combat.attacker_id,
-                source_monster_slot=None,
-                target_player_id=None,
-                target_monster_slot=combat.defender_slot,
-                amount=damage,
-                reason="combat_hit",
-                damage_type="combat",
-                target_card_ref=monster.card_ref,
-                target_zone_entry_id=monster.zone_entry_id,
-            )
-        )
         game.activate_next_trigger()
 
 
