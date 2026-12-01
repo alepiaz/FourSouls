@@ -70,10 +70,21 @@ def pass_die(game):
 def roll_and_pass(game):
     placed = place_die(game)
     resolved = pass_die(game)
-    return StepResult(events=placed.events + resolved.events + pass_hit_damage(game))
+    hit = pass_hit_damage(game)
+    return StepResult(events=placed.events + resolved.events + hit + pass_death(game))
 
 
 def pass_hit_damage(game, submit=None):
     if not game.stack.empty() and game.stack.top().label == "CombatHitDamage":
         return pass_cycle(game, submit).events
     return ()
+
+
+def pass_death(game):
+    events = []
+    for _ in range(len(game.stack)):
+        entry = game.stack.top()
+        if entry is None or entry.metadata.kind is not StackKind.DEATH:
+            break
+        events.extend(pass_cycle(game).events)
+    return tuple(events)

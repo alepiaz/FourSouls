@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import agents.combat_bot as combat_bot
 from agents.pass_bot import choose_command as pass_command
+from foursouls.cards.treasures import MAMA_MEGA
 from foursouls.cli.app import build_demo_game
 from foursouls.engine.events import DeathPenaltyPaid, PhaseChanged, PlayerDied
 from foursouls.engine.game_loop import Game
@@ -30,7 +31,7 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import legal_commands
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import choose_attack, complete_turn, roll_and_pass
+from tests.roll_support import choose_attack, complete_turn, pass_death, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -114,6 +115,8 @@ def _die(g: Game):
     for _ in range(len(g.state.turn_order)):
         result = g.step(PassPriority())
         all_events.extend(result.events)
+
+    all_events.extend(pass_death(g))
 
     class _Combined:
         events = all_events
@@ -257,24 +260,24 @@ def test_cents_floored_at_zero():
     assert p1.cents == 0
 
 
-def test_tapped_character_untapped_on_death():
+def test_tapped_character_stays_tapped_on_death():
     g = _game(character_tapped=True)
     p1 = g.state.get_player(PlayerId("P1"))
 
     result = _die(g)
 
     ev = next(e for e in result.events if isinstance(e, DeathPenaltyPaid))
-    assert ev.items_deactivated == 1
-    assert not p1.character.is_tapped
+    assert ev.items_deactivated == 0
+    assert p1.character.is_tapped
 
 
-def test_untapped_character_not_counted():
+def test_untapped_character_taps_on_death():
     g = _game(character_tapped=False)
 
     result = _die(g)
 
     ev = next(e for e in result.events if isinstance(e, DeathPenaltyPaid))
-    assert ev.items_deactivated == 0
+    assert ev.items_deactivated == 1
 
 
 def test_full_penalty_all_four_steps():
@@ -287,6 +290,10 @@ def test_full_penalty_all_four_steps():
         character_tapped=True,
     )
     p1 = g.state.get_player(PlayerId("P1"))
+    surviving_tap_item = ItemInPlay(
+        card_ref=CardRef(InstanceId("eternal-item"), MAMA_MEGA), eternal=True
+    )
+    p1.items.append(surviving_tap_item)
 
     result = _die(g)
 
@@ -299,7 +306,8 @@ def test_full_penalty_all_four_steps():
     assert not any(i.card_ref == item_ref for i in p1.items)
     assert loot_ref not in p1.hand
     assert p1.cents == 2
-    assert not p1.character.is_tapped
+    assert p1.character.is_tapped
+    assert surviving_tap_item.is_tapped
 
 
 # ---------------------------------------------------------------------------
@@ -462,6 +470,7 @@ def test_died_this_turn_true_after_death():
     g = _game(player_hp=1)
     roll_and_pass(g)
     g.step(PassPriority())
+    pass_death(g)
     assert g.state.turn_flags.died_this_turn is True
 
 
@@ -469,7 +478,7 @@ def test_exactly_one_player_died_event():
     g = _game(player_hp=1)
     roll = roll_and_pass(g)
     resolve = g.step(PassPriority())
-    events = roll.events + resolve.events
+    events = roll.events + resolve.events + pass_death(g)
     assert len([e for e in events if isinstance(e, PlayerDied)]) == 1
 
 
@@ -477,13 +486,13 @@ def test_exactly_one_death_penalty_event():
     g = _game(player_hp=1)
     roll = roll_and_pass(g)
     resolve = g.step(PassPriority())
-    events = roll.events + resolve.events
+    events = roll.events + resolve.events + pass_death(g)
     assert len([e for e in events if isinstance(e, DeathPenaltyPaid)]) == 1
 
 
 def test_guard_suppresses_second_death_trigger():
     """
-    Pre-set died_this_turn=True; a second miss must not fire PlayerDied.
+    A player who has already resolved death this turn cannot pay twice.
     """
     g = _game(player_hp=2)
     roll_and_pass(g)
@@ -491,14 +500,14 @@ def test_guard_suppresses_second_death_trigger():
     assert g.state.get_player(PlayerId("P1")).hp == 1
     assert g.combat is not None
 
-    g.state.turn_flags.died_this_turn = True
+    g.state.get_player(PlayerId("P1")).death_resolved = True
 
     roll = roll_and_pass(g)
     damage = g.step(PassPriority())
     assert g.state.get_player(PlayerId("P1")).hp == 0
     assert not any(
         isinstance(e, (PlayerDied, DeathPenaltyPaid))
-        for e in roll.events + damage.events
+        for e in roll.events + damage.events + pass_death(g)
     )
 
 
@@ -524,7 +533,8 @@ def test_died_this_turn_resets_on_new_turn():
     choose_attack(g, AttackMonster(slot_index=0))
     roll_and_pass(g)
     g.step(PassPriority())  # P1 passes
-    g.step(PassPriority())  # P2 passes → effect resolves → P1 dies
+    g.step(PassPriority())  # P2 passes, committing lethal damage
+    pass_death(g)
     assert g.state.turn_flags.died_this_turn is True
 
     g.step(pass_command(g.observe(g.acting_seat)))
@@ -568,7 +578,8 @@ def test_sprint7_acceptance_died_this_turn_lifecycle():
     choose_attack(g, AttackMonster(slot_index=0))
     roll_and_pass(g)
     g.step(PassPriority())  # P1 passes
-    g.step(PassPriority())  # P2 passes → effect resolves → P1 dies
+    g.step(PassPriority())  # P2 passes, committing lethal damage
+    pass_death(g)
 
     assert g.state.get_player(PlayerId("P1")).hp == 0
     assert g.state.turn_flags.died_this_turn is True

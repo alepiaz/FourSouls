@@ -114,6 +114,7 @@ def _summary(game, *, continuation: Continuation | None = None):
             "start_loot": game.start_loot_pending,
             "end_declared": game.end_declared,
             "end_cleanup": game.end_cleanup_pending,
+            "active_death_cleanup": game.active_death_cleanup_pending,
             "attack_declared": game.attack_declared,
             "attack_target": game.attack_target_pending,
         },

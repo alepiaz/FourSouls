@@ -38,7 +38,7 @@ from foursouls.model.rolls import RollCategory, RollOperation
 from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import RollTarget, StackItemTarget
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import choose_attack, place_die, reach_action
+from tests.roll_support import choose_attack, pass_death, place_die, reach_action
 
 A, B = PlayerId("A"), PlayerId("B")
 
@@ -250,10 +250,10 @@ def test_cancelled_source_never_rolls_and_defeated_attack_target_invalidates_die
     cycle(game)
     cycle(game)
     assert not game.pending_rolls()
+    events = pass_death(game)
     assert [e.stack_id for e in cycle(game) if isinstance(e, EffectFizzled)] == [
         modifier_id
     ]
-    events = cycle(game)
     assert [e.stack_id for e in events if isinstance(e, RollCancelled)] == [
         roll.stack_id
     ]

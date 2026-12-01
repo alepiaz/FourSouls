@@ -442,7 +442,7 @@ class MonsterDied(Event):
 @dataclass(frozen=True, slots=True)
 class PlayerDied(Event):
     player_id: PlayerId
-    slot_index: int  # monster slot the player was fighting
+    slot_index: int | None
     monster_name: str
 
 
@@ -465,7 +465,7 @@ class DeathPenaltyPaid(Event):
       1. Destroy one non-eternal item (item_destroyed=None if the player had none).
       2. Discard one loot card from hand (loot_discarded=None if hand was empty).
       3. Lose 1¢ (cents_lost=0 if the player was already broke).
-      4. Deactivate (untap) all ↷ items (items_deactivated is the count untapped).
+      4. Deactivate ↷ objects (items_deactivated is the count newly tapped).
     """
 
     player_id: PlayerId

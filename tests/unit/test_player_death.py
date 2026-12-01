@@ -25,13 +25,21 @@ from foursouls.engine.game_zones import GameZones
 from foursouls.engine.rng import RNG
 from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
 from foursouls.model.commands import AttackMonster, EndTurn, PassPriority, RollCombat
+from foursouls.model.effects import AppendMarkerEffect
 from foursouls.model.game_state import GameState
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import (
+    CancellationScope,
+    StackKind,
+    StackMetadata,
+    StackSourceKind,
+)
+from foursouls.rulesets.common.effects import CancelStackItemEffect, DealDamageEffect
 from foursouls.rulesets.common.legality import legal_commands
-from tests.roll_support import choose_attack, roll_and_pass
+from tests.roll_support import choose_attack, pass_death, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -78,6 +86,7 @@ def _roll_miss(g: Game) -> tuple:
     """
     roll_events = roll_and_pass(g).events
     resolve_events = g.step(PassPriority()).events
+    resolve_events += pass_death(g)
     return roll_events + resolve_events
 
 
@@ -105,6 +114,55 @@ def test_player_death_clears_combat():
     g = _game(player_hp=1)
     _roll_miss(g)
     assert g.combat is None
+
+
+def test_cancel_pending_player_death_restores_one_hp():
+    game = _game()
+    player = game.state.get_player(PlayerId("P1"))
+    roll_and_pass(game)
+    damage = game.step(PassPriority())
+    death = game.stack.top()
+    assert death is not None and death.metadata.kind is StackKind.DEATH
+    assert player.hp == 0
+    assert not any(isinstance(event, PlayerDied) for event in damage.events)
+    game.push_to_stack(
+        controller_id=player.player_id,
+        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+        effect=CancelStackItemEffect(
+            death.stack_id, game.stack, game.log, CancellationScope.DEATH
+        ),
+    )
+    game.step(PassPriority())
+    assert game.stack.empty()
+    assert player.hp == 1
+    assert not player.death_resolved
+    assert game.combat is not None
+
+
+def test_active_death_cleanup_resolves_unrelated_stack_before_end_phase():
+    game = _game()
+    player = game.state.get_player(PlayerId("P1"))
+    rules = StackSourceKind.RULES
+    game.push_to_stack(
+        controller_id=player.player_id,
+        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, rules),
+        effect=AppendMarkerEffect("unrelated"),
+    )
+    game.push_to_stack(
+        controller_id=player.player_id,
+        metadata=StackMetadata(StackKind.ABILITY_DAMAGE, rules),
+        effect=DealDamageEffect(player.player_id, 1, game=game),
+    )
+    game.step(PassPriority())
+    game.step(PassPriority())
+    assert player.death_resolved and game.active_death_cleanup_pending
+    assert game.state.phase is Phase.ACTION
+    assert not game.state.debug_markers
+
+    game.step(PassPriority())
+    assert game.state.debug_markers == ["unrelated"]
+    assert game.state.phase is Phase.END
+    assert not game.active_death_cleanup_pending
 
 
 def test_roll_combat_illegal_after_player_death():

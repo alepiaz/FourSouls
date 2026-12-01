@@ -37,6 +37,7 @@ from foursouls.rulesets.common.combat import (
     unregister_monster_abilities,
 )
 from foursouls.rulesets.common.effects import CancelStackItemEffect
+from tests.roll_support import pass_death
 
 
 def _ref(name, card_id):
@@ -255,6 +256,7 @@ def test_usage_and_duration_state_are_independent_per_incarnation():
     first.current_hp = 0
     second.current_hp = 0
     check_all_monster_deaths_out_of_combat(game)
+    pass_death(game)
 
     assert game.zones.monster_slots.get(0) is None
     assert game.zones.monster_slots.get(1) is None

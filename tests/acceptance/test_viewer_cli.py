@@ -23,7 +23,7 @@ from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.target import RollTarget, StackItemTarget
 from foursouls.rulesets.common.combat import place_monster_card
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import choose_attack, place_die, reach_action
+from tests.roll_support import choose_attack, pass_death, place_die, reach_action
 
 A, B = PlayerId("A"), PlayerId("B")
 
@@ -250,6 +250,7 @@ def test_reward_preview_and_committed_loot_respect_visibility(monkeypatch):
     place_die(game)
     cycle(game)
     cycle(game)
+    pass_death(game)
     mine, other = game.observe(A), game.observe(B)
     assert "gains A Dime!! as a loot reward" in render_events(mine.events)
     assert "gains 1 loot as a reward" in render_events(other.events)

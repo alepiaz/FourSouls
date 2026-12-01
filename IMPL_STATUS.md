@@ -1389,6 +1389,10 @@ Coin loss reports the actual amount removed, capped by the player's available ba
 
 Legacy death cleanup still owns penalty item and hand selection. Destruction of a monster initiates the existing lethal transition. Staged death and rewards remain in R24.3. Affected-player replacement ordering remains in R24.4. The resource pipeline uses the existing replacement order and does not add independently staged damage.
 
+### R24.3 respondable death entries
+
+Lethal damage queues a typed death entry for each affected player or live monster incarnation. Monster deaths go above simultaneous player deaths. Canceling a death restores one HP, and ending combat removes its pending attack dice and combat damage while preserving unrelated entries. The committed penalty applies once per player per turn, including off-turn victims. The active player's cleanup waits for remaining entries and decisions before entering the end phase. The holding zone, reward windows, and penalty choices still require their own stages.
+
 The closure pass ran 828 tests successfully with one existing skip on both supported Python versions. The current 20-seed panel matches the acquisition baseline for commands, winners and final-state digests. Committed coin-loss events change the event traces. The earlier acquisition pass ran 825 tests successfully with one existing skip. The fixed panel completed 20 games in 16,986 commands with no caps, errors or replay divergences. The control run before sharing treasure entry hooks matched the R23.4 command counts and winners. With the hooks enabled for rewards, 17 seeds changed command counts and five changed winners. The demo includes Dry Baby and Meat!, whose entry hooks affect combat stats.
 
 ## Manual CLI findings at c6c1cbb

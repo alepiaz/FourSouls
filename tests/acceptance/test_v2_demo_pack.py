@@ -74,6 +74,7 @@ from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
     complete_turn,
+    pass_death,
     pass_die,
     reach_action,
     roll_and_pass,
@@ -279,6 +280,7 @@ def test_basic_monster_miss_damage(monkeypatch, card_id, evade, attack):
     assert opponent.hp == 2
     assert monster.current_hp == initial_hp
     assert not game.zones.monster_discard.cards
+    pass_death(game)
     assert (game.combat is None) == (attack == 2)
 
 
@@ -480,6 +482,7 @@ def test_off_turn_bomb_kills_monstro_and_rewards_active_player(monkeypatch):
     )
     _pass_round(game)
     events = _pass_round(game)
+    events.extend(pass_death(game))
     _assert_unique_boss_destination(
         game, boss.card_ref, player, opponent, events, before
     )
@@ -550,6 +553,7 @@ def test_bomb_fizzles_after_higher_stack_entry_replaces_monster(monkeypatch):
     _pass_round(game)
 
     _pass_round(game)
+    pass_death(game)
     replacement = game.zones.monster_slots.get(0)
     assert replacement.card_ref.card_id == FLY
     assert not old.matches(replacement)
@@ -688,6 +692,9 @@ def _run_integrated_demo(monkeypatch):
     roll = next(e for e in second if isinstance(e, CombatRollResult))
     assert clotty.current_hp == 1
     act(p1, PassPriority())
+    act(p2, PassPriority())
+    assert clotty.current_hp == 0
+    act(p1, PassPriority())
     second = act(p2, PassPriority())
     relevant = [
         e
@@ -817,10 +824,10 @@ def test_mega_fatty_reward_with_bounded_supply(monkeypatch, available, discard_c
 
 
 @pytest.mark.parametrize("replacement_ids", [(), (FLY,), (FLY, CURSED_CHEST)])
-def test_event_cleanup_after_mama_mega_kills_active_attacker(
+def test_simultaneous_monster_and_player_deaths_preserve_refill_events(
     monkeypatch, replacement_ids
 ):
-    """AoE kills Dip and attacker; its freshly stacked event must not be orphaned."""
+    """Resolve the monster death before both player deaths, preserving refill events."""
     monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
     mama = CardRef(InstanceId("mama"), MAMA_MEGA)
     player = PlayerState(
@@ -853,48 +860,28 @@ def test_event_cleanup_after_mama_mega_kills_active_attacker(
         activation_mode=ActivationMode.TAP,
     )
     events = _pass_round(game)
-    assert player.hp == 0 and game.combat is None
-    assert game.state.phase == Phase.END
+    assert player.hp == opponent.hp == 0
+    assert game.stack.top().metadata.kind is StackKind.DEATH
+    assert not any(isinstance(event, PlayerDied) for event in events)
+    events = _pass_round(game)
+    assert any(isinstance(event, MonsterDied) for event in events)
+    assert game.stack.top().label == str(WE_NEED_TO_GO_DEEPER)
     assert game.zones.monster_slots.get(0).current_hp == 1
-    assert game.zones.monster_discard.cards == (
-        [refs[-2], refs[-3]] if len(replacement_ids) == 2 else []
-    )
+    _pass_round(game)
+    if replacement_ids == (FLY, CURSED_CHEST):
+        assert game.stack.top().label == str(CURSED_CHEST)
+        monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
+        _pass_round(game)
+        pass_die(game)
+    events = pass_death(game)
+    assert [event.player_id for event in events if isinstance(event, PlayerDied)] == [
+        player.player_id,
+        opponent.player_id,
+    ]
+    assert game.combat is None and game.state.phase == Phase.END
     assert game.zones.treasure_discard.cards == [mama]
     assert game.zone_identities.resolve(item_entry.metadata.zone_entry_id) is None
-    assert game.state.turn_flags.attack_used  # canceled event did not reset attack
-    assert len([e for e in events if isinstance(e, PlayerDied)]) == 1
-    pushed = next(
-        e
-        for e in events
-        if isinstance(e, StackItemPushed) and e.label == str(WE_NEED_TO_GO_DEEPER)
-    )
-    fizzled = [e for e in events if isinstance(e, EffectFizzled)]
-    assert any(
-        e.stack_id == pushed.stack_id and e.reason == "active_player_death"
-        for e in fizzled
-    )
-    assert not game.pending_monster_refills
-    if not replacement_ids:
-        assert game.zones.monster_slots.get(1).card_ref == refs[-2]
-        assert game.zones.monster_deck.cards == [refs[-3]]
-        assert game.stack.empty()
-    elif replacement_ids == (FLY,):
-        assert game.zones.monster_slots.get(1).card_ref == refs[0]
-        assert game.stack.empty()
-    else:
-        # A newly drawn event is not drained recursively. It gets its own window.
-        assert game.zones.monster_slots.get(1).card_ref == refs[1]
-        second = game.stack.top()
-        assert second.label == str(CURSED_CHEST)
-        monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
-        _step(game, PassPriority())
-        assert game.stack.top().stack_id == second.stack_id
-        _step(game, PassPriority())
-        pass_die(game)
-        assert game.zones.monster_discard.empty()
-        assert game.zones.monster_deck.cards == [refs[-2], refs[-3], refs[1]]
-        assert game.zones.monster_slots.get(1).card_ref == refs[0]
-        assert game.stack.empty()
+    assert not game.pending_monster_refills and game.stack.empty()
     assert EndTurn() not in game.legal_commands()
     complete_turn(game)
     assert game.state.active_player_id == opponent.player_id

@@ -79,11 +79,12 @@ from foursouls.model.target import (
 )
 from foursouls.rulesets.base_rules import BaseRuleset
 from foursouls.rulesets.common.combat import (
+    CombatHitDamageEffect,
     check_all_monster_deaths_out_of_combat,
-    check_combat_attacker_death,
     check_combat_defender_death,
     enter_combat,
     place_revealed_monster,
+    queue_player_deaths,
     reveal_deck_attack,
     service_pending_monster_refills,
 )
@@ -98,6 +99,7 @@ from foursouls.rulesets.common.shop import on_buy_shop, service_pending_shop_ref
 from foursouls.rulesets.common.turn import (
     declare_end_turn,
     enter_start_phase,
+    finish_active_death_cleanup,
     on_activate_character_ability,
     on_all_passed_empty_stack,
 )
@@ -156,6 +158,7 @@ class Game:
     attack_declared: bool = field(default=False, init=False)
     attack_target_pending: bool = field(default=False, init=False)
     end_cleanup_pending: bool = field(default=False, init=False)
+    active_death_cleanup_pending: bool = field(default=False, init=False)
     _sequences: list[ResolvingSequence] = field(default_factory=list, init=False)
     roll_priority: PlayerId | None = field(default=None, init=False)
     log: EventLog = field(default_factory=EventLog)
@@ -499,6 +502,7 @@ class Game:
             self.resolve_setup_triggers()
         elif not self.game_over and placement_open:
             self.activate_next_trigger()
+        finish_active_death_cleanup(self)
         self.assert_card_conservation()
         return StepResult(events=tuple(self.log.events))
 
@@ -675,14 +679,6 @@ class Game:
         else:
             self.log.append(StackItemResolved(stack_id=item.stack_id, label=item.label))
         if committed:
-            # Any resolved effect may have killed the combat defender
-            # (e.g. Bomb!, item AoE).  Delegate to the shared helper
-            # so the logic lives in exactly one place.
-            check_combat_defender_death(self)
-            # Also handle monsters killed outside of active combat
-            # (e.g. Bomb! vs a non-combat slot, AoE effects).
-            check_all_monster_deaths_out_of_combat(self)
-            # Emit actual miss damage before death cleanup clears combat.
             damage = item.effect
             if isinstance(damage, DamageReplacementSequence):
                 damage = damage.damage
@@ -702,9 +698,11 @@ class Game:
                         source_card_ref=miss.combat.monster_ref,
                     )
                 )
-            # Player death may defensively drain the stack. Keep
-            # damage triggers pending until that cleanup completes.
-            check_combat_attacker_death(self)
+            # Stack player deaths first so simultaneous monster deaths resolve first.
+            queue_player_deaths(self)
+            roll = damage.roll if isinstance(damage, CombatHitDamageEffect) else 0
+            check_combat_defender_death(self, kill_roll=roll)
+            check_all_monster_deaths_out_of_combat(self)
         # Event cleanup records only vacancies it actually created.
         # Refill after this resolution/death cleanup, before phase flow.
         service_pending_monster_refills(self)

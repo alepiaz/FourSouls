@@ -32,7 +32,7 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.target import MonsterTarget
 from foursouls.rulesets.common.legality import legal_commands
-from tests.roll_support import choose_attack, roll_and_pass
+from tests.roll_support import choose_attack, pass_death, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -379,6 +379,7 @@ def test_bomb_kills_combat_monster_ends_combat():
     g.step(PassPriority())  # P1 passes → stack resolves (single-player game)
 
     g.step(PassPriority())
+    pass_death(g)
     assert g.combat is None
 
 
@@ -390,6 +391,7 @@ def test_bomb_kills_combat_monster_and_refills_slot():
     g.step(PassPriority())
 
     g.step(PassPriority())
+    pass_death(g)
     assert g.zones.monster_slots.get(0).current_hp == 1
 
 
@@ -401,6 +403,7 @@ def test_bomb_kills_combat_monster_emits_monster_died():
     g.step(PassPriority())
     events = g.step(PassPriority()).events
 
+    events += pass_death(g)
     assert any(isinstance(e, MonsterDied) for e in events)
 
 
