@@ -35,7 +35,12 @@ class MonsterInPlay:
     def is_alive(self) -> bool:
         return self.current_hp > 0
 
-    def take_damage(self, amount: int) -> None:
+    def take_damage(self, amount: int) -> int:
+        """Return damage remaining after prevention."""
+        if amount <= 0:
+            return 0
         absorbed = min(self.prevent_damage, amount)
         self.prevent_damage = max(0, self.prevent_damage - amount)
-        self.current_hp = max(0, self.current_hp - (amount - absorbed))
+        dealt = amount - absorbed
+        self.current_hp = max(0, self.current_hp - dealt)
+        return dealt

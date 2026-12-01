@@ -467,9 +467,9 @@ def _commit_combat_hit(
         target_card_ref=monster.card_ref,
     )
     game.log.append(would_deal)
-    damage = game.replacements.apply_damage(would_deal, game).amount
+    amount = game.replacements.apply_damage(would_deal, game).amount
+    damage = monster.take_damage(amount)
     if damage > 0:
-        monster.take_damage(damage)
         game.emit(
             DamageDealt(
                 source_player_id=combat.attacker_id,

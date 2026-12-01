@@ -29,6 +29,19 @@ if TYPE_CHECKING:
     from foursouls.engine.stack import Stack
     from foursouls.engine.zone_identity import ZoneIdentityRegistry
     from foursouls.model.combat_state import CombatState
+    from foursouls.model.player_state import PlayerState
+
+
+def _commit_player_damage(player: PlayerState, amount: int) -> int:
+    if amount <= 0:
+        return 0
+    if player.damage_cap > 0:
+        amount = min(amount, player.damage_cap)
+    absorbed = min(player.prevent_damage, amount)
+    player.prevent_damage -= absorbed
+    dealt = amount - absorbed
+    player.hp = max(0, player.hp - dealt)
+    return dealt
 
 
 @dataclass(slots=True)
@@ -104,13 +117,7 @@ class DealDamageEffect:
         return True
 
     def apply(self, ctx: GameState) -> None:
-        player = ctx.get_player(self.player_id)
-        amount = self.amount
-        if player.damage_cap > 0:
-            amount = min(amount, player.damage_cap)
-        absorbed = min(player.prevent_damage, amount)
-        player.prevent_damage = max(0, player.prevent_damage - amount)
-        player.hp = max(0, player.hp - (amount - absorbed))
+        _commit_player_damage(ctx.get_player(self.player_id), self.amount)
 
 
 @dataclass(slots=True)
@@ -312,15 +319,9 @@ class CombatMissDamageEffect:
         )
         self.game.log.append(proposal)
         amount = self.game.replacements.apply_damage(proposal, self.game).amount
-        if amount <= 0:
-            return
-        player = ctx.get_player(self.attacker_id)
-        if player.damage_cap > 0:
-            amount = min(amount, player.damage_cap)
-        absorbed = min(player.prevent_damage, amount)
-        player.prevent_damage = max(0, player.prevent_damage - amount)
-        self.damage_dealt = amount - absorbed
-        player.hp = max(0, player.hp - self.damage_dealt)
+        self.damage_dealt = _commit_player_damage(
+            ctx.get_player(self.attacker_id), amount
+        )
 
 
 @dataclass(slots=True)

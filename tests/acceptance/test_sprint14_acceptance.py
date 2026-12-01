@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from foursouls.cards.loot import BOMB_BANG, BUTTER_BEAN, SOUL_HEART
 from foursouls.engine.events import (
+    DamageDealt,
     DamageWouldBeDealt,
     EffectFizzled,
     StackItemCancelled,
@@ -46,7 +47,7 @@ from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.target import MonsterTarget, StackItemTarget
-from tests.roll_support import choose_attack, roll_and_pass
+from tests.roll_support import choose_attack, pass_die, place_die, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -159,6 +160,28 @@ def test_miss_damage_applies_if_no_response():
 
     assert p1.hp == 0, f"A should be dead (hp=0), got {p1.hp}"
     assert g.combat is None, "Combat should have cleared when A died"
+
+
+def test_soul_heart_response_prevents_pending_hit_without_damage_event():
+    game, fly = _base_game()
+    fly.evade = 1
+    player = game.state.get_player(P1)
+    heart = _ref("heart-a", SOUL_HEART)
+    player.hand.append(heart)
+
+    choose_attack(game, AttackMonster(slot_index=0))
+    place_die(game)
+    pass_die(game)
+    assert game.stack.top().label == "CombatHitDamage"
+    response = PlayLoot(card_ref=heart, target=game.monster_target(0))
+    game.step(response, actor=P1)
+    _resolve3(game)
+    assert fly.prevent_damage == 1
+
+    events = _resolve3(game)
+    assert fly.current_hp == 1
+    assert fly.prevent_damage == 0
+    assert not any(isinstance(event, DamageDealt) for event in events)
 
 
 # ---------------------------------------------------------------------------

@@ -1369,6 +1369,8 @@ The milestone remains open for unconditional start/end priority windows, attack 
 
 A positive combat hit now places a typed damage entry after the attack roll finalizes. The entry captures the combat, original defender incarnation, amount, and roll. A response that ends the combat or invalidates the defender causes the entry to fizzle. Replacement and HP commitment occur when the entry resolves. Combat roll events describe the proposed hit, while damage events describe the amount applied.
 
+Player damage from ordinary effects and combat misses now shares the same cap, prevention, and HP commit logic. Monster damage reports the amount remaining after prevention. A Soul Heart response to a pending hit consumes the shield and produces no damage event when the entire hit is absorbed.
+
 The reroll and demo acceptance scenarios assert unchanged HP during the hit response window. Positive miss damage also waits on the stack before proposing damage to the replacement pipeline. The Horf test checks that the roll reports one proposed damage and resolution commits two. The Bomb response test confirms that ending combat fizzles the pending miss without a damage proposal. Shared ability damage, replacement ordering, and staged death remain open.
 
 ### R24.1 resource transactions
