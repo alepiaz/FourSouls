@@ -11,6 +11,7 @@ class StackKind(StrEnum):
     MONSTER_EVENT = "monster_event"
     DIE_ROLL = "die_roll"
     COMBAT_DAMAGE = "combat_damage"
+    ABILITY_DAMAGE = "ability_damage"
     DEATH = "death"
     SYSTEM = "system"
     SYNTHETIC_TEST = "synthetic_test"

@@ -11,7 +11,12 @@ from foursouls.model.abilities import AbilitySource
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
-from foursouls.model.stack_metadata import CancellationScope, StackKind
+from foursouls.model.stack_metadata import (
+    CancellationScope,
+    StackKind,
+    StackMetadata,
+    StackSourceKind,
+)
 from foursouls.model.target import (
     AnyTarget,
     ItemTarget,
@@ -204,6 +209,31 @@ class DealDamageToMonsterEffect:
             emit_committed_damage(
                 self.game, proposal, damage, target_zone_entry_id=monster.zone_entry_id
             )
+
+
+@dataclass(slots=True)
+class QueueLootDamageEffect:
+    """Put the damage from a resolved loot card onto the stack."""
+
+    game: Game
+    controller_id: PlayerId
+    source_card_ref: CardRef
+    damage: DealDamageEffect | DealDamageToMonsterEffect
+
+    def validate(self, ctx: GameState) -> bool:
+        return self.damage.validate(ctx)
+
+    def apply(self, ctx: GameState) -> None:
+        if self.damage.amount <= 0 or not self.damage.validate(ctx):
+            return
+        self.game.push_to_stack(
+            controller_id=self.controller_id,
+            metadata=StackMetadata(
+                StackKind.ABILITY_DAMAGE, StackSourceKind.LOOT, self.source_card_ref
+            ),
+            effect=self.damage,
+            label="LootDamage",
+        )
 
 
 @dataclass(slots=True)

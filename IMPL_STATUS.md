@@ -1367,6 +1367,8 @@ The milestone remains open for unconditional start/end priority windows, attack 
 
 ### R24.2 combat hit response window
 
+Resolving damaging loot now places a separate ability damage entry carrying the loot card reference. HP updates and replacements wait for that entry to resolve. The Soul Heart acceptance scenario responds after Bomb has resolved and verifies that the shield absorbs its pending damage. Other ability producers still resolve damage inline.
+
 A positive combat hit now places a typed damage entry after the attack roll finalizes. The entry captures the combat, original defender incarnation, amount, and roll. A response that ends the combat or invalidates the defender causes the entry to fizzle. Replacement and HP commitment occur when the entry resolves. Combat roll events describe the proposed hit, while damage events describe the amount applied.
 
 Player damage from ordinary effects and combat misses now shares the same cap, prevention, and HP commit logic. Monster damage reports the amount remaining after prevention. A Soul Heart response to a pending hit consumes the shield and produces no damage event when the entire hit is absorbed.

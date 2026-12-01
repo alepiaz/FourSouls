@@ -102,6 +102,7 @@ def test_bomb_deals_1_damage_to_target_player():
     g.step(PlayLoot(card_ref=bomb, target=PlayerTarget(PlayerId("P2"))))
     _resolve(g)
 
+    _resolve(g)
     assert p2.hp == hp_before - 1
 
 
@@ -114,6 +115,7 @@ def test_gold_bomb_deals_3_damage_to_target_player():
     g.step(PlayLoot(card_ref=gold, target=PlayerTarget(PlayerId("P2"))))
     _resolve(g)
 
+    _resolve(g)
     assert p2.hp == hp_before - 3
 
 
@@ -127,6 +129,7 @@ def test_bomb_deals_damage_to_monster():
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
     _resolve(g)
 
+    _resolve(g)
     assert monster.current_hp == hp_before - 1
 
 
@@ -177,6 +180,7 @@ def test_soul_heart_prevents_next_damage():
     g.step(PlayLoot(card_ref=bomb, target=PlayerTarget(PlayerId("P2"))))
     _resolve(g)
 
+    _resolve(g)
     assert p2.hp == hp_before  # no damage taken
     assert p2.prevent_damage == 0  # shield consumed
 

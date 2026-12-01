@@ -248,6 +248,7 @@ def test_cancelled_source_never_rolls_and_defeated_attack_target_invalidates_die
     modifier_id = game.stack.top().stack_id
     game.step(PlayLoot(bomb, game.monster_target(0)), actor=A)
     cycle(game)
+    cycle(game)
     assert not game.pending_rolls()
     assert [e.stack_id for e in cycle(game) if isinstance(e, EffectFizzled)] == [
         modifier_id

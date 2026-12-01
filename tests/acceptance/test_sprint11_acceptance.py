@@ -240,6 +240,7 @@ def test_yum_heart_prevents_player_damage():
     g.step(PlayLoot(card_ref=bomb, target=PlayerTarget(PlayerId("P2"))))
     _resolve(g)
 
+    _resolve(g)
     assert p2.hp == hp_before
     assert p2.prevent_damage == 0
 
@@ -271,6 +272,7 @@ def test_yum_heart_prevents_monster_damage():
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
     _resolve(g)
 
+    _resolve(g)
     assert monster.current_hp == hp_before
     assert monster.prevent_damage == 0
 
@@ -403,6 +405,7 @@ def test_damage_cap_limits_hit_damage():
     g.step(PlayLoot(card_ref=bomb, target=PlayerTarget(PlayerId("P1"))))
     _resolve(g)
 
+    _resolve(g)
     # Gold Bomb!! deals 3, but cap=1 → only 1 damage taken
     assert p1.hp == hp_before - 1
 
@@ -422,6 +425,7 @@ def test_zero_damage_cap_means_no_cap():
     g.step(PlayLoot(card_ref=bomb, target=PlayerTarget(PlayerId("P1"))))
     _resolve(g)
 
+    _resolve(g)
     assert p1.hp == hp_before - 3
 
 

@@ -40,25 +40,30 @@ def _make_deal_damage_to_target(amount):
         from foursouls.rulesets.common.effects import (
             DealDamageEffect,
             DealDamageToMonsterEffect,
+            QueueLootDamageEffect,
         )
 
         if isinstance(target, PlayerTarget):
-            return DealDamageEffect(
+            damage = DealDamageEffect(
                 player_id=target.player_id,
                 amount=amount,
                 game=game,
                 controller_id=controller_id,
                 source_card_ref=source_card_ref,
             )
-        return DealDamageToMonsterEffect(
-            slot_index=target.slot_index,
-            amount=amount,
-            monster_slots=monster_slots,
-            target=target,
-            game=game,
-            controller_id=controller_id,
-            source_card_ref=source_card_ref,
-        )
+        else:
+            damage = DealDamageToMonsterEffect(
+                slot_index=target.slot_index,
+                amount=amount,
+                monster_slots=monster_slots,
+                target=target,
+                game=game,
+                controller_id=controller_id,
+                source_card_ref=source_card_ref,
+            )
+        if game is None or source_card_ref is None:
+            return damage
+        return QueueLootDamageEffect(game, controller_id, source_card_ref, damage)
 
     return make_effect
 

@@ -138,6 +138,9 @@ class TestResponseWindow:
         g.step(PassPriority())  # P1
         g.step(PassPriority())  # P2 → resolves
 
+        assert p1.hp == hp_before
+        g.step(PassPriority())
+        g.step(PassPriority())
         assert p1.hp == hp_before - 1
 
 
