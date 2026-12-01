@@ -445,9 +445,9 @@ class CombatHitDamageEffect:
     def apply(self, ctx: GameState) -> None:
         del ctx
         zones = self.game.zones
-        assert zones is not None
-        monster = zones.monster_slots.get(self.combat.defender_slot)
-        assert monster is not None
+        monster = zones.monster_slots.get(self.combat.defender_slot) if zones else None
+        if monster is None:
+            raise RuntimeError("Validated hit damage is missing its defender")
         _commit_combat_hit(self.game, self.combat, monster, self.amount, self.roll)
         check_combat_defender_death(self.game, kill_roll=self.roll)
 
