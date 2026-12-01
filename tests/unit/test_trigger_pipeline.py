@@ -14,11 +14,11 @@ from foursouls.engine.events import (
     MonsterDied,
 )
 from foursouls.engine.replacement import ReplacementPipeline
-from foursouls.model.commands import ChooseTarget, PassPriority
 from foursouls.model.abilities import (
     AbilityDefinition,
     AbilityInstance,
 )
+from foursouls.model.commands import ChooseTarget, PassPriority
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.target import MonsterTarget, PlayerTarget, SoulTarget
 
@@ -70,6 +70,8 @@ def test_cursed_psy_horf_trigger_is_queued_then_put_on_stack():
     item = game.stack.pop()
     assert item.effect.validate(game.state)
     item.effect.apply(game.state)
+    assert target_player.hp == hp_before
+    game.stack.pop().effect.apply(game.state)
     assert target_player.hp == hp_before - 1
 
 

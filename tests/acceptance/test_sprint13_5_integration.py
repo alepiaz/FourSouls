@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.cards.monsters import (
     BONY,
     CURSED_PSY_HORF,
@@ -30,6 +29,7 @@ from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.rulesets.common.combat import (
     activate_monster_in_slot,
     check_all_monster_deaths_out_of_combat,
@@ -171,6 +171,10 @@ def test_composed_effects_finish_after_source_leaves_play():
     source_entry = monster.zone_entry_id
     place_monster_card(game, 0, _ref("composition-cover", FLY), cover=True)
     assert game.zone_identities.resolve(source_entry) is None
+    _resolve_one(game)
+    assert target.hp == 10
+    _resolve_one(game)
+    assert target.hp == 8
     _resolve_one(game)
     assert target.hp == 7
     assert game.stack.empty()

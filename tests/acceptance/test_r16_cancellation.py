@@ -514,7 +514,9 @@ def test_cursed_psy_horf_observes_each_committed_paid_activation(paid_card):
         latest_activation.stack_id
     ]
     resolve(game)
+    resolve(game)
     assert roller_responder.hp == 4
+    resolve(game)
     resolve(game)
     assert roller_responder.hp == 3
     assert active.hp == 2

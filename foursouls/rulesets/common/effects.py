@@ -15,7 +15,6 @@ from foursouls.model.stack_metadata import (
     CancellationScope,
     StackKind,
     StackMetadata,
-    StackSourceKind,
 )
 from foursouls.model.target import (
     AnyTarget,
@@ -212,13 +211,14 @@ class DealDamageToMonsterEffect:
 
 
 @dataclass(slots=True)
-class QueueLootDamageEffect:
-    """Put the damage from a resolved loot card onto the stack."""
+class QueueAbilityDamageEffect:
+    """Put damage onto the stack when its originating instruction resolves."""
 
     game: Game
     controller_id: PlayerId
-    source_card_ref: CardRef
+    metadata: StackMetadata
     damage: DealDamageEffect | DealDamageToMonsterEffect
+    label: str = "AbilityDamage"
 
     def validate(self, ctx: GameState) -> bool:
         return self.damage.validate(ctx)
@@ -228,11 +228,9 @@ class QueueLootDamageEffect:
             return
         self.game.push_to_stack(
             controller_id=self.controller_id,
-            metadata=StackMetadata(
-                StackKind.ABILITY_DAMAGE, StackSourceKind.LOOT, self.source_card_ref
-            ),
+            metadata=self.metadata,
             effect=self.damage,
-            label="LootDamage",
+            label=self.label,
         )
 
 

@@ -8,13 +8,21 @@ from foursouls.model.abilities import (
     AbilityContext,
     AbilityDefinition,
     AbilitySource,
-    DealDamageEffect as DealDamageDefinition,
-    DestroySoulEffect as DestroySoulDefinition,
-    DestroySourceEffect as DestroySourceDefinition,
-    GrantDeckAttackEffect as GrantDeckAttackDefinition,
     HealSourceEffect,
     ModifySourceStatsEffect,
     PreventEventEffect,
+)
+from foursouls.model.abilities import (
+    DealDamageEffect as DealDamageDefinition,
+)
+from foursouls.model.abilities import (
+    DestroySoulEffect as DestroySoulDefinition,
+)
+from foursouls.model.abilities import (
+    DestroySourceEffect as DestroySourceDefinition,
+)
+from foursouls.model.abilities import (
+    GrantDeckAttackEffect as GrantDeckAttackDefinition,
 )
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.target import MonsterTarget, PlayerTarget, SoulTarget
@@ -25,6 +33,7 @@ from foursouls.rulesets.common.effects import (
     GrantDeckAttackEffect,
     HealMonsterEffect,
     ModifyMonsterStatsEffect,
+    QueueAbilityDamageEffect,
 )
 
 
@@ -69,11 +78,14 @@ def test_registry_builds_bloat_damage_for_resolved_player_target():
 
     effect = EffectRegistry().build(definition, context, game)
 
-    assert isinstance(effect, DealDamageEffect)
-    assert effect.player_id == PlayerId("B")
-    assert effect.amount == 2
+    assert isinstance(effect, QueueAbilityDamageEffect)
+    assert isinstance(effect.damage, DealDamageEffect)
+    assert effect.damage.player_id == PlayerId("B")
+    assert effect.damage.amount == 2
     before = game.state.get_player(PlayerId("B")).hp
     effect.apply(game.state)
+    assert game.state.get_player(PlayerId("B")).hp == before
+    game.stack.pop().effect.apply(game.state)
     assert game.state.get_player(PlayerId("B")).hp == max(0, before - 2)
 
 
@@ -92,7 +104,7 @@ def test_composed_effects_preserve_definition_order():
 
     assert [type(effect) for effect in effects] == [
         GrantDeckAttackEffect,
-        DealDamageEffect,
+        QueueAbilityDamageEffect,
     ]
     assert effects[0].required is True
 
