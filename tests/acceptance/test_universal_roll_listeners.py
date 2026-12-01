@@ -445,9 +445,12 @@ def test_monster_event_roll_triggers_gaper_after_the_event_consumer(monkeypatch)
     (event,) = [e for e in cycle(game) if isinstance(e, RollFinalized)]
     assert (event.source_ref, event.roller, event.value) == (chest, A, 4)
     assert chest in game.zones.monster_discard.cards
-    assert a.hp == 3
+    assert a.hp == 5
     cycle(game)
     assert game.durations.active_count() == 1
+    assert a.hp == 5
+    cycle(game)
+    assert a.hp == 3
 
 
 def test_invalidated_attack_four_does_not_trigger_surviving_gaper(monkeypatch):

@@ -132,8 +132,17 @@ def place_monster_card(
 
     if monster.is_event:
         defn = get_monster_def(card_ref.card_id)
+        metadata = StackMetadata(
+            StackKind.MONSTER_EVENT,
+            StackSourceKind.MONSTER,
+            card_ref,
+            zone_entry_id=monster.zone_entry_id,
+            ability_id="event",
+        )
         inner = (
-            defn.event_effect(game) if defn.event_effect is not None else _NoOpEffect()
+            defn.event_effect(game, metadata)
+            if defn.event_effect is not None
+            else _NoOpEffect()
         )
         wrapped = EventCardEffect(
             card_ref=card_ref,
@@ -159,13 +168,7 @@ def place_monster_card(
         )
         game.push_to_stack(
             controller_id=game.state.active_player_id,
-            metadata=StackMetadata(
-                StackKind.MONSTER_EVENT,
-                StackSourceKind.MONSTER,
-                card_ref,
-                zone_entry_id=monster.zone_entry_id,
-                ability_id="event",
-            ),
+            metadata=metadata,
             effect=wrapped,
             label=card_name,
             context=AbilityContext(

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Optional
+from typing import TYPE_CHECKING, Dict, Optional
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
@@ -11,6 +12,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from foursouls.model.abilities import AbilityDefinition
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.refs import CardId, CardRef
+
+if TYPE_CHECKING:
+    from foursouls.engine.game_loop import Game
+    from foursouls.engine.printed_sequence import PrintedSequence
+    from foursouls.model.effects import Effect
+    from foursouls.model.stack_metadata import StackMetadata
 
 # ── Card ID constants ─────────────────────────────────────────────────────────
 
@@ -60,8 +67,9 @@ class MonsterDef:
     is_boss: bool = False
     is_event: bool = False
     abilities: tuple[AbilityDefinition, ...] = ()
-    # Callable[[Game], Effect] — not part of equality or hash
-    event_effect: object = field(default=None, compare=False, hash=False)
+    event_effect: Callable[[Game, StackMetadata], Effect | PrintedSequence] | None = (
+        field(default=None, compare=False, hash=False)
+    )
     inspection_effect: str = ""
 
 
