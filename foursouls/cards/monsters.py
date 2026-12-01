@@ -4,7 +4,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, Optional
+from typing import TYPE_CHECKING, Optional
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
@@ -98,13 +98,13 @@ class _MonsterEntry(BaseModel):
 # ── Registry loader ───────────────────────────────────────────────────────────
 
 
-def _load_registry() -> Dict[CardId, MonsterDef]:
+def _load_registry() -> dict[CardId, MonsterDef]:
     from foursouls.cards.ability_handlers import build_event_effect
 
     data_path = Path(__file__).parent.parent / "data" / "monsters.yaml"
     raw: dict = yaml.safe_load(data_path.read_text(encoding="utf-8"))
 
-    registry: Dict[CardId, MonsterDef] = {}
+    registry: dict[CardId, MonsterDef] = {}
     for card_id_str, entry_dict in raw.items():
         card_id = CardId(card_id_str)
         entry = _MonsterEntry.model_validate(entry_dict or {})
@@ -136,7 +136,7 @@ def _load_registry() -> Dict[CardId, MonsterDef]:
     return registry
 
 
-_REGISTRY: Dict[CardId, MonsterDef] = _load_registry()
+_REGISTRY: dict[CardId, MonsterDef] = _load_registry()
 
 # Explicit synthetic fixture fallback only; never the production default.
 _DEFAULT = MonsterDef(

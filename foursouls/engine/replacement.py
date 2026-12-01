@@ -54,7 +54,55 @@ class ReplacementPipeline:
         return self.apply_amount(event, game).amount
 
     def apply_damage(self, event: DamageWouldBeDealt, game) -> DamageReplacementResult:
-        return self.apply_amount(event, game)
+        amount = event.amount
+        applied = []
+        prevented = False
+        game.sync_monster_abilities()
+        remaining = {
+            entry.ability.instance_id
+            for entry in game.event_dispatcher.subscriptions_for(DamageWouldBeDealt)
+        }
+        while amount > 0 and not prevented:
+            current = replace(event, amount=amount)
+            candidate = next(
+                (
+                    (ability, context)
+                    for ability, context in self._matching(current, game)
+                    if ability.instance_id in remaining
+                ),
+                None,
+            )
+            if candidate is None:
+                break
+            ability, context = candidate
+            remaining.remove(ability.instance_id)
+            amount, prevented, changed = self._apply_amount_replacement(
+                ability, context, amount, game
+            )
+            if changed:
+                applied.append(ability.instance_id)
+        return DamageReplacementResult(event.amount, amount, prevented, tuple(applied))
+
+    def _apply_amount_replacement(self, ability, context, amount: int, game):
+        context = self._resolve_targets(ability, context, game)
+        changed = prevented = False
+        for definition in ability.definition.effects:
+            if isinstance(definition, ModifyEventAmountEffect):
+                amount = max(0, amount + definition.delta)
+                changed = True
+            elif isinstance(definition, PreventEventEffect):
+                amount = 0
+                prevented = changed = True
+            else:
+                effect = game.ability_engine.effect_registry.build(
+                    definition, context, game
+                )
+                if effect.validate(game.state):
+                    effect.apply(game.state)
+                    changed = True
+        if changed:
+            ability.record_use(game.state.turn_number)
+        return amount, prevented, changed
 
     def apply_amount(
         self,
@@ -72,29 +120,10 @@ class ReplacementPipeline:
         applied = []
 
         for ability, context in self._matching(event, game):
-            context = self._resolve_targets(ability, context, game)
-            changed = False
-
-            for definition in ability.definition.effects:
-                if isinstance(definition, ModifyEventAmountEffect):
-                    amount = max(0, amount + definition.delta)
-                    changed = True
-                elif isinstance(definition, PreventEventEffect):
-                    amount = 0
-                    prevented = True
-                    changed = True
-                else:
-                    effect = game.ability_engine.effect_registry.build(
-                        definition,
-                        context,
-                        game,
-                    )
-                    if effect.validate(game.state):
-                        effect.apply(game.state)
-                        changed = True
-
+            amount, prevented, changed = self._apply_amount_replacement(
+                ability, context, amount, game
+            )
             if changed:
-                ability.record_use(game.state.turn_number)
                 applied.append(ability.instance_id)
             if prevented:
                 break

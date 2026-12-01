@@ -202,3 +202,37 @@ def test_carrion_queen_prevents_only_matching_roll_damage_to_itself():
     )
     assert not other_target.prevented
     assert other_target.amount == 1
+
+
+def test_damage_replacements_stop_when_the_modified_event_reaches_zero():
+    game = build_demo_game(["A", "B"], seed=42)
+    zones = game.zones
+    assert zones is not None
+    zones.monster_slots.expand()
+    abilities = []
+    for slot, delta in enumerate((1, -2, 4)):
+        definition = AbilityDefinition.model_validate(
+            {
+                "ability_id": f"adjust_{slot}",
+                "kind": "replacement",
+                "trigger": {"type": "event", "event_type": "DamageWouldBeDealt"},
+                "conditions": [{"type": "positive_damage"}],
+                "effects": [{"type": "modify_event_amount", "delta": delta}],
+            }
+        )
+        _, ability = _register_monster_ability(
+            game, CardRef(InstanceId(f"replacement-{slot}"), FLY), definition, slot
+        )
+        abilities.append(ability)
+    event = DamageWouldBeDealt(
+        source_player_id=PlayerId("A"),
+        source_monster_slot=None,
+        target_player_id=PlayerId("B"),
+        target_monster_slot=None,
+        amount=1,
+        reason="test_damage",
+    )
+    result = game.replacements.apply_damage(event, game)
+    assert result.amount == 0
+    assert result.applied_ability_ids == tuple(a.instance_id for a in abilities[:2])
+    assert [ability.uses for ability in abilities] == [1, 1, 0]
