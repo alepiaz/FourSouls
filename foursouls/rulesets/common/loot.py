@@ -45,6 +45,7 @@ def on_play_loot(
         loot_deck=game.zones.draw_source("loot", game.rng),
         log=game.log,
         game=game,
+        source_card_ref=card_ref,
         stack=game.stack,
     )
 

@@ -19,7 +19,7 @@ def _resolve_inline_effect(cfg: dict, game: "Game") -> "Effect":
     effect_type = cfg.pop("type")
     active_id = game.state.active_player_id
     if effect_type == "deal_damage":
-        return DealDamageEffect(player_id=active_id, **cfg)
+        return DealDamageEffect(player_id=active_id, game=game, **cfg)
     if effect_type == "gain_cents":
         return GainCentsEffect(player_id=active_id, log=game.log, game=game, **cfg)
     if effect_type == "draw_loot":

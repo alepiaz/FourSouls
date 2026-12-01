@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from foursouls.cards.monsters import get_monster_def, make_monster_in_play
@@ -8,7 +9,6 @@ from foursouls.engine.dice import DiceSequence, attack_roll_is_live, place_roll
 from foursouls.engine.events import (
     CombatEntered,
     CombatRollResult,
-    DamageDealt,
     DamageWouldBeDealt,
     DeathPenaltyPaid,
     EffectFizzled,
@@ -28,12 +28,18 @@ from foursouls.model.refs import CardRef
 from foursouls.model.rolls import RollCategory
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import MonsterTarget, SoulTarget
-from foursouls.rulesets.common.effects import CombatMissDamageEffect
+from foursouls.rulesets.common.effects import (
+    CombatMissDamageEffect,
+    emit_committed_damage,
+    replace_damage,
+)
 from foursouls.rulesets.common.items import acquire_treasure
 from foursouls.rulesets.common.resources import draw_cards, gain_cents, lose_cents
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
+    from foursouls.model.game_state import GameState
+    from foursouls.model.monster_in_play import MonsterInPlay
 
 SOULS_TO_WIN = 4
 
@@ -383,51 +389,17 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
     is_hit = roll >= effective_evade
 
     if is_hit:
-        proposed_damage = attacker.attack + attacker.attack_bonus
-        would_deal = DamageWouldBeDealt(
-            source_player_id=combat.attacker_id,
-            source_monster_slot=None,
-            target_player_id=None,
-            target_monster_slot=combat.defender_slot,
-            amount=proposed_damage,
-            reason="combat_hit",
-            roll=roll,
-            target_card_ref=monster.card_ref,
-        )
-        game.log.append(would_deal)
-        damage = game.replacements.apply_damage(would_deal, game).amount
-        if damage > 0:
-            monster.take_damage(damage)
-            game.emit(
-                DamageDealt(
-                    source_player_id=combat.attacker_id,
-                    source_monster_slot=None,
-                    target_player_id=None,
-                    target_monster_slot=combat.defender_slot,
-                    amount=damage,
-                    reason="combat_hit",
-                    damage_type="combat",
-                    target_card_ref=monster.card_ref,
-                    target_zone_entry_id=monster.zone_entry_id,
-                )
+        attack_stat = attacker.attack + attacker.attack_bonus
+        if attack_stat > 0:
+            game.push_to_stack(
+                controller_id=combat.attacker_id,
+                metadata=StackMetadata(StackKind.COMBAT_DAMAGE, StackSourceKind.RULES),
+                effect=CombatHitDamageEffect(game, combat, attack_stat, roll),
+                label="CombatHitDamage",
             )
-            game.activate_next_trigger()
-        attack_stat = damage
     else:
-        proposed_damage = monster.attack + monster.attack_bonus
-        would_deal = DamageWouldBeDealt(
-            source_player_id=None,
-            source_monster_slot=combat.defender_slot,
-            target_player_id=combat.attacker_id,
-            target_monster_slot=None,
-            amount=proposed_damage,
-            reason="combat_miss",
-            roll=roll,
-            source_card_ref=monster.card_ref,
-        )
-        game.log.append(would_deal)
-        damage = game.replacements.apply_damage(would_deal, game).amount
-        if damage > 0:
+        attack_stat = monster.attack + monster.attack_bonus
+        if attack_stat > 0:
             game.push_to_stack(
                 controller_id=combat.attacker_id,
                 metadata=StackMetadata(
@@ -437,13 +409,13 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
                     zone_entry_id=monster.zone_entry_id,
                 ),
                 effect=CombatMissDamageEffect(
-                    attacker_id=combat.attacker_id,
-                    amount=damage,
-                    combat=game.combat,
+                    game=game,
+                    combat=combat,
+                    amount=attack_stat,
+                    roll=roll,
                 ),
                 label="CombatMissDamage",
             )
-        attack_stat = damage
 
     game.emit(
         CombatRollResult(
@@ -457,10 +429,53 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
     )
     game.activate_next_trigger()
 
-    if check_combat_defender_death(game, kill_roll=roll):
-        pass
-    else:
-        game.priority.reset_to(combat.attacker_id)
+    game.priority.reset_to(combat.attacker_id)
+
+
+@dataclass(frozen=True, slots=True)
+class CombatHitDamageEffect:
+    game: Game
+    combat: CombatState
+    amount: int
+    roll: int
+
+    def validate(self, ctx: GameState) -> bool:
+        return ctx is self.game.state and attack_roll_is_live(self.game, self.combat)
+
+    def apply(self, ctx: GameState) -> None:
+        del ctx
+        zones = self.game.zones
+        monster = zones.monster_slots.get(self.combat.defender_slot) if zones else None
+        if monster is None:
+            raise RuntimeError("Validated hit damage is missing its defender")
+        _commit_combat_hit(self.game, self.combat, monster, self.amount, self.roll)
+        check_combat_defender_death(self.game, kill_roll=self.roll)
+
+
+def _commit_combat_hit(
+    game: Game,
+    combat: CombatState,
+    monster: MonsterInPlay,
+    proposed_damage: int,
+    roll: int,
+) -> None:
+    """Apply replacement and emit only committed positive hit damage."""
+    would_deal = DamageWouldBeDealt(
+        source_player_id=combat.attacker_id,
+        source_monster_slot=None,
+        target_player_id=None,
+        target_monster_slot=combat.defender_slot,
+        amount=proposed_damage,
+        reason="combat_hit",
+        roll=roll,
+        target_card_ref=monster.card_ref,
+    )
+    damage = monster.take_damage(replace_damage(game, would_deal))
+    emit_committed_damage(
+        game, would_deal, damage, target_zone_entry_id=monster.zone_entry_id
+    )
+    if damage > 0:
+        game.activate_next_trigger()
 
 
 def _prevent_monster_death(

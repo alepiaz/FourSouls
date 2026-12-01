@@ -27,7 +27,15 @@ def _make_gain_cents(amount):
 
 
 def _make_deal_damage_to_target(amount):
-    def make_effect(controller_id, *, target, monster_slots=None, **_) -> Effect:
+    def make_effect(
+        controller_id,
+        *,
+        target,
+        monster_slots=None,
+        game=None,
+        source_card_ref=None,
+        **_,
+    ) -> Effect:
         from foursouls.model.target import PlayerTarget
         from foursouls.rulesets.common.effects import (
             DealDamageEffect,
@@ -36,13 +44,20 @@ def _make_deal_damage_to_target(amount):
 
         if isinstance(target, PlayerTarget):
             return DealDamageEffect(
-                player_id=target.player_id, amount=amount, damage_type="ability"
+                player_id=target.player_id,
+                amount=amount,
+                game=game,
+                controller_id=controller_id,
+                source_card_ref=source_card_ref,
             )
         return DealDamageToMonsterEffect(
             slot_index=target.slot_index,
             amount=amount,
             monster_slots=monster_slots,
             target=target,
+            game=game,
+            controller_id=controller_id,
+            source_card_ref=source_card_ref,
         )
 
     return make_effect

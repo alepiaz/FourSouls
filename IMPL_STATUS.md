@@ -1365,6 +1365,14 @@ Turn start listeners observe the recharged board and resolve above the draw. Tur
 
 The milestone remains open for unconditional start/end priority windows, attack and purchase declarations before target selection, and the full action-grant and obligation contract. Invalid combat rolls and miss damage currently fizzle during resolution. Reward-stage integration belongs to R24.
 
+### R24.2 combat hit response window
+
+A positive combat hit now places a typed damage entry after the attack roll finalizes. The entry captures the combat, original defender incarnation, amount, and roll. A response that ends the combat or invalidates the defender causes the entry to fizzle. Replacement and HP commitment occur when the entry resolves. Combat roll events describe the proposed hit, while damage events describe the amount applied.
+
+Player damage from ordinary effects and combat misses now shares the same cap, prevention, and HP commit logic. Monster damage reports the amount remaining after prevention. A Soul Heart response to a pending hit consumes the shield and produces no damage event when the entire hit is absorbed.
+
+The reroll and demo acceptance scenarios assert unchanged HP during the hit response window. Positive miss damage also waits on the stack before proposing damage to the replacement pipeline. The Horf test checks that the roll reports one proposed damage and resolution commits two. Loot damage, declarative player damage, and legacy inline player damage now use the same replacement operation during resolution. The Bomb response test checks source and target identity in the damage events and confirms that ending combat fizzles the pending miss without a miss damage proposal. Generic separate ability damage entries, replacement ordering, and staged death remain open.
+
 ### R24.1 resource transactions
 
 Loot plays, coin effects, and monster coin rewards use the shared gain operation. The referee evaluates `CoinsWouldBeGained` in the existing amount replacement pipeline, then changes the balance and reports `CoinsGained` with the committed amount. The public loot test verifies that the gain event appears once on resolution and reports the modified balance change.

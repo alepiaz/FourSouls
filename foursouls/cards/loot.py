@@ -9,7 +9,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict
 
 from foursouls.model.effects import Effect
-from foursouls.model.refs import CardId
+from foursouls.model.refs import CardId, CardRef
 from foursouls.model.stack_metadata import CancellationScope
 from foursouls.model.target import AnyTarget
 
@@ -128,6 +128,7 @@ def make_loot_effect(
     log: Any = None,
     stack: Any = None,
     game: Any = None,
+    source_card_ref: CardRef | None = None,
 ) -> Effect:
     """Return the resolved effect for a loot card played by controller_id."""
     defn = _LOOT_REGISTRY.get(card_id)
@@ -142,5 +143,6 @@ def make_loot_effect(
         log=log,
         stack=stack,
         game=game,
+        source_card_ref=source_card_ref,
         cancellation_scope=defn.cancellation_scope,
     )
