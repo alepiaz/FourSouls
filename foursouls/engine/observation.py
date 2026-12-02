@@ -53,6 +53,7 @@ class PlayerView:
     character: CardView | None
     items: tuple[CardView, ...]
     souls: tuple[CardView, ...]
+    soul_total: int
     prevent_damage_instances: int = 0
 
 
@@ -311,6 +312,7 @@ def _player(game: Game, player: PlayerState) -> PlayerView:
             )
             for ref in player.souls
         ),
+        soul_total=game.soul_total(player.player_id),
         prevent_damage_instances=player.prevent_damage_instances,
     )
 

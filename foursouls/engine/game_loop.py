@@ -753,14 +753,19 @@ class Game:
         if not self.game_over:
             self.activate_next_trigger()
 
+    def soul_total(self, player_id: PlayerId) -> int:
+        return sum(
+            get_soul_value(soul.card_id)
+            for soul in self.state.get_player(player_id).souls
+        )
+
     def check_soul_victory(self) -> None:
         """Adjudicate all eligible seats at one completed resolution boundary."""
         if self.game_over:
             return
 
         for player_id in self.state.turn_order:
-            player = self.state.get_player(player_id)
-            total = sum(get_soul_value(soul.card_id) for soul in player.souls)
+            total = self.soul_total(player_id)
             if total >= SOULS_TO_WIN:
                 self.log.append(GameWon(player_id=player_id, soul_count=total))
                 self.game_over = True

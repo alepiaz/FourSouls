@@ -17,6 +17,8 @@ from __future__ import annotations
 from dataclasses import replace
 
 from foursouls.cards.monsters import _REGISTRY
+from foursouls.cli.app import _finish
+from foursouls.cli.render import render_board
 from foursouls.engine.events import GameWon, StackItemResolved
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import AttackMonster, PassPriority
@@ -184,11 +186,14 @@ def test_two_value_soul_wins_with_three_physical_cards(monkeypatch):
     ]
     assert player.souls[-1] == boss
     assert len(player.souls) == 3
+    view = game.observe(PlayerId("P2"))
+    assert view.players[0].soul_total == 4
+    assert "Souls 4" in render_board(view)
     assert game.zones.monster_slots.get(0).card_ref != boss
     assert not game.get_legal_actions()
 
 
-def test_simultaneous_winners_are_reported_after_the_same_resolution():
+def test_simultaneous_winners_are_reported_after_the_same_resolution(capsys):
     game = _game_at_action()
     players = game.state.turn_order
     for player_id in players:
@@ -204,10 +209,12 @@ def test_simultaneous_winners_are_reported_after_the_same_resolution():
                     CardRef(InstanceId(f"{player_id}-fourth-soul"))
                 )
 
+    metadata = StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES)
+    lower = game.push_to_stack(
+        controller_id=players[0], metadata=metadata, effect=GrantBothSouls()
+    )
     game.push_to_stack(
-        controller_id=players[0],
-        metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
-        effect=GrantBothSouls(),
+        controller_id=players[0], metadata=metadata, effect=GrantBothSouls()
     )
     game.step(PassPriority(), actor=players[0])
     assert not game.game_over
@@ -218,6 +225,11 @@ def test_simultaneous_winners_are_reported_after_the_same_resolution():
         GameWon(player_id=player_id, soul_count=4) for player_id in players
     )
     assert not game.get_legal_actions()
+    assert tuple(game.stack.items()) == (lower,)
+    _finish(game, players[0], list(result.events))
+    output = capsys.readouterr().out
+    assert "Game over. Tie between P1, P2." in output
+    assert "wins!" not in output.lower()
 
 
 def game_won_in(result) -> bool:

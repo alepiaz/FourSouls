@@ -132,7 +132,7 @@ def render_event(event: "Event") -> str:
     if isinstance(e, PlayerDied):
         return f"  > {e.player_id} is killed by {e.monster_name}!"
     if isinstance(e, GameWon):
-        return f"  *** {e.player_id} WINS with {e.soul_count} soul(s)! ***"
+        return f"  > {e.player_id} reached {e.soul_count} soul value."
 
     return _render_result_event(e)
 
@@ -200,7 +200,7 @@ def _player_row(view: Observation, player: PlayerView) -> str:
     character = player.character
     name = f"{character.name}{card_status(character)}" if character else "—"
     attack = player.attack + player.attack_bonus
-    resources = f"{player.cents}¢ | Souls {len(player.souls)} | Loot {player.hand_size}"
+    resources = f"{player.cents}¢ | Souls {player.soul_total} | Loot {player.hand_size}"
     stats = f"HP {player.hp}/{player.max_hp} | ATK {attack}"
     if player.prevent_damage:
         stats += f" | Shield {player.prevent_damage}"
