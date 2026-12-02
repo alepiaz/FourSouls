@@ -44,6 +44,7 @@ from foursouls.model.refs import PlayerId
 from foursouls.model.target import (
     AnyTarget,
     DecisionTarget,
+    HandCardTarget,
     ItemTarget,
     MonsterTarget,
     PileCardTarget,
@@ -151,7 +152,7 @@ def _target_label(game: Game, target: DecisionTarget | None) -> str:
         return _stack_target_label(game, target)
     if isinstance(target, RollTarget):
         return _roll_target_label(game, target)
-    if isinstance(target, (ItemTarget, SoulTarget)):
+    if isinstance(target, (ItemTarget, SoulTarget, HandCardTarget)):
         return f" → {target.card_ref.card_id} ({target.player_id})"
     if isinstance(target, MonsterTarget):
         monster_name = "slot " + str(target.slot_index)

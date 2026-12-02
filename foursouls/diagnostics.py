@@ -69,19 +69,30 @@ def _monster(monster):
 
 
 def _held_deaths(game):
-    frames = [
-        {
-            "slot": frame.slot_index,
-            "monster": _monster(frame.monster),
-            "recipient": frame.recipient_id,
-            "prior_entries": sorted(frame.prior_entries),
-            "rewards_committed": frame.rewards_committed,
-            "reward_listeners": [
-                ability.instance_id for ability in frame.reward_listeners
-            ],
-        }
-        for frame in game.monster_death_frames
-    ]
+    from foursouls.rulesets.common.combat import PlayerDeathFrame
+
+    frames = []
+    for frame in game.death_frames:
+        snapshot: dict[str, object] = {"prior_entries": sorted(frame.prior_entries)}
+        if isinstance(frame, PlayerDeathFrame):
+            snapshot.update(
+                player=frame.player_id,
+                item=asdict(frame.item) if frame.item is not None else None,
+                loot=asdict(frame.loot) if frame.loot is not None else None,
+                item_selected=frame.item_selected,
+                loot_selected=frame.loot_selected,
+            )
+        else:
+            snapshot.update(
+                slot=frame.slot_index,
+                monster=_monster(frame.monster),
+                recipient=frame.recipient_id,
+                rewards_committed=frame.rewards_committed,
+                reward_listeners=[
+                    ability.instance_id for ability in frame.reward_listeners
+                ],
+            )
+        frames.append(snapshot)
     return {"held_deaths": frames} if frames else {}
 
 

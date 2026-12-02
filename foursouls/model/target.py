@@ -88,6 +88,12 @@ class PileCardTarget:
 
 
 @dataclass(frozen=True, slots=True)
+class HandCardTarget:
+    player_id: PlayerId
+    card_ref: CardRef
+
+
+@dataclass(frozen=True, slots=True)
 class TriggerOrderTarget:
     pending_id: int
 
@@ -108,5 +114,9 @@ AnyTarget = Union[
 ]
 
 DecisionTarget = (
-    AnyTarget | PileCardTarget | TriggerOrderTarget | ReplacementOrderTarget
+    AnyTarget
+    | PileCardTarget
+    | HandCardTarget
+    | TriggerOrderTarget
+    | ReplacementOrderTarget
 )

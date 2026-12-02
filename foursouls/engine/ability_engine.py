@@ -42,6 +42,8 @@ from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSource
 from foursouls.model.target import (
     AnyTarget,
     DecisionTarget,
+    HandCardTarget,
+    ItemTarget,
     PileCardTarget,
     ReplacementOrderTarget,
     RollTarget,
@@ -60,6 +62,8 @@ def _decision_target_is_live(
         return decision is not None and target in decision.candidates
     if isinstance(target, PileCardTarget):
         return game.zones is not None and game.zones.matches_pile_card(target)
+    if isinstance(target, HandCardTarget):
+        return target.card_ref in game.state.get_player(target.player_id).hand
     if isinstance(target, ReplacementOrderTarget):
         decision = game.pending_decision
         return decision is not None and target in decision.candidates
@@ -319,6 +323,20 @@ class AbilityEngine:
             candidates,
             optional=False,
             stack_id=stack_id,
+        )
+
+    def death_penalty_decision(
+        self,
+        context: AbilityContext,
+        candidates: tuple[ItemTarget, ...] | tuple[HandCardTarget, ...],
+    ) -> PendingDecision:
+        return self._allocate_decision(
+            context,
+            context.controller_id,
+            BindingStage.RESOLUTION,
+            candidates,
+            optional=False,
+            kind=DecisionKind.DEATH_PENALTY,
         )
 
     def replacement_order_decision(

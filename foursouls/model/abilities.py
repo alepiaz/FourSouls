@@ -15,7 +15,6 @@ from foursouls.engine.events import (
     ItemActivated,
     MonsterDeathWouldOccur,
     MonsterDied,
-    MonsterRewardsGained,
     RollFinalized,
 )
 from foursouls.model.decisions import BindingStage, DecisionResult
@@ -418,7 +417,6 @@ class AbilityContext:
                 CombatRollResult,
                 MonsterDied,
                 MonsterDeathWouldOccur,
-                MonsterRewardsGained,
             ),
         ):
             triggering_player = event.attacker_id

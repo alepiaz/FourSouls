@@ -190,16 +190,26 @@ def test_item_destroyed_when_player_has_items():
     assert item_ref in g.zones.treasure_discard.cards
 
 
-def test_first_item_destroyed_when_multiple():
+def test_death_victim_chooses_item_when_multiple():
     first = _ref("treasure-0")
     second = _ref("treasure-1")
     g = _game(items=[first, second])
     p1 = g.state.get_player(PlayerId("P1"))
 
-    _die(g)
+    roll_and_pass(g)
+    g.step(PassPriority())
+    g.step(PassPriority())
+    actor = g.acting_seat
+    choice = next(
+        command
+        for command in g.legal_commands(actor=actor)
+        if command.target.card_ref == second
+    )
+    result = g.step(choice, actor=actor)
 
-    assert not any(i.card_ref == first for i in p1.items)
-    assert any(i.card_ref == second for i in p1.items)
+    assert any(i.card_ref == first for i in p1.items)
+    assert not any(i.card_ref == second for i in p1.items)
+    assert sum(isinstance(event, DeathPenaltyPaid) for event in result.events) == 1
 
 
 def test_item_destroyed_none_when_no_items():
@@ -439,7 +449,8 @@ def test_combat_bot_drives_active_death_full_flow():
     for _ in range(20):
         if g.state.turn_number != turn_before:
             break
-        g.step(combat_bot.choose_command(g.observe(g.acting_seat)))
+        actor = g.acting_seat
+        g.step(combat_bot.choose_command(g.observe(actor)), actor=actor)
     else:
         raise AssertionError("P1's turn did not end")
 

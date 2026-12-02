@@ -5,9 +5,11 @@ from dataclasses import dataclass
 from foursouls.engine.events import (
     CombatRollResult,
     DamageDealt,
+    DeathPenaltyPaid,
     ItemActivated,
     MonsterDied,
     MonsterRewardsGained,
+    PlayerDied,
     RollFinalized,
 )
 from foursouls.engine.zone_identity import ZoneIdentityRegistry
@@ -15,9 +17,9 @@ from foursouls.model.abilities import (
     AbilityContext,
     ActivePlayerSelector,
     AllMonstersSelector,
+    ChoiceSelector,
     ChosenItemSelector,
     ChosenMonsterSelector,
-    ChoiceSelector,
     ChosenPlayerSelector,
     ChosenSoulSelector,
     ControllerSelector,
@@ -242,7 +244,7 @@ class TargetResolver:
 
 def _triggering_player(context: AbilityContext) -> PlayerId:
     event = context.triggering_event
-    if isinstance(event, ItemActivated):
+    if isinstance(event, (ItemActivated, DeathPenaltyPaid, PlayerDied)):
         return event.player_id
     if isinstance(event, CombatRollResult):
         return event.attacker_id

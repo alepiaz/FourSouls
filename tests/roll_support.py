@@ -2,6 +2,7 @@
 
 from foursouls.engine.game_loop import StepResult
 from foursouls.model.commands import DeclareAttack, EndTurn, PassPriority
+from foursouls.model.decisions import DecisionKind
 from foursouls.model.phase import Phase
 from foursouls.model.stack_metadata import StackKind
 
@@ -82,7 +83,12 @@ def pass_hit_damage(game, submit=None):
 
 def pass_death(game):
     events = []
-    for _ in range(len(game.stack)):
+    for _ in range(3 * len(game.stack) + 2):
+        decision = game.pending_decision
+        if decision is not None and decision.kind is DecisionKind.DEATH_PENALTY:
+            command = game.legal_commands(actor=decision.owner_id)[0]
+            events.extend(game.step(command, actor=decision.owner_id).events)
+            continue
         entry = game.stack.top()
         if entry is None or entry.metadata.kind is not StackKind.DEATH:
             break

@@ -15,7 +15,7 @@ from foursouls.model.commands import AttackMonster, PassPriority
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId
 from foursouls.rulesets.common.effects import CombatMissDamageEffect
-from tests.roll_support import choose_attack, complete_turn, roll_and_pass
+from tests.roll_support import choose_attack, complete_turn, pass_death, roll_and_pass
 
 
 def _setup(card_id, monkeypatch, roll):
@@ -40,6 +40,7 @@ def _resolve_one(g):
 def _resolve(g):
     while not g.stack.empty():
         _resolve_one(g)
+    pass_death(g)
 
 
 @pytest.mark.parametrize(

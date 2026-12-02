@@ -16,6 +16,7 @@ from foursouls.cards.treasures import GODHEAD, LUCKY_FOOT, THE_D6
 from foursouls.engine.dice import modify_roll
 from foursouls.engine.events import (
     CombatRollResult,
+    DeathPenaltyPaid,
     EffectFizzled,
     RollCancelled,
     RollFinalized,
@@ -27,16 +28,18 @@ from foursouls.model.commands import (
     ActivateItem,
     AttackMonster,
     ChooseTarget,
+    EndTurn,
     PassPriority,
     PlayLoot,
     RollCombat,
 )
 from foursouls.model.game_state import GameState
+from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.rolls import RollCategory, RollOperation
 from foursouls.model.stack_metadata import StackKind
-from foursouls.model.target import RollTarget, StackItemTarget
+from foursouls.model.target import ItemTarget, PlayerTarget, RollTarget, StackItemTarget
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import choose_attack, pass_death, place_die, reach_action
 
@@ -74,6 +77,71 @@ def cycle(game):
         for _ in game.state.turn_order
         for event in game.step(PassPriority(), actor=game.acting_seat).events
     )
+
+
+def test_death_penalty_precedes_suspended_blank_rune(monkeypatch):
+    rune, bomb = ref("rune", BLANK_RUNE), ref("bomb", BOMB_BANG)
+    game, victim, _ = setup(monkeypatch, [6], loot=(rune, bomb))
+    victim.hp = 1
+    game.state.turn_flags.loot_plays_allowed = 2
+    game.step(PlayLoot(rune), actor=A)
+    cycle(game)
+    game.step(PlayLoot(bomb, PlayerTarget(A)), actor=A)
+    cycle(game)
+    cycle(game)
+
+    events = pass_death(game)
+    (penalty,) = [event for event in events if isinstance(event, DeathPenaltyPaid)]
+    assert penalty.cents_lost == 0
+    assert game.pending_rolls()
+    assert not any(isinstance(event, RollFinalized) for event in events)
+    assert any(isinstance(event, RollFinalized) for event in cycle(game))
+    assert victim.cents == 6
+    game.assert_card_conservation()
+
+
+def test_death_after_end_declaration_clears_it_before_penalty_choice(monkeypatch):
+    bomb = ref("bomb", BOMB_BANG)
+    game, victim, _ = setup(monkeypatch, None, loot=(bomb,))
+    victim.hp = 1
+    game.step(EndTurn(), actor=A)
+    game.step(PlayLoot(bomb, PlayerTarget(A)), actor=A)
+    cycle(game)
+    cycle(game)
+    cycle(game)
+
+    assert game.pending_decision is not None
+    assert not game.end_declared
+    assert game.state.phase is Phase.ACTION
+    assert sum(isinstance(event, DeathPenaltyPaid) for event in pass_death(game)) == 1
+    assert game.state.phase is Phase.END
+
+
+def test_diagnostic_digest_distinguishes_latched_death_penalty_items(monkeypatch):
+    from foursouls.diagnostics import _digest, _summary
+
+    bomb = ref("bomb", BOMB_BANG)
+    items = (ref("foot", LUCKY_FOOT), ref("godhead", GODHEAD))
+    digests = []
+    for selected in items:
+        game, victim, _ = setup(monkeypatch, None, loot=(bomb,), a_items=items)
+        victim.hp = 1
+        game.step(PlayLoot(bomb, PlayerTarget(A)), actor=A)
+        cycle(game)
+        cycle(game)
+        cycle(game)
+        choice = next(
+            command
+            for command in game.legal_commands(actor=A)
+            if isinstance(command, ChooseTarget)
+            and isinstance(command.target, ItemTarget)
+            and command.target.card_ref == selected
+        )
+        game.step(choice, actor=A)
+        assert game.pending_decision is not None
+        assert not game.zones.treasure_discard.cards
+        digests.append(_digest(_summary(game)))
+    assert len(set(digests)) == 2
 
 
 def test_attack_reroll_preserves_identity_owner_and_final_only_observer(monkeypatch):

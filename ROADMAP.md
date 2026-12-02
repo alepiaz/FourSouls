@@ -551,3 +551,39 @@ The card text reads: *"This can be done on any player's turn in response to any 
 - Explicit package discovery and YAML package data.
 - Add regression tests; require a passing full suite before declaring completion.
 - Completed and merged via PR #3 (`c38b712`); CI passed. Mandatory deck attacks are addressed by Sprint 13; the Sprint 13.5 foundation subsequently merged via PR #5.
+
+## Tasks
+
+The R24.2 damage stack and the R24.4 damage-ordering slice are prerequisites present on the delivery branch. Verify them with `python -m pytest tests/acceptance/test_v2_demo_pack.py tests/acceptance/test_dice_on_stack.py`. They consume R24.1, R20 movement, R23 continuation and R16 metadata.
+
+### Group 1 — Complete R24.3 staged death
+
+- *Depends on* the delivered damage and resource transactions, R20 movement, and R23 ordering and continuation.
+- *Try it* Run the focused public-command acceptance tests below.
+
+- [x] **1.1 Complete resumable player death penalties** — R24.3 player death and cleanup.
+  - *Done when* `python -m pytest tests/acceptance/test_sprint7_acceptance.py tests/unit/test_player_death.py tests/acceptance/test_v2_demo_pack.py -k "death or penalty"` passes.
+  - *Satisfies* The victim chooses through offered commands, pre- and post-penalty triggers resolve in order, the penalty applies once, and active-player end cleanup waits for completion.
+  - *Commit* `Resume player death through penalty choices and triggers`
+- [ ] **1.2 Complete soul values and victory checks** — R24.3 destination, refill, souls and victory.
+  - *Done when* `python -m pytest tests/unit/test_kill_rewards.py tests/unit/test_monster_death.py tests/acceptance/test_v2_demo_pack.py` passes with focused soul-value and tie cases.
+  - *Satisfies* A defeated monster reaches a single destination, its slot refills after the reward windows, souls contribute their values, and victory is checked between completed resolutions, including ties.
+  - *Commit* `Count soul values at completed resolution boundaries`
+
+### Group 2 — Complete R24.4 replacement ordering
+
+- *Depends on* Group 1, R24.1, R23 decisions and R16 metadata.
+
+- [ ] **2.1 Complete affected-player replacement ordering** — remaining R24.4 operations.
+  - *Done when* `python -m pytest -k "replacement or yum_heart"` passes with cases for the integrated operations.
+  - *Satisfies* The affected player chooses among competing replacements, eligibility is reevaluated, and each eligible instance applies at most once per event.
+  - *Commit* `Order competing replacements by affected player`
+
+### Group 3 — Verify the R24.5 exit
+
+- *Depends on* Groups 1–2 and R15 for rolled rewards and prevention.
+
+- [ ] **3.1 Verify integrated public-command scenarios** — R24.5 exit.
+  - *Done when* `python -m pytest tests/acceptance -k "wizoob or reward or death or damage or yum_heart"` passes with the listed cases.
+  - *Satisfies* Wizoob's two owners and loot-three order, bounded reward supply, simultaneous deaths, lethal damage to a non-attacker, zero damage versus direct kill, unique boss destination, both penalty windows, variable and doubled rewards, and rolled prevention.
+  - *Commit* `Verify integrated Sprint 24 acceptance scenarios`

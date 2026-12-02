@@ -35,6 +35,7 @@ from foursouls.engine.events import (
     CoinsGained,
     CombatEntered,
     CombatRollResult,
+    DeathPenaltyPaid,
     EffectFizzled,
     EventEntered,
     LootPlayed,
@@ -56,6 +57,7 @@ from foursouls.model.commands import (
     ActivateItem,
     AttackMonster,
     AttackMonsterDeck,
+    ChooseTarget,
     DeclareAttack,
     EndTurn,
     PassPriority,
@@ -74,7 +76,7 @@ from foursouls.model.stack_metadata import (
     StackMetadata,
     StackSourceKind,
 )
-from foursouls.model.target import StackItemTarget
+from foursouls.model.target import HandCardTarget, StackItemTarget
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
@@ -939,4 +941,59 @@ def test_monster_stays_held_through_both_reward_windows(monkeypatch):
     assert ref.instance_id not in game.zones.holding
     assert game.zones.monster_discard.cards.count(ref) == 1
     assert game.zones.monster_slots.get(0).card_ref.card_id == FLY
+    game.assert_card_conservation()
+
+
+def test_active_death_waits_for_both_penalty_windows(monkeypatch):
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
+    game, player, _ = _card_game(GAPER)
+    player.hp = 1
+    player.cents = 2
+    original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    for event_type in (PlayerDied, DeathPenaltyPaid):
+        ability_id = event_type.__name__
+        definition = AbilityDefinition.model_validate(
+            {
+                "ability_id": ability_id,
+                "kind": "triggered",
+                "trigger": {"type": "event", "event_type": ability_id},
+                "effects": [{"type": "grant_deck_attack", "required": False}],
+            }
+        )
+        game.event_dispatcher.subscribe(
+            event_type, replace(original, instance_id=ability_id, definition=definition)
+        )
+    choose_attack(game, AttackMonster(0))
+    roll_and_pass(game)
+    assert game.stack.top().label == "CombatMissDamage"
+    _pass_round(game)
+    events = _pass_round(game)
+    assert sum(isinstance(event, PlayerDied) for event in events) == 1
+    assert not any(isinstance(event, DeathPenaltyPaid) for event in events)
+    assert game.stack.top().metadata.ability_id == "PlayerDied"
+    assert player.cents == 2 and game.combat is None
+    assert game.state.phase is Phase.ACTION
+
+    assert not any(isinstance(event, DeathPenaltyPaid) for event in _pass_round(game))
+    wanted = player.hand[-1]
+    command = next(
+        action.command
+        for action in game.get_legal_actions(actor=player.player_id)
+        if isinstance(action.command, ChooseTarget)
+        and action.command.target == HandCardTarget(player.player_id, wanted)
+    )
+    other = next(seat for seat in game.state.turn_order if seat != player.player_id)
+    assert not game.get_legal_actions(actor=other)
+    with pytest.raises(ValueError, match="authorized acting seat"):
+        game.step(command, actor=other)
+    events = game.step(command, actor=player.player_id).events
+    assert wanted not in player.hand and wanted in game.zones.loot_discard.cards
+    assert sum(isinstance(event, DeathPenaltyPaid) for event in events) == 1
+    assert game.stack.top().metadata.ability_id == "DeathPenaltyPaid"
+    assert player.cents == 1
+    assert game.state.phase is Phase.ACTION
+
+    events = _pass_round(game)
+    assert not any(isinstance(event, DeathPenaltyPaid) for event in events)
+    assert game.state.phase is Phase.END
     game.assert_card_conservation()

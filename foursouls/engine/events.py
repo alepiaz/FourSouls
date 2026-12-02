@@ -468,7 +468,7 @@ class SoulGranted(Event):
 @dataclass(frozen=True, slots=True)
 class DeathPenaltyPaid(Event):
     """
-    Fired immediately after PlayerDied, once the four-step penalty is applied:
+    Fired after the PlayerDied window and the four-step penalty:
       1. Destroy one non-eternal item (item_destroyed=None if the player had none).
       2. Discard one loot card from hand (loot_discarded=None if hand was empty).
       3. Lose 1¢ (cents_lost=0 if the player was already broke).

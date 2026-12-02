@@ -139,8 +139,9 @@ def _drive_p1_turn(g, *, max_steps: int = 30) -> list:
     for _ in range(max_steps):
         if g.state.turn_number != turn_before:
             break
+        actor = g.acting_seat
         all_events.extend(
-            g.step(combat_bot.choose_command(g.observe(g.acting_seat))).events
+            g.step(combat_bot.choose_command(g.observe(actor)), actor=actor).events
         )
     else:
         raise AssertionError("combat_bot did not finish P1's turn within step limit")
