@@ -15,7 +15,13 @@ from tests.roll_support import complete_turn, reach_action
 def test_short_panel_replays_and_records_cap(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_SHA", "ci-revision")
     report = diagnostics.run_panel([0], 2, output=tmp_path)
-    assert report["totals"] == {"wins": 0, "caps": 1, "errors": 0, "commands": 2}
+    assert report["totals"] == {
+        "wins": 0,
+        "ties": 0,
+        "caps": 1,
+        "errors": 0,
+        "commands": 2,
+    }
     assert report["profile"]["revision"] == "ci-revision"
     assert report["divergences"] == []
     assert report["historical"] is None

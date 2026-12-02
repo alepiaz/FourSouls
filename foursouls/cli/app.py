@@ -259,10 +259,15 @@ def _finish(game: Game, seated: PlayerId | None, events: list[Event]) -> None:
     view = game.observe(seated or game.acting_seat, events=events)
     if seated is not None:
         display_events(view.events)
-    winner = next(
-        (event.player_id for event in view.events if isinstance(event, GameWon)), None
-    )
-    print(f"Game over. {winner} wins!" if winner else "Game over.")
+    winners = [
+        str(event.player_id) for event in view.events if isinstance(event, GameWon)
+    ]
+    if len(winners) > 1:
+        print(f"Game over. Tie between {', '.join(winners)}.")
+    elif winners:
+        print(f"Game over. {winners[0]} wins!")
+    else:
+        print("Game over.")
 
 
 # ─── Entry point ──────────────────────────────────────────────────────────────

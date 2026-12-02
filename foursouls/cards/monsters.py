@@ -71,6 +71,7 @@ class MonsterDef:
         field(default=None, compare=False, hash=False)
     )
     inspection_effect: str = ""
+    soul_value: int = 1
 
 
 # ── YAML schema (Pydantic) ────────────────────────────────────────────────────
@@ -86,6 +87,7 @@ class _MonsterEntry(BaseModel):
     evade: int = 0
     attack: int = 0
     has_soul: bool = False
+    soul_value: int = Field(default=1, ge=0)
     reward_coin: int = Field(default=0, ge=0)
     reward_loot: int = Field(default=0, ge=0)
     reward_treasure: int = Field(default=0, ge=0)
@@ -115,6 +117,7 @@ def _load_registry() -> dict[CardId, MonsterDef]:
             evade=entry.evade,
             attack=entry.attack,
             has_soul=entry.has_soul,
+            soul_value=entry.soul_value,
             reward_coin=entry.reward_coin,
             reward_loot=entry.reward_loot,
             reward_treasure=entry.reward_treasure,
@@ -149,6 +152,12 @@ _DEFAULT = MonsterDef(
 )
 
 # ── Lookup ────────────────────────────────────────────────────────────────────
+
+
+def get_soul_value(card_id: CardId | None) -> int:
+    """Return the printed monster soul value, or one for other soul cards."""
+    definition = _REGISTRY.get(card_id) if card_id is not None else None
+    return definition.soul_value if definition is not None else 1
 
 
 def get_monster_def(

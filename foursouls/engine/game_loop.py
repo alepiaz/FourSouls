@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Optional, TypeVar
 
+from foursouls.cards.monsters import get_soul_value
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine.ability_engine import AbilityEngine
 from foursouls.engine.conservation import PhysicalCardManifest
@@ -26,6 +27,7 @@ from foursouls.engine.events import (
     EffectFizzled,
     Event,
     GameSetupCompleted,
+    GameWon,
     PriorityPassed,
     StackItemPushed,
     StackItemResolved,
@@ -81,6 +83,7 @@ from foursouls.model.target import (
 )
 from foursouls.rulesets.base_rules import BaseRuleset
 from foursouls.rulesets.common.combat import (
+    SOULS_TO_WIN,
     CombatHitDamageEffect,
     MonsterDeathFrame,
     PlayerDeathFrame,
@@ -390,6 +393,8 @@ class Game:
                 enter_start_phase(self)
                 return
             self._resolve_stack_item(self.stack.pop())
+            if self.game_over:
+                return
         raise RuntimeError("too many automatic setup transitions")
 
     def leave_zone_entry(self, zone_entry_id: str) -> bool:
@@ -529,12 +534,14 @@ class Game:
         placement_open = (
             not self._sequences or self._sequences[-1].queued_child is not None
         )
-        if self.setup_completion is not None:
+        if self.setup_completion is not None and not self.game_over:
             self.resolve_setup_triggers()
         elif not self.game_over and placement_open:
             self.activate_next_trigger()
-        advance_death_frames(self)
-        finish_active_death_cleanup(self)
+        if not self.game_over:
+            advance_death_frames(self)
+        if not self.game_over:
+            finish_active_death_cleanup(self)
         self.assert_card_conservation()
         return StepResult(events=tuple(self.log.events))
 
@@ -742,7 +749,21 @@ class Game:
         # Reopen at the rules boundary, including after cancellation or fizzle.
         self.priority.reset_to(self.roll_priority or self.state.active_player_id)
         self.roll_priority = None
-        self.activate_next_trigger()
+        self.check_soul_victory()
+        if not self.game_over:
+            self.activate_next_trigger()
+
+    def check_soul_victory(self) -> None:
+        """Adjudicate all eligible seats at one completed resolution boundary."""
+        if self.game_over:
+            return
+
+        for player_id in self.state.turn_order:
+            player = self.state.get_player(player_id)
+            total = sum(get_soul_value(soul.card_id) for soul in player.souls)
+            if total >= SOULS_TO_WIN:
+                self.log.append(GameWon(player_id=player_id, soul_count=total))
+                self.game_over = True
 
     def _apply_command(self, command: Command) -> None:
         if isinstance(command, PassPriority):
