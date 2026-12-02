@@ -421,11 +421,12 @@ def run_panel(seeds=SEEDS, cap=CAP, *, output: Path):
             compact["priority"] = row["final"]["priority"]
             compact["stack"] = row["final"]["stack"]
         print("DEMO_SEED " + _json(compact), flush=True)
+    outcomes = Counter(row["outcome"] for row in results)
     totals = {
-        "wins": sum(r["outcome"] == "win" for r in results),
-        "ties": sum(r["outcome"] == "tie" for r in results),
-        "caps": sum(r["outcome"] == "cap" for r in results),
-        "errors": sum(r["outcome"] == "error" for r in results),
+        "wins": outcomes["win"],
+        "ties": outcomes["tie"],
+        "caps": outcomes["cap"],
+        "errors": outcomes["error"],
         "commands": sum(r["commands"] for r in results),
     }
     report = {

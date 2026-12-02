@@ -2,7 +2,8 @@
 
 from foursouls import diagnostics
 from foursouls.cards.loot import LOOT_COIN
-from foursouls.engine.events import CardDiscarded
+from foursouls.engine.events import CardDiscarded, GameWon
+from foursouls.engine.game_loop import Game, StepResult
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import AttackMonster, PassPriority
 from foursouls.model.game_state import GameState
@@ -27,6 +28,27 @@ def test_short_panel_replays_and_records_cap(tmp_path, monkeypatch):
     assert report["historical"] is None
     assert (tmp_path / "report.json").exists()
     assert (tmp_path / "seed-0.json").exists()
+
+
+def test_panel_records_simultaneous_winners_as_a_tie(tmp_path, monkeypatch):
+    step = Game.step
+
+    def terminal_step(game, command, *, actor=None):
+        result = step(game, command, actor=actor)
+        game.game_over = True
+        wins = tuple(
+            GameWon(player_id=seat, soul_count=4) for seat in game.state.turn_order
+        )
+        return StepResult(events=result.events + wins)
+
+    monkeypatch.setattr(Game, "step", terminal_step)
+    report = diagnostics.run_panel([0], 2, output=tmp_path)
+    row = report["results"][0]
+    assert row["outcome"] == "tie"
+    assert row["tied_players"] == ["P1", "P2"]
+    assert row["winner"] is None
+    assert report["totals"]["ties"] == 1
+    assert not report["divergences"]
 
 
 def test_panel_records_local_git_revision(tmp_path, monkeypatch):

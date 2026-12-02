@@ -565,8 +565,8 @@ The R24.2 damage stack and the R24.4 damage-ordering slice are prerequisites pre
   - *Done when* `python -m pytest tests/acceptance/test_sprint7_acceptance.py tests/unit/test_player_death.py tests/acceptance/test_v2_demo_pack.py -k "death or penalty"` passes.
   - *Satisfies* The victim chooses through offered commands, pre- and post-penalty triggers resolve in order, the penalty applies once, and active-player end cleanup waits for completion.
   - *Commit* `Resume player death through penalty choices and triggers`
-- [ ] **1.2 Complete soul values and victory checks** — R24.3 destination, refill, souls and victory.
-  - *Done when* `python -m pytest tests/unit/test_kill_rewards.py tests/unit/test_monster_death.py tests/acceptance/test_v2_demo_pack.py` passes with focused soul-value and tie cases.
+- [x] **1.2 Complete soul values and victory checks** — R24.3 destination, refill, souls and victory.
+  - *Done when* `python -m pytest tests/unit/test_kill_rewards.py tests/unit/test_monster_death.py tests/unit/test_game_over.py tests/acceptance/test_v2_demo_pack.py` passes with focused soul-value and tie cases.
   - *Satisfies* A defeated monster reaches a single destination, its slot refills after the reward windows, souls contribute their values, and victory is checked between completed resolutions, including ties.
   - *Commit* `Count soul values at completed resolution boundaries`
 
