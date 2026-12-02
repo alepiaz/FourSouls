@@ -378,6 +378,7 @@ def test_bomb_kills_combat_monster_ends_combat():
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
     g.step(PassPriority())  # P1 passes → stack resolves (single-player game)
 
+    g.step(PassPriority())
     assert g.combat is None
 
 
@@ -388,6 +389,7 @@ def test_bomb_kills_combat_monster_and_refills_slot():
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
     g.step(PassPriority())
 
+    g.step(PassPriority())
     assert g.zones.monster_slots.get(0).current_hp == 1
 
 
@@ -396,6 +398,7 @@ def test_bomb_kills_combat_monster_emits_monster_died():
     g, bomb = _game_with_bomb(monster_hp=1)
 
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
+    g.step(PassPriority())
     events = g.step(PassPriority()).events
 
     assert any(isinstance(e, MonsterDied) for e in events)
@@ -420,5 +423,6 @@ def test_bomb_does_not_end_combat_when_monster_survives():
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
     g.step(PassPriority())
 
+    g.step(PassPriority())
     assert g.combat is not None
     assert g.zones.monster_slots.get(0).current_hp == 1

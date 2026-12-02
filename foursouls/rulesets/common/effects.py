@@ -11,7 +11,11 @@ from foursouls.model.abilities import AbilitySource
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
-from foursouls.model.stack_metadata import CancellationScope, StackKind
+from foursouls.model.stack_metadata import (
+    CancellationScope,
+    StackKind,
+    StackMetadata,
+)
 from foursouls.model.target import (
     AnyTarget,
     ItemTarget,
@@ -34,6 +38,9 @@ if TYPE_CHECKING:
 
 def _commit_player_damage(player: PlayerState, amount: int) -> int:
     if amount <= 0:
+        return 0
+    if player.prevent_damage_instances:
+        player.prevent_damage_instances -= 1
         return 0
     if player.damage_cap > 0:
         amount = min(amount, player.damage_cap)
@@ -153,7 +160,11 @@ class DealDamageEffect:
         return True
 
     def apply(self, ctx: GameState) -> None:
-        proposal = DamageWouldBeDealt(
+        proposal = self.damage_proposal()
+        self.commit_damage(ctx, proposal, replace_damage(self.game, proposal))
+
+    def damage_proposal(self) -> DamageWouldBeDealt:
+        return DamageWouldBeDealt(
             self.controller_id,
             None,
             self.player_id,
@@ -163,7 +174,10 @@ class DealDamageEffect:
             damage_type=self.damage_type,
             source_card_ref=self.source_card_ref,
         )
-        amount = replace_damage(self.game, proposal)
+
+    def commit_damage(
+        self, ctx: GameState, proposal: DamageWouldBeDealt, amount: int
+    ) -> None:
         dealt = _commit_player_damage(ctx.get_player(self.player_id), amount)
         emit_committed_damage(self.game, proposal, dealt)
 
@@ -186,24 +200,58 @@ class DealDamageToMonsterEffect:
             self.monster_slots.get(self.slot_index)
         )
 
-    def apply(self, ctx: GameState) -> None:  # noqa: ARG002
+    def apply(self, ctx: GameState) -> None:
+        if self.validate(ctx):
+            proposal = self.damage_proposal()
+            self.commit_damage(ctx, proposal, replace_damage(self.game, proposal))
+
+    def damage_proposal(self) -> DamageWouldBeDealt:
         monster = self.monster_slots.get(self.slot_index)  # type: ignore[union-attr]
-        if (self.target or MonsterTarget(self.slot_index)).matches(monster):
-            proposal = DamageWouldBeDealt(
-                self.controller_id,
-                None,
-                None,
-                self.slot_index,
-                self.amount,
-                "ability_damage",
-                damage_type=self.damage_type,
-                source_card_ref=self.source_card_ref,
-                target_card_ref=monster.card_ref,
-            )
-            damage = monster.take_damage(replace_damage(self.game, proposal))
+        return DamageWouldBeDealt(
+            self.controller_id,
+            None,
+            None,
+            self.slot_index,
+            self.amount,
+            "ability_damage",
+            damage_type=self.damage_type,
+            source_card_ref=self.source_card_ref,
+            target_card_ref=monster.card_ref,
+        )
+
+    def commit_damage(
+        self, ctx: GameState, proposal: DamageWouldBeDealt, amount: int
+    ) -> None:
+        if self.validate(ctx):
+            monster = self.monster_slots.get(self.slot_index)  # type: ignore[union-attr]
+            damage = monster.take_damage(amount)
             emit_committed_damage(
                 self.game, proposal, damage, target_zone_entry_id=monster.zone_entry_id
             )
+
+
+@dataclass(slots=True)
+class QueueAbilityDamageEffect:
+    """Put damage onto the stack when its originating instruction resolves."""
+
+    game: Game
+    controller_id: PlayerId
+    metadata: StackMetadata
+    damage: DealDamageEffect | DealDamageToMonsterEffect
+    label: str = "AbilityDamage"
+
+    def validate(self, ctx: GameState) -> bool:
+        return self.damage.validate(ctx)
+
+    def apply(self, ctx: GameState) -> None:
+        if self.damage.amount <= 0 or not self.damage.validate(ctx):
+            return
+        self.game.push_to_stack(
+            controller_id=self.controller_id,
+            metadata=self.metadata,
+            effect=self.damage,
+            label=self.label,
+        )
 
 
 @dataclass(slots=True)
@@ -214,6 +262,7 @@ class PreventDamageEffect:
     amount: int
 
     game: Game | None = None
+    entire_instance: bool = False
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
@@ -224,6 +273,7 @@ class PreventDamageEffect:
             PlayerTarget(self.player_id),
             self.amount,
             self.game,
+            entire_instance=self.entire_instance,
         )
 
 
@@ -317,13 +367,7 @@ class AllPlayersTakeDamageEffect:
 
     def apply(self, ctx: GameState) -> None:
         for pid in ctx.turn_order:
-            player = ctx.get_player(pid)
-            amount = self.amount
-            if player.damage_cap > 0:
-                amount = min(amount, player.damage_cap)
-            absorbed = min(player.prevent_damage, amount)
-            player.prevent_damage = max(0, player.prevent_damage - amount)
-            player.hp = max(0, player.hp - (amount - absorbed))
+            _commit_player_damage(ctx.get_player(pid), self.amount)
 
 
 @dataclass(slots=True)
@@ -370,7 +414,11 @@ class CombatMissDamageEffect:
         return ctx is self.game.state and attack_roll_is_live(self.game, self.combat)
 
     def apply(self, ctx: GameState) -> None:
-        proposal = DamageWouldBeDealt(
+        proposal = self.damage_proposal()
+        self.commit_damage(ctx, proposal, replace_damage(self.game, proposal))
+
+    def damage_proposal(self) -> DamageWouldBeDealt:
+        return DamageWouldBeDealt(
             source_player_id=None,
             source_monster_slot=self.combat.defender_slot,
             target_player_id=self.attacker_id,
@@ -380,7 +428,11 @@ class CombatMissDamageEffect:
             roll=self.roll,
             source_card_ref=self.combat.monster_ref,
         )
-        amount = replace_damage(self.game, proposal)
+
+    def commit_damage(
+        self, ctx: GameState, proposal: DamageWouldBeDealt, amount: int
+    ) -> None:
+        del proposal
         self.damage_dealt = _commit_player_damage(
             ctx.get_player(self.attacker_id), amount
         )
@@ -528,6 +580,7 @@ class PreventDamageToMonsterEffect:
     target: MonsterTarget | None = None
 
     game: Game | None = None
+    entire_instance: bool = False
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return (self.target or MonsterTarget(self.slot_index)).matches(
@@ -542,6 +595,7 @@ class PreventDamageToMonsterEffect:
                 self.target or MonsterTarget(self.slot_index),
                 self.amount,
                 self.game,
+                entire_instance=self.entire_instance,
             )
 
 
@@ -720,13 +774,7 @@ class AoDamageEffect:
         for pid in ctx.turn_order:
             if self.skip_player_id is not None and pid == self.skip_player_id:
                 continue
-            player = ctx.get_player(pid)
-            amount = self.amount
-            if player.damage_cap > 0:
-                amount = min(amount, player.damage_cap)
-            absorbed = min(player.prevent_damage, amount)
-            player.prevent_damage = max(0, player.prevent_damage - amount)
-            player.hp = max(0, player.hp - (amount - absorbed))
+            _commit_player_damage(ctx.get_player(pid), self.amount)
 
         for idx in self.monster_slots.filled_indices():  # type: ignore[union-attr]
             monster = self.monster_slots.get(idx)  # type: ignore[union-attr]

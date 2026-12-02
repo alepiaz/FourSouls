@@ -61,6 +61,7 @@ def _monster(monster):
         "evade": monster.evade + monster.evade_bonus,
         "attack": monster.attack + monster.attack_bonus,
         "prevent_damage": monster.prevent_damage,
+        "prevent_damage_instances": monster.prevent_damage_instances,
         "event": monster.is_event,
         "soul": monster.has_soul,
         "entry": monster.zone_entry_id,

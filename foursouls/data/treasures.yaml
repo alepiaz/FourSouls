@@ -28,10 +28,11 @@ YUM_HEART:
   eternal: true
   recharge_on: end_of_turn
   tap_target_type: player_or_monster
-  tap_effect_description: "Choose a player or monster. Prevent the next 1 damage they would take this turn."
+  tap_effect_description: "Choose a player or monster. Prevent the next instance of damage they would take this turn."
   tap_effect:
     type: prevent_damage_to_target
     amount: 1
+    entire_instance: true
 
 THE_D6:
   name: "The D6"

@@ -160,6 +160,7 @@ def test_gaper_off_turn_modified_roll_binds_current_group_and_expires(monkeypatc
 
     submit(game, PlayLoot(bomb, game.monster_target(0)))
     cycle(game)
+    cycle(game)
     replacement = game.zones.monster_slots.get(0)
     assert replacement is not gaper
     assert replacement.card_ref == gaper.card_ref
@@ -334,6 +335,7 @@ def test_covered_gaper_keeps_stacked_trigger_and_returns_with_new_identity(monke
 
     submit(game, PlayLoot(bomb, game.monster_target(0)))
     cycle(game)
+    cycle(game)
     assert game.zones.monster_slots.get(0) is gaper
     assert game.monster_target(0).zone_entry_id != old.zone_entry_id
     assert gaper.attack_bonus == 0
@@ -443,9 +445,12 @@ def test_monster_event_roll_triggers_gaper_after_the_event_consumer(monkeypatch)
     (event,) = [e for e in cycle(game) if isinstance(e, RollFinalized)]
     assert (event.source_ref, event.roller, event.value) == (chest, A, 4)
     assert chest in game.zones.monster_discard.cards
-    assert a.hp == 3
+    assert a.hp == 5
     cycle(game)
     assert game.durations.active_count() == 1
+    assert a.hp == 5
+    cycle(game)
+    assert a.hp == 3
 
 
 def test_invalidated_attack_four_does_not_trigger_surviving_gaper(monkeypatch):
@@ -462,6 +467,7 @@ def test_invalidated_attack_four_does_not_trigger_surviving_gaper(monkeypatch):
     place_die(game)
     (die,) = game.pending_rolls()
     submit(game, PlayLoot(bomb, game.monster_target(fly_slot)))
+    cycle(game)
     cycle(game)
     events = cycle(game)
     assert [e.stack_id for e in events if isinstance(e, RollCancelled)] == [

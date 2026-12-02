@@ -267,12 +267,14 @@ class CoinsLost(Event):
 class PreventionWouldBeGranted(Event):
     target: PlayerTarget | MonsterTarget
     amount: int
+    entire_instance: bool = False
 
 
 @dataclass(frozen=True, slots=True)
 class PreventionGranted(Event):
     target: PlayerTarget | MonsterTarget
     amount: int
+    entire_instance: bool = False
 
 
 @dataclass(frozen=True, slots=True)

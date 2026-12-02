@@ -71,6 +71,8 @@ def test_play_bomb_deals_one_damage_to_target_player():
     g.step(PassPriority())
     g.step(PassPriority())
 
+    g.step(PassPriority())
+    g.step(PassPriority())
     assert p2.hp == hp_before - 1
 
 
@@ -84,6 +86,8 @@ def test_bomb_self_target():
     g.step(PassPriority())
     g.step(PassPriority())
 
+    g.step(PassPriority())
+    g.step(PassPriority())
     assert p1.hp == hp_before - 1
 
 
@@ -100,6 +104,8 @@ def test_bomb_deals_damage_to_monster():
     g.step(PassPriority())
     g.step(PassPriority())
 
+    g.step(PassPriority())
+    g.step(PassPriority())
     assert monster.current_hp == hp_before - 1
 
 

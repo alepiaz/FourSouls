@@ -2,16 +2,20 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from foursouls.model.stack_metadata import StackKind, StackMetadata
+
 if TYPE_CHECKING:
+    from foursouls.engine.dice import RollBranches
     from foursouls.engine.game_loop import Game
     from foursouls.model.effects import Effect
 
 
-def _resolve_inline_effect(cfg: dict, game: "Game") -> "Effect":
+def _resolve_inline_effect(cfg: dict, game: Game, origin: StackMetadata) -> Effect:
     from foursouls.rulesets.common.effects import (
         DealDamageEffect,
         DrawLoot1Effect,
         GainCentsEffect,
+        QueueAbilityDamageEffect,
         ResetAttackEffect,
     )
 
@@ -19,7 +23,17 @@ def _resolve_inline_effect(cfg: dict, game: "Game") -> "Effect":
     effect_type = cfg.pop("type")
     active_id = game.state.active_player_id
     if effect_type == "deal_damage":
-        return DealDamageEffect(player_id=active_id, game=game, **cfg)
+        return QueueAbilityDamageEffect(
+            game,
+            active_id,
+            StackMetadata(
+                StackKind.ABILITY_DAMAGE,
+                origin.source_kind,
+                origin.source_ref,
+                zone_entry_id=origin.zone_entry_id,
+            ),
+            DealDamageEffect(player_id=active_id, game=game, **cfg),
+        )
     if effect_type == "gain_cents":
         return GainCentsEffect(player_id=active_id, log=game.log, game=game, **cfg)
     if effect_type == "draw_loot":
@@ -37,11 +51,11 @@ def _resolve_inline_effect(cfg: dict, game: "Game") -> "Effect":
 
 
 def _make_roll_branches(branches: dict):
-    def event_effect(game: "Game") -> "Effect":
+    def event_effect(game: Game, origin: StackMetadata) -> RollBranches:
         from foursouls.engine.dice import RollBranches
 
         resolved = {
-            roll_val: _resolve_inline_effect(branch_cfg, game)
+            roll_val: _resolve_inline_effect(branch_cfg, game, origin)
             for roll_val, branch_cfg in branches.items()
         }
         return RollBranches((), resolved)
@@ -50,7 +64,7 @@ def _make_roll_branches(branches: dict):
 
 
 def _make_reset_attack():
-    def event_effect(game: "Game") -> "Effect":  # noqa: ARG001
+    def event_effect(_game: Game, _origin: StackMetadata) -> Effect:
         from foursouls.rulesets.common.effects import ResetAttackEffect
 
         return ResetAttackEffect()

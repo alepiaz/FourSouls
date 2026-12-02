@@ -43,6 +43,7 @@ from foursouls.model.target import (
     AnyTarget,
     DecisionTarget,
     PileCardTarget,
+    ReplacementOrderTarget,
     RollTarget,
     TriggerOrderTarget,
 )
@@ -59,6 +60,9 @@ def _decision_target_is_live(
         return decision is not None and target in decision.candidates
     if isinstance(target, PileCardTarget):
         return game.zones is not None and game.zones.matches_pile_card(target)
+    if isinstance(target, ReplacementOrderTarget):
+        decision = game.pending_decision
+        return decision is not None and target in decision.candidates
     return resolver.is_eligible(target, game)
 
 
@@ -314,6 +318,23 @@ class AbilityEngine:
             BindingStage.RESOLUTION,
             candidates,
             optional=False,
+            stack_id=stack_id,
+        )
+
+    def replacement_order_decision(
+        self,
+        context: AbilityContext,
+        owner_id: PlayerId,
+        stack_id: int,
+        candidates: tuple[ReplacementOrderTarget, ...],
+    ) -> PendingDecision:
+        return self._allocate_decision(
+            context,
+            owner_id,
+            BindingStage.RESOLUTION,
+            candidates,
+            optional=False,
+            kind=DecisionKind.REPLACEMENT_ORDER,
             stack_id=stack_id,
         )
 

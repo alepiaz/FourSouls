@@ -53,6 +53,7 @@ class PlayerView:
     character: CardView | None
     items: tuple[CardView, ...]
     souls: tuple[CardView, ...]
+    prevent_damage_instances: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +80,7 @@ class MonsterView:
     is_event: bool
     covered: tuple[CardView, ...]
     modifiers: tuple[ModifierView, ...]
+    prevent_damage_instances: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -308,6 +310,7 @@ def _player(game: Game, player: PlayerState) -> PlayerView:
             )
             for ref in player.souls
         ),
+        prevent_damage_instances=player.prevent_damage_instances,
     )
 
 
@@ -342,6 +345,7 @@ def _monster(
             )
             for item in game.durations.modifiers_for(monster.zone_entry_id)
         ),
+        prevent_damage_instances=monster.prevent_damage_instances,
     )
 
 

@@ -129,7 +129,7 @@ def _install(game, slot, *, selectors, effect, following=()):
     return game.event_dispatcher.subscriptions_for(ItemActivated)[0].ability
 
 
-def test_printed_trigger_finishes_both_instructions_after_one_pass_cycle():
+def test_printed_trigger_finishes_before_pending_damage_resolves():
     game, mama, slot = _setup()
     _install(
         game,
@@ -144,7 +144,10 @@ def test_printed_trigger_finishes_both_instructions_after_one_pass_cycle():
     assert trigger.metadata.ability_id == "decision_fixture"
     game.state.get_player(B).hp = 5
     events = _round(game)
-    assert game.state.get_player(B).hp == 4
+    assert game.state.get_player(B).hp == 5
+    assert game.stack.top().metadata.kind is StackKind.ABILITY_DAMAGE
+    _round(game)
+    assert game.state.get_player(B).hp == 3
     assert game.stack.items() == (item,)
     assert [
         event.stack_id for event in events if isinstance(event, StackItemResolved)
@@ -205,9 +208,11 @@ def test_two_occurrences_of_same_printed_ability_have_distinct_stack_ids():
     assert second.context.selected_targets == (PlayerTarget(C),)
     assert ability.uses == 2
     _round(game)
-    assert game.state.get_player(B).hp == 5 and game.state.get_player(C).hp == 4
     _round(game)
-    assert game.state.get_player(B).hp == 4 and game.state.get_player(C).hp == 4
+    assert game.state.get_player(B).hp == 5 and game.state.get_player(C).hp == 3
+    _round(game)
+    _round(game)
+    assert game.state.get_player(B).hp == 3 and game.state.get_player(C).hp == 3
     game.assert_card_conservation()
 
 
@@ -844,6 +849,7 @@ def test_item_activation_opens_authorized_public_choice_then_resolves():
         game.step(response, actor=A)
     assert _snapshot(game) == before
     _round(game)
+    _round(game)
     assert game.state.get_player(C).hp == 4
 
 
@@ -928,6 +934,12 @@ def test_cursed_psy_horf_distinguishes_item_from_character_activation():
     assert context.source.card_ref == game.zones.monster_slots.get(slot).card_ref
     assert isinstance(context.triggering_event, ItemActivated)
     _round(game)
+    damage = game.stack.top()
+    assert damage.metadata.kind is StackKind.ABILITY_DAMAGE
+    assert damage.metadata.source_ref == context.source.card_ref
+    assert damage.metadata.zone_entry_id == context.source.zone_entry_id
+    assert game.state.get_player(B).hp == 5
+    _round(game)
     assert game.state.get_player(B).hp == 4
 
 
@@ -983,8 +995,10 @@ def test_observation_on_later_turn_does_not_change_earlier_captured_roles():
     assert later.controller_id == C
     assert later.context.selected_targets == (PlayerTarget(C),)
     _round(game)
+    _round(game)
     assert game.state.get_player(C).hp == 4
     assert game.state.get_player(A).hp == 5
+    _round(game)
     _round(game)
     assert game.state.get_player(A).hp == 4
 
@@ -1070,6 +1084,7 @@ def test_turn_started_listener_resolves_before_loot_for_new_active_player():
     trigger = game.stack.top()
     assert isinstance(trigger.context.triggering_event, TurnStarted)
     assert trigger.context.triggering_player_id == B
+    _round(game)
     _round(game)
     assert game.state.get_player(B).hp == 4
     assert len(game.state.get_player(B).hand) == before

@@ -44,6 +44,7 @@ from foursouls.model.abilities import (
 )
 from foursouls.model.abilities import MoveCardEffect as MoveCardDefinition
 from foursouls.model.effects import Effect
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import ItemTarget, MonsterTarget, PlayerTarget, SoulTarget
 from foursouls.rulesets.common.effects import (
     DealDamageEffect,
@@ -57,6 +58,7 @@ from foursouls.rulesets.common.effects import (
     HealMonsterEffect,
     ModifyMonsterGroupStatsEffect,
     ModifyMonsterStatsEffect,
+    QueueAbilityDamageEffect,
     ScheduleTurnEffect,
 )
 from foursouls.rulesets.common.movement import MoveCardEffect
@@ -172,13 +174,30 @@ class EffectRegistry:
         if not isinstance(definition, DealDamageDefinition):
             raise TypeError("invalid damage definition")
         target = _single_target(context, PlayerTarget)
-        return DealDamageEffect(
+        damage = DealDamageEffect(
             player_id=target.player_id,
             amount=definition.amount,
             damage_type=definition.damage_type,
             game=game,
             controller_id=context.controller_id,
             source_card_ref=context.source.card_ref,
+        )
+        source = context.source
+        source_kind = (
+            StackSourceKind.MONSTER
+            if source.zone == "monster_slot"
+            else StackSourceKind(source.zone)
+        )
+        return QueueAbilityDamageEffect(
+            game,
+            context.controller_id,
+            StackMetadata(
+                StackKind.ABILITY_DAMAGE,
+                source_kind,
+                source.card_ref,
+                zone_entry_id=source.zone_entry_id,
+            ),
+            damage,
         )
 
     @staticmethod

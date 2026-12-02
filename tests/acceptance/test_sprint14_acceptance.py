@@ -46,6 +46,7 @@ from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import MonsterTarget, StackItemTarget
 from tests.roll_support import choose_attack, pass_die, place_die, roll_and_pass
 
@@ -206,7 +207,8 @@ def test_bomb_kills_fly_and_miss_damage_fizzles():
     # A plays Bomb → Fly.  Stack: [CombatMissDamage, Bomb→Fly]
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
 
-    # All pass → Bomb resolves: Fly at 0 HP → combat ends (is_active=False)
+    # Resolve Bomb, then resolve the damage that ends combat.
+    _resolve3(g)
     bomb_events = _resolve3(g)
     (proposal,) = [e for e in bomb_events if isinstance(e, DamageWouldBeDealt)]
     (damage,) = [e for e in bomb_events if isinstance(e, DamageDealt)]
@@ -249,8 +251,12 @@ def test_soul_heart_on_fly_absorbs_bomb_then_miss_damage_kills_a():
 
     _attack_and_roll(g)
 
-    # A plays Bomb targeting Fly.  Stack: [CombatMissDamage, Bomb→Fly]
+    # Resolve Bomb, leaving its damage above the pending miss.
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
+    _resolve3(g)
+    assert g.stack.top().metadata.kind is StackKind.ABILITY_DAMAGE
+    assert g.stack.top().metadata.source_ref == bomb
+    assert fly.current_hp == 1
 
     # A passes → B has priority
     g.step(PassPriority())
@@ -260,8 +266,7 @@ def test_soul_heart_on_fly_absorbs_bomb_then_miss_damage_kills_a():
     # All three pass → GrantExtraLootPlay(B) resolves; B gets 1 extra loot play
     _resolve3(g)
 
-    # B plays Soul Heart targeting the Fly.  Stack: [CombatMissDamage, Bomb→Fly, SH→Fly]
-    # (A has priority after SH is pushed — priority resets to active player)
+    # B plays Soul Heart above pending Bomb damage.
     g.step(PassPriority())  # A passes → B has priority
     g.step(PlayLoot(card_ref=soul_heart, target=MonsterTarget(slot_index=0)))
 
@@ -269,8 +274,8 @@ def test_soul_heart_on_fly_absorbs_bomb_then_miss_damage_kills_a():
     _resolve3(g)
     assert fly.prevent_damage == 1
 
-    # All pass → Bomb(Fly) resolves: 1 damage absorbed → Fly at 1 HP
-    _resolve3(g)
+    damage_events = _resolve3(g)
+    assert not any(isinstance(event, DamageDealt) for event in damage_events)
     assert fly.current_hp == 1, "Fly should survive (Bomb absorbed by Soul Heart)"
     assert fly.prevent_damage == 0
 
@@ -334,7 +339,8 @@ def test_butter_bean_cancels_soul_heart_then_bomb_kills_fly():
     )
     assert not g.stack.contains(sh_stack_id), "SH should no longer be on the stack"
 
-    # All pass → Bomb resolves: Fly at 0 HP → combat ends
+    # Resolve Bomb, then its lethal damage.
+    _resolve3(g)
     _resolve3(g)
     assert g.combat is None
 
@@ -419,7 +425,8 @@ def test_counter_butter_bean_restores_soul_heart_and_a_dies():
     _resolve3(g)
     assert fly.prevent_damage == 1, "Soul Heart should have shielded the Fly"
 
-    # Bomb(Fly) resolves: absorbed by prevent_damage
+    # Resolve Bomb, then its damage, which the shield absorbs.
+    _resolve3(g)
     _resolve3(g)
     assert fly.current_hp == 1, "Fly should survive (Bomb absorbed)"
 

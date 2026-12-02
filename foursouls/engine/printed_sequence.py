@@ -24,7 +24,11 @@ from foursouls.model.abilities import (
 )
 from foursouls.model.decisions import BindingStage, DecisionOutcome, DecisionResult
 from foursouls.model.effects import Effect
-from foursouls.model.target import PileCardTarget, TriggerOrderTarget
+from foursouls.model.target import (
+    PileCardTarget,
+    ReplacementOrderTarget,
+    TriggerOrderTarget,
+)
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -99,7 +103,12 @@ class PrintedSequence:
                     if result.outcome is DecisionOutcome.SELECTED and (
                         result.target is None
                         or isinstance(
-                            result.target, (PileCardTarget, TriggerOrderTarget)
+                            result.target,
+                            (
+                                PileCardTarget,
+                                TriggerOrderTarget,
+                                ReplacementOrderTarget,
+                            ),
                         )
                         or not resolver.is_eligible(result.target, game)
                     ):
@@ -138,7 +147,12 @@ class PrintedSequence:
                         response.outcome is DecisionOutcome.SELECTED
                         and selected is not None
                         and not isinstance(
-                            selected, (PileCardTarget, TriggerOrderTarget)
+                            selected,
+                            (
+                                PileCardTarget,
+                                TriggerOrderTarget,
+                                ReplacementOrderTarget,
+                            ),
                         )
                     ):
                         return Complete(True, bound_targets=(selected,))

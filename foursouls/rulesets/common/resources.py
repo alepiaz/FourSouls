@@ -87,13 +87,18 @@ def grant_prevention(
     target: PlayerTarget | MonsterTarget,
     amount: int,
     game: Game | None,
+    *,
+    entire_instance: bool = False,
 ) -> None:
     if game is not None:
-        proposal = PreventionWouldBeGranted(target, amount)
+        proposal = PreventionWouldBeGranted(target, amount, entire_instance)
         amount = game.replacements.apply_amount(proposal, game).amount
-    recipient.prevent_damage += amount
+    if entire_instance:
+        recipient.prevent_damage_instances += amount
+    else:
+        recipient.prevent_damage += amount
     if game is not None and amount:
-        game.emit(PreventionGranted(target, amount))
+        game.emit(PreventionGranted(target, amount, entire_instance))
 
 
 @dataclass(frozen=True, slots=True)

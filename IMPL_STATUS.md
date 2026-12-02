@@ -1367,11 +1367,17 @@ The milestone remains open for unconditional start/end priority windows, attack 
 
 ### R24.2 combat hit response window
 
+Resolving damaging loot, a declarative player damage instruction, or a damaging monster-event roll branch now places a separate ability damage entry. HP updates and replacements wait for that entry to resolve. Soul Heart can respond after Bomb resolves, and Cursed Psy Horf retains its triggering player and source identity through damage resolution. Cursed Chest discards after its roll branch queues damage. Its damage entry retains the event's origin, and the damage itself is attributed to the game under the rule for taking damage.
+
 A positive combat hit now places a typed damage entry after the attack roll finalizes. The entry captures the combat, original defender incarnation, amount, and roll. A response that ends the combat or invalidates the defender causes the entry to fizzle. Replacement and HP commitment occur when the entry resolves. Combat roll events describe the proposed hit, while damage events describe the amount applied.
 
 Player damage from ordinary effects and combat misses now shares the same cap, prevention, and HP commit logic. Monster damage reports the amount remaining after prevention. A Soul Heart response to a pending hit consumes the shield and produces no damage event when the entire hit is absorbed.
 
-The reroll and demo acceptance scenarios assert unchanged HP during the hit response window. Positive miss damage also waits on the stack before proposing damage to the replacement pipeline. The Horf test checks that the roll reports one proposed damage and resolution commits two. Loot damage, declarative player damage, and legacy inline player damage now use the same replacement operation during resolution. The Bomb response test checks source and target identity in the damage events and confirms that ending combat fizzles the pending miss without a miss damage proposal. Generic separate ability damage entries, replacement ordering, and staged death remain open.
+The reroll and demo acceptance scenarios assert unchanged HP during the hit response window. Positive miss damage also waits on the stack before proposing damage to the replacement pipeline. The Horf test checks that the roll reports one proposed damage and resolution commits two. Loot damage, declarative player damage, and monster-event branch damage use the same replacement operation. The Bomb response test checks source and target identity in the damage events and confirms that ending combat fizzles the pending miss without a miss damage proposal. Replacement ordering and staged death remain open.
+
+The damage replacement pipeline reevaluates eligibility against the current proposed amount after each replacement. Each subscribed instance has one opportunity per damage event, and a proposal reduced to zero ends processing. When several replacements are eligible on a damage entry, the referee pauses resolution for the affected player to choose the next one. Damage to a monster in a monster slot uses the active player for that decision. Whole-instance shields participate in this ordering. Legacy caps, point shields, and replacements on other event families still use their existing paths.
+
+Base Game V2 Yum Heart grants a whole-instance shield for the current turn. In the Headless Horseman acceptance scenario, Maggy can respond to either the roll or the pending hit. The shield absorbs both points, emits no damage event, and leaves the next hit unprotected. Turn cleanup expires unused shields and preserves the existing end-of-turn recharge.
 
 ### R24.1 resource transactions
 

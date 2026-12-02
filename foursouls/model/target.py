@@ -92,6 +92,11 @@ class TriggerOrderTarget:
     pending_id: int
 
 
+@dataclass(frozen=True, slots=True)
+class ReplacementOrderTarget:
+    ability_instance_id: str
+
+
 AnyTarget = Union[
     PlayerTarget,
     MonsterTarget,
@@ -102,4 +107,6 @@ AnyTarget = Union[
     RollTarget,
 ]
 
-DecisionTarget = AnyTarget | PileCardTarget | TriggerOrderTarget
+DecisionTarget = (
+    AnyTarget | PileCardTarget | TriggerOrderTarget | ReplacementOrderTarget
+)

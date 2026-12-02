@@ -19,6 +19,7 @@ from agents.pass_bot import choose_command as pass_command
 from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, GOLD_BOMB_BANG_BANG, SOUL_HEART
 from foursouls.cards.monsters import CURSED_CHEST, WE_NEED_TO_GO_DEEPER
 from foursouls.cli.app import build_demo_game
+from foursouls.engine.events import DamageDealt
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import AttackMonster, PassPriority, PlayLoot
 from foursouls.model.game_state import GameState
@@ -26,10 +27,17 @@ from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import MonsterTarget, PlayerTarget
 from foursouls.rulesets.common.combat import place_monster_card
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import choose_attack, complete_turn, pass_die, roll_and_pass
+from tests.roll_support import (
+    choose_attack,
+    complete_turn,
+    pass_cycle,
+    pass_die,
+    roll_and_pass,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -102,6 +110,7 @@ def test_bomb_deals_1_damage_to_target_player():
     g.step(PlayLoot(card_ref=bomb, target=PlayerTarget(PlayerId("P2"))))
     _resolve(g)
 
+    _resolve(g)
     assert p2.hp == hp_before - 1
 
 
@@ -114,6 +123,7 @@ def test_gold_bomb_deals_3_damage_to_target_player():
     g.step(PlayLoot(card_ref=gold, target=PlayerTarget(PlayerId("P2"))))
     _resolve(g)
 
+    _resolve(g)
     assert p2.hp == hp_before - 3
 
 
@@ -127,6 +137,7 @@ def test_bomb_deals_damage_to_monster():
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
     _resolve(g)
 
+    _resolve(g)
     assert monster.current_hp == hp_before - 1
 
 
@@ -177,6 +188,7 @@ def test_soul_heart_prevents_next_damage():
     g.step(PlayLoot(card_ref=bomb, target=PlayerTarget(PlayerId("P2"))))
     _resolve(g)
 
+    _resolve(g)
     assert p2.hp == hp_before  # no damage taken
     assert p2.prevent_damage == 0  # shield consumed
 
@@ -304,6 +316,14 @@ def test_cursed_chest_roll1_deals_1_damage():
     _resolve(g)
     pass_die(g)
 
+    pending = g.stack.top()
+    assert pending.metadata.kind is StackKind.ABILITY_DAMAGE
+    assert pending.metadata.source_ref == chest_ref
+    assert chest_ref in g.zones.monster_discard.cards
+    assert p1.hp == hp_before
+    (damage,) = [e for e in pass_cycle(g).events if isinstance(e, DamageDealt)]
+    assert damage.amount == 1
+    assert damage.source_player_id is None and damage.source_card_ref is None
     assert p1.hp == hp_before - 1
 
 

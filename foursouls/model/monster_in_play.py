@@ -31,6 +31,7 @@ class MonsterInPlay:
     zone_entry_id: str | None = None
     evade_bonus: int = 0
     attack_bonus: int = 0
+    prevent_damage_instances: int = 0
 
     def is_alive(self) -> bool:
         return self.current_hp > 0
@@ -38,6 +39,9 @@ class MonsterInPlay:
     def take_damage(self, amount: int) -> int:
         """Return damage remaining after prevention."""
         if amount <= 0:
+            return 0
+        if self.prevent_damage_instances:
+            self.prevent_damage_instances -= 1
             return 0
         absorbed = min(self.prevent_damage, amount)
         self.prevent_damage = max(0, self.prevent_damage - amount)

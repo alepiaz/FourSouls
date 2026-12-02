@@ -36,28 +36,46 @@ def _make_deal_damage_to_target(amount):
         source_card_ref=None,
         **_,
     ) -> Effect:
+        from foursouls.model.stack_metadata import (
+            StackKind,
+            StackMetadata,
+            StackSourceKind,
+        )
         from foursouls.model.target import PlayerTarget
         from foursouls.rulesets.common.effects import (
             DealDamageEffect,
             DealDamageToMonsterEffect,
+            QueueAbilityDamageEffect,
         )
 
         if isinstance(target, PlayerTarget):
-            return DealDamageEffect(
+            damage = DealDamageEffect(
                 player_id=target.player_id,
                 amount=amount,
                 game=game,
                 controller_id=controller_id,
                 source_card_ref=source_card_ref,
             )
-        return DealDamageToMonsterEffect(
-            slot_index=target.slot_index,
-            amount=amount,
-            monster_slots=monster_slots,
-            target=target,
-            game=game,
-            controller_id=controller_id,
-            source_card_ref=source_card_ref,
+        else:
+            damage = DealDamageToMonsterEffect(
+                slot_index=target.slot_index,
+                amount=amount,
+                monster_slots=monster_slots,
+                target=target,
+                game=game,
+                controller_id=controller_id,
+                source_card_ref=source_card_ref,
+            )
+        if game is None or source_card_ref is None:
+            return damage
+        return QueueAbilityDamageEffect(
+            game,
+            controller_id,
+            StackMetadata(
+                StackKind.ABILITY_DAMAGE, StackSourceKind.LOOT, source_card_ref
+            ),
+            damage,
+            label="LootDamage",
         )
 
     return make_effect

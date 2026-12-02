@@ -463,6 +463,7 @@ def test_off_turn_bomb_kills_monstro_and_rewards_active_player(monkeypatch):
     before, other_before = player.cents, opponent.cents
     _step(game, PlayLoot(card_ref=gold_bomb, target=game.monster_target(0)))
     _pass_round(game)
+    _pass_round(game)
     assert boss.current_hp == 1
     assert not player.souls and player.cents == before
     assert game.combat is None
@@ -477,6 +478,7 @@ def test_off_turn_bomb_kills_monstro_and_rewards_active_player(monkeypatch):
     assert game.stack.top().metadata == StackMetadata(
         StackKind.LOOT_PLAY, StackSourceKind.LOOT, bomb
     )
+    _pass_round(game)
     events = _pass_round(game)
     _assert_unique_boss_destination(
         game, boss.card_ref, player, opponent, events, before
@@ -547,6 +549,7 @@ def test_bomb_fizzles_after_higher_stack_entry_replaces_monster(monkeypatch):
     _step(game, PlayLoot(gold, old))
     _pass_round(game)
 
+    _pass_round(game)
     replacement = game.zones.monster_slots.get(0)
     assert replacement.card_ref.card_id == FLY
     assert not old.matches(replacement)
