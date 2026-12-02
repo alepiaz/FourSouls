@@ -139,13 +139,29 @@ def declare_end_turn(game: Game) -> None:
     game.priority.reset_to(game.state.active_player_id)
 
 
+def finish_active_death_cleanup(game: Game) -> None:
+    if (
+        not game.active_death_cleanup_pending
+        or game.game_over
+        or not game.stack.empty()
+        or game.pending_decision is not None
+        or game.resolving_items()
+        or game.death_frames
+    ):
+        return
+    game.active_death_cleanup_pending = False
+    force_end_turn(game)
+    game.activate_next_trigger()
+
+
 def force_end_turn(game: Game) -> None:
     state = game.state
     if game.end_cleanup_pending:
         return
     if game.combat is not None:
-        game.combat.is_active = False
-        game.combat = None
+        from foursouls.rulesets.common.combat import end_combat
+
+        end_combat(game, game.combat)
     game.end_declared = False
     game.start_loot_pending = False
     game.attack_declared = False
@@ -196,6 +212,7 @@ def on_end_turn(game: Game) -> None:
         player.hp = player.max_hp
         player.prevent_damage = 0
         player.prevent_damage_instances = 0
+        player.death_resolved = False
 
     # Expire declarative modifiers before legacy per-turn fields are reset.
     game.durations.expire_end_of_turn(old_turn_number)

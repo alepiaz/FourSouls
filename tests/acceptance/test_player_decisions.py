@@ -67,7 +67,7 @@ from foursouls.rulesets.common.combat import (
 )
 from foursouls.rulesets.common.effects import CancelStackItemEffect
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import complete_turn, reach_action
+from tests.roll_support import complete_turn, pass_death, reach_action
 
 A, B, C = map(PlayerId, ("A", "B", "C"))
 
@@ -1140,6 +1140,7 @@ def test_forced_end_preserves_an_unrelated_entry_until_it_resolves():
     assert game.state.active_player_id == A
     assert game.stack.items() == (underneath,)
     _round(game)
+    pass_death(game)
     assert game.state.active_player_id == A
     _round(game)
     assert game.state.active_player_id == B

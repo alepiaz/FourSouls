@@ -61,6 +61,7 @@ from foursouls.model.commands import (
 )
 from foursouls.model.decisions import (
     BindingStage,
+    DecisionKind,
     DecisionOutcome,
     DecisionResult,
     PendingDecision,
@@ -73,17 +74,22 @@ from foursouls.model.stack_metadata import StackKind, StackMetadata
 from foursouls.model.target import (
     AnyTarget,
     CharacterTarget,
+    HandCardTarget,
     ItemTarget,
     MonsterTarget,
     SoulTarget,
 )
 from foursouls.rulesets.base_rules import BaseRuleset
 from foursouls.rulesets.common.combat import (
+    CombatHitDamageEffect,
+    MonsterDeathFrame,
+    PlayerDeathFrame,
+    advance_death_frames,
     check_all_monster_deaths_out_of_combat,
-    check_combat_attacker_death,
     check_combat_defender_death,
     enter_combat,
     place_revealed_monster,
+    queue_player_deaths,
     reveal_deck_attack,
     service_pending_monster_refills,
 )
@@ -98,6 +104,7 @@ from foursouls.rulesets.common.shop import on_buy_shop, service_pending_shop_ref
 from foursouls.rulesets.common.turn import (
     declare_end_turn,
     enter_start_phase,
+    finish_active_death_cleanup,
     on_activate_character_ability,
     on_all_passed_empty_stack,
 )
@@ -156,6 +163,10 @@ class Game:
     attack_declared: bool = field(default=False, init=False)
     attack_target_pending: bool = field(default=False, init=False)
     end_cleanup_pending: bool = field(default=False, init=False)
+    active_death_cleanup_pending: bool = field(default=False, init=False)
+    death_frames: list[MonsterDeathFrame | PlayerDeathFrame] = field(
+        default_factory=list, init=False
+    )
     _sequences: list[ResolvingSequence] = field(default_factory=list, init=False)
     roll_priority: PlayerId | None = field(default=None, init=False)
     log: EventLog = field(default_factory=EventLog)
@@ -228,6 +239,10 @@ class Game:
         if self.physical_manifest is not None:
             self.physical_manifest.assert_game(self)
 
+    def _player_death_frame(self) -> PlayerDeathFrame | None:
+        frame = self.death_frames[-1] if self.death_frames else None
+        return frame if isinstance(frame, PlayerDeathFrame) else None
+
     @property
     def pending_decision(self) -> PendingDecision | None:
         if self.game_over:
@@ -237,6 +252,9 @@ class Game:
             wait = sequence.execution.frame(sequence.current.stack_id).waiting
             if isinstance(wait, WaitForDecision):
                 return wait.decision
+        death = self._player_death_frame()
+        if death is not None and death.decision is not None:
+            return death.decision
         queue = self.ability_engine.trigger_queue
         pending = queue.peek()
         return queue.order_choice or (pending.choice if pending is not None else None)
@@ -443,20 +461,7 @@ class Game:
                 raise ValueError(f"Illegal decision response: {command}")
             assert actor is not None
             if decision.stage is BindingStage.RESOLUTION:
-                result = self.ability_engine.validate_decision_response(
-                    decision, command, actor, self
-                )
-                self._applying_command = True
-                try:
-                    sequence = self._sequences[-1]
-                    sequence.execution.receive_decision(
-                        sequence.current.stack_id, result
-                    )
-                    self.log.clear()
-                    self.log.append(DecisionCompleted(result))
-                    self._drive_sequence(sequence)
-                finally:
-                    self._applying_command = False
+                self._answer_resolution_decision(decision, command, actor)
                 return self._complete_command()
             self.ability_engine.answer(command, actor, self)
             return self._complete_command()
@@ -489,6 +494,35 @@ class Game:
 
         return self._complete_command()
 
+    def _answer_resolution_decision(
+        self,
+        decision: PendingDecision,
+        command: ChooseTarget | DeclineDecision,
+        actor: PlayerId,
+    ) -> None:
+        result = self.ability_engine.validate_decision_response(
+            decision, command, actor, self
+        )
+        self._applying_command = True
+        try:
+            if decision.kind is DecisionKind.DEATH_PENALTY:
+                frame = self._player_death_frame()
+                if frame is None or not isinstance(
+                    result.target, (ItemTarget, HandCardTarget)
+                ):
+                    raise ValueError("Invalid death penalty decision")
+                frame.select(result.target)
+                self.log.clear()
+                self.log.append(DecisionCompleted(result))
+            else:
+                sequence = self._sequences[-1]
+                sequence.execution.receive_decision(sequence.current.stack_id, result)
+                self.log.clear()
+                self.log.append(DecisionCompleted(result))
+                self._drive_sequence(sequence)
+        finally:
+            self._applying_command = False
+
     def _complete_command(self) -> StepResult:
         self._retire_removed_children()
         # A respondable child can have a placement choice from a response above it.
@@ -499,6 +533,8 @@ class Game:
             self.resolve_setup_triggers()
         elif not self.game_over and placement_open:
             self.activate_next_trigger()
+        advance_death_frames(self)
+        finish_active_death_cleanup(self)
         self.assert_card_conservation()
         return StepResult(events=tuple(self.log.events))
 
@@ -675,14 +711,6 @@ class Game:
         else:
             self.log.append(StackItemResolved(stack_id=item.stack_id, label=item.label))
         if committed:
-            # Any resolved effect may have killed the combat defender
-            # (e.g. Bomb!, item AoE).  Delegate to the shared helper
-            # so the logic lives in exactly one place.
-            check_combat_defender_death(self)
-            # Also handle monsters killed outside of active combat
-            # (e.g. Bomb! vs a non-combat slot, AoE effects).
-            check_all_monster_deaths_out_of_combat(self)
-            # Emit actual miss damage before death cleanup clears combat.
             damage = item.effect
             if isinstance(damage, DamageReplacementSequence):
                 damage = damage.damage
@@ -702,9 +730,11 @@ class Game:
                         source_card_ref=miss.combat.monster_ref,
                     )
                 )
-            # Player death may defensively drain the stack. Keep
-            # damage triggers pending until that cleanup completes.
-            check_combat_attacker_death(self)
+            # Stack player deaths first so simultaneous monster deaths resolve first.
+            queue_player_deaths(self)
+            roll = damage.roll if isinstance(damage, CombatHitDamageEffect) else 0
+            check_combat_defender_death(self, kill_roll=roll)
+            check_all_monster_deaths_out_of_combat(self)
         # Event cleanup records only vacancies it actually created.
         # Refill after this resolution/death cleanup, before phase flow.
         service_pending_monster_refills(self)

@@ -616,8 +616,12 @@ class CancelStackItemEffect:
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return self.stack.can_cancel(self.target_stack_id, self.scope)
 
-    def apply(self, ctx: GameState) -> None:  # noqa: ARG002
+    def apply(self, ctx: GameState) -> None:
         from foursouls.engine.events import StackItemCancelled
+        from foursouls.rulesets.common.combat import (
+            MonsterDeathEffect,
+            PlayerDeathEffect,
+        )
 
         item = self.stack.cancel(self.target_stack_id, self.scope)
         if item is None:
@@ -631,6 +635,8 @@ class CancelStackItemEffect:
         ):
             # Future event cancellation must retire the event occupying its slot.
             item.effect.discard()
+        elif isinstance(item.effect, (MonsterDeathEffect, PlayerDeathEffect)):
+            item.effect.cancel(ctx)
         if self.log is not None:
             self.log.append(
                 StackItemCancelled(stack_id=item.stack_id, label=item.label)

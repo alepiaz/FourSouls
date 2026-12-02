@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from foursouls.cards.characters import ISAAC, MAGDALENE
@@ -18,6 +20,7 @@ from foursouls.cards.monsters import (
     CURSED_CHEST,
     DIP,
     FLY,
+    GAPER,
     MEGA_FATTY,
     MONSTRO,
     PALE_FATTY,
@@ -32,11 +35,13 @@ from foursouls.engine.events import (
     CoinsGained,
     CombatEntered,
     CombatRollResult,
+    DeathPenaltyPaid,
     EffectFizzled,
     EventEntered,
     LootPlayed,
     MonsterDied,
     MonsterEnteredActiveSlot,
+    MonsterRewardsGained,
     PlayerDied,
     PriorityPassed,
     RewardDrawShortfall,
@@ -46,11 +51,13 @@ from foursouls.engine.events import (
     StackItemResolved,
 )
 from foursouls.engine.rng import RNG
+from foursouls.model.abilities import AbilityDefinition
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
     AttackMonster,
     AttackMonsterDeck,
+    ChooseTarget,
     DeclareAttack,
     EndTurn,
     PassPriority,
@@ -69,11 +76,12 @@ from foursouls.model.stack_metadata import (
     StackMetadata,
     StackSourceKind,
 )
-from foursouls.model.target import StackItemTarget
+from foursouls.model.target import HandCardTarget, StackItemTarget
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
     complete_turn,
+    pass_death,
     pass_die,
     reach_action,
     roll_and_pass,
@@ -279,6 +287,7 @@ def test_basic_monster_miss_damage(monkeypatch, card_id, evade, attack):
     assert opponent.hp == 2
     assert monster.current_hp == initial_hp
     assert not game.zones.monster_discard.cards
+    pass_death(game)
     assert (game.combat is None) == (attack == 2)
 
 
@@ -480,6 +489,7 @@ def test_off_turn_bomb_kills_monstro_and_rewards_active_player(monkeypatch):
     )
     _pass_round(game)
     events = _pass_round(game)
+    events.extend(pass_death(game))
     _assert_unique_boss_destination(
         game, boss.card_ref, player, opponent, events, before
     )
@@ -550,6 +560,7 @@ def test_bomb_fizzles_after_higher_stack_entry_replaces_monster(monkeypatch):
     _pass_round(game)
 
     _pass_round(game)
+    pass_death(game)
     replacement = game.zones.monster_slots.get(0)
     assert replacement.card_ref.card_id == FLY
     assert not old.matches(replacement)
@@ -688,6 +699,9 @@ def _run_integrated_demo(monkeypatch):
     roll = next(e for e in second if isinstance(e, CombatRollResult))
     assert clotty.current_hp == 1
     act(p1, PassPriority())
+    act(p2, PassPriority())
+    assert clotty.current_hp == 0
+    act(p1, PassPriority())
     second = act(p2, PassPriority())
     relevant = [
         e
@@ -817,10 +831,10 @@ def test_mega_fatty_reward_with_bounded_supply(monkeypatch, available, discard_c
 
 
 @pytest.mark.parametrize("replacement_ids", [(), (FLY,), (FLY, CURSED_CHEST)])
-def test_event_cleanup_after_mama_mega_kills_active_attacker(
+def test_simultaneous_monster_and_player_deaths_preserve_refill_events(
     monkeypatch, replacement_ids
 ):
-    """AoE kills Dip and attacker; its freshly stacked event must not be orphaned."""
+    """Resolve the monster death before both player deaths, preserving refill events."""
     monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
     mama = CardRef(InstanceId("mama"), MAMA_MEGA)
     player = PlayerState(
@@ -853,49 +867,133 @@ def test_event_cleanup_after_mama_mega_kills_active_attacker(
         activation_mode=ActivationMode.TAP,
     )
     events = _pass_round(game)
-    assert player.hp == 0 and game.combat is None
-    assert game.state.phase == Phase.END
+    assert player.hp == opponent.hp == 0
+    assert game.stack.top().metadata.kind is StackKind.DEATH
+    assert not any(isinstance(event, PlayerDied) for event in events)
+    events = _pass_round(game)
+    assert any(isinstance(event, MonsterDied) for event in events)
+    assert game.stack.top().label == str(WE_NEED_TO_GO_DEEPER)
     assert game.zones.monster_slots.get(0).current_hp == 1
-    assert game.zones.monster_discard.cards == (
-        [refs[-2], refs[-3]] if len(replacement_ids) == 2 else []
-    )
+    _pass_round(game)
+    if replacement_ids == (FLY, CURSED_CHEST):
+        assert game.stack.top().label == str(CURSED_CHEST)
+        monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
+        _pass_round(game)
+        pass_die(game)
+    events = pass_death(game)
+    assert [event.player_id for event in events if isinstance(event, PlayerDied)] == [
+        player.player_id,
+        opponent.player_id,
+    ]
+    assert game.combat is None and game.state.phase == Phase.END
     assert game.zones.treasure_discard.cards == [mama]
     assert game.zone_identities.resolve(item_entry.metadata.zone_entry_id) is None
-    assert game.state.turn_flags.attack_used  # canceled event did not reset attack
-    assert len([e for e in events if isinstance(e, PlayerDied)]) == 1
-    pushed = next(
-        e
-        for e in events
-        if isinstance(e, StackItemPushed) and e.label == str(WE_NEED_TO_GO_DEEPER)
-    )
-    fizzled = [e for e in events if isinstance(e, EffectFizzled)]
-    assert any(
-        e.stack_id == pushed.stack_id and e.reason == "active_player_death"
-        for e in fizzled
-    )
-    assert not game.pending_monster_refills
-    if not replacement_ids:
-        assert game.zones.monster_slots.get(1).card_ref == refs[-2]
-        assert game.zones.monster_deck.cards == [refs[-3]]
-        assert game.stack.empty()
-    elif replacement_ids == (FLY,):
-        assert game.zones.monster_slots.get(1).card_ref == refs[0]
-        assert game.stack.empty()
-    else:
-        # A newly drawn event is not drained recursively. It gets its own window.
-        assert game.zones.monster_slots.get(1).card_ref == refs[1]
-        second = game.stack.top()
-        assert second.label == str(CURSED_CHEST)
-        monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
-        _step(game, PassPriority())
-        assert game.stack.top().stack_id == second.stack_id
-        _step(game, PassPriority())
-        pass_die(game)
-        assert game.zones.monster_discard.empty()
-        assert game.zones.monster_deck.cards == [refs[-2], refs[-3], refs[1]]
-        assert game.zones.monster_slots.get(1).card_ref == refs[0]
-        assert game.stack.empty()
+    assert not game.pending_monster_refills and game.stack.empty()
     assert EndTurn() not in game.legal_commands()
     complete_turn(game)
     assert game.state.active_player_id == opponent.player_id
+    game.assert_card_conservation()
+
+
+def test_monster_stays_held_through_both_reward_windows(monkeypatch):
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
+    game, player, _ = _card_game(monster_ids=(DIP, FLY, GAPER))
+    monster = game.zones.monster_slots.get(0)
+    monster.current_hp = 1
+    ref = monster.card_ref
+    original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    listener = AbilityDefinition.model_validate(
+        {
+            "ability_id": "after_rewards",
+            "kind": "triggered",
+            "trigger": {"type": "event", "event_type": "MonsterRewardsGained"},
+            "conditions": [{"type": "event_source_is_ability_source"}],
+            "effects": [{"type": "grant_deck_attack", "required": False}],
+        }
+    )
+    game.event_dispatcher.subscribe(
+        MonsterRewardsGained,
+        replace(original, instance_id="after_rewards", definition=listener),
+    )
+    before = player.cents
+    choose_attack(game, AttackMonster(0))
+    events = roll_and_pass(game).events
+    assert sum(isinstance(event, MonsterDied) for event in events) == 1
+    assert not any(isinstance(event, MonsterRewardsGained) for event in events)
+    assert game.stack.top().metadata.kind is StackKind.TRIGGERED_ABILITY
+    assert game.zones.monster_slots.get(0) is None
+    assert ref.instance_id in game.zones.holding
+    assert player.cents == before
+    game.assert_card_conservation()
+
+    events = _pass_round(game)
+    assert sum(isinstance(event, MonsterRewardsGained) for event in events) == 1
+    assert game.stack.top().metadata.ability_id == "after_rewards"
+    assert game.zones.monster_slots.get(0) is None
+    assert ref.instance_id in game.zones.holding
+    assert player.cents == before + monster.reward_coin
+    assert not game.event_dispatcher.subscriptions_for(MonsterRewardsGained)
+    game.assert_card_conservation()
+
+    events = _pass_round(game)
+    assert not any(isinstance(event, MonsterRewardsGained) for event in events)
+    assert ref.instance_id not in game.zones.holding
+    assert game.zones.monster_discard.cards.count(ref) == 1
+    assert game.zones.monster_slots.get(0).card_ref.card_id == FLY
+    game.assert_card_conservation()
+
+
+def test_active_death_waits_for_both_penalty_windows(monkeypatch):
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
+    game, player, _ = _card_game(GAPER)
+    player.hp = 1
+    player.cents = 2
+    original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    for event_type in (PlayerDied, DeathPenaltyPaid):
+        ability_id = event_type.__name__
+        definition = AbilityDefinition.model_validate(
+            {
+                "ability_id": ability_id,
+                "kind": "triggered",
+                "trigger": {"type": "event", "event_type": ability_id},
+                "effects": [{"type": "grant_deck_attack", "required": False}],
+            }
+        )
+        game.event_dispatcher.subscribe(
+            event_type, replace(original, instance_id=ability_id, definition=definition)
+        )
+    choose_attack(game, AttackMonster(0))
+    roll_and_pass(game)
+    assert game.stack.top().label == "CombatMissDamage"
+    _pass_round(game)
+    events = _pass_round(game)
+    assert sum(isinstance(event, PlayerDied) for event in events) == 1
+    assert not any(isinstance(event, DeathPenaltyPaid) for event in events)
+    assert game.stack.top().metadata.ability_id == "PlayerDied"
+    assert player.cents == 2 and game.combat is None
+    assert game.state.phase is Phase.ACTION
+
+    assert not any(isinstance(event, DeathPenaltyPaid) for event in _pass_round(game))
+    wanted = player.hand[-1]
+    command = next(
+        action.command
+        for action in game.get_legal_actions(actor=player.player_id)
+        if isinstance(action.command, ChooseTarget)
+        and action.command.target == HandCardTarget(player.player_id, wanted)
+    )
+    other = next(seat for seat in game.state.turn_order if seat != player.player_id)
+    assert not game.get_legal_actions(actor=other)
+    with pytest.raises(ValueError, match="authorized acting seat"):
+        game.step(command, actor=other)
+    events = game.step(command, actor=player.player_id).events
+    assert wanted not in player.hand and wanted in game.zones.loot_discard.cards
+    assert sum(isinstance(event, DeathPenaltyPaid) for event in events) == 1
+    assert game.stack.top().metadata.ability_id == "DeathPenaltyPaid"
+    assert player.cents == 1
+    assert game.state.phase is Phase.ACTION
+
+    events = _pass_round(game)
+    assert not any(isinstance(event, DeathPenaltyPaid) for event in events)
+    assert game.state.phase is Phase.END
     game.assert_card_conservation()

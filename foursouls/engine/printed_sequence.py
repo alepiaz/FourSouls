@@ -25,6 +25,7 @@ from foursouls.model.abilities import (
 from foursouls.model.decisions import BindingStage, DecisionOutcome, DecisionResult
 from foursouls.model.effects import Effect
 from foursouls.model.target import (
+    HandCardTarget,
     PileCardTarget,
     ReplacementOrderTarget,
     TriggerOrderTarget,
@@ -105,6 +106,7 @@ class PrintedSequence:
                         or isinstance(
                             result.target,
                             (
+                                HandCardTarget,
                                 PileCardTarget,
                                 TriggerOrderTarget,
                                 ReplacementOrderTarget,
@@ -149,6 +151,7 @@ class PrintedSequence:
                         and not isinstance(
                             selected,
                             (
+                                HandCardTarget,
                                 PileCardTarget,
                                 TriggerOrderTarget,
                                 ReplacementOrderTarget,

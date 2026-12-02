@@ -68,6 +68,34 @@ def _monster(monster):
     }
 
 
+def _held_deaths(game):
+    from foursouls.rulesets.common.combat import PlayerDeathFrame
+
+    frames = []
+    for frame in game.death_frames:
+        snapshot: dict[str, object] = {"prior_entries": sorted(frame.prior_entries)}
+        if isinstance(frame, PlayerDeathFrame):
+            snapshot.update(
+                player=frame.player_id,
+                item=asdict(frame.item) if frame.item is not None else None,
+                loot=asdict(frame.loot) if frame.loot is not None else None,
+                item_selected=frame.item_selected,
+                loot_selected=frame.loot_selected,
+            )
+        else:
+            snapshot.update(
+                slot=frame.slot_index,
+                monster=_monster(frame.monster),
+                recipient=frame.recipient_id,
+                rewards_committed=frame.rewards_committed,
+                reward_listeners=[
+                    ability.instance_id for ability in frame.reward_listeners
+                ],
+            )
+        frames.append(snapshot)
+    return {"held_deaths": frames} if frames else {}
+
+
 def _summary(game, *, continuation: Continuation | None = None):
     zones = game.zones
     decision = game.pending_decision
@@ -114,9 +142,11 @@ def _summary(game, *, continuation: Continuation | None = None):
             "start_loot": game.start_loot_pending,
             "end_declared": game.end_declared,
             "end_cleanup": game.end_cleanup_pending,
+            "active_death_cleanup": game.active_death_cleanup_pending,
             "attack_declared": game.attack_declared,
             "attack_target": game.attack_target_pending,
         },
+        **_held_deaths(game),
         "pending_refills": sorted(game.pending_monster_refills),
         "pending_triggers": len(game.ability_engine.trigger_queue),
         "stack": [

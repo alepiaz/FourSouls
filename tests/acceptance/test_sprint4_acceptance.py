@@ -56,7 +56,7 @@ from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.rulesets.common.legality import legal_commands
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import choose_attack, place_die, roll_and_pass
+from tests.roll_support import choose_attack, pass_death, place_die, roll_and_pass
 
 # ---------------------------------------------------------------------------
 # Shared helpers — integration path
@@ -139,8 +139,9 @@ def _drive_p1_turn(g, *, max_steps: int = 30) -> list:
     for _ in range(max_steps):
         if g.state.turn_number != turn_before:
             break
+        actor = g.acting_seat
         all_events.extend(
-            g.step(combat_bot.choose_command(g.observe(g.acting_seat))).events
+            g.step(combat_bot.choose_command(g.observe(actor)), actor=actor).events
         )
     else:
         raise AssertionError("combat_bot did not finish P1's turn within step limit")
@@ -300,6 +301,7 @@ def test_death_combat_cleared_on_player_death():
     roll_and_pass(g)  # miss → CombatMissDamageEffect on stack
     g.step(PassPriority())  # resolves → hp 1→0 → player dies
 
+    pass_death(g)
     assert g.combat is None
     assert g.state.get_player(PlayerId("P1")).hp == 0
 
@@ -525,6 +527,7 @@ def test_sprint4_integration_full_death_flow():
         combat_events.extend(g.step(PassPriority()).events)
 
     # Player died; combat cleared — checked before EndTurn heals.
+    combat_events.extend(pass_death(g))
     assert g.combat is None
     assert g.state.get_player(PlayerId("P1")).hp == 0
 
@@ -786,6 +789,7 @@ def test_player_hp_never_goes_below_zero():
     roll_and_pass(g)  # miss → CombatMissDamageEffect on stack
     g.step(PassPriority())  # resolves → hp 1 → 0, player dies, combat ends
     assert g.state.get_player(PlayerId("P1")).hp == 0
+    pass_death(g)
     assert g.combat is None
 
 

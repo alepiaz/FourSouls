@@ -48,7 +48,13 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import MonsterTarget, StackItemTarget
-from tests.roll_support import choose_attack, pass_die, place_die, roll_and_pass
+from tests.roll_support import (
+    choose_attack,
+    pass_death,
+    pass_die,
+    place_die,
+    roll_and_pass,
+)
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -160,6 +166,7 @@ def test_miss_damage_applies_if_no_response():
     _resolve3(g)
 
     assert p1.hp == 0, f"A should be dead (hp=0), got {p1.hp}"
+    pass_death(g)
     assert g.combat is None, "Combat should have cleared when A died"
 
 
@@ -216,11 +223,9 @@ def test_bomb_kills_fly_and_miss_damage_fizzles():
     assert proposal.target_card_ref == damage.target_card_ref == fly.card_ref
     assert damage.damage_type == "ability"
 
+    fizzle_events = pass_death(g)
     assert g.combat is None, "Fly should have died; combat cleared"
     assert g.zones.monster_slots.get(0).current_hp == 1
-
-    # All pass → CombatMissDamageEffect.validate() → False → fizzled
-    fizzle_events = _resolve3(g)
 
     assert p1.hp == 1, f"A should be alive (hp=1), got {p1.hp}"
     assert not any(isinstance(e, DamageWouldBeDealt) for e in fizzle_events)
@@ -283,6 +288,7 @@ def test_soul_heart_on_fly_absorbs_bomb_then_miss_damage_kills_a():
     _resolve3(g)
 
     assert p1.hp == 0, f"A should be dead, got hp={p1.hp}"
+    pass_death(g)
     assert g.combat is None, "Combat cleared when A died"
 
 
@@ -342,10 +348,8 @@ def test_butter_bean_cancels_soul_heart_then_bomb_kills_fly():
     # Resolve Bomb, then its lethal damage.
     _resolve3(g)
     _resolve3(g)
+    fizzle_events = pass_death(g)
     assert g.combat is None
-
-    # All pass → CombatMissDamageEffect fizzles
-    fizzle_events = _resolve3(g)
     assert any(isinstance(e, EffectFizzled) for e in fizzle_events)
 
     assert p1.hp == 1, f"A should be alive, got hp={p1.hp}"

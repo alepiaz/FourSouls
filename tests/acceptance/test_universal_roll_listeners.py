@@ -42,7 +42,13 @@ from foursouls.model.target import (
 from foursouls.rulesets.common.combat import place_monster_card
 from foursouls.rulesets.common.effects import GainCentsEffect
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import choose_attack, complete_turn, place_die, reach_action
+from tests.roll_support import (
+    choose_attack,
+    complete_turn,
+    pass_death,
+    place_die,
+    reach_action,
+)
 
 A, B, C = map(PlayerId, ("A", "B", "C"))
 
@@ -161,6 +167,7 @@ def test_gaper_off_turn_modified_roll_binds_current_group_and_expires(monkeypatc
     submit(game, PlayLoot(bomb, game.monster_target(0)))
     cycle(game)
     cycle(game)
+    pass_death(game)
     replacement = game.zones.monster_slots.get(0)
     assert replacement is not gaper
     assert replacement.card_ref == gaper.card_ref
@@ -336,6 +343,7 @@ def test_covered_gaper_keeps_stacked_trigger_and_returns_with_new_identity(monke
     submit(game, PlayLoot(bomb, game.monster_target(0)))
     cycle(game)
     cycle(game)
+    pass_death(game)
     assert game.zones.monster_slots.get(0) is gaper
     assert game.monster_target(0).zone_entry_id != old.zone_entry_id
     assert gaper.attack_bonus == 0
@@ -374,7 +382,7 @@ def test_off_turn_listener_panel_replays_command_events_and_modifier_identity(
             while game.pending_decision is not None:
                 options = game.observe(game.acting_seat).actions
                 record(options[-1].command)
-            for _ in range(4):
+            for _ in range(5):
                 if game.stack.empty():
                     return
                 pass_window()
@@ -469,7 +477,7 @@ def test_invalidated_attack_four_does_not_trigger_surviving_gaper(monkeypatch):
     submit(game, PlayLoot(bomb, game.monster_target(fly_slot)))
     cycle(game)
     cycle(game)
-    events = cycle(game)
+    events = pass_death(game)
     assert [e.stack_id for e in events if isinstance(e, RollCancelled)] == [
         die.stack_id
     ]

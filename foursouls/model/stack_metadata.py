@@ -34,8 +34,11 @@ class CancellationScope(StrEnum):
     ANY_ABILITY_OR_LOOT = "any_ability_or_loot"
     ITEM_ACTIVATION = "item_activation"
     ITEM_ACTIVATION_OR_LOOT = "item_activation_or_loot"
+    DEATH = "death"
 
     def matches(self, metadata: "StackMetadata") -> bool:
+        if self is CancellationScope.DEATH:
+            return metadata.kind is StackKind.DEATH
         if self is CancellationScope.ANY_ABILITY_OR_LOOT:
             return metadata.is_cancellation_unit
         if metadata.kind is StackKind.LOOT_PLAY:

@@ -38,6 +38,7 @@ from tests.roll_support import (
     choose_attack,
     complete_turn,
     pass_cycle,
+    pass_death,
     pass_die,
     place_die,
     reach_action,
@@ -176,7 +177,7 @@ def test_mama_mega_deals_3_damage_to_all_monsters():
 
     from foursouls.engine.events import MonsterDied
 
-    died_refs = {e.card_ref for e in g.log.events if isinstance(e, MonsterDied)}
+    died_refs = {e.card_ref for e in pass_death(g) if isinstance(e, MonsterDied)}
 
     for idx, (ref, hp) in before.items():
         remaining = hp - 3

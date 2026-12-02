@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from foursouls.cards.monsters import get_monster_def, make_monster_in_play
-from foursouls.cards.validation import validate_card_ref
+from foursouls.cards.treasures import TREASURE_REGISTRY
+from foursouls.cards.validation import CardCategory, validate_card_ref
 from foursouls.engine.dice import DiceSequence, attack_roll_is_live, place_roll
 from foursouls.engine.events import (
     CombatEntered,
@@ -17,17 +18,24 @@ from foursouls.engine.events import (
     MonsterDeathWouldOccur,
     MonsterDied,
     MonsterEnteredActiveSlot,
+    MonsterRewardsGained,
     PlayerDied,
     RewardDrawShortfall,
     SoulGranted,
     TreasureWouldBeAcquired,
 )
-from foursouls.model.abilities import AbilityContext
+from foursouls.model.abilities import (
+    AbilityContext,
+    AbilityInstance,
+    AbilitySource,
+    TapSourceCost,
+)
 from foursouls.model.combat_state import CombatState
-from foursouls.model.refs import CardRef
+from foursouls.model.decisions import PendingDecision
+from foursouls.model.refs import CardRef, PlayerId
 from foursouls.model.rolls import RollCategory
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
-from foursouls.model.target import MonsterTarget, SoulTarget
+from foursouls.model.target import HandCardTarget, ItemTarget, MonsterTarget, SoulTarget
 from foursouls.rulesets.common.effects import (
     CombatMissDamageEffect,
     emit_committed_damage,
@@ -39,6 +47,8 @@ from foursouls.rulesets.common.resources import draw_cards, gain_cents, lose_cen
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
     from foursouls.model.game_state import GameState
+    from foursouls.model.monster_in_play import MonsterInPlay
+    from foursouls.model.player_state import PlayerState
 
 SOULS_TO_WIN = 4
 
@@ -201,7 +211,14 @@ def refill_vacant_monster_slot(game: Game, slot_index: int) -> bool:
     never resolve them inline. R24 can reuse this operation after death holds.
     """
     zones = game.zones
-    if zones is None or zones.monster_slots.is_occupied(slot_index):
+    if (
+        zones is None
+        or zones.monster_slots.is_occupied(slot_index)
+        or any(
+            isinstance(frame, MonsterDeathFrame) and frame.slot_index == slot_index
+            for frame in game.death_frames
+        )
+    ):
         return False
     source = zones.draw_source("monster", game.rng)
     for ref in source.candidates(1):
@@ -376,8 +393,27 @@ def advance_combat(game: Game) -> None:
         if attack_roll_is_live(game, game.combat):
             resolve_roll(game)
         else:
-            game.combat.is_active = False
-            game.combat = None
+            end_combat(game, game.combat)
+
+
+def end_combat(game: Game, combat: CombatState) -> None:
+    if game.combat is not combat:
+        return
+    combat.is_active = False
+    game.combat = None
+    for item in game.stack.items():
+        effect = item.effect
+        if (
+            not isinstance(
+                effect, (DiceSequence, CombatHitDamageEffect, CombatMissDamageEffect)
+            )
+            or effect.combat is not combat
+        ):
+            continue
+        game.stack.remove(item.stack_id)
+        if isinstance(effect, DiceSequence):
+            effect.cancel(game, "combat_ended")
+        game.log.append(EffectFizzled(item.stack_id, "combat_ended", item.label))
 
 
 def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
@@ -476,7 +512,6 @@ class CombatHitDamageEffect:
         )
         if dealt > 0:
             self.game.activate_next_trigger()
-        check_combat_defender_death(self.game, kill_roll=self.roll)
 
 
 def _prevent_monster_death(
@@ -504,13 +539,73 @@ def _prevent_monster_death(
     return game.replacements.apply_monster_death(event, game).prevented
 
 
+@dataclass(frozen=True, slots=True)
+class MonsterDeathEffect:
+    game: Game
+    target: MonsterTarget
+    recipient_id: PlayerId
+    kill_roll: int
+    combat: CombatState | None
+
+    def validate(self, ctx: GameState) -> bool:
+        zones = self.game.zones
+        monster = zones.monster_slots.get(self.target.slot_index) if zones else None
+        return (
+            ctx is self.game.state
+            and monster is not None
+            and not monster.is_alive()
+            and self.target.matches(monster)
+        )
+
+    def apply(self, ctx: GameState) -> None:
+        if not self.validate(ctx):
+            return
+        _begin_monster_death(
+            self.game, self.target.slot_index, self.recipient_id, self.kill_roll
+        )
+        if self.combat is not None:
+            end_combat(self.game, self.combat)
+
+    def cancel(self, ctx: GameState) -> None:
+        zones = self.game.zones
+        if zones is None or not self.validate(ctx):
+            return
+        monster = zones.monster_slots.get(self.target.slot_index)
+        if monster is not None:
+            monster.current_hp = 1
+
+
+def _queue_monster_death(
+    game: Game, slot_index: int, kill_roll: int, combat: CombatState | None
+) -> bool:
+    target = game.monster_target(slot_index)
+    if any(
+        entry.metadata.zone_entry_id == target.zone_entry_id
+        for entry in game.stack.matching(kind=StackKind.DEATH)
+    ):
+        return False
+    if _prevent_monster_death(game, slot_index, kill_roll=kill_roll):
+        return False
+    recipient = combat.attacker_id if combat else game.state.active_player_id
+    game.push_to_stack(
+        controller_id=recipient,
+        metadata=StackMetadata(
+            StackKind.DEATH,
+            StackSourceKind.MONSTER,
+            target.card_ref,
+            zone_entry_id=target.zone_entry_id,
+        ),
+        effect=MonsterDeathEffect(game, target, recipient, kill_roll, combat),
+        label="MonsterDeath",
+    )
+    return True
+
+
 def check_combat_defender_death(game: Game, *, kill_roll: int = 0) -> bool:
     """
-    If there is active combat and the defender's HP has reached zero, resolve
-    its death (including declarative death replacements).
+    If the active defender has reached zero HP, queue its death once.
 
-    Returns True  → monster death was resolved; game.combat is now None.
-    Returns False → monster is still alive, or death was prevented by a trigger.
+    Returns True if a new death entry was queued.
 
     Safe to call from any damage path (roll, loot, item, AoE).  Idempotent
     when combat is not active or the monster is still healthy.
@@ -522,43 +617,52 @@ def check_combat_defender_death(game: Game, *, kill_roll: int = 0) -> bool:
     if monster is None or monster.is_alive():
         return False
 
-    if not _prevent_monster_death(
-        game,
-        game.combat.defender_slot,
-        kill_roll=kill_roll,
-    ):
-        resolve_monster_death(game, kill_roll=kill_roll)
-        return True
-
-    return False
+    return _queue_monster_death(game, game.combat.defender_slot, kill_roll, game.combat)
 
 
-def _do_resolve_monster_death(
-    game: Game, slot_index: int, attacker_id: object, kill_roll: int
+@dataclass(slots=True)
+class MonsterDeathFrame:
+    slot_index: int
+    monster: MonsterInPlay
+    recipient_id: PlayerId
+    prior_entries: frozenset[int]
+    reward_listeners: tuple[AbilityInstance, ...]
+    rewards_committed: bool = False
+
+
+@dataclass(slots=True)
+class PlayerDeathFrame:
+    player_id: PlayerId
+    prior_entries: frozenset[int]
+    decision: PendingDecision | None = None
+    item: ItemTarget | None = None
+    loot: HandCardTarget | None = None
+    item_selected: bool = False
+    loot_selected: bool = False
+
+    def select(self, target: ItemTarget | HandCardTarget) -> None:
+        self.decision = None
+        if isinstance(target, ItemTarget):
+            self.item = target
+            self.item_selected = True
+        else:
+            self.loot = target
+            self.loot_selected = True
+
+
+def _validate_monster_death_draws(
+    game: Game, slot_index: int, dead_monster: MonsterInPlay
 ) -> None:
-    """
-    Shared core for monster-death resolution.
-
-    Handles rewards, slot refill, death events, and win-condition checks.
-    Called by both resolve_monster_death (combat path) and
-    resolve_monster_death_out_of_combat (loot/ability path).
-    Does NOT clear game.combat or reset priority — callers handle that.
-    """
-    assert game.zones is not None
-    game.sync_monster_abilities()
-
-    dead_monster = game.zones.monster_slots.get(slot_index)
-    assert dead_monster is not None
-
-    monster_name = str(dead_monster.card_ref.card_id or "unknown")
-
     # Check incoming rewards and the possible refill before moving the dead
     # monster or granting rewards. Normal setup has already validated them.
+    assert game.zones is not None
+    loot_category: CardCategory = "loot"
+    treasure_category: CardCategory = "treasure"
     loot = game.zones.draw_source("loot", game.rng)
     treasure = game.zones.draw_source("treasure", game.rng)
     for source, category, count in (
-        (loot, "loot", dead_monster.reward_loot),
-        (treasure, "treasure", dead_monster.reward_treasure),
+        (loot, loot_category, dead_monster.reward_loot),
+        (treasure, treasure_category, dead_monster.reward_treasure),
     ):
         for ref in source.candidates(count):
             validate_card_ref(
@@ -576,14 +680,41 @@ def _do_resolve_monster_death(
                 allow_synthetic_cards=game.allow_synthetic_cards,
             )
 
-    # A defeated physical card has one destination: discard OR soul area.
-    # Keep the existing reward timing; R24.3 owns staged death resolution.
-    if not dead_monster.has_soul:
-        game.zones.monster_discard.add(dead_monster.card_ref)
-    uncovered = game.zones.monster_slots.remove_top(slot_index)
 
-    attacker = game.state.get_player(attacker_id)  # type: ignore[arg-type]
+def _begin_monster_death(
+    game: Game, slot_index: int, attacker_id: PlayerId, kill_roll: int
+) -> None:
+    """Hold a defeated monster and capture its death listeners."""
+    assert game.zones is not None
+    game.sync_monster_abilities()
 
+    dead_monster = game.zones.monster_slots.get(slot_index)
+    assert dead_monster is not None
+
+    monster_name = str(dead_monster.card_ref.card_id or "unknown")
+
+    _validate_monster_death_draws(game, slot_index, dead_monster)
+
+    if not game.zones.can_hold(dead_monster.card_ref):
+        raise ValueError("Defeated monster already has a held location")
+    game.zones.monster_slots.clear(slot_index)
+    game.zones.hold_detached(dead_monster.card_ref, "monster")
+    game.death_frames.append(
+        MonsterDeathFrame(
+            slot_index,
+            dead_monster,
+            attacker_id,
+            frozenset(entry.stack_id for entry in game.stack.items()),
+            tuple(
+                subscription.ability
+                for subscription in game.event_dispatcher.subscriptions_for(
+                    MonsterRewardsGained
+                )
+                if subscription.ability.source.zone_entry_id
+                == dead_monster.zone_entry_id
+            ),
+        )
+    )
     game.emit(
         MonsterDied(
             attacker_id=attacker_id,  # type: ignore[arg-type]
@@ -597,7 +728,18 @@ def _do_resolve_monster_death(
             kill_roll=kill_roll,
         )
     )
-    game.activate_next_trigger()
+    unregister_monster_abilities(game, dead_monster)
+
+
+def _grant_monster_rewards(game: Game, frame: MonsterDeathFrame) -> None:
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("Held monster has no game zones")
+    dead_monster = frame.monster
+    attacker_id = frame.recipient_id
+    attacker = game.state.get_player(attacker_id)
+    loot = zones.draw_source("loot", game.rng)
+    treasure = zones.draw_source("treasure", game.rng)
 
     gain_cents(
         game.state,
@@ -655,10 +797,39 @@ def _do_resolve_monster_death(
                 )
             )
 
-    unregister_monster_abilities(game, dead_monster)
+    _emit_monster_rewards(game, frame)
 
-    # Grant soul if the monster carries one.
+
+def _emit_monster_rewards(game: Game, frame: MonsterDeathFrame) -> None:
+    dispatcher = game.event_dispatcher
+    subscriptions = [
+        dispatcher.subscribe(MonsterRewardsGained, ability)
+        for ability in frame.reward_listeners
+    ]
+    try:
+        game.emit(
+            MonsterRewardsGained(
+                frame.recipient_id, frame.slot_index, frame.monster.card_ref
+            )
+        )
+    finally:
+        for subscription in subscriptions:
+            dispatcher.unsubscribe(subscription.subscription_id)
+
+
+def _finish_monster_death(game: Game, frame: MonsterDeathFrame) -> None:
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("Held monster has no game zones")
+    dead_monster = frame.monster
+    attacker_id = frame.recipient_id
+    attacker = game.state.get_player(attacker_id)
+    slot_index = frame.slot_index
+    monster_name = str(dead_monster.card_ref.card_id or "unknown")
+    if not dead_monster.has_soul:
+        zones.move_held(dead_monster.card_ref.instance_id, "discard", game.rng)
     if dead_monster.has_soul:
+        zones.holding.pop(dead_monster.card_ref.instance_id)
         attacker.souls.append(dead_monster.card_ref)
         game.register_play_card("soul", SoulTarget(attacker_id, dead_monster.card_ref))
         game.log.append(
@@ -669,10 +840,12 @@ def _do_resolve_monster_death(
             )
         )
 
-    if uncovered is not None:
-        activate_monster_in_slot(game, slot_index, uncovered)
-    else:
-        refill_vacant_monster_slot(game, slot_index)
+    if zones.monster_slots.get(slot_index) is None:
+        uncovered = zones.monster_slots.remove_top(slot_index)
+        if uncovered is not None:
+            activate_monster_in_slot(game, slot_index, uncovered)
+        else:
+            refill_vacant_monster_slot(game, slot_index)
 
     # Check win condition
     if len(attacker.souls) >= SOULS_TO_WIN:
@@ -685,49 +858,34 @@ def _do_resolve_monster_death(
         game.game_over = True
 
 
-def resolve_monster_death(game: Game, *, kill_roll: int | None = None) -> None:
-    """
-    Clean up after a monster's hp reaches 0 during active combat.
-
-    - Discard non-soul monsters; soul-bearing refs go to the soul area only.
-    - Clear the slot.
-    - Refill the slot from the monster deck (make_monster_in_play on the drawn ref).
-    - If the deck is empty, leave the slot empty.
-    - Grant cent reward to attacker and log CoinsGained (always fired, even if 0).
-    - Grant soul to attacker and log SoulGranted if monster has_soul.
-    - End combat (game.combat = None).
-    - Log MonsterDied.
-    - Reset priority to the attacker.
-    - Check for game win and emit GameWon if threshold reached.
-    """
-    assert game.combat is not None
-    assert game.zones is not None
-
-    combat = game.combat
-    _do_resolve_monster_death(
-        game,
-        combat.defender_slot,
-        combat.attacker_id,
-        combat.last_combat_roll if kill_roll is None else kill_roll,
-    )
-    # Signal any pending CombatMissDamageEffect on the stack to fizzle (R14.1).
-    game.combat.is_active = False
-    game.combat = None
-    game.priority.reset_to(combat.attacker_id)
+def advance_death_frames(game: Game) -> None:
+    """Resume a death once the stack work from its current stage is done."""
+    for _ in range(2 * len(game.death_frames)):
+        frame = game.death_frames[-1]
+        if game.pending_decision is not None or any(
+            item.stack_id not in frame.prior_entries
+            for item in (*game.stack.items(), *game.resolving_items())
+        ):
+            return
+        _advance_death_frame(game, frame)
+        game.activate_next_trigger()
+        if game.game_over or not game.death_frames:
+            return
 
 
-def resolve_monster_death_out_of_combat(game: Game, slot_index: int) -> None:
-    """
-    Resolve a monster death that occurred outside of active combat
-    (e.g. via loot card damage, item AoE, event effects).
-
-    Per the Four Souls rules, the active player always receives rewards when
-    a monster dies, regardless of who dealt the killing blow.
-    Priority is NOT reset here — the game_loop handles that after all deaths
-    in the batch are processed.
-    """
-    assert game.zones is not None
-    _do_resolve_monster_death(game, slot_index, game.state.active_player_id, 0)
+def _advance_death_frame(
+    game: Game, frame: MonsterDeathFrame | PlayerDeathFrame
+) -> None:
+    if isinstance(frame, PlayerDeathFrame):
+        if _select_death_penalty_cards(game, frame):
+            game.death_frames.pop()
+            _pay_player_death_penalty(game, frame)
+    elif not frame.rewards_committed:
+        frame.rewards_committed = True
+        _grant_monster_rewards(game, frame)
+    else:
+        game.death_frames.pop()
+        _finish_monster_death(game, frame)
 
 
 def check_all_monster_deaths_out_of_combat(game: Game) -> None:
@@ -758,81 +916,129 @@ def check_all_monster_deaths_out_of_combat(game: Game) -> None:
     for idx in dead_slots:
         # Re-check: the slot may have been refilled by an earlier death in this loop.
         monster = game.zones.monster_slots.get(idx)
+        if monster is not None and not monster.is_event and not monster.is_alive():
+            _queue_monster_death(game, idx, 0, None)
+
+
+def _deactivate_death_penalty_objects(player: PlayerState) -> int:
+    count = 0
+    if player.character is not None and not player.character.is_tapped:
+        player.character.tap()
+        count += 1
+    for item in player.items:
+        card_id = item.card_ref.card_id
+        definition = TREASURE_REGISTRY.get(card_id) if card_id is not None else None
         if (
-            monster is not None
-            and not monster.is_event
-            and not monster.is_alive()
-            and not _prevent_monster_death(game, idx, kill_roll=0)
+            definition is not None
+            and not item.is_tapped
+            and any(
+                isinstance(cost, TapSourceCost)
+                for ability in definition.activation_options()
+                for cost in ability.costs
+            )
         ):
-            resolve_monster_death_out_of_combat(game, idx)
+            item.tap()
+            count += 1
+    return count
 
 
-def resolve_player_death(game: Game) -> None:
-    """
-    Clean up after the attacking player's hp reaches 0.
-
-    - Log PlayerDied.
-    - Apply the four-step death penalty:
-        1. Destroy 1 non-eternal item (first in player.items, if any).
-        2. Discard 1 loot card from hand (first in hand, if any).
-        3. Lose 1¢ (floor 0).
-        4. Deactivate (untap) all ↷ items.
-    - Log DeathPenaltyPaid.
-    - End combat (game.combat = None); the monster survives in place.
-    - Reset priority to the (now dead) attacker so the turn can still end.
-    - attack_used stays True: the attack was spent.
-    - Turn continues; the player must issue EndTurn explicitly.
-    """
-    assert game.combat is not None
+def _begin_player_death(
+    game: Game, player_id: PlayerId, combat: CombatState | None
+) -> None:
     assert game.zones is not None
-
-    combat = game.combat
-    attacker_id = combat.attacker_id
-    slot_index = combat.defender_slot
-
-    monster = game.zones.monster_slots.get(slot_index)
-    monster_name = (
-        str(monster.card_ref.card_id or "unknown") if monster is not None else "unknown"
+    slot_index = combat.defender_slot if combat is not None else None
+    monster = (
+        game.zones.monster_slots.get(slot_index) if slot_index is not None else None
     )
-
-    game.log.append(
-        PlayerDied(
-            player_id=attacker_id,
-            slot_index=slot_index,
-            monster_name=monster_name,
+    monster_name = str(monster.card_ref.card_id) if monster is not None else "unknown"
+    game.state.get_player(player_id).death_resolved = True
+    if combat is not None:
+        end_combat(game, combat)
+    if player_id == game.state.active_player_id:
+        game.end_declared = False
+        game.attack_declared = False
+        game.attack_target_pending = False
+        game.state.turn_flags.died_this_turn = True
+        game.active_death_cleanup_pending = True
+    game.death_frames.append(
+        PlayerDeathFrame(
+            player_id,
+            frozenset(
+                item.stack_id for item in (*game.stack.items(), *game.resolving_items())
+            ),
         )
     )
+    game.emit(PlayerDied(player_id, slot_index, monster_name))
 
-    player = game.state.get_player(attacker_id)
 
-    # 1. Destroy 1 non-eternal item (first non-eternal entry in player.items).
-    item_destroyed = None
-    destroyable = [i for i in player.items if not i.eternal]
-    if destroyable:
-        item_to_destroy = destroyable[0]
-        player.items.remove(item_to_destroy)
-        game.retire_play_card(item_to_destroy.card_ref, "item")
-        item_destroyed = item_to_destroy.card_ref
-        game.zones.treasure_discard.add(item_destroyed)
+def _open_penalty_choice(
+    game: Game,
+    frame: PlayerDeathFrame,
+    candidates: tuple[ItemTarget, ...] | tuple[HandCardTarget, ...],
+) -> None:
+    source_id = f"death:{game.state.turn_number}:{frame.player_id}"
+    context = AbilityContext(
+        source_id,
+        AbilitySource(candidates[0].card_ref, "death_penalty", source_id),
+        frame.player_id,
+        ability_id="death_penalty",
+        active_player_id=game.state.active_player_id,
+        decision_owner_id=frame.player_id,
+    )
+    frame.decision = game.ability_engine.death_penalty_decision(context, candidates)
 
-    # 2. Discard 1 loot card from hand
-    loot_discarded = None
-    if player.hand:
-        loot_discarded = player.hand.pop(0)
-        game.zones.loot_discard.add(loot_discarded)
+
+def _select_death_penalty_cards(game: Game, frame: PlayerDeathFrame) -> bool:
+    player = game.state.get_player(frame.player_id)
+    if not frame.item_selected:
+        items = tuple(
+            game.register_play_card("item", ItemTarget(frame.player_id, item.card_ref))
+            for item in player.items
+            if not item.eternal
+        )
+        if len(items) > 1:
+            _open_penalty_choice(game, frame, items)
+            return False
+        frame.item = items[0] if items else None
+        frame.item_selected = True
+    if not frame.loot_selected:
+        hand = tuple(HandCardTarget(frame.player_id, ref) for ref in player.hand)
+        if len(hand) > 1:
+            _open_penalty_choice(game, frame, hand)
+            return False
+        frame.loot = hand[0] if hand else None
+        frame.loot_selected = True
+    return True
+
+
+def _pay_player_death_penalty(game: Game, frame: PlayerDeathFrame) -> None:
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("Player death requires game zones")
+    player_id = frame.player_id
+    player = game.state.get_player(player_id)
+
+    item_destroyed = frame.item.card_ref if frame.item is not None else None
+    if item_destroyed is not None:
+        player.items.remove(
+            next(item for item in player.items if item.card_ref == item_destroyed)
+        )
+        game.retire_play_card(item_destroyed, "item")
+        zones.treasure_discard.add(item_destroyed)
+
+    loot_discarded = frame.loot.card_ref if frame.loot is not None else None
+    if loot_discarded is not None:
+        player.hand.remove(loot_discarded)
+        zones.loot_discard.add(loot_discarded)
 
     # 3. Lose 1¢
     cents_lost = lose_cents(game, player.player_id, 1, "death_penalty")
 
-    # 4. Deactivate (untap) all ↷ items
-    items_deactivated = 0
-    if player.character is not None and player.character.is_tapped:
-        player.character.untap()
-        items_deactivated += 1
+    items_deactivated = _deactivate_death_penalty_objects(player)
 
-    game.log.append(
+    game.emit(
         DeathPenaltyPaid(
-            player_id=attacker_id,
+            player_id=player_id,
             item_destroyed=item_destroyed,
             loot_discarded=loot_discarded,
             cents_lost=cents_lost,
@@ -840,50 +1046,41 @@ def resolve_player_death(game: Game) -> None:
         )
     )
 
-    game.state.turn_flags.died_this_turn = True
-    game.combat = None
 
-    # Preserve the legacy death-drain policy until R24.3. Physical event
-    # wrappers must clean up too. Any resulting vacancy is serviced once
-    # by Game.step after death cleanup, not during this drain.
-    if attacker_id == game.state.active_player_id:
-        while not game.stack.empty():
-            item = game.stack.pop()
-            if isinstance(item.effect, DiceSequence):
-                item.effect.cancel(game, "active_player_death")
-            from foursouls.rulesets.common.effects import (
-                EventCardEffect,
-                PlayLootEffect,
+@dataclass(frozen=True, slots=True)
+class PlayerDeathEffect:
+    game: Game
+    player_id: PlayerId
+    combat: CombatState | None
+
+    def validate(self, ctx: GameState) -> bool:
+        player = ctx.get_player(self.player_id)
+        return not player.is_alive() and not player.death_resolved
+
+    def apply(self, ctx: GameState) -> None:
+        if self.validate(ctx):
+            _begin_player_death(self.game, self.player_id, self.combat)
+
+    def cancel(self, ctx: GameState) -> None:
+        if self.validate(ctx):
+            ctx.get_player(self.player_id).hp = 1
+
+
+def queue_player_deaths(game: Game) -> None:
+    pending = {
+        item.effect.player_id
+        for item in game.stack.matching(kind=StackKind.DEATH)
+        if isinstance(item.effect, PlayerDeathEffect)
+    }
+    for player_id in reversed(game.state.turn_order):
+        combat = game.combat
+        if combat is not None and combat.attacker_id != player_id:
+            combat = None
+        death = PlayerDeathEffect(game, player_id, combat)
+        if player_id not in pending and death.validate(game.state):
+            game.push_to_stack(
+                controller_id=game.state.active_player_id,
+                effect=death,
+                metadata=StackMetadata(StackKind.DEATH, StackSourceKind.RULES),
+                label="PlayerDeath",
             )
-
-            if isinstance(item.effect, (PlayLootEffect, EventCardEffect)):
-                item.effect.discard()
-            game.log.append(
-                EffectFizzled(
-                    stack_id=item.stack_id,
-                    reason="active_player_death",
-                    label=item.label,
-                )
-            )
-        from foursouls.rulesets.common.turn import force_end_turn
-
-        force_end_turn(game)
-
-    game.priority.reset_to(attacker_id)
-
-
-def check_combat_attacker_death(game: Game) -> bool:
-    """
-    After a CombatMissDamageEffect resolves, check whether the attacker
-    has been reduced to 0 HP and trigger player death if so.
-
-    Called from game_loop after every stack item resolution (R14.1).
-    Safe to call when combat is None or already inactive.
-    """
-    if game.combat is None or not game.combat.is_active:
-        return False
-    attacker = game.state.get_player(game.combat.attacker_id)
-    if not attacker.is_alive() and not game.state.turn_flags.died_this_turn:
-        resolve_player_death(game)
-        return True
-    return False
