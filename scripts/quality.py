@@ -1,5 +1,6 @@
 """Run the repository's deterministic quality checks and write JSON evidence."""
 
+import argparse
 import ast
 import json
 import subprocess
@@ -146,11 +147,27 @@ def measurements():
     }, violations
 
 
-def checks():
-    REPORT.mkdir(parents=True, exist_ok=True)
-    lint = json.loads(
+def lint_report():
+    return json.loads(
         run("ruff", "check", *PYTHON_DIRS, "--output-format=json", allowed=(0, 1))
     )
+
+
+def lint_fingerprints(lint):
+    return [
+        fingerprint(
+            relative(item["filename"]),
+            item["code"],
+            item["message"],
+            item["location"]["row"],
+        )
+        for item in lint
+    ]
+
+
+def checks():
+    REPORT.mkdir(parents=True, exist_ok=True)
+    lint = lint_report()
     typing = json.loads(
         run("pyright", "--pythonpath", sys.executable, "--outputjson", allowed=(0, 1))
     )
@@ -195,15 +212,7 @@ def checks():
         "branch": [coverage["covered_branches"], coverage["num_branches"]],
     }
     diagnostics = (
-        [
-            fingerprint(
-                relative(item["filename"]),
-                item["code"],
-                item["message"],
-                item["location"]["row"],
-            )
-            for item in lint
-        ]
+        lint_fingerprints(lint)
         + [
             fingerprint(
                 relative(item["file"]),
@@ -239,9 +248,22 @@ def checks():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lint-only", action="store_true", help="Run only Ruff checks")
+    args = parser.parse_args()
+    baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
+    if args.lint_only:
+        failures = Counter(lint_fingerprints(lint_report())) - Counter(
+            baseline["findings"]
+        )
+        run("ruff", "format", "--check", *PYTHON_DIRS)
+        if failures:
+            raise SystemExit("\n".join(failures.elements()))
+        print("Ruff checks passed.")
+        return
+
     result = checks()
     write_json(REPORT / "ratchet.json", result)
-    baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
     failures = list(
         (Counter(result["findings"]) - Counter(baseline["findings"])).elements()
     )

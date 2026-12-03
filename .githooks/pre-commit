@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+. "$(dirname "$0")/quality-common"
+
+tree=$(git write-tree)
+check_snapshot "$tree" --lint-only
