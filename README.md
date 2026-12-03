@@ -109,7 +109,7 @@ In short, this repository aims to become both:
 
 ## Current project priority
 
-The playable release is the merged V2 Demo Pack with stack metadata, physical identity, public decisions, printed sequences, and the R15 dice lifecycle. QG1 is the engineering checkpoint before the next eligible gameplay work. See the [roadmap](ROADMAP.md#qg1--engineering-quality-checkpoint) and [quality dashboard](CODE_QUALITY.md) for gates and verification.
+The playable release is the merged V2 Demo Pack with stack metadata, physical identity, public decisions, printed sequences, and the R15 dice lifecycle. See the [roadmap](ROADMAP.md#engineering-quality-checkpoint) and [engineering checks](CODE_QUALITY.md) for delivery verification.
 
 Start with the [roadmap dependency order](ROADMAP.md#dependency-order). The [capability inventory](EFFECT_INVENTORY.md) separates implemented primitives, demo wiring and verified card behavior. The [architecture notes](IMPL_STATUS.md) trace the real loading, choice and resolution paths. The [completed Base Game V2 audit](BASE_GAME_V2_AUDIT.md) covers 287 distinct designs against the Sprint 14 implementation merged into main at `c7e8ff7`.
 
