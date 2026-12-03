@@ -16,10 +16,12 @@ check_snapshot() (
     snapshot=$(mktemp -d)
     trap 'rm -rf -- "$snapshot"' EXIT
     git archive --format=tar "$revision" > "$snapshot/source.tar"
-    mkdir "$snapshot/source"
+    mkdir "$snapshot/source" "$snapshot/temp"
     tar -xf "$snapshot/source.tar" -C "$snapshot/source"
     git_variables=$(git rev-parse --local-env-vars)
     unset $git_variables
+    temp_path=$(cd "$snapshot/temp" && (pwd -W 2>/dev/null || pwd -P))
+    export TMPDIR="$temp_path" TMP="$temp_path" TEMP="$temp_path"
     cd "$snapshot/source"
     "$python" scripts/quality.py "$@"
 )
