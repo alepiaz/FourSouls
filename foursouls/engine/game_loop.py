@@ -38,6 +38,7 @@ from foursouls.engine.printed_sequence import PrintedSequence
 from foursouls.engine.priority import PriorityManager
 from foursouls.engine.replacement import (
     DamageReplacementSequence,
+    InlineReplacement,
     ReplacementPipeline,
     prepare_damage_resolution,
 )
@@ -172,6 +173,7 @@ class Game:
         default_factory=list, init=False
     )
     _sequences: list[ResolvingSequence] = field(default_factory=list, init=False)
+    inline_replacement: InlineReplacement | None = field(default=None, init=False)
     roll_priority: PlayerId | None = field(default=None, init=False)
     log: EventLog = field(default_factory=EventLog)
     event_dispatcher: EventDispatcher = field(default_factory=EventDispatcher)
@@ -251,6 +253,8 @@ class Game:
     def pending_decision(self) -> PendingDecision | None:
         if self.game_over:
             return None
+        if self.inline_replacement is not None:
+            return self.inline_replacement.decision
         if self._sequences:
             sequence = self._sequences[-1]
             wait = sequence.execution.frame(sequence.current.stack_id).waiting
@@ -511,7 +515,11 @@ class Game:
         )
         self._applying_command = True
         try:
-            if decision.kind is DecisionKind.DEATH_PENALTY:
+            if self.inline_replacement is not None:
+                self.log.clear()
+                self.log.append(DecisionCompleted(result))
+                self.inline_replacement.advance(self, result)
+            elif decision.kind is DecisionKind.DEATH_PENALTY:
                 frame = self._player_death_frame()
                 if frame is None or not isinstance(
                     result.target, (ItemTarget, HandCardTarget)
@@ -530,6 +538,12 @@ class Game:
             self._applying_command = False
 
     def _complete_command(self) -> StepResult:
+        if self.inline_replacement is None:
+            self._advance_after_command()
+        self.assert_card_conservation()
+        return StepResult(events=tuple(self.log.events))
+
+    def _advance_after_command(self) -> None:
         self._retire_removed_children()
         # A respondable child can have a placement choice from a response above it.
         placement_open = (
@@ -541,10 +555,8 @@ class Game:
             self.activate_next_trigger()
         if not self.game_over:
             advance_death_frames(self)
-        if not self.game_over:
+        if not self.game_over and self.inline_replacement is None:
             finish_active_death_cleanup(self)
-        self.assert_card_conservation()
-        return StepResult(events=tuple(self.log.events))
 
     def execution_frames(self) -> tuple[ExecutionFrame, ...]:
         """Trusted inspection in resolution order."""

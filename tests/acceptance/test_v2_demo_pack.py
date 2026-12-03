@@ -33,6 +33,8 @@ from foursouls.engine.events import (
     CardDiscarded,
     CardDrawn,
     CoinsGained,
+    CoinsWouldBeGained,
+    CoinsWouldBeLost,
     CombatEntered,
     CombatRollResult,
     DeathPenaltyPaid,
@@ -895,7 +897,38 @@ def test_simultaneous_monster_and_player_deaths_preserve_refill_events(
     game.assert_card_conservation()
 
 
-def test_monster_stays_held_through_both_reward_windows(monkeypatch):
+def _subscribe_amount_replacements(game, original, event_type):
+    for ability_id, delta in (("reduce", -1), ("increase", 2)):
+        definition = AbilityDefinition.model_validate(
+            {
+                "ability_id": ability_id,
+                "kind": "replacement",
+                "trigger": {"type": "event", "event_type": event_type.__name__},
+                "effects": [{"type": "modify_event_amount", "delta": delta}],
+            }
+        )
+        game.event_dispatcher.subscribe(
+            event_type, replace(original, instance_id=ability_id, definition=definition)
+        )
+
+
+def _choose_increase(game, owner):
+    decision = game.pending_decision
+    assert decision is not None and decision.owner_id == owner
+    assert decision.stack_id is None
+    action = next(
+        action
+        for action in game.get_legal_actions(actor=owner)
+        if isinstance(action.command, ChooseTarget)
+        and getattr(action.command.target, "ability_instance_id", None) == "increase"
+    )
+    return game.step(action.command, actor=owner).events
+
+
+@pytest.mark.parametrize("competing", [False, True])
+def test_monster_stays_held_through_both_reward_replacement_windows(
+    monkeypatch, competing
+):
     monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
     game, player, _ = _card_game(monster_ids=(DIP, FLY, GAPER))
@@ -916,6 +949,14 @@ def test_monster_stays_held_through_both_reward_windows(monkeypatch):
         MonsterRewardsGained,
         replace(original, instance_id="after_rewards", definition=listener),
     )
+    if competing:
+        source = game.zone_identities.active_source(
+            player.character.card_ref, zone="character"
+        )
+        assert source is not None
+        _subscribe_amount_replacements(
+            game, replace(original, source=source), CoinsWouldBeGained
+        )
     before = player.cents
     choose_attack(game, AttackMonster(0))
     events = roll_and_pass(game).events
@@ -928,11 +969,17 @@ def test_monster_stays_held_through_both_reward_windows(monkeypatch):
     game.assert_card_conservation()
 
     events = _pass_round(game)
+    if competing:
+        assert game.stack.empty()
+        assert ref.instance_id in game.zones.holding
+        assert player.cents == before
+        assert not any(isinstance(event, MonsterRewardsGained) for event in events)
+        events += _choose_increase(game, player.player_id)
     assert sum(isinstance(event, MonsterRewardsGained) for event in events) == 1
     assert game.stack.top().metadata.ability_id == "after_rewards"
     assert game.zones.monster_slots.get(0) is None
     assert ref.instance_id in game.zones.holding
-    assert player.cents == before + monster.reward_coin
+    assert player.cents == before + monster.reward_coin + int(competing)
     assert not game.event_dispatcher.subscriptions_for(MonsterRewardsGained)
     game.assert_card_conservation()
 
@@ -944,12 +991,17 @@ def test_monster_stays_held_through_both_reward_windows(monkeypatch):
     game.assert_card_conservation()
 
 
-def test_active_death_waits_for_both_penalty_windows(monkeypatch):
+@pytest.mark.parametrize("competing", [False, True])
+def test_active_death_waits_for_both_penalty_replacement_windows(
+    monkeypatch, competing
+):
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
     game, player, _ = _card_game(GAPER)
     player.hp = 1
     player.cents = 2
     original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    if competing:
+        _subscribe_amount_replacements(game, original, CoinsWouldBeLost)
     for event_type in (PlayerDied, DeathPenaltyPaid):
         ability_id = event_type.__name__
         definition = AbilityDefinition.model_validate(
@@ -988,9 +1040,14 @@ def test_active_death_waits_for_both_penalty_windows(monkeypatch):
         game.step(command, actor=other)
     events = game.step(command, actor=player.player_id).events
     assert wanted not in player.hand and wanted in game.zones.loot_discard.cards
+    if competing:
+        assert game.stack.empty() and player.cents == 2
+        assert game.state.phase is Phase.ACTION
+        assert not any(isinstance(event, DeathPenaltyPaid) for event in events)
+        events += _choose_increase(game, player.player_id)
     assert sum(isinstance(event, DeathPenaltyPaid) for event in events) == 1
     assert game.stack.top().metadata.ability_id == "DeathPenaltyPaid"
-    assert player.cents == 1
+    assert player.cents == 1 - int(competing)
     assert game.state.phase is Phase.ACTION
 
     events = _pass_round(game)

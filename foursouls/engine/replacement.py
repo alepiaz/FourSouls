@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Generic, Protocol, TypeVar, runtime_checkable
 
@@ -9,7 +10,6 @@ from foursouls.engine.condition_evaluator import (
 )
 from foursouls.engine.continuation import (
     Complete,
-    ExecutionFrame,
     InterruptionResult,
     WaitForDecision,
 )
@@ -33,7 +33,7 @@ from foursouls.model.abilities import (
     ModifyEventAmountEffect,
     PreventEventEffect,
 )
-from foursouls.model.decisions import DecisionResult
+from foursouls.model.decisions import DecisionResult, PendingDecision
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.refs import PlayerId
@@ -145,8 +145,8 @@ class AmountReplacementProgress(Generic[ProposalT]):
     def advance_order(
         self,
         game: Game,
-        frame: ExecutionFrame,
-        stack_id: int,
+        context: AbilityContext,
+        stack_id: int | None,
         response: InterruptionResult | None,
         owner: PlayerId,
     ) -> WaitForDecision | None:
@@ -158,7 +158,7 @@ class AmountReplacementProgress(Generic[ProposalT]):
             if len(candidates) > 1:
                 return WaitForDecision(
                     game.ability_engine.replacement_order_decision(
-                        frame.context,
+                        context,
                         owner,
                         stack_id,
                         tuple(ReplacementOrderTarget(key) for key in candidates),
@@ -184,6 +184,10 @@ class AmountReplacementProgress(Generic[ProposalT]):
         if changed:
             self.applied.append(ability.instance_id)
 
+    def apply_default_order(self, game: Game) -> None:
+        while candidates := self.candidates(game):
+            self.apply(next(iter(candidates.values())), game)
+
 
 @dataclass(frozen=True, slots=True)
 class DamageReplacementSequence(PrintedSequence):
@@ -199,7 +203,9 @@ class DamageReplacementSequence(PrintedSequence):
             del key
             progress = self.progress
             owner = progress.current.target_player_id or game.state.active_player_id
-            wait = progress.advance_order(game, frame, stack_id, response, owner)
+            wait = progress.advance_order(
+                game, frame.context, stack_id, response, owner
+            )
             if wait is not None:
                 return wait
             self.damage.commit_damage(
@@ -212,12 +218,52 @@ class DamageReplacementSequence(PrintedSequence):
         )
 
 
-ResourceProposal = CoinsWouldBeGained | CardsWouldBeDrawn
+ResourceProposal = (
+    CoinsWouldBeGained
+    | CardsWouldBeDrawn
+    | CardWouldBeDestroyed
+    | PreventionWouldBeGranted
+)
+InlineProposal = (
+    CoinsWouldBeGained | CardsWouldBeDrawn | CoinsWouldBeLost | TreasureWouldBeAcquired
+)
+
+
+@dataclass(slots=True)
+class InlineReplacement:
+    progress: AmountReplacementProgress[InlineProposal]
+    context: AbilityContext
+    commit: Callable[[int], None]
+    decision: PendingDecision | None = None
+
+    def advance(self, game: Game, response: DecisionResult | None = None) -> None:
+        wait = self.progress.advance_order(
+            game, self.context, None, response, self.progress.current.player_id
+        )
+        if wait is not None:
+            self.decision = wait.decision
+            game.inline_replacement = self
+            return
+        game.inline_replacement = None
+        self.commit(self.progress.current.amount)
+
+
+def resolve_inline_amount(
+    game: Game, proposal: InlineProposal, commit: Callable[[int], None]
+) -> None:
+    progress = game.replacements.begin_amount(proposal, game)
+    if len(progress.remaining) >= 2:
+        first = next(iter(progress.candidates(game).values()), None)
+        if isinstance(first, tuple):
+            InlineReplacement(progress, first[1], commit).advance(game)
+            return
+    progress.apply_default_order(game)
+    commit(progress.current.amount)
 
 
 @runtime_checkable
 class ReplaceableResource(Effect, Protocol):
-    def resource_proposal(self) -> ResourceProposal | None: ...
+    def resource_proposal(self) -> tuple[ResourceProposal, PlayerId] | None: ...
 
     def commit_resource(self, ctx: GameState, amount: int) -> None: ...
 
@@ -226,6 +272,7 @@ class ReplaceableResource(Effect, Protocol):
 class ResourceReplacementSequence(PrintedSequence):
     resource: ReplaceableResource
     progress: AmountReplacementProgress[ResourceProposal]
+    owner: PlayerId
 
     @property
     def instruction_keys(self) -> tuple[str, ...]:
@@ -237,18 +284,22 @@ class ResourceReplacementSequence(PrintedSequence):
             execution,
             stack_id,
             game,
-            run=run or resource_replacement_runner(self.resource, self.progress, game),
+            run=run
+            or resource_replacement_runner(
+                self.resource, self.progress, self.owner, game
+            ),
         )
 
 
 def resource_replacement_runner(
     resource: ReplaceableResource,
     progress: AmountReplacementProgress[ResourceProposal],
+    owner: PlayerId,
     game: Game,
 ):
     def resolve(frame, key, response):
         wait = progress.advance_order(
-            game, frame, frame.stack_id, response, progress.current.player_id
+            game, frame.context, frame.stack_id, response, owner
         )
         if wait is not None:
             return replace(wait, resume=resolve)
@@ -261,15 +312,18 @@ def resource_replacement_runner(
 
 def begin_resource_replacement(
     effect: Effect, game: Game
-) -> AmountReplacementProgress[ResourceProposal] | None:
+) -> tuple[AmountReplacementProgress[ResourceProposal], PlayerId] | None:
     if not isinstance(effect, ReplaceableResource):
         return None
-    proposal = effect.resource_proposal()
-    if proposal is None or not game.event_dispatcher.subscriptions_for(type(proposal)):
+    operation = effect.resource_proposal()
+    if operation is None:
+        return None
+    proposal, owner = operation
+    if not game.event_dispatcher.subscriptions_for(type(proposal)):
         return None
     progress = game.replacements.begin_amount(proposal, game)
     if len(progress.remaining) >= 2 and progress.candidates(game):
-        return progress
+        return progress, owner
     return None
 
 
@@ -366,8 +420,7 @@ class ReplacementPipeline:
             if isinstance(event, DamageWouldBeDealt)
             else self.begin_amount(event, game)
         )
-        while candidates := progress.candidates(game):
-            progress.apply(next(iter(candidates.values())), game)
+        progress.apply_default_order(game)
         return DamageReplacementResult(
             original_amount=event.amount,
             amount=progress.current.amount,

@@ -251,7 +251,8 @@ def test_replaced_draw_leaves_top_card_available(competing, printed):
     game.assert_card_conservation()
 
 
-def test_prevented_shop_acquisition_preserves_card_and_payment():
+@pytest.mark.parametrize("competing", [False, True])
+def test_prevented_shop_acquisition_replacements_preserve_card_and_payment(competing):
     from foursouls.engine.events import CoinsSpent, ShopBought
     from foursouls.model.commands import BuyShop
 
@@ -273,11 +274,130 @@ def test_prevented_shop_acquisition_preserves_card_and_payment():
             }
         ),
     )
+    if competing:
+        monster.abilities += (
+            AbilityDefinition.model_validate(
+                {
+                    "ability_id": "extra_purchase",
+                    "kind": "replacement",
+                    "trigger": {
+                        "type": "event",
+                        "event_type": "TreasureWouldBeAcquired",
+                    },
+                    "effects": [{"type": "modify_event_amount", "delta": 1}],
+                }
+            ),
+        )
     game.sync_monster_abilities()
     shop_slot = next(iter(game.zones.shop_slots.filled_indices()))
     card = game.zones.shop_slots.get(shop_slot)
     events = game.step(BuyShop(shop_slot)).events
+    if competing:
+        decision = game.pending_decision
+        assert decision is not None and decision.stack_id is None
+        assert game.stack.empty()
+        assert player.cents == 15
+        assert game.zones.shop_slots.get(shop_slot) == card
+        events += game.step(
+            _replacement_choice(decision, "prevent_purchase"), actor=player.player_id
+        ).events
+        assert game.pending_decision is None
     assert player.cents == 15
     assert game.zones.shop_slots.get(shop_slot) == card
     assert not any(isinstance(event, (CoinsSpent, ShopBought)) for event in events)
     game.assert_card_conservation()
+
+
+def _replacement_choice(decision, ability_id):
+    return ChooseTarget(
+        decision.decision_id,
+        next(
+            target
+            for target in decision.candidates
+            if target.ability_instance_id.endswith(f":{ability_id}")
+        ),
+    )
+
+
+@pytest.mark.parametrize(("first", "drawn"), [("reduce", 0), ("add", 2)])
+def test_start_loot_replacements_pause_the_phase_without_using_stack(first, drawn):
+    from foursouls.engine.events import CardDrawn, StackItemPushed
+
+    game = build_demo_game(seed=42)
+    owner, other = game.state.turn_order
+    player = game.state.get_player(owner)
+    slot = next(iter(game.zones.monster_slots.filled_indices()))
+    monster = game.zones.monster_slots.get(slot)
+    unregister_monster_abilities(game, monster)
+    monster.abilities = tuple(
+        AbilityDefinition.model_validate(
+            {
+                "ability_id": name,
+                "kind": "replacement",
+                "trigger": {"type": "event", "event_type": "CardsWouldBeDrawn"},
+                "effects": [{"type": "modify_event_amount", "delta": delta}],
+            }
+        )
+        for name, delta in (("reduce", -1), ("add", 2))
+    )
+    game.sync_monster_abilities()
+    before = len(player.hand)
+    events = ()
+    for _ in range(10):
+        events += game.step(PassPriority()).events
+        if game.pending_decision is not None:
+            break
+    decision = game.pending_decision
+    assert decision is not None and decision.owner_id == owner
+    assert decision.stack_id is None and game.stack.empty()
+    assert game.state.phase is Phase.START and len(player.hand) == before
+    choice = _replacement_choice(decision, first)
+    assert choice in game.legal_commands(actor=owner)
+    with pytest.raises(ValueError):
+        game.step(choice, actor=other)
+    events += game.step(choice, actor=owner).events
+    assert game.pending_decision is None and game.state.phase is Phase.START
+    assert game.stack.empty()
+    assert len(player.hand) == before + drawn
+    assert sum(isinstance(event, CardDrawn) for event in events) == drawn
+    assert not any(isinstance(event, StackItemPushed) for event in events)
+    game.assert_card_conservation()
+
+
+def test_prevention_grant_replacements_belong_to_off_turn_beneficiary():
+    from foursouls.engine.events import PreventionGranted
+    from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
+    from foursouls.rulesets.common.effects import PreventDamageEffect
+
+    game = build_demo_game(seed=42)
+    controller, beneficiary = game.state.turn_order
+    slot = next(iter(game.zones.monster_slots.filled_indices()))
+    monster = game.zones.monster_slots.get(slot)
+    unregister_monster_abilities(game, monster)
+    monster.abilities = tuple(
+        AbilityDefinition.model_validate(
+            {
+                "ability_id": name,
+                "kind": "replacement",
+                "trigger": {"type": "event", "event_type": "PreventionWouldBeGranted"},
+                "effects": [{"type": "modify_event_amount", "delta": delta}],
+            }
+        )
+        for name, delta in (("reduce", -1), ("add", 2))
+    )
+    game.sync_monster_abilities()
+    player = game.state.get_player(beneficiary)
+    item = game.push_to_stack(
+        controller_id=controller,
+        metadata=StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES),
+        effect=PreventDamageEffect(beneficiary, 1, game, entire_instance=True),
+    )
+    while not game.stack.empty():
+        game.step(PassPriority())
+    decision = game.pending_decision
+    assert decision is not None and decision.owner_id == beneficiary
+    assert decision.stack_id == item.stack_id and player.prevent_damage_instances == 0
+    events = game.step(_replacement_choice(decision, "add"), actor=beneficiary).events
+    (grant,) = [event for event in events if isinstance(event, PreventionGranted)]
+    assert grant.amount == player.prevent_damage_instances == 2
+    assert game.pending_decision is None

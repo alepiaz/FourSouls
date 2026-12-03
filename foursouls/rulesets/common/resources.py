@@ -50,10 +50,14 @@ def gain_cents(
 
 
 def lose_cents(game: Game, player_id: PlayerId, amount: int, reason: str) -> int:
-    player = game.state.get_player(player_id)
     amount = game.replacements.apply_amount(
         CoinsWouldBeLost(player_id, amount, reason), game
     ).amount
+    return commit_coin_loss(game, player_id, amount, reason)
+
+
+def commit_coin_loss(game: Game, player_id: PlayerId, amount: int, reason: str) -> int:
+    player = game.state.get_player(player_id)
     lost = min(amount, player.cents)
     if lost:
         player.cents -= lost
@@ -90,8 +94,9 @@ def grant_prevention(
     game: Game | None,
     *,
     entire_instance: bool = False,
+    replace_amount: bool = True,
 ) -> None:
-    if game is not None:
+    if game is not None and replace_amount:
         proposal = PreventionWouldBeGranted(target, amount, entire_instance)
         amount = game.replacements.apply_amount(proposal, game).amount
     if entire_instance:
@@ -107,15 +112,22 @@ class Destruction:
     game: Game
     card: CardRef
     operation: Effect
+    owner: PlayerId
 
     def validate(self, ctx: GameState) -> bool:
         return self.operation.validate(ctx)
 
     def apply(self, ctx: GameState) -> None:
         proposal = CardWouldBeDestroyed(self.card)
-        if self.game.replacements.apply_amount(
-            proposal, self.game
-        ).amount and self.operation.validate(ctx):
+        self.commit_resource(
+            ctx, self.game.replacements.apply_amount(proposal, self.game).amount
+        )
+
+    def resource_proposal(self) -> tuple[CardWouldBeDestroyed, PlayerId]:
+        return CardWouldBeDestroyed(self.card), self.owner
+
+    def commit_resource(self, ctx: GameState, amount: int) -> None:
+        if amount and self.operation.validate(ctx):
             self.operation.apply(ctx)
             self.game.emit(DestructionCommitted(self.card))
 
@@ -138,15 +150,16 @@ def prepare_resource_resolution(item: StackItem, game: Game) -> StackItem:
         game.state
     ):
         return item
-    progress = begin_resource_replacement(resource, game)
-    if progress is None:
+    ordered = begin_resource_replacement(resource, game)
+    if ordered is None:
         return item
+    progress, owner = ordered
     candidates = progress.candidates(game)
     first = next(iter(candidates.values()))
     if not isinstance(first, tuple):
         return item
     context = replace(first[1], controller_id=item.controller_id)
-    sequence = ResourceReplacementSequence((), resource, progress)
+    sequence = ResourceReplacementSequence((), resource, progress, owner)
     if isinstance(wrapper, (PlayLootEffect, EventCardEffect)):
         return replace(item, context=context, effect=replace(wrapper, inner=sequence))
     return replace(item, context=context, effect=sequence)

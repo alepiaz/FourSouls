@@ -8,6 +8,9 @@ from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.cards.validation import CardCategory, validate_card_ref
 from foursouls.engine.dice import DiceSequence, attack_roll_is_live, place_roll
 from foursouls.engine.events import (
+    CardsWouldBeDrawn,
+    CoinsWouldBeGained,
+    CoinsWouldBeLost,
     CombatEntered,
     CombatRollResult,
     DamageWouldBeDealt,
@@ -23,6 +26,7 @@ from foursouls.engine.events import (
     SoulGranted,
     TreasureWouldBeAcquired,
 )
+from foursouls.engine.replacement import resolve_inline_amount
 from foursouls.model.abilities import (
     AbilityContext,
     AbilityInstance,
@@ -41,7 +45,7 @@ from foursouls.rulesets.common.effects import (
     replace_damage,
 )
 from foursouls.rulesets.common.items import acquire_treasure
-from foursouls.rulesets.common.resources import draw_cards, gain_cents, lose_cents
+from foursouls.rulesets.common.resources import commit_coin_loss, draw_cards, gain_cents
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -731,72 +735,100 @@ def _begin_monster_death(
 
 
 def _grant_monster_rewards(game: Game, frame: MonsterDeathFrame) -> None:
-    zones = game.zones
-    if zones is None:
+    def commit(amount: int) -> None:
+        if amount or frame.monster.reward_coin <= 0:
+            gain_cents(
+                game.state, frame.recipient_id, amount, "monster_kill", game.log.append
+            )
+        _grant_loot_reward(game, frame)
+
+    amount = frame.monster.reward_coin
+    if amount > 0:
+        resolve_inline_amount(
+            game, CoinsWouldBeGained(frame.recipient_id, amount, "monster_kill"), commit
+        )
+    else:
+        commit(amount)
+
+
+def _grant_loot_reward(game: Game, frame: MonsterDeathFrame) -> None:
+    if game.zones is None:
         raise RuntimeError("Held monster has no game zones")
-    dead_monster = frame.monster
     attacker_id = frame.recipient_id
     attacker = game.state.get_player(attacker_id)
-    loot = zones.draw_source("loot", game.rng)
-    treasure = zones.draw_source("treasure", game.rng)
+    requested = frame.monster.reward_loot
+    source = "monster_kill_loot"
 
-    gain_cents(
-        game.state,
-        attacker.player_id,
-        dead_monster.reward_coin,
-        "monster_kill",
-        game.log.append,
-        game=game,
-    )
-
-    if dead_monster.reward_loot > 0:
+    def commit(amount: int) -> None:
         drawn = draw_cards(
             loot,
-            dead_monster.reward_loot,
+            amount,
             attacker.player_id,
-            "monster_kill_loot",
+            source,
             attacker.hand.append,
             game.log.append,
-            game=game,
         )
         if drawn.shortfall:
             game.log.append(
                 RewardDrawShortfall(
                     player_id=attacker_id,
-                    source_card_ref=dead_monster.card_ref,
+                    source_card_ref=frame.monster.card_ref,
                     deck="loot",
-                    requested=dead_monster.reward_loot,
+                    requested=requested,
                     drawn=len(drawn.cards),
                 )
             )
+        _grant_treasure_reward(game, frame)
 
-    # Grant treasure reward (e.g. Headless Horseman: draw 1 treasure on kill).
-    if dead_monster.reward_treasure > 0:
-        acquisition = TreasureWouldBeAcquired(
-            attacker.player_id, dead_monster.reward_treasure, "monster_kill_treasure"
+    if requested > 0:
+        loot = game.zones.draw_source("loot", game.rng)
+        resolve_inline_amount(
+            game, CardsWouldBeDrawn(attacker_id, requested, source), commit
         )
-        count = game.replacements.apply_amount(acquisition, game).amount
+    else:
+        _grant_treasure_reward(game, frame)
+
+
+def _grant_treasure_reward(game: Game, frame: MonsterDeathFrame) -> None:
+    if game.zones is None:
+        raise RuntimeError("Held monster has no game zones")
+    requested = frame.monster.reward_treasure
+    if requested <= 0:
+        _emit_monster_rewards(game, frame)
+        return
+    attacker_id = frame.recipient_id
+    source = "monster_kill_treasure"
+    treasure = game.zones.draw_source("treasure", game.rng)
+
+    def commit(amount: int) -> None:
         drawn = draw_cards(
             treasure,
-            count,
-            attacker.player_id,
-            "monster_kill_treasure",
-            lambda card: acquire_treasure(game, attacker.player_id, card),
+            amount,
+            attacker_id,
+            source,
+            lambda card: acquire_treasure(game, attacker_id, card),
             game.log.append,
-            game=game,
         )
         if drawn.shortfall:
             game.log.append(
                 RewardDrawShortfall(
                     player_id=attacker_id,
-                    source_card_ref=dead_monster.card_ref,
+                    source_card_ref=frame.monster.card_ref,
                     deck="treasure",
-                    requested=dead_monster.reward_treasure,
+                    requested=requested,
                     drawn=len(drawn.cards),
                 )
             )
+        _emit_monster_rewards(game, frame)
 
-    _emit_monster_rewards(game, frame)
+    def acquire(amount: int) -> None:
+        resolve_inline_amount(
+            game, CardsWouldBeDrawn(attacker_id, amount, source), commit
+        )
+
+    resolve_inline_amount(
+        game, TreasureWouldBeAcquired(attacker_id, requested, source), acquire
+    )
 
 
 def _emit_monster_rewards(game: Game, frame: MonsterDeathFrame) -> None:
@@ -857,7 +889,7 @@ def advance_death_frames(game: Game) -> None:
         ):
             return
         _advance_death_frame(game, frame)
-        if game.game_over:
+        if game.game_over or game.inline_replacement is not None:
             return
         game.activate_next_trigger()
         if not game.death_frames:
@@ -1023,20 +1055,20 @@ def _pay_player_death_penalty(game: Game, frame: PlayerDeathFrame) -> None:
         player.hand.remove(loot_discarded)
         zones.loot_discard.add(loot_discarded)
 
-    # 3. Lose 1¢
-    cents_lost = lose_cents(game, player.player_id, 1, "death_penalty")
-
-    items_deactivated = _deactivate_death_penalty_objects(player)
-
-    game.emit(
-        DeathPenaltyPaid(
-            player_id=player_id,
-            item_destroyed=item_destroyed,
-            loot_discarded=loot_discarded,
-            cents_lost=cents_lost,
-            items_deactivated=items_deactivated,
+    def commit(amount: int) -> None:
+        cents_lost = commit_coin_loss(game, player_id, amount, "death_penalty")
+        items_deactivated = _deactivate_death_penalty_objects(player)
+        game.emit(
+            DeathPenaltyPaid(
+                player_id=player_id,
+                item_destroyed=item_destroyed,
+                loot_discarded=loot_discarded,
+                cents_lost=cents_lost,
+                items_deactivated=items_deactivated,
+            )
         )
-    )
+
+    resolve_inline_amount(game, CoinsWouldBeLost(player_id, 1, "death_penalty"), commit)
 
 
 @dataclass(frozen=True, slots=True)

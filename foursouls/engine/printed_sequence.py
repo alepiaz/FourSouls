@@ -72,9 +72,10 @@ def apply_printed_instruction(effect: Effect, frame: ExecutionFrame, game: Game)
     )
 
     if isinstance(effect, ReplaceableResource):
-        progress = begin_resource_replacement(effect, game)
-        if progress is not None:
-            return resource_replacement_runner(effect, progress, game)(
+        ordered = begin_resource_replacement(effect, game)
+        if ordered is not None:
+            progress, owner = ordered
+            return resource_replacement_runner(effect, progress, owner, game)(
                 frame, frame.instructions[frame.cursor], None
             )
     effect.apply(game.state)

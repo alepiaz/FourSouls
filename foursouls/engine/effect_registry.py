@@ -241,7 +241,7 @@ class EffectRegistry:
             zone_identities=game.zone_identities,
             on_remove=lambda ref: game.retire_play_card(ref, "item"),
         )
-        return Destruction(game, operation.card_ref, operation)
+        return Destruction(game, operation.card_ref, operation, operation.player_id)
 
     @staticmethod
     def _build_force_attack(definition, context, game) -> Effect:
@@ -282,7 +282,7 @@ class EffectRegistry:
             zone_identities=game.zone_identities,
             on_remove=discard_boss_soul,
         )
-        return Destruction(game, operation.card_ref, operation)
+        return Destruction(game, operation.card_ref, operation, operation.player_id)
 
     @staticmethod
     def _build_destroy_source(
@@ -299,7 +299,9 @@ class EffectRegistry:
             monster=monster,
             target=target,
         )
-        return Destruction(game, context.source.card_ref, operation)
+        return Destruction(
+            game, context.source.card_ref, operation, game.state.active_player_id
+        )
 
     @staticmethod
     def _build_modify_source_stats(
