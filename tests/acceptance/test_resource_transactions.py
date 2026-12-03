@@ -41,6 +41,37 @@ def test_coin_loot_emits_committed_gain_once(delta):
     assert gain.cents == player.cents - before == 1 + delta
 
 
+def test_coin_gain_replacement_reducing_to_zero_ends_the_proposal():
+    game = build_demo_game(seed=42)
+    while game.state.phase != Phase.ACTION or not game.stack.empty():
+        game.step(PassPriority())
+    player = game.state.get_player(game.state.active_player_id)
+    card = next(card for card in player.hand if card.card_id == LOOT_COIN)
+    slot = next(iter(game.zones.monster_slots.filled_indices()))
+    monster = game.zones.monster_slots.get(slot)
+    unregister_monster_abilities(game, monster)
+    monster.abilities = tuple(
+        AbilityDefinition.model_validate(
+            {
+                "ability_id": ability_id,
+                "kind": "replacement",
+                "trigger": {"type": "event", "event_type": "CoinsWouldBeGained"},
+                "effects": [{"type": "modify_event_amount", "delta": delta}],
+            }
+        )
+        for ability_id, delta in (("reduce_to_zero", -1), ("increase", 2))
+    )
+    game.sync_monster_abilities()
+    before = player.cents
+    game.step(PlayLoot(card))
+    events = []
+    while not game.stack.empty():
+        events.extend(game.step(PassPriority()).events)
+    assert player.cents == before
+    assert not any(isinstance(event, CoinsGained) for event in events)
+    game.assert_card_conservation()
+
+
 def test_coin_loss_reports_only_available_cents():
     from foursouls.engine.events import CoinsLost
     from foursouls.rulesets.common.resources import lose_cents
