@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Generic, Protocol, TypeVar, runtime_checkable
 
@@ -10,6 +10,7 @@ from foursouls.engine.condition_evaluator import (
 )
 from foursouls.engine.continuation import (
     Complete,
+    InstructionRunner,
     InterruptionResult,
     WaitForDecision,
 )
@@ -92,9 +93,13 @@ class DamageReplacementResult:
 
 
 @dataclass(frozen=True, slots=True)
-class EventReplacementResult:
-    prevented: bool
-    applied_ability_ids: tuple[str, ...]
+class MonsterDeathProposal:
+    event: MonsterDeathWouldOccur
+    amount: int = 1
+
+    @property
+    def player_id(self) -> PlayerId:
+        return self.event.attacker_id
 
 
 @runtime_checkable
@@ -114,8 +119,13 @@ AmountProposal = (
     | TreasureWouldBeAcquired
     | CardWouldBeDestroyed
     | PreventionWouldBeGranted
+    | MonsterDeathProposal
 )
 ProposalT = TypeVar("ProposalT", bound=AmountProposal)
+
+
+def _proposal_event(proposal: AmountProposal) -> Event:
+    return proposal.event if isinstance(proposal, MonsterDeathProposal) else proposal
 
 
 @dataclass(slots=True)
@@ -131,7 +141,9 @@ class AmountReplacementProgress(Generic[ProposalT]):
             return {}
         candidates: dict[str, ReplacementCandidate] = {
             ability.instance_id: (ability, context)
-            for ability, context in self.pipeline._matching(self.current, game)
+            for ability, context in self.pipeline._matching(
+                _proposal_event(self.current), game
+            )
             if ability.instance_id in self.remaining
         }
         if isinstance(self.current, DamageWouldBeDealt) and (
@@ -225,7 +237,11 @@ ResourceProposal = (
     | PreventionWouldBeGranted
 )
 InlineProposal = (
-    CoinsWouldBeGained | CardsWouldBeDrawn | CoinsWouldBeLost | TreasureWouldBeAcquired
+    CoinsWouldBeGained
+    | CardsWouldBeDrawn
+    | CoinsWouldBeLost
+    | TreasureWouldBeAcquired
+    | MonsterDeathProposal
 )
 
 
@@ -268,6 +284,11 @@ class ReplaceableResource(Effect, Protocol):
     def commit_resource(self, ctx: GameState, amount: int) -> None: ...
 
 
+@runtime_checkable
+class ResourceBatch(Protocol):
+    def resource_effects(self, ctx: GameState) -> Iterable[ReplaceableResource]: ...
+
+
 @dataclass(frozen=True, slots=True)
 class ResourceReplacementSequence(PrintedSequence):
     resource: ReplaceableResource
@@ -288,6 +309,24 @@ class ResourceReplacementSequence(PrintedSequence):
             or resource_replacement_runner(
                 self.resource, self.progress, self.owner, game
             ),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ResourceBatchSequence(PrintedSequence):
+    batch: ResourceBatch
+
+    @property
+    def instruction_keys(self) -> tuple[str, ...]:
+        return ("replace_resource_batch",)
+
+    def advance(self, execution, stack_id, game, *, run=None):
+        return PrintedSequence.advance(
+            self,
+            execution,
+            stack_id,
+            game,
+            run=run or resource_batch_runner(self.batch, game),
         )
 
 
@@ -325,6 +364,33 @@ def begin_resource_replacement(
     if len(progress.remaining) >= 2 and progress.candidates(game):
         return progress, owner
     return None
+
+
+def resource_batch_runner(batch: ResourceBatch, game: Game) -> InstructionRunner:
+    resources = iter(batch.resource_effects(game.state))
+    pending: InstructionRunner | None = None
+
+    def advance(frame, key, response):
+        nonlocal pending
+        if pending is not None:
+            outcome = pending(frame, key, response)
+            if isinstance(outcome, WaitForDecision):
+                return replace(outcome, resume=advance)
+            pending = None
+        for resource in resources:
+            ordered = begin_resource_replacement(resource, game)
+            if ordered is None:
+                resource.apply(game.state)
+                continue
+            progress, owner = ordered
+            pending = resource_replacement_runner(resource, progress, owner, game)
+            outcome = pending(frame, key, None)
+            if isinstance(outcome, WaitForDecision):
+                return replace(outcome, resume=advance)
+            pending = None
+        return Complete(True)
+
+    return advance
 
 
 def prepare_damage_resolution(item: StackItem, game: Game) -> StackItem:
@@ -386,7 +452,9 @@ class ReplacementPipeline:
         game.sync_monster_abilities()
         remaining = {
             entry.ability.instance_id
-            for entry in game.event_dispatcher.subscriptions_for(type(event))
+            for entry in game.event_dispatcher.subscriptions_for(
+                type(_proposal_event(event))
+            )
             if entry.ability.definition.kind is AbilityKind.REPLACEMENT
         }
         return AmountReplacementProgress(self, event, remaining, [])
@@ -396,6 +464,10 @@ class ReplacementPipeline:
         changed = prevented = False
         for definition in ability.definition.effects:
             if isinstance(definition, ModifyEventAmountEffect):
+                if isinstance(context.triggering_event, MonsterDeathWouldOccur):
+                    raise ReplacementPipelineError(
+                        "monster-death replacement cannot modify an amount"
+                    )
                 amount = max(0, amount + definition.delta)
                 changed = True
             elif isinstance(definition, PreventEventEffect):
@@ -426,47 +498,6 @@ class ReplacementPipeline:
             amount=progress.current.amount,
             prevented=progress.prevented,
             applied_ability_ids=tuple(progress.applied),
-        )
-
-    def apply_monster_death(
-        self,
-        event: MonsterDeathWouldOccur,
-        game,
-    ) -> EventReplacementResult:
-        prevented = False
-        applied = []
-
-        for ability, context in self._matching(event, game):
-            context = self._resolve_targets(ability, context, game)
-            changed = False
-
-            for definition in ability.definition.effects:
-                if isinstance(definition, PreventEventEffect):
-                    prevented = True
-                    changed = True
-                elif isinstance(definition, ModifyEventAmountEffect):
-                    raise ReplacementPipelineError(
-                        "monster-death replacement cannot modify an amount"
-                    )
-                else:
-                    effect = game.ability_engine.effect_registry.build(
-                        definition,
-                        context,
-                        game,
-                    )
-                    if effect.validate(game.state):
-                        effect.apply(game.state)
-                        changed = True
-
-            if changed:
-                ability.record_use(game.state.turn_number)
-                applied.append(ability.instance_id)
-            if prevented:
-                break
-
-        return EventReplacementResult(
-            prevented=prevented,
-            applied_ability_ids=tuple(applied),
         )
 
     def _matching(self, event: Event, game):

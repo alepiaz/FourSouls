@@ -67,10 +67,16 @@ class ResolutionGroup:
 def apply_printed_instruction(effect: Effect, frame: ExecutionFrame, game: Game):
     from foursouls.engine.replacement import (
         ReplaceableResource,
+        ResourceBatch,
         begin_resource_replacement,
+        resource_batch_runner,
         resource_replacement_runner,
     )
 
+    if isinstance(effect, ResourceBatch):
+        return resource_batch_runner(effect, game)(
+            frame, frame.instructions[frame.cursor], None
+        )
     if isinstance(effect, ReplaceableResource):
         ordered = begin_resource_replacement(effect, game)
         if ordered is not None:

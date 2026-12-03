@@ -574,7 +574,7 @@ The R24.2 damage stack and the R24.4 damage-ordering slice are prerequisites pre
 
 - *Depends on* Group 1, R24.1, R23 decisions and R16 metadata.
 
-- [ ] **2.1 Complete affected-player replacement ordering** — remaining R24.4 operations.
+- [x] **2.1 Complete affected-player replacement ordering** — remaining R24.4 operations.
   - *Done when* `python -m pytest -k "replacement or yum_heart"` passes with cases for the integrated operations.
   - *Satisfies* The affected player chooses among competing replacements, eligibility is reevaluated, and each eligible instance applies at most once per event.
   - *Commit* `Order competing replacements by affected player`

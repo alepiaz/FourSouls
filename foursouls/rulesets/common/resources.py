@@ -133,11 +133,6 @@ class Destruction:
 
 
 def prepare_resource_resolution(item: StackItem, game: Game) -> StackItem:
-    from foursouls.engine.replacement import (
-        ReplaceableResource,
-        ResourceReplacementSequence,
-        begin_resource_replacement,
-    )
     from foursouls.rulesets.common.effects import EventCardEffect, PlayLootEffect
 
     wrapper = item.effect
@@ -146,20 +141,39 @@ def prepare_resource_resolution(item: StackItem, game: Game) -> StackItem:
         if isinstance(wrapper, (PlayLootEffect, EventCardEffect))
         else wrapper
     )
-    if not isinstance(resource, ReplaceableResource) or not resource.validate(
-        game.state
-    ):
+    prepared = _prepare_ordered_resource(resource, game)
+    if prepared is None:
         return item
-    ordered = begin_resource_replacement(resource, game)
-    if ordered is None:
-        return item
-    progress, owner = ordered
-    candidates = progress.candidates(game)
-    first = next(iter(candidates.values()))
-    if not isinstance(first, tuple):
-        return item
-    context = replace(first[1], controller_id=item.controller_id)
-    sequence = ResourceReplacementSequence((), resource, progress, owner)
+    sequence, context = prepared
+    context = replace(context, controller_id=item.controller_id)
     if isinstance(wrapper, (PlayLootEffect, EventCardEffect)):
         return replace(item, context=context, effect=replace(wrapper, inner=sequence))
     return replace(item, context=context, effect=sequence)
+
+
+def _prepare_ordered_resource(resource, game: Game):
+    from foursouls.engine.replacement import (
+        ReplaceableResource,
+        ResourceBatch,
+        ResourceBatchSequence,
+        ResourceReplacementSequence,
+        begin_resource_replacement,
+    )
+
+    if isinstance(resource, ResourceBatch):
+        for effect in resource.resource_effects(game.state):
+            ordered = begin_resource_replacement(effect, game)
+            if ordered is not None:
+                first = next(iter(ordered[0].candidates(game).values()))
+                if isinstance(first, tuple):
+                    return ResourceBatchSequence((), resource), first[1]
+    if isinstance(resource, ReplaceableResource) and resource.validate(game.state):
+        ordered = begin_resource_replacement(resource, game)
+        if ordered is not None:
+            progress, owner = ordered
+            first = next(iter(progress.candidates(game).values()))
+            if isinstance(first, tuple):
+                return ResourceReplacementSequence(
+                    (), resource, progress, owner
+                ), first[1]
+    return None

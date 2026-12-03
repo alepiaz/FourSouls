@@ -89,10 +89,9 @@ from foursouls.rulesets.common.combat import (
     MonsterDeathFrame,
     PlayerDeathFrame,
     advance_death_frames,
-    check_all_monster_deaths_out_of_combat,
-    check_combat_defender_death,
     enter_combat,
     place_revealed_monster,
+    queue_pending_monster_deaths,
     queue_player_deaths,
     reveal_deck_attack,
     service_pending_monster_refills,
@@ -753,8 +752,11 @@ class Game:
             # Stack player deaths first so simultaneous monster deaths resolve first.
             queue_player_deaths(self)
             roll = damage.roll if isinstance(damage, CombatHitDamageEffect) else 0
-            check_combat_defender_death(self, kill_roll=roll)
-            check_all_monster_deaths_out_of_combat(self)
+            queue_pending_monster_deaths(self, roll, self._finish_resolution_boundary)
+        else:
+            self._finish_resolution_boundary()
+
+    def _finish_resolution_boundary(self) -> None:
         # Event cleanup records only vacancies it actually created.
         # Refill after this resolution/death cleanup, before phase flow.
         service_pending_monster_refills(self)

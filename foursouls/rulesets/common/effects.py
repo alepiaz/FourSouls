@@ -99,13 +99,17 @@ class DrawLoot1Effect:
     log: Optional[EventLog] = field(default=None)
 
     game: Game | None = None
+    count: int = 1
+    source: str = "loot_deck"
 
     def validate(self, ctx: GameState) -> bool:
         return self.loot_deck.available()
 
     def resource_proposal(self) -> tuple[CardsWouldBeDrawn, PlayerId] | None:
         if self.game is not None:
-            return CardsWouldBeDrawn(self.player_id, 1, "loot_deck"), self.player_id
+            return CardsWouldBeDrawn(
+                self.player_id, self.count, self.source
+            ), self.player_id
         return None
 
     def commit_resource(self, ctx: GameState, amount: int) -> None:
@@ -113,7 +117,7 @@ class DrawLoot1Effect:
             self.loot_deck,
             amount,
             self.player_id,
-            "loot_deck",
+            self.source,
             ctx.get_player(self.player_id).hand.append,
             self.log.append if self.log is not None else None,
         )
@@ -121,9 +125,9 @@ class DrawLoot1Effect:
     def apply(self, ctx: GameState) -> None:
         draw_cards(
             self.loot_deck,
-            1,
+            self.count,
             self.player_id,
-            "loot_deck",
+            self.source,
             ctx.get_player(self.player_id).hand.append,
             self.log.append if self.log is not None else None,
             game=self.game,
@@ -398,16 +402,15 @@ class AllPlayersGainCentsEffect:
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
 
+    def resource_effects(self, ctx: GameState):
+        return (
+            GainCentsEffect(pid, self.amount, self.log, self.game)
+            for pid in ctx.turn_order
+        )
+
     def apply(self, ctx: GameState) -> None:
-        for pid in ctx.turn_order:
-            gain_cents(
-                ctx,
-                pid,
-                self.amount,
-                "ability",
-                self.log.append if self.log is not None else None,
-                game=self.game,
-            )
+        for effect in self.resource_effects(ctx):
+            effect.apply(ctx)
 
 
 @dataclass(slots=True)
@@ -438,17 +441,17 @@ class AllPlayersDrawLootEffect:
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
 
-    def apply(self, ctx: GameState) -> None:
-        for pid in ctx.turn_order:
-            draw_cards(
-                self.loot_deck,
-                self.count,
-                pid,
-                "loot_rune",
-                ctx.get_player(pid).hand.append,
-                self.log.append if self.log is not None else None,
-                game=self.game,
+    def resource_effects(self, ctx: GameState):
+        return (
+            DrawLoot1Effect(
+                pid, self.loot_deck, self.log, self.game, self.count, "loot_rune"
             )
+            for pid in ctx.turn_order
+        )
+
+    def apply(self, ctx: GameState) -> None:
+        for effect in self.resource_effects(ctx):
+            effect.apply(ctx)
 
 
 @dataclass(slots=True)

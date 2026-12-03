@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -26,7 +27,7 @@ from foursouls.engine.events import (
     SoulGranted,
     TreasureWouldBeAcquired,
 )
-from foursouls.engine.replacement import resolve_inline_amount
+from foursouls.engine.replacement import MonsterDeathProposal, resolve_inline_amount
 from foursouls.model.abilities import (
     AbilityContext,
     AbilityInstance,
@@ -517,31 +518,6 @@ class CombatHitDamageEffect:
             self.game.activate_next_trigger()
 
 
-def _prevent_monster_death(
-    game: Game,
-    slot_index: int,
-    *,
-    kill_roll: int = 0,
-) -> bool:
-    monster = game.zones.monster_slots.get(slot_index)
-    if monster is None:
-        return False
-
-    event = MonsterDeathWouldOccur(
-        attacker_id=(
-            game.combat.attacker_id
-            if game.combat is not None
-            else game.state.active_player_id
-        ),
-        slot_index=slot_index,
-        card_ref=monster.card_ref,
-        monster_name=str(monster.card_ref.card_id or "unknown"),
-        kill_roll=kill_roll,
-    )
-    game.log.append(event)
-    return game.replacements.apply_monster_death(event, game).prevented
-
-
 @dataclass(frozen=True, slots=True)
 class MonsterDeathEffect:
     game: Game
@@ -579,7 +555,11 @@ class MonsterDeathEffect:
 
 
 def _queue_monster_death(
-    game: Game, slot_index: int, kill_roll: int, combat: CombatState | None
+    game: Game,
+    slot_index: int,
+    kill_roll: int,
+    combat: CombatState | None,
+    resume: Callable[[], None],
 ) -> bool:
     target = game.monster_target(slot_index)
     if any(
@@ -587,40 +567,38 @@ def _queue_monster_death(
         for entry in game.stack.matching(kind=StackKind.DEATH)
     ):
         return False
-    if _prevent_monster_death(game, slot_index, kill_roll=kill_roll):
-        return False
     recipient = combat.attacker_id if combat else game.state.active_player_id
-    game.push_to_stack(
-        controller_id=recipient,
-        metadata=StackMetadata(
-            StackKind.DEATH,
-            StackSourceKind.MONSTER,
-            target.card_ref,
-            zone_entry_id=target.zone_entry_id,
-        ),
-        effect=MonsterDeathEffect(game, target, recipient, kill_roll, combat),
-        label="MonsterDeath",
+    if target.card_ref is None:
+        return False
+    event = MonsterDeathWouldOccur(
+        attacker_id=game.combat.attacker_id if game.combat is not None else recipient,
+        slot_index=slot_index,
+        card_ref=target.card_ref,
+        monster_name=str(target.card_ref.card_id or "unknown"),
+        kill_roll=kill_roll,
     )
-    return True
+    game.log.append(event)
+    paused = False
 
+    def commit(amount: int) -> None:
+        if amount:
+            game.push_to_stack(
+                controller_id=recipient,
+                metadata=StackMetadata(
+                    StackKind.DEATH,
+                    StackSourceKind.MONSTER,
+                    target.card_ref,
+                    zone_entry_id=target.zone_entry_id,
+                ),
+                effect=MonsterDeathEffect(game, target, recipient, kill_roll, combat),
+                label="MonsterDeath",
+            )
+        if paused:
+            resume()
 
-def check_combat_defender_death(game: Game, *, kill_roll: int = 0) -> bool:
-    """
-    If the active defender has reached zero HP, queue its death once.
-
-    Returns True if a new death entry was queued.
-
-    Safe to call from any damage path (roll, loot, item, AoE).  Idempotent
-    when combat is not active or the monster is still healthy.
-    """
-    if game.combat is None or not game.combat.is_active or game.zones is None:
-        return False
-
-    monster = game.zones.monster_slots.get(game.combat.defender_slot)
-    if monster is None or monster.is_alive():
-        return False
-
-    return _queue_monster_death(game, game.combat.defender_slot, kill_roll, game.combat)
+    resolve_inline_amount(game, MonsterDeathProposal(event), commit)
+    paused = game.inline_replacement is not None
+    return paused
 
 
 @dataclass(slots=True)
@@ -774,7 +752,7 @@ def _grant_loot_reward(game: Game, frame: MonsterDeathFrame) -> None:
                     player_id=attacker_id,
                     source_card_ref=frame.monster.card_ref,
                     deck="loot",
-                    requested=requested,
+                    requested=amount,
                     drawn=len(drawn.cards),
                 )
             )
@@ -815,7 +793,7 @@ def _grant_treasure_reward(game: Game, frame: MonsterDeathFrame) -> None:
                     player_id=attacker_id,
                     source_card_ref=frame.monster.card_ref,
                     deck="treasure",
-                    requested=requested,
+                    requested=amount,
                     drawn=len(drawn.cards),
                 )
             )
@@ -912,15 +890,11 @@ def _advance_death_frame(
         game.check_soul_victory()
 
 
-def check_all_monster_deaths_out_of_combat(game: Game) -> None:
-    """
-    Scan all monster slots for any monster at 0 HP and process their deaths.
+def _is_defeated_monster(monster: MonsterInPlay | None) -> bool:
+    return monster is not None and not monster.is_event and not monster.is_alive()
 
-    Called after any effect resolves that could damage monsters outside of
-    active combat (e.g. Bomb!, item AoE).  Skips the active combat defender
-    slot when combat is in progress — that path is handled by
-    check_combat_defender_death.
-    """
+
+def _out_of_combat_deaths(game: Game) -> Iterator[tuple[int, int, CombatState | None]]:
     if game.zones is None:
         return
 
@@ -929,19 +903,47 @@ def check_all_monster_deaths_out_of_combat(game: Game) -> None:
         idx
         for idx in game.zones.monster_slots.filled_indices()
         if (
-            # Skip the active combat defender — handled by check_combat_defender_death
             (game.combat is None or idx != game.combat.defender_slot)
-            and (m := game.zones.monster_slots.get(idx)) is not None
-            and not m.is_event
-            and not m.is_alive()
+            and _is_defeated_monster(game.zones.monster_slots.get(idx))
         )
     ]
 
     for idx in dead_slots:
         # Re-check: the slot may have been refilled by an earlier death in this loop.
-        monster = game.zones.monster_slots.get(idx)
-        if monster is not None and not monster.is_event and not monster.is_alive():
-            _queue_monster_death(game, idx, 0, None)
+        if _is_defeated_monster(game.zones.monster_slots.get(idx)):
+            yield idx, 0, None
+
+
+def _queue_death_candidates(
+    game: Game,
+    candidates: Iterator[tuple[int, int, CombatState | None]],
+    finish: Callable[[], None],
+) -> None:
+    def advance() -> None:
+        for slot_index, kill_roll, combat in candidates:
+            if _queue_monster_death(game, slot_index, kill_roll, combat, advance):
+                return
+        finish()
+
+    advance()
+
+
+def check_all_monster_deaths_out_of_combat(game: Game) -> None:
+    _queue_death_candidates(game, _out_of_combat_deaths(game), lambda: None)
+
+
+def queue_pending_monster_deaths(
+    game: Game, kill_roll: int, finish: Callable[[], None]
+) -> None:
+    def candidates():
+        combat = game.combat
+        if combat is not None and combat.is_active and game.zones is not None:
+            defender = game.zones.monster_slots.get(combat.defender_slot)
+            if defender is not None and not defender.is_alive():
+                yield combat.defender_slot, kill_roll, combat
+        yield from _out_of_combat_deaths(game)
+
+    _queue_death_candidates(game, candidates(), finish)
 
 
 def _deactivate_death_penalty_objects(player: PlayerState) -> int:
