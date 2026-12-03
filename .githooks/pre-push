@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+. "$(dirname "$0")/quality-common"
+
+checked=" "
+while read -r local_ref local_oid remote_ref remote_oid; do
+    case "$local_ref" in
+        '(delete)') continue ;;
+    esac
+    # Annotated tags can point to objects other than commits.
+    commit=$(git rev-parse --quiet --verify "$local_oid^{commit}") || continue
+    case "$checked" in
+        *" $commit "*) continue ;;
+    esac
+    printf 'Checking %s (%s) before push\n' "$local_ref" "$commit"
+    check_snapshot "$commit" </dev/null
+    checked="$checked$commit "
+done

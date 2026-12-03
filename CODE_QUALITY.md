@@ -85,6 +85,24 @@ Mutmut is useful for broader generated experiments on a suitable runner. Its for
 
 ## Reproduce and verify
 
+From the repository root, install the quality dependencies and activate the
+tracked Git hooks for this clone:
+
+```bash
+python -m pip install -e ".[dev,quality]"
+git config --local core.hooksPath .githooks
+```
+
+Edits alone do not invoke QG1. The pre-commit hook checks Ruff lint fingerprints
+and formatting against a snapshot of the staged tree. The pre-push hook runs the
+full QG1 runner, including typing, architecture, complexity, duplication,
+Bandit, and pytest with coverage, once per distinct outgoing commit tip.
+Both hooks block the Git operation on failure. They use the active virtual
+environment, a repository `.qg-venv` or `.venv`, or Python on PATH.
+The hooks run in temporary snapshots and discard generated reports. Run the
+commands below to keep reports locally. Live dependency auditing and the
+history secret scan run separately in CI along with the full QG1 runner.
+
 ```bash
 python -m pip install --upgrade "pip>=26.2.2"
 python -m pip install -e ".[dev,quality]"
