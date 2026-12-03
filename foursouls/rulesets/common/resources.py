@@ -135,7 +135,11 @@ class Destruction:
 
 
 def prepare_resource_resolution(item: StackItem, game: Game) -> StackItem:
-    from foursouls.rulesets.common.effects import EventCardEffect, PlayLootEffect
+    from foursouls.rulesets.common.effects import (
+        EventCardEffect,
+        PlayLootEffect,
+        TreasureActivateEffect,
+    )
 
     wrapper = item.effect
     resource = (
@@ -143,11 +147,13 @@ def prepare_resource_resolution(item: StackItem, game: Game) -> StackItem:
         if isinstance(wrapper, (PlayLootEffect, EventCardEffect))
         else wrapper
     )
+    if isinstance(wrapper, TreasureActivateEffect) and not wrapper.is_one_use:
+        resource = wrapper.inner
     prepared = _prepare_ordered_resource(resource, game)
     if prepared is None:
         return item
     sequence, context = prepared
-    context = replace(context, controller_id=item.controller_id)
+    context = item.context or replace(context, controller_id=item.controller_id)
     if isinstance(wrapper, (PlayLootEffect, EventCardEffect)):
         return replace(item, context=context, effect=replace(wrapper, inner=sequence))
     return replace(item, context=context, effect=sequence)

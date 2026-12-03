@@ -29,7 +29,7 @@ from foursouls.cards.monsters import (
     RED_HOST,
     WE_NEED_TO_GO_DEEPER,
 )
-from foursouls.cards.treasures import MAMA_MEGA
+from foursouls.cards.treasures import MAMA_MEGA, YUM_HEART
 from foursouls.engine.conservation import physical_locations
 from foursouls.engine.events import (
     CardDiscarded,
@@ -51,6 +51,8 @@ from foursouls.engine.events import (
     MonsterEnteredActiveSlot,
     MonsterRewardsGained,
     PlayerDied,
+    PreventionGranted,
+    PreventionWouldBeGranted,
     PriorityPassed,
     RewardDrawShortfall,
     SoulGranted,
@@ -85,7 +87,7 @@ from foursouls.model.stack_metadata import (
     StackMetadata,
     StackSourceKind,
 )
-from foursouls.model.target import HandCardTarget, StackItemTarget
+from foursouls.model.target import HandCardTarget, PlayerTarget, StackItemTarget
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
@@ -1093,12 +1095,28 @@ def test_item_destruction_replacement_order_belongs_to_off_turn_owner():
     game.assert_card_conservation()
 
 
-def _play_mama_from_deck(game, player):
+def _give_treasure_from_deck(game, player):
     from foursouls.rulesets.common.items import acquire_treasure
 
     (ref,) = game.zones.draw_source("treasure", game.rng).draw().cards
     acquire_treasure(game, player.player_id, ref)
     return ref
+
+
+def test_yum_heart_prevention_replacements_belong_to_target_player():
+    game, active, target = _card_game(GAPER, treasure_ids=(YUM_HEART,) * 3)
+    ref = _give_treasure_from_deck(game, active)
+    original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    _subscribe_amount_replacements(game, original, PreventionWouldBeGranted)
+    _step(game, ActivateItem(ref.instance_id, PlayerTarget(target.player_id)))
+    entry = game.stack.top()
+    _pass_round(game)
+    events = _choose_increase(game, target.player_id, stack_id=entry.stack_id)
+    (grant,) = [event for event in events if isinstance(event, PreventionGranted)]
+    assert grant.amount == target.prevent_damage_instances == 2
+    assert active.prevent_damage_instances == 0
+    assert any(item.card_ref == ref and item.is_tapped for item in active.items)
+    game.assert_card_conservation()
 
 
 def _choose_destruction_reduction(game, owner, *, stack_id):
@@ -1116,7 +1134,7 @@ def _choose_destruction_reduction(game, owner, *, stack_id):
 @pytest.mark.parametrize("competing", [False, True])
 def test_mama_mega_destruction_replacement_gates_printed_damage(competing):
     game, active, owner = _card_game(GAPER, treasure_ids=(MAMA_MEGA,) * 3)
-    ref = _play_mama_from_deck(game, owner)
+    ref = _give_treasure_from_deck(game, owner)
     original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
     _subscribe_amount_replacements(game, original, CardWouldBeDestroyed)
     if not competing:
@@ -1145,7 +1163,7 @@ def test_death_penalty_destruction_replacement_keeps_item_but_finishes_penalty(
 ):
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
     game, player, _ = _card_game(GAPER, treasure_ids=(MAMA_MEGA,) * 3)
-    ref = _play_mama_from_deck(game, player)
+    ref = _give_treasure_from_deck(game, player)
     original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
     _subscribe_amount_replacements(game, original, CardWouldBeDestroyed)
     player.hp = 1
