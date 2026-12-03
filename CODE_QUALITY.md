@@ -1,17 +1,17 @@
-# QG1 engineering quality
+# Engineering checks
 
-Baseline `9954c476a638481cb278c797da417e5ffc5d6085` is the R15 merge and was verified against live GitHub main. GitHub returned zero open PRs at the start of the checkpoint. QG1 adds tooling, mechanical formatting, a frozen default named at module scope, removal of unused test imports, a public-command authorization regression, and diagnostic revision reporting tests. The new test exercises a guard already present in the engine.
+Baseline `9954c476a638481cb278c797da417e5ffc5d6085` is the R15 merge and was verified against live GitHub main. GitHub returned zero open PRs at the start of the checkpoint. The engineering checkpoint adds tooling, mechanical formatting, a frozen default named at module scope, removal of unused test imports, a public-command authorization regression, and diagnostic revision reporting tests. The new test exercises a guard already present in the engine.
 
 ## Dashboard
 
-| Metric | Pre-QG1 | QG1 | Gate or target |
+| Metric | Before checkpoint | After checkpoint | Gate or target |
 |---|---:|---:|---|
 | Ruff findings under the adopted rules | 420 | 382 | No new diagnostic fingerprints |
 | Files requiring Ruff formatting | 118 | 0 | 0 |
 | Pyright basic errors, 69 production modules | 191 | 191 | No new diagnostic fingerprints |
 | Architecture import findings | 16 | 16 | No new findings |
-| Executable line coverage | 4,403 / 4,935 (89.22%) | 4,407 / 4,936 (89.28%) | At least the exact QG1 fraction |
-| Branch coverage | 1,113 / 1,528 (72.84%) | 1,114 / 1,528 (72.91%) | At least the exact QG1 fraction |
+| Executable line coverage | 4,403 / 4,935 (89.22%) | 4,407 / 4,936 (89.28%) | At least the exact checkpoint fraction |
+| Branch coverage | 1,113 / 1,528 (72.84%) | 1,114 / 1,528 (72.91%) | At least the exact checkpoint fraction |
 | Peak cyclomatic complexity, Radon | 78 | 78 | Functions above 10 may stay at or below their recorded score |
 | Peak cognitive complexity, complexipy | 176 | 176 | Reported by function, advisory |
 | Cross-file duplicated statement windows | 1 | 1 | At most 1 |
@@ -19,11 +19,11 @@ Baseline `9954c476a638481cb278c797da417e5ffc5d6085` is the R15 merge and was ver
 | Reliability evidence | 742 passed, 1 skipped. 6/7 mutants detected | 745 passed, 1 skipped. 7/7 mutants detected | Tests and fixed seed replay pass |
 | Bandit production findings | 33 low, 0 medium/high | 33 low, 0 medium/high | No new fingerprint at any severity |
 | Vulnerable installed dependencies | 6 advisories, all in pip 25.0.1 | 0 after upgrade to pip 26.2.2 | Zero known advisories in audit environment |
-| Gitleaks | 0 findings in 136 commits | 0 findings in the local QG1 history scan | 0 redacted findings |
+| Gitleaks | 0 findings in 136 commits | 0 findings in the local checkpoint history scan | 0 redacted findings |
 | Advisory local AI-assisted rubric score | 69.5 / 100 | 71.5 / 100 | Human disposition of findings |
 | Technical debt | 10 ranked items scoped below | 10 tracked, ordinary actor test gap closed | Resolve confirmed P0 before further gameplay |
 
-Radon counted 9,204 physical Python lines and 6,878 source lines in production (including agents) before QG1. After formatting and the frozen default cleanup, it counted 10,526 and 8,060. Tests went from 13,790 physical lines and 9,810 source lines to 15,039 and 10,843. Ruff line wrapping accounts for most of the growth. Raw line counts and Radon's line-sensitive maintainability index move with formatter layout. The top cyclomatic and cognitive scores and the AST duplication result stayed equal.
+Radon counted 9,204 physical Python lines and 6,878 source lines in production (including agents) before the engineering checkpoint. After formatting and the frozen default cleanup, it counted 10,526 and 8,060. Tests went from 13,790 physical lines and 9,810 source lines to 15,039 and 10,843. Ruff line wrapping accounts for most of the growth. Raw line counts and Radon's line-sensitive maintainability index move with formatter layout. The top cyclomatic and cognitive scores and the AST duplication result stayed equal.
 
 Selected baseline audit results were obtained by applying the final analysis configuration to a Git archive of the baseline source. The initial exploratory Ruff sweep found 859 diagnostics with wider families including complexity, magic constants and exception message style. That sweep and the configured comparison answer different questions. An initial ad hoc Pyright invocation reported 194 rather than 191 because the comparable run fixes the language target at 3.11. The 191 include 100 attribute access and 43 optional member diagnostics. Mypy 1.16.1 in its default mode reported 149 errors across 25 files. Counts depend on rule defaults and are evidence about the contracts each checker exposed.
 
@@ -59,14 +59,14 @@ Among modules with at least 50 source lines, commands (MI 100), shop (77.8) and 
 | 2 P1 | [game_loop.py](foursouls/engine/game_loop.py#L347), `step` CC 23 and `_drive_sequence` CC 24 / cognitive 38, module MI 13.0 | A command can cross a decision, child stack and end-of-priority boundary. Preserve exact-once transitions and explicit outcomes when adding interruption types. | R23.3–5 and R24.3, large |
 | 3 P1 | [combat.py](foursouls/rulesets/common/combat.py#L511), `_do_resolve_monster_death`, 160 lines, CC 19 and cognitive 24 | Rewards, death triggers and refill share a synchronous path. An added interruption could resume at the wrong boundary or lose a physical destination. Add an integrated reward/decision/refill scenario when the staged provider lands. | R24.3–5, large |
 | 4 P1 | [target_resolver.py](foursouls/engine/target_resolver.py#L112), `resolve`, CC 35, cognitive 36 and module branch coverage 47/72 | A missing selector or stale incarnation predicate can surface an invalid command. Reuse live eligibility and test producer/consumer agreement across each new target kind. | R16.3–7 and R20.1 movement, medium |
-| 5 P1 | [ability_handlers.py](foursouls/cards/ability_handlers.py) and [actions.py](foursouls/engine/actions.py), Pyright diagnostics on effects, optional state and command types | Incompatible effect return protocols and untyped collections can hide unsupported adapters. Narrow interfaces at their boundary and add a public roll/decision regression per changed producer. | QG1.2 alongside R16/R23 consumers, medium |
+| 5 P1 | [ability_handlers.py](foursouls/cards/ability_handlers.py) and [actions.py](foursouls/engine/actions.py), Pyright diagnostics on effects, optional state and command types | Incompatible effect return protocols and untyped collections can hide unsupported adapters. Narrow interfaces at their boundary and add a public roll/decision regression per changed producer. | Typing work alongside R16/R23 consumers, medium |
 | 6 P1 | [actions.py](foursouls/engine/actions.py) and [combat_bot.py](agents/combat_bot.py), CLI imports inside action builders and trusted policy reads of mutable Game | CLI metadata and hidden-state access couple clients to referee internals. Preserve current consumers while introducing the viewer-safe boundary and noninterference tests. | R17, large |
 | 7 P1 | [condition_evaluator.py](foursouls/engine/condition_evaluator.py) / [abilities.py](foursouls/model/abilities.py#L9), model imports engine event types | Generic data models rely on engine delivery details. Move ownership only when adding the shared timing contract and preserve event names, controller snapshots and dispatch order. | R23.3–5, medium |
 | 8 P2 | [event_dispatcher.py](foursouls/engine/event_dispatcher.py), 17/28 branches covered, subscribe CC 12 | Missing duplicate and stale-registration cases can allow unexpected deliveries on zone replacement. Extend lifecycle tests with ordinary public movement as the producer. | R20.1 and R23.6, medium |
 | 9 P2 | [diagnostics.py](foursouls/diagnostics.py#L149), `run_seed` CC 40 / cognitive 46 | Simulation orchestration, classification and reporting share failure handling. Preserve the exact trace and error evidence when extracting common batch behavior. | R18.1–3 and R18.6, medium |
 | 10 P2 | [combat_bot.py](agents/combat_bot.py#L32) and [economy_bot.py](agents/economy_bot.py#L33), one duplicate statement window | Shared policy fallback can drift while preference ordering should remain policy-specific. Compare legal fallback choices before consolidating. | R17/R19 policy migration, small |
 
-Inspect low-priority lint debt in the reports as files are opened for roadmap work. The frozen condition state and duplicate unused imports were suitable local cleanups. Existing typed cost and target APIs were kept. QG1 identified an authorization **test gap** and no confirmed new production P0 in the measured scope. The actor mutation exposed a gap in tests of the existing authorization guard.
+Inspect low-priority lint debt in the reports as files are opened for roadmap work. The frozen condition state and duplicate unused imports were suitable local cleanups. Existing typed cost and target APIs were kept. The engineering checkpoint identified an authorization **test gap** and no confirmed new production P0 in the measured scope. The actor mutation exposed a gap in tests of the existing authorization guard.
 
 ## AI review and mutation calibration
 
@@ -85,23 +85,16 @@ Mutmut is useful for broader generated experiments on a suitable runner. Its for
 
 ## Reproduce and verify
 
-From the repository root, install the quality dependencies and activate the
-tracked Git hooks for this clone:
+Full engineering checks run on a delivery candidate or on request. CI also runs
+the full runner, dependency audit and history secret scan. The quality runner
+includes pytest with coverage for its Python interpreter.
 
-```bash
-python -m pip install -e ".[dev,quality]"
-git config --local core.hooksPath .githooks
-```
-
-Edits alone do not invoke QG1. The pre-commit hook checks Ruff lint fingerprints
-and formatting against a snapshot of the staged tree. The pre-push hook runs the
-full QG1 runner, including typing, architecture, complexity, duplication,
-Bandit, and pytest with coverage, once per distinct outgoing commit tip.
-Both hooks block the Git operation on failure. They use the active virtual
-environment, a repository `.qg-venv` or `.venv`, or Python on PATH.
-The hooks run in temporary snapshots and discard generated reports. Run the
-commands below to keep reports locally. Live dependency auditing and the
-history secret scan run separately in CI along with the full QG1 runner.
+Local Git hooks are optional. If you have configured
+`git config --local core.hooksPath .githooks`, set
+`FOURSOULS_GIT_CHECKS=1` in the environment to enable them. The pre-commit
+hook runs Ruff lint and format on the staged tree. The pre-push hook checks
+each distinct outgoing commit tip with the full runner. Hook snapshots discard
+generated reports. The commands below retain reports locally.
 
 ```bash
 python -m pip install --upgrade "pip>=26.2.2"
@@ -109,22 +102,21 @@ python -m pip install -e ".[dev,quality]"
 python scripts/quality.py
 python -m pip_audit --local --format json --output reports/dependency-audit.json
 python scripts/mutation_review.py
-python -m pytest
 python -m pytest tests/acceptance/test_dice_on_stack.py tests/acceptance/test_player_decisions.py tests/unit/test_continuation.py
 python -m foursouls.diagnostics --output diagnostic-report
 ```
 
 The quality runner compares against [the reviewed ratchet](scripts/quality-baseline.json). Fingerprints combine path, rule, message and trimmed source line and keep occurrence counts. When a legacy finding is removed, shrink its entry. A legitimate change to an existing reported line can require explicit review of the corresponding fingerprint. Increasing a floor's tolerance requires an evidence-backed review. The coverage floor uses exact integer fractions. The first Linux run covered one fewer line because GitHub sets GITHUB_SHA. Tests now cover the hosted revision, local Git fallback and missing Git explicitly. The duplication gate records the observed post-format count. CI separates deterministic static and coverage jobs from live dependency and history checks. It retains the existing Python 3.11/3.12 pytest and diagnostic matrix. Branch protection and external review settings are maintainer-owned.
 
-The fixed 20-seed panel used two combat-policy seats, the default demo, conservation, and a 4,000-command cap. Local 3.11.18 and 3.12.14 runs each had 20 wins, 23,993 commands and zero caps, errors or replay divergences. Per-seed command counts, ordered command/event trace hashes and final-state digests matched the actual pre-QG1 report. SHA-256 over the compact JSON list of `(seed, commands, trace_sha256, final_sha256)` rows was `42766b9e8f86ac2bbb5fd8d55fd5a0d2e471057c1bf135fbe4a46790c6f72c36`. The R15/R23 focused suite passed 43 tests after QG1. No production gameplay correction changed traces.
+The fixed 20-seed panel used two combat-policy seats, the default demo, conservation, and a 4,000-command cap. Local 3.11.18 and 3.12.14 runs each had 20 wins, 23,993 commands and zero caps, errors or replay divergences. Per-seed command counts, ordered command/event trace hashes and final-state digests matched the actual pre-checkpoint report. SHA-256 over the compact JSON list of `(seed, commands, trace_sha256, final_sha256)` rows was `42766b9e8f86ac2bbb5fd8d55fd5a0d2e471057c1bf135fbe4a46790c6f72c36`. The R15/R23 focused suite passed 43 tests after the engineering checkpoint. No production gameplay correction changed traces.
 
-For comparable historical measurements, archive the baseline revision into a separate directory and copy the quality configuration and analysis scripts into it. Run the same tool versions and call `checks()` from that copy to obtain historical evidence without enforcing post-QG1 thresholds. Run gameplay diagnostics from the baseline tree with the same interpreter and dependency versions, then compare the per-seed fields above. No generated diagnostics belong in Git.
+For comparable historical measurements, archive the baseline revision into a separate directory and copy the quality configuration and analysis scripts into it. Run the same tool versions and call `checks()` from that copy to obtain historical evidence without enforcing post-checkpoint thresholds. Run gameplay diagnostics from the baseline tree with the same interpreter and dependency versions, then compare the per-seed fields above. No generated diagnostics belong in Git.
 
 ## R16.3–7 verification
 
 Local Python 3.11.18 and 3.12.14 each passed 772 tests with one existing skip. Compared with main at `79e5d21`, all 20 per-seed command counts and final-state digests matched. The raw trace digests changed because the initial stack snapshot serializes the new `virtual_loot: false` field. An isolated diagnostic rerun that omitted this default field matched all 20 baseline trace hashes. The two current interpreter runs matched each other directly. Each run recorded 20 wins, 23,993 commands and zero caps, errors or replay divergences. The focused three-seed cancellation panel also repeats identical ordered commands and events.
 
-The QG1 runner passed locally with 4,540/5,075 executable lines and 1,152/1,568 branches covered. Ruff reported 354 existing findings and Pyright reported 183 existing errors. The ratchet removes 37 eliminated fingerprints across lint, types and imports. Coverage floors, complexity limits and the duplication cap retain their QG1 values. Bandit and the local Gitleaks scans passed, and pip-audit reported no known vulnerabilities. The focused mutation runner killed all 14 mutants, including the seven new cancellation and paid-activation mutations. The corrected event-target acceptance failed on the merged baseline at the assertion that Butter Bean! must not offer the event.
+The engineering runner passed locally with 4,540/5,075 executable lines and 1,152/1,568 branches covered. Ruff reported 354 existing findings and Pyright reported 183 existing errors. The ratchet removes 37 eliminated fingerprints across lint, types and imports. Coverage floors, complexity limits and the duplication cap retain their checkpoint values. Bandit and the local Gitleaks scans passed, and pip-audit reported no known vulnerabilities. The focused mutation runner killed all 14 mutants, including the seven new cancellation and paid-activation mutations. The corrected event-target acceptance failed on the merged baseline at the assertion that Butter Bean! must not offer the event.
 
 Local review traced authorization, cost commitment, exact stack occurrence, source movement and physical disposition through public commands. The old target scope and divergent conservation classification were corrected and are covered by acceptance tests. The declarative adapter still uses legacy callable effect factories. The fixed panel checks boundedness and replay. Dedicated throughput and memory benchmarks were outside the verification. The CLI smoke test rendered the legal-action menu and quit with Python UTF-8 mode enabled for redirected Windows output. Independent PR review is separate from this local review.
 
@@ -134,13 +126,13 @@ The merged baseline was main at 51a75ff. Its GitHub Actions test matrix and engi
 
 Both current diagnostic runs matched across interpreters. Each used the fixed 20 seeds, two combat-policy seats, conservation checks and a 4,000-command cap. Each recorded 20 wins, 25,154 commands, and zero errors, caps or replay divergences. Main recorded 23,993 commands with the same win total. Per-seed command counts changed at seeds 3, 4, 10, 12, 14, 16, 18 and 19. Winners changed at 16 and 19. All traces and final-state digests include physical card identities and reflect the demo substitution. A control run using the new engine and restoring ordinary Gaper at the same physical deck position matched every baseline trace, command count, winner and final-state digest.
 
-QG1 checks passed locally. The ratchet removes 18 eliminated finding occurrences from type annotations, import ordering, and replacement of an assert in resolution-choice handling. Coverage floors, complexity limits and the duplicate-window cap retain their existing values. The dependency advisory scan, Bandit and Gitleaks passed. The clean mutation control passed and all 22 mutants were killed, including the eight new listener, binding and expiry cases. The CLI opened a demo, rendered legal actions, and quit.
+Engineering checks passed locally. The ratchet removes 18 eliminated finding occurrences from type annotations, import ordering, and replacement of an assert in resolution-choice handling. Coverage floors, complexity limits and the duplicate-window cap retain their existing values. The dependency advisory scan, Bandit and Gitleaks passed. The clean mutation control passed and all 22 mutants were killed, including the eight new listener, binding and expiry cases. The CLI opened a demo, rendered legal actions, and quit.
 
 Local review traced finalization, command boundaries, captured roles, source retirement, beneficiary identity and cleanup. It found that group bindings and choices must preserve declaration order through continuation results. The sequence now retains each binding at its instruction index. Multiple simultaneous triggers still use the legacy queue and priority behavior pending R23.3. Independent PR review remains a delivery gate.
 
 ## R17.2–3 early viewer and CLI verification
 
-Main at ae9d500 includes the roadmap reconciliation from PR #22. Local QG1 and the full suite passed on Python 3.11.18 and 3.12.14, with 789 tests passing and one existing skip on each. The existing coverage floors, complexity limits and duplication cap stay in force. The ratchet removes 64 eliminated finding occurrences after the policy and CLI migration. The policy consolidation removed the duplicate statement window.
+Main at ae9d500 includes the roadmap reconciliation from PR #22. Local engineering checks and the full suite passed on Python 3.11.18 and 3.12.14, with 789 tests passing and one existing skip on each. The existing coverage floors, complexity limits and duplication cap stay in force. The ratchet removes 64 eliminated finding occurrences after the policy and CLI migration. The policy consolidation removed the duplicate statement window.
 
 The fixed demo panel used the same two seats, combat policy, seeds 0–19 and 4,000-command cap. Both interpreters matched every merged-baseline command trace, final state, winner and command count. Each ran 25,154 commands with 20 wins, zero errors or caps, conservation checked and zero replay divergences.
 
@@ -150,6 +142,6 @@ The CLI acceptance exercises exact command leaves, hands and hidden draws, optio
 
 Local Python 3.11.18 and 3.12.14 each passed 815 tests with one existing skip. Both fixed panels matched the R20.1 merge tree for every seed's command count, winner, trace hash and final-state digest. Each panel recorded 20 wins in 24,249 commands with no errors, caps or replay divergences.
 
-The QG1 runner passed with 5,488/5,891 lines and 1,403/1,770 branches covered. The existing ratchet applies without edits. Bandit, the dependency audit and Gitleaks passed. The mutation control passed and all 26 existing mutants were killed. The CLI rendered the demo menu and quit.
+The engineering runner passed with 5,488/5,891 lines and 1,403/1,770 branches covered. The existing ratchet applies without edits. Bandit, the dependency audit and Gitleaks passed. The mutation control passed and all 26 existing mutants were killed. The CLI rendered the demo menu and quit.
 
 Local review followed the dispatcher, captured roles, public ordering commands, stack placement and resolution. The mixed-group test proves active-first placement, an off-turn selection, the reverse resolution order and survival after a source retires before placement. The source-only Bony test verifies the printed stat changes for both copies. Repeated off-turn roll scenarios compare the exact commands, events and modifier identities. There are no open critical findings from the local review. Hosted CI and maintainer review are tracked on the PR.
