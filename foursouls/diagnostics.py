@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
 SEEDS = tuple(range(20))
 CAP = 4000
-HISTORICAL = {"wins": 13, "caps": 7, "errors": 0, "commands": 38101}
+HISTORICAL = {"wins": 13, "ties": 0, "caps": 7, "errors": 0, "commands": 38101}
 
 
 def _json(value):
@@ -208,7 +208,7 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
     game = None
     trace = []
     error = None
-    winner = None
+    winners: list[str] = []
     attempted = None
     counts = Counter()
     last_death = last_soul = None
@@ -248,7 +248,7 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
             attempted = None
             for event in result.events:
                 if isinstance(event, GameWon):
-                    winner = event.player_id
+                    winners.append(event.player_id)
                 elif isinstance(event, MonsterDied):
                     last_death = index
                 elif isinstance(event, SoulGranted):
@@ -256,7 +256,7 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
             if _combat_progress(cmd, result.events):
                 last_progress = index
             _check_board(game)
-        if game.game_over and winner is None:
+        if game.game_over and not winners:
             raise AssertionError("game_over without GameWon")
     except Exception as exc:
         error = {
@@ -283,7 +283,9 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
                 }
             else:
                 error["summary_error"] = summary_error
-    status = "error" if error is not None else "win" if winner is not None else "cap"
+    status = "tie" if len(winners) > 1 else "win" if winners else "cap"
+    if error is not None:
+        status = "error"
     reason = None
     owner = None
     if status == "cap":
@@ -327,7 +329,8 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
             "cap": cap,
             "commands": completed,
             "outcome": status,
-            "winner": winner,
+            "winner": winners[0] if len(winners) == 1 else None,
+            "tied_players": winners if len(winners) > 1 else [],
             "error": error,
             "cap_reason": reason,
             "owner": owner,
@@ -418,10 +421,12 @@ def run_panel(seeds=SEEDS, cap=CAP, *, output: Path):
             compact["priority"] = row["final"]["priority"]
             compact["stack"] = row["final"]["stack"]
         print("DEMO_SEED " + _json(compact), flush=True)
+    outcomes = Counter(row["outcome"] for row in results)
     totals = {
-        "wins": sum(r["outcome"] == "win" for r in results),
-        "caps": sum(r["outcome"] == "cap" for r in results),
-        "errors": sum(r["outcome"] == "error" for r in results),
+        "wins": outcomes["win"],
+        "ties": outcomes["tie"],
+        "caps": outcomes["cap"],
+        "errors": outcomes["error"],
         "commands": sum(r["commands"] for r in results),
     }
     report = {

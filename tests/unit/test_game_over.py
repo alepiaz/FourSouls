@@ -14,13 +14,19 @@ R6.3: When a player kills their 4th soul monster:
 
 from __future__ import annotations
 
-from foursouls.engine.events import GameWon
+from dataclasses import replace
+
+from foursouls.cards.monsters import _REGISTRY
+from foursouls.cli.app import _finish
+from foursouls.cli.render import render_board
+from foursouls.engine.events import GameWon, StackItemResolved
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import AttackMonster, PassPriority
 from foursouls.model.game_state import GameState
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.player_state import PlayerState
-from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.rulesets.common.combat import SOULS_TO_WIN
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import choose_attack, reach_action, roll_and_pass
@@ -158,6 +164,72 @@ def test_killing_non_soul_monster_never_sets_game_over():
     roll_and_pass(g)
 
     assert g.game_over is False
+
+
+def test_two_value_soul_wins_with_three_physical_cards(monkeypatch):
+    game = _game_at_action()
+    player = game.state.get_player(PlayerId("P1"))
+    card_id = CardId("MONSTRO")
+    monkeypatch.setitem(_REGISTRY, card_id, replace(_REGISTRY[card_id], soul_value=2))
+    player.souls.extend(_make_cards("owned-soul", 2))
+    boss = CardRef(InstanceId("double-soul-boss"), card_id)
+    game.zones.monster_slots.set(
+        0,
+        MonsterInPlay(card_ref=boss, base_hp=1, current_hp=1, evade=1, has_soul=True),
+    )
+
+    choose_attack(game, AttackMonster(slot_index=0))
+    result = roll_and_pass(game)
+
+    assert [event for event in result.events if isinstance(event, GameWon)] == [
+        GameWon(player_id=player.player_id, soul_count=4)
+    ]
+    assert player.souls[-1] == boss
+    assert len(player.souls) == 3
+    view = game.observe(PlayerId("P2"))
+    assert view.players[0].soul_total == 4
+    assert "Souls 4" in render_board(view)
+    assert game.zones.monster_slots.get(0).card_ref != boss
+    assert not game.get_legal_actions()
+
+
+def test_simultaneous_winners_are_reported_after_the_same_resolution(capsys):
+    game = _game_at_action()
+    players = game.state.turn_order
+    for player_id in players:
+        game.state.get_player(player_id).souls.extend(_make_cards(str(player_id), 3))
+
+    class GrantBothSouls:
+        def validate(self, state: GameState) -> bool:
+            return True
+
+        def apply(self, state: GameState) -> None:
+            for player_id in players:
+                state.get_player(player_id).souls.append(
+                    CardRef(InstanceId(f"{player_id}-fourth-soul"))
+                )
+
+    metadata = StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES)
+    lower = game.push_to_stack(
+        controller_id=players[0], metadata=metadata, effect=GrantBothSouls()
+    )
+    game.push_to_stack(
+        controller_id=players[0], metadata=metadata, effect=GrantBothSouls()
+    )
+    game.step(PassPriority(), actor=players[0])
+    assert not game.game_over
+    result = game.step(PassPriority(), actor=players[1])
+
+    assert isinstance(result.events[-3], StackItemResolved)
+    assert result.events[-2:] == tuple(
+        GameWon(player_id=player_id, soul_count=4) for player_id in players
+    )
+    assert not game.get_legal_actions()
+    assert tuple(game.stack.items()) == (lower,)
+    _finish(game, players[0], list(result.events))
+    output = capsys.readouterr().out
+    assert "Game over. Tie between P1, P2." in output
+    assert "wins!" not in output.lower()
 
 
 def game_won_in(result) -> bool:

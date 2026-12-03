@@ -489,7 +489,7 @@ class DeathPenaltyPaid(Event):
 
 @dataclass(frozen=True, slots=True)
 class GameWon(Event):
-    """Fired when a player reaches the soul win threshold."""
+    """One event per winning player at the same completed resolution boundary."""
 
     player_id: PlayerId
     soul_count: int

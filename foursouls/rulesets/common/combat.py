@@ -14,7 +14,6 @@ from foursouls.engine.events import (
     DeathPenaltyPaid,
     EffectFizzled,
     EventEntered,
-    GameWon,
     MonsterDeathWouldOccur,
     MonsterDied,
     MonsterEnteredActiveSlot,
@@ -847,16 +846,6 @@ def _finish_monster_death(game: Game, frame: MonsterDeathFrame) -> None:
         else:
             refill_vacant_monster_slot(game, slot_index)
 
-    # Check win condition
-    if len(attacker.souls) >= SOULS_TO_WIN:
-        game.log.append(
-            GameWon(
-                player_id=attacker_id,  # type: ignore[arg-type]
-                soul_count=len(attacker.souls),
-            )
-        )
-        game.game_over = True
-
 
 def advance_death_frames(game: Game) -> None:
     """Resume a death once the stack work from its current stage is done."""
@@ -868,8 +857,10 @@ def advance_death_frames(game: Game) -> None:
         ):
             return
         _advance_death_frame(game, frame)
+        if game.game_over:
+            return
         game.activate_next_trigger()
-        if game.game_over or not game.death_frames:
+        if not game.death_frames:
             return
 
 
@@ -886,6 +877,7 @@ def _advance_death_frame(
     else:
         game.death_frames.pop()
         _finish_monster_death(game, frame)
+        game.check_soul_victory()
 
 
 def check_all_monster_deaths_out_of_combat(game: Game) -> None:
