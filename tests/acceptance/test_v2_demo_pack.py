@@ -1093,6 +1093,87 @@ def test_item_destruction_replacement_order_belongs_to_off_turn_owner():
     game.assert_card_conservation()
 
 
+def _play_mama_from_deck(game, player):
+    from foursouls.rulesets.common.items import acquire_treasure
+
+    (ref,) = game.zones.draw_source("treasure", game.rng).draw().cards
+    acquire_treasure(game, player.player_id, ref)
+    return ref
+
+
+def _choose_destruction_reduction(game, owner, *, stack_id):
+    decision = game.pending_decision
+    assert decision is not None and decision.owner_id == owner
+    assert decision.stack_id == stack_id
+    target = next(
+        target
+        for target in decision.candidates
+        if target.ability_instance_id == "reduce"
+    )
+    return game.step(ChooseTarget(decision.decision_id, target), actor=owner).events
+
+
+@pytest.mark.parametrize("competing", [False, True])
+def test_mama_mega_destruction_replacement_gates_printed_damage(competing):
+    game, active, owner = _card_game(GAPER, treasure_ids=(MAMA_MEGA,) * 3)
+    ref = _play_mama_from_deck(game, owner)
+    original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    _subscribe_amount_replacements(game, original, CardWouldBeDestroyed)
+    if not competing:
+        for subscription in game.event_dispatcher.subscriptions_for(
+            CardWouldBeDestroyed
+        ):
+            if subscription.ability.instance_id == "increase":
+                game.event_dispatcher.unsubscribe(subscription.subscription_id)
+    monster = game.zones.monster_slots.get(0)
+    hp = (active.hp, owner.hp, monster.current_hp)
+    _step(game, PassPriority())
+    _step(game, ActivateItem(ref.instance_id))
+    entry = game.stack.top()
+    _pass_round(game)
+    if competing:
+        _choose_destruction_reduction(game, owner.player_id, stack_id=entry.stack_id)
+    assert (active.hp, owner.hp, monster.current_hp) == hp
+    assert game.stack.empty() and game.pending_decision is None
+    (item,) = [item for item in owner.items if item.card_ref == ref]
+    assert item.is_tapped and ref not in game.zones.treasure_discard.cards
+    game.assert_card_conservation()
+
+
+def test_death_penalty_destruction_replacement_keeps_item_but_finishes_penalty(
+    monkeypatch,
+):
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
+    game, player, _ = _card_game(GAPER, treasure_ids=(MAMA_MEGA,) * 3)
+    ref = _play_mama_from_deck(game, player)
+    original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    _subscribe_amount_replacements(game, original, CardWouldBeDestroyed)
+    player.hp = 1
+    player.cents = 2
+    choose_attack(game, AttackMonster(0))
+    roll_and_pass(game)
+    _pass_round(game)
+    _pass_round(game)
+    loot = player.hand[-1]
+    choice = next(
+        action.command
+        for action in game.get_legal_actions(actor=player.player_id)
+        if isinstance(action.command, ChooseTarget)
+        and action.command.target == HandCardTarget(player.player_id, loot)
+    )
+    events = game.step(choice, actor=player.player_id).events
+    assert not any(isinstance(event, DeathPenaltyPaid) for event in events)
+    assert loot in player.hand and player.cents == 2
+    events = _choose_destruction_reduction(game, player.player_id, stack_id=None)
+    (penalty,) = [event for event in events if isinstance(event, DeathPenaltyPaid)]
+    assert penalty.item_destroyed is None and penalty.loot_discarded == loot
+    assert penalty.cents_lost == player.cents == 1
+    assert any(item.card_ref == ref for item in player.items)
+    assert ref not in game.zones.treasure_discard.cards
+    assert game.pending_decision is None
+    game.assert_card_conservation()
+
+
 @pytest.mark.parametrize("competing", [False, True])
 def test_monster_stays_held_through_both_reward_replacement_windows(
     monkeypatch, competing

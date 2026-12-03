@@ -65,7 +65,10 @@ def draw_start_loot(game: Game) -> None:
         )
         proposal = CardsWouldBeDrawn(effect.player_id, 1, "loot_deck")
         resolve_inline_amount(
-            game, proposal, lambda amount: effect.commit_resource(game.state, amount)
+            game,
+            proposal,
+            effect.player_id,
+            lambda amount: effect.commit_resource(game.state, amount),
         )
 
 

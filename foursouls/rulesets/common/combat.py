@@ -10,6 +10,7 @@ from foursouls.cards.validation import CardCategory, validate_card_ref
 from foursouls.engine.dice import DiceSequence, attack_roll_is_live, place_roll
 from foursouls.engine.events import (
     CardsWouldBeDrawn,
+    CardWouldBeDestroyed,
     CoinsWouldBeGained,
     CoinsWouldBeLost,
     CombatEntered,
@@ -42,6 +43,7 @@ from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSource
 from foursouls.model.target import HandCardTarget, ItemTarget, MonsterTarget, SoulTarget
 from foursouls.rulesets.common.effects import (
     CombatMissDamageEffect,
+    DestroyItemEffect,
     emit_committed_damage,
     replace_damage,
 )
@@ -596,7 +598,7 @@ def _queue_monster_death(
         if paused:
             resume()
 
-    resolve_inline_amount(game, MonsterDeathProposal(event), commit)
+    resolve_inline_amount(game, MonsterDeathProposal(event), recipient, commit)
     paused = game.inline_replacement is not None
     return paused
 
@@ -723,7 +725,10 @@ def _grant_monster_rewards(game: Game, frame: MonsterDeathFrame) -> None:
     amount = frame.monster.reward_coin
     if amount > 0:
         resolve_inline_amount(
-            game, CoinsWouldBeGained(frame.recipient_id, amount, "monster_kill"), commit
+            game,
+            CoinsWouldBeGained(frame.recipient_id, amount, "monster_kill"),
+            frame.recipient_id,
+            commit,
         )
     else:
         commit(amount)
@@ -761,7 +766,7 @@ def _grant_loot_reward(game: Game, frame: MonsterDeathFrame) -> None:
     if requested > 0:
         loot = game.zones.draw_source("loot", game.rng)
         resolve_inline_amount(
-            game, CardsWouldBeDrawn(attacker_id, requested, source), commit
+            game, CardsWouldBeDrawn(attacker_id, requested, source), attacker_id, commit
         )
     else:
         _grant_treasure_reward(game, frame)
@@ -801,11 +806,14 @@ def _grant_treasure_reward(game: Game, frame: MonsterDeathFrame) -> None:
 
     def acquire(amount: int) -> None:
         resolve_inline_amount(
-            game, CardsWouldBeDrawn(attacker_id, amount, source), commit
+            game, CardsWouldBeDrawn(attacker_id, amount, source), attacker_id, commit
         )
 
     resolve_inline_amount(
-        game, TreasureWouldBeAcquired(attacker_id, requested, source), acquire
+        game,
+        TreasureWouldBeAcquired(attacker_id, requested, source),
+        attacker_id,
+        acquire,
     )
 
 
@@ -1038,19 +1046,40 @@ def _select_death_penalty_cards(game: Game, frame: PlayerDeathFrame) -> bool:
 
 
 def _pay_player_death_penalty(game: Game, frame: PlayerDeathFrame) -> None:
+    if frame.item is None:
+        _finish_player_death_penalty(game, frame, None)
+        return
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("Player death requires game zones")
+    card_ref = frame.item.card_ref
+    operation = DestroyItemEffect(
+        frame.player_id,
+        card_ref,
+        zones.treasure_discard,
+        target=frame.item,
+        zone_identities=game.zone_identities,
+        on_remove=lambda ref: game.retire_play_card(ref, "item"),
+    )
+
+    def commit(amount: int) -> None:
+        destroyed = None
+        if amount and operation.validate(game.state):
+            operation.apply(game.state)
+            destroyed = card_ref
+        _finish_player_death_penalty(game, frame, destroyed)
+
+    resolve_inline_amount(game, CardWouldBeDestroyed(card_ref), frame.player_id, commit)
+
+
+def _finish_player_death_penalty(
+    game: Game, frame: PlayerDeathFrame, item_destroyed: CardRef | None
+) -> None:
     zones = game.zones
     if zones is None:
         raise RuntimeError("Player death requires game zones")
     player_id = frame.player_id
     player = game.state.get_player(player_id)
-
-    item_destroyed = frame.item.card_ref if frame.item is not None else None
-    if item_destroyed is not None:
-        player.items.remove(
-            next(item for item in player.items if item.card_ref == item_destroyed)
-        )
-        game.retire_play_card(item_destroyed, "item")
-        zones.treasure_discard.add(item_destroyed)
 
     loot_discarded = frame.loot.card_ref if frame.loot is not None else None
     if loot_discarded is not None:
@@ -1070,7 +1099,9 @@ def _pay_player_death_penalty(game: Game, frame: PlayerDeathFrame) -> None:
             )
         )
 
-    resolve_inline_amount(game, CoinsWouldBeLost(player_id, 1, "death_penalty"), commit)
+    resolve_inline_amount(
+        game, CoinsWouldBeLost(player_id, 1, "death_penalty"), player_id, commit
+    )
 
 
 @dataclass(frozen=True, slots=True)

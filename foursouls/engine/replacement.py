@@ -97,10 +97,6 @@ class MonsterDeathProposal:
     event: MonsterDeathWouldOccur
     amount: int = 1
 
-    @property
-    def player_id(self) -> PlayerId:
-        return self.event.attacker_id
-
 
 @runtime_checkable
 class ReplaceableDamage(Effect, Protocol):
@@ -242,6 +238,7 @@ InlineProposal = (
     | CoinsWouldBeLost
     | TreasureWouldBeAcquired
     | MonsterDeathProposal
+    | CardWouldBeDestroyed
 )
 
 
@@ -249,12 +246,13 @@ InlineProposal = (
 class InlineReplacement:
     progress: AmountReplacementProgress[InlineProposal]
     context: AbilityContext
+    owner: PlayerId
     commit: Callable[[int], None]
     decision: PendingDecision | None = None
 
     def advance(self, game: Game, response: DecisionResult | None = None) -> None:
         wait = self.progress.advance_order(
-            game, self.context, None, response, self.progress.current.player_id
+            game, self.context, None, response, self.owner
         )
         if wait is not None:
             self.decision = wait.decision
@@ -265,13 +263,13 @@ class InlineReplacement:
 
 
 def resolve_inline_amount(
-    game: Game, proposal: InlineProposal, commit: Callable[[int], None]
+    game: Game, proposal: InlineProposal, owner: PlayerId, commit: Callable[[int], None]
 ) -> None:
     progress = game.replacements.begin_amount(proposal, game)
     if len(progress.remaining) >= 2:
         first = next(iter(progress.candidates(game).values()), None)
         if isinstance(first, tuple):
-            InlineReplacement(progress, first[1], commit).advance(game)
+            InlineReplacement(progress, first[1], owner, commit).advance(game)
             return
     progress.apply_default_order(game)
     commit(progress.current.amount)
@@ -281,7 +279,7 @@ def resolve_inline_amount(
 class ReplaceableResource(Effect, Protocol):
     def resource_proposal(self) -> tuple[ResourceProposal, PlayerId] | None: ...
 
-    def commit_resource(self, ctx: GameState, amount: int) -> None: ...
+    def commit_resource(self, ctx: GameState, amount: int) -> bool | None: ...
 
 
 @runtime_checkable
@@ -342,9 +340,11 @@ def resource_replacement_runner(
         )
         if wait is not None:
             return replace(wait, resume=resolve)
-        if resource.validate(game.state):
-            resource.commit_resource(game.state, progress.current.amount)
-        return Complete(True)
+        if not resource.validate(game.state):
+            return Complete(False)
+        return Complete(
+            resource.commit_resource(game.state, progress.current.amount) is not False
+        )
 
     return resolve
 

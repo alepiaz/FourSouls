@@ -84,8 +84,7 @@ def apply_printed_instruction(effect: Effect, frame: ExecutionFrame, game: Game)
             return resource_replacement_runner(effect, progress, owner, game)(
                 frame, frame.instructions[frame.cursor], None
             )
-    effect.apply(game.state)
-    return Complete(True)
+    return Complete(effect.apply(game.state) is not False)
 
 
 @dataclass(frozen=True, slots=True)

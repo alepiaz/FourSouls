@@ -117,19 +117,21 @@ class Destruction:
     def validate(self, ctx: GameState) -> bool:
         return self.operation.validate(ctx)
 
-    def apply(self, ctx: GameState) -> None:
+    def apply(self, ctx: GameState) -> bool:
         proposal = CardWouldBeDestroyed(self.card)
-        self.commit_resource(
+        return self.commit_resource(
             ctx, self.game.replacements.apply_amount(proposal, self.game).amount
         )
 
     def resource_proposal(self) -> tuple[CardWouldBeDestroyed, PlayerId]:
         return CardWouldBeDestroyed(self.card), self.owner
 
-    def commit_resource(self, ctx: GameState, amount: int) -> None:
+    def commit_resource(self, ctx: GameState, amount: int) -> bool:
         if amount and self.operation.validate(ctx):
             self.operation.apply(ctx)
             self.game.emit(DestructionCommitted(self.card))
+            return True
+        return False
 
 
 def prepare_resource_resolution(item: StackItem, game: Game) -> StackItem:

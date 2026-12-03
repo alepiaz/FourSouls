@@ -109,6 +109,7 @@ def on_buy_shop(game: Game, slot_index: int) -> None:
     resolve_inline_amount(
         game,
         proposal,
+        active_id,
         lambda amount: _commit_purchase(
             game, active_id, slot_index, card_ref, source, amount
         ),

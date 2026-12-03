@@ -196,6 +196,7 @@ def on_activate_item(
         DestroyItemEffect,
         TreasureActivateEffect,
     )
+    from foursouls.rulesets.common.resources import Destruction
 
     acting_id = game.priority.current()
     prepared = _prepare_activation(game, instance_id, target, ability_id)
@@ -232,7 +233,9 @@ def on_activate_item(
         effect = PrintedSequence(
             (
                 PreparedInstruction(
-                    "destroy_source", destroy_source, invalid_is_noop=True
+                    "destroy_source",
+                    Destruction(game, item.card_ref, destroy_source, acting_id),
+                    invalid_is_noop=True,
                 ),
                 PreparedInstruction(
                     "tap_effect", inner, requires_previous_success=True

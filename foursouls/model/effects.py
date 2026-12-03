@@ -12,11 +12,11 @@ class Effect(Protocol):
     An Effect is something that can resolve from the stack and mutate game state.
 
     validate(): checked at resolution time; if False -> effect fizzles.
-    apply(): performs the mutation.
+    apply(): performs the mutation. False reports that a conditional mutation did not occur.
     """
 
     def validate(self, ctx: GameState) -> bool: ...
-    def apply(self, ctx: GameState) -> None: ...
+    def apply(self, ctx: GameState) -> bool | None: ...
 
 
 @dataclass(frozen=True, slots=True)
