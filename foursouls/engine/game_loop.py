@@ -103,6 +103,7 @@ from foursouls.rulesets.common.effects import (
 )
 from foursouls.rulesets.common.items import on_activate_item
 from foursouls.rulesets.common.loot import on_play_loot
+from foursouls.rulesets.common.resources import prepare_resource_resolution
 from foursouls.rulesets.common.shop import on_buy_shop, service_pending_shop_refills
 from foursouls.rulesets.common.turn import (
     declare_end_turn,
@@ -574,7 +575,7 @@ class Game:
                 self._admit_child(sequence, item)
                 self._drive_sequence(sequence)
                 return
-        item = prepare_damage_resolution(item, self)
+        item = prepare_resource_resolution(prepare_damage_resolution(item, self), self)
         effect = self._printed_effect(item)
         if effect is not None:
             sequence = ResolvingSequence(

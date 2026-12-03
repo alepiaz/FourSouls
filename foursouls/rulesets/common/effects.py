@@ -5,7 +5,12 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
 from foursouls.engine.dice import attack_roll_is_live
-from foursouls.engine.events import DamageDealt, DamageWouldBeDealt
+from foursouls.engine.events import (
+    CardsWouldBeDrawn,
+    CoinsWouldBeGained,
+    DamageDealt,
+    DamageWouldBeDealt,
+)
 from foursouls.engine.zones import DiscardZone
 from foursouls.model.abilities import AbilitySource
 from foursouls.model.effects import Effect
@@ -97,6 +102,21 @@ class DrawLoot1Effect:
     def validate(self, ctx: GameState) -> bool:
         return self.loot_deck.available()
 
+    def resource_proposal(self) -> CardsWouldBeDrawn | None:
+        if self.game is not None:
+            return CardsWouldBeDrawn(self.player_id, 1, "loot_deck")
+        return None
+
+    def commit_resource(self, ctx: GameState, amount: int) -> None:
+        draw_cards(
+            self.loot_deck,
+            amount,
+            self.player_id,
+            "loot_deck",
+            ctx.get_player(self.player_id).hand.append,
+            self.log.append if self.log is not None else None,
+        )
+
     def apply(self, ctx: GameState) -> None:
         draw_cards(
             self.loot_deck,
@@ -120,6 +140,21 @@ class GainCentsEffect:
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
+
+    def resource_proposal(self) -> CoinsWouldBeGained | None:
+        if self.game is not None and self.amount > 0:
+            return CoinsWouldBeGained(self.player_id, self.amount, "ability")
+        return None
+
+    def commit_resource(self, ctx: GameState, amount: int) -> None:
+        if amount:
+            gain_cents(
+                ctx,
+                self.player_id,
+                amount,
+                "ability",
+                self.log.append if self.log is not None else None,
+            )
 
     def apply(self, ctx: GameState) -> None:
         gain_cents(

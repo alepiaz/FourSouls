@@ -4,7 +4,7 @@ from foursouls.cards.loot import LOOT_COIN
 from foursouls.cli.app import build_demo_game
 from foursouls.engine.events import CoinsGained
 from foursouls.model.abilities import AbilityDefinition
-from foursouls.model.commands import PassPriority, PlayLoot
+from foursouls.model.commands import ChooseTarget, PassPriority, PlayLoot
 from foursouls.model.phase import Phase
 from foursouls.rulesets.common.combat import unregister_monster_abilities
 
@@ -41,7 +41,10 @@ def test_coin_loot_emits_committed_gain_once(delta):
     assert gain.cents == player.cents - before == 1 + delta
 
 
-def test_coin_gain_replacement_reducing_to_zero_ends_the_proposal():
+@pytest.mark.parametrize(
+    ("first", "expected"), [("reduce_to_zero", 0), ("increase", 2)]
+)
+def test_coin_recipient_orders_competing_replacements(first, expected):
     game = build_demo_game(seed=42)
     while game.state.phase != Phase.ACTION or not game.stack.empty():
         game.step(PassPriority())
@@ -64,11 +67,29 @@ def test_coin_gain_replacement_reducing_to_zero_ends_the_proposal():
     game.sync_monster_abilities()
     before = player.cents
     game.step(PlayLoot(card))
-    events = []
-    while not game.stack.empty():
-        events.extend(game.step(PassPriority()).events)
+    while game.pending_decision is None:
+        assert not game.stack.empty()
+        game.step(PassPriority())
+    decision = game.pending_decision
+    assert decision.owner_id == player.player_id
+    target = next(
+        candidate
+        for candidate in decision.candidates
+        if candidate.ability_instance_id.endswith(f":{first}")
+    )
+    choice = ChooseTarget(decision.decision_id, target)
+    other = next(seat for seat in game.state.turn_order if seat != player.player_id)
     assert player.cents == before
-    assert not any(isinstance(event, CoinsGained) for event in events)
+    assert choice in game.legal_commands(actor=player.player_id)
+    with pytest.raises(ValueError):
+        game.step(choice, actor=other)
+    result = game.step(choice, actor=player.player_id)
+    assert game.pending_decision is None
+    assert player.cents == before + expected
+    assert [
+        event.cents for event in result.events if isinstance(event, CoinsGained)
+    ] == ([expected] if expected else [])
+    assert card in game.zones.loot_discard.cards
     game.assert_card_conservation()
 
 
@@ -86,8 +107,11 @@ def test_coin_loss_reports_only_available_cents():
     assert loss.amount == 2
 
 
-def test_replaced_draw_leaves_top_card_available():
+@pytest.mark.parametrize("competing", [False, True])
+def test_replaced_draw_leaves_top_card_available(competing):
     from foursouls.engine.events import CardDrawn
+    from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
+    from foursouls.rulesets.common.effects import DrawLoot1Effect
 
     game = build_demo_game(seed=42)
     slot = next(iter(game.zones.monster_slots.filled_indices()))
@@ -103,11 +127,46 @@ def test_replaced_draw_leaves_top_card_available():
             }
         ),
     )
+    if competing:
+        monster.abilities += (
+            AbilityDefinition.model_validate(
+                {
+                    "ability_id": "extra_loot",
+                    "kind": "replacement",
+                    "trigger": {"type": "event", "event_type": "CardsWouldBeDrawn"},
+                    "effects": [{"type": "modify_event_amount", "delta": 1}],
+                }
+            ),
+        )
     game.sync_monster_abilities()
     before = tuple(game.zones.loot_deck.cards)
+    player_id = game.state.active_player_id
+    game.push_to_stack(
+        controller_id=player_id,
+        metadata=StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES),
+        effect=DrawLoot1Effect(
+            player_id, game.zones.draw_source("loot", game.rng), game.log, game
+        ),
+    )
     events = []
     while not game.stack.empty():
         events.extend(game.step(PassPriority()).events)
+    if competing:
+        decision = game.pending_decision
+        assert decision is not None
+        assert decision.owner_id == game.state.active_player_id
+        assert tuple(game.zones.loot_deck.cards) == before
+        prevention = next(
+            target
+            for target in decision.candidates
+            if target.ability_instance_id.endswith(":prevent_loot")
+        )
+        events.extend(
+            game.step(
+                ChooseTarget(decision.decision_id, prevention), actor=decision.owner_id
+            ).events
+        )
+        assert game.pending_decision is None
     assert tuple(game.zones.loot_deck.cards) == before
     assert not any(isinstance(event, CardDrawn) for event in events)
 

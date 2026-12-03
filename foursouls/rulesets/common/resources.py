@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from foursouls.engine.deck_draw import DeckDraw, DrawResult
@@ -27,6 +27,7 @@ from foursouls.model.target import MonsterTarget, PlayerTarget
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
+    from foursouls.engine.stack import StackItem
 
 
 def gain_cents(
@@ -117,3 +118,37 @@ class Destruction:
         ).amount and self.operation.validate(ctx):
             self.operation.apply(ctx)
             self.game.emit(DestructionCommitted(self.card))
+
+
+def prepare_resource_resolution(item: StackItem, game: Game) -> StackItem:
+    from foursouls.engine.replacement import (
+        ReplaceableResource,
+        ResourceReplacementSequence,
+    )
+    from foursouls.rulesets.common.effects import EventCardEffect, PlayLootEffect
+
+    wrapper = item.effect
+    resource = (
+        wrapper.inner
+        if isinstance(wrapper, (PlayLootEffect, EventCardEffect))
+        else wrapper
+    )
+    if not isinstance(resource, ReplaceableResource) or not resource.validate(
+        game.state
+    ):
+        return item
+    proposal = resource.resource_proposal()
+    if proposal is None or not game.event_dispatcher.subscriptions_for(type(proposal)):
+        return item
+    progress = game.replacements.begin_amount(proposal, game)
+    candidates = progress.candidates(game)
+    if not candidates or len(progress.remaining) < 2:
+        return item
+    first = next(iter(candidates.values()))
+    if not isinstance(first, tuple):
+        return item
+    context = replace(first[1], controller_id=item.controller_id)
+    sequence = ResourceReplacementSequence((), resource, progress, proposal.player_id)
+    if isinstance(wrapper, (PlayLootEffect, EventCardEffect)):
+        return replace(item, context=context, effect=replace(wrapper, inner=sequence))
+    return replace(item, context=context, effect=sequence)
