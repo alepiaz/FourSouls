@@ -44,7 +44,12 @@ def test_coin_loot_emits_committed_gain_once(delta):
 @pytest.mark.parametrize(
     ("first", "expected"), [("reduce_to_zero", 0), ("increase", 2)]
 )
-def test_coin_recipient_orders_competing_replacements(first, expected):
+@pytest.mark.parametrize("roll_branch", [False, True])
+def test_coin_recipient_orders_competing_replacements(first, expected, roll_branch):
+    from foursouls.engine.dice import RollBranches
+    from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
+    from foursouls.rulesets.common.effects import GainCentsEffect
+
     game = build_demo_game(seed=42)
     while game.state.phase != Phase.ACTION or not game.stack.empty():
         game.step(PassPriority())
@@ -66,7 +71,22 @@ def test_coin_recipient_orders_competing_replacements(first, expected):
     )
     game.sync_monster_abilities()
     before = player.cents
-    game.step(PlayLoot(card))
+    if roll_branch:
+        gain = GainCentsEffect(player.player_id, 1, game.log, game)
+        game.push_to_stack(
+            controller_id=player.player_id,
+            metadata=StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES),
+            context=game.capture_activation(
+                game.zone_identities.active_source(
+                    monster.card_ref, zone="monster_slot"
+                ),
+                controller=player.player_id,
+                target=game.monster_target(slot),
+            ),
+            effect=RollBranches((), dict.fromkeys(range(1, 7), gain)),
+        )
+    else:
+        game.step(PlayLoot(card))
     while game.pending_decision is None:
         assert not game.stack.empty()
         game.step(PassPriority())
@@ -89,7 +109,7 @@ def test_coin_recipient_orders_competing_replacements(first, expected):
     assert [
         event.cents for event in result.events if isinstance(event, CoinsGained)
     ] == ([expected] if expected else [])
-    assert card in game.zones.loot_discard.cards
+    assert (card in game.zones.loot_discard.cards) is not roll_branch
     game.assert_card_conservation()
 
 
@@ -140,10 +160,23 @@ def test_replaced_draw_leaves_top_card_available(competing, printed):
                 }
             ),
         )
+    if competing and printed:
+        monster.abilities += tuple(
+            AbilityDefinition.model_validate(
+                {
+                    "ability_id": ability_id,
+                    "kind": "replacement",
+                    "trigger": {"type": "event", "event_type": "CoinsWouldBeGained"},
+                    "effects": [{"type": "modify_event_amount", "delta": delta}],
+                }
+            )
+            for ability_id, delta in (("coin_reduce", -1), ("coin_add", 2))
+        )
     game.sync_monster_abilities()
     before = tuple(game.zones.loot_deck.cards)
     player_id = game.state.active_player_id
-    player = game.state.get_player(player_id)
+    coin_recipient = next(seat for seat in game.state.turn_order if seat != player_id)
+    player = game.state.get_player(coin_recipient)
     cents_before = player.cents
     draw = DrawLoot1Effect(
         player_id, game.zones.draw_source("loot", game.rng), game.log, game
@@ -152,13 +185,15 @@ def test_replaced_draw_leaves_top_card_available(competing, printed):
         PrintedSequence(
             (
                 PreparedInstruction("draw", draw),
-                PreparedInstruction("gain", GainCentsEffect(player_id, 1, game.log)),
+                PreparedInstruction(
+                    "gain", GainCentsEffect(coin_recipient, 1, game.log, game)
+                ),
             )
         )
         if printed
         else draw
     )
-    game.push_to_stack(
+    item = game.push_to_stack(
         controller_id=player_id,
         metadata=StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES),
         context=game.capture_activation(
@@ -187,10 +222,32 @@ def test_replaced_draw_leaves_top_card_available(competing, printed):
                 ChooseTarget(decision.decision_id, prevention), actor=decision.owner_id
             ).events
         )
+        if printed:
+            coin_decision = game.pending_decision
+            assert coin_decision is not None
+            assert coin_decision.decision_id != decision.decision_id
+            assert coin_decision.owner_id == coin_recipient
+            assert coin_decision.stack_id == decision.stack_id == item.stack_id
+            assert game.execution_frames()[0].cursor == 1
+            assert player.cents == cents_before
+            add = next(
+                target
+                for target in coin_decision.candidates
+                if target.ability_instance_id.endswith(":coin_add")
+            )
+            events.extend(
+                game.step(
+                    ChooseTarget(coin_decision.decision_id, add), actor=coin_recipient
+                ).events
+            )
         assert game.pending_decision is None
     assert tuple(game.zones.loot_deck.cards) == before
     assert not any(isinstance(event, CardDrawn) for event in events)
-    assert player.cents == cents_before + int(printed)
+    expected_cents = int(printed) + int(printed and competing)
+    assert player.cents == cents_before + expected_cents
+    assert [event.cents for event in events if isinstance(event, CoinsGained)] == (
+        [expected_cents] if printed else []
+    )
     game.assert_card_conservation()
 
 

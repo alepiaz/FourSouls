@@ -64,7 +64,7 @@ class ResolutionGroup:
         return self.selector.type
 
 
-def _apply_instruction(effect: Effect, frame: ExecutionFrame, game: Game):
+def apply_printed_instruction(effect: Effect, frame: ExecutionFrame, game: Game):
     from foursouls.engine.replacement import (
         ReplaceableResource,
         begin_resource_replacement,
@@ -210,6 +210,6 @@ class PrintedSequence:
                 ):
                     return Complete(False)
                 return Stop(StopReason.INVALID)
-            return _apply_instruction(effect, frame, game)
+            return apply_printed_instruction(effect, frame, game)
 
         return execution.advance(stack_id, dispatch)

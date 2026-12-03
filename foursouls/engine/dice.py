@@ -19,7 +19,7 @@ from foursouls.engine.events import (
     RollModified,
     RollPlaced,
 )
-from foursouls.engine.printed_sequence import PrintedSequence
+from foursouls.engine.printed_sequence import PrintedSequence, apply_printed_instruction
 from foursouls.model.combat_state import CombatState
 from foursouls.model.decisions import DecisionResult
 from foursouls.model.effects import Effect
@@ -213,7 +213,7 @@ class RollBranches(PrintedSequence):
                 return Complete(False)
             branch = self.branches.get(response.outcome.value)
             if branch is not None and branch.validate(game.state):
-                branch.apply(game.state)
+                return apply_printed_instruction(branch, frame, game)
             return Complete(True)
 
         return PrintedSequence.advance(self, execution, stack_id, game, run=run)
