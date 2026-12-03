@@ -108,10 +108,12 @@ def test_coin_loss_reports_only_available_cents():
 
 
 @pytest.mark.parametrize("competing", [False, True])
-def test_replaced_draw_leaves_top_card_available(competing):
+@pytest.mark.parametrize("printed", [False, True])
+def test_replaced_draw_leaves_top_card_available(competing, printed):
     from foursouls.engine.events import CardDrawn
+    from foursouls.engine.printed_sequence import PreparedInstruction, PrintedSequence
     from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
-    from foursouls.rulesets.common.effects import DrawLoot1Effect
+    from foursouls.rulesets.common.effects import DrawLoot1Effect, GainCentsEffect
 
     game = build_demo_game(seed=42)
     slot = next(iter(game.zones.monster_slots.filled_indices()))
@@ -141,12 +143,30 @@ def test_replaced_draw_leaves_top_card_available(competing):
     game.sync_monster_abilities()
     before = tuple(game.zones.loot_deck.cards)
     player_id = game.state.active_player_id
+    player = game.state.get_player(player_id)
+    cents_before = player.cents
+    draw = DrawLoot1Effect(
+        player_id, game.zones.draw_source("loot", game.rng), game.log, game
+    )
+    effect = (
+        PrintedSequence(
+            (
+                PreparedInstruction("draw", draw),
+                PreparedInstruction("gain", GainCentsEffect(player_id, 1, game.log)),
+            )
+        )
+        if printed
+        else draw
+    )
     game.push_to_stack(
         controller_id=player_id,
         metadata=StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES),
-        effect=DrawLoot1Effect(
-            player_id, game.zones.draw_source("loot", game.rng), game.log, game
+        context=game.capture_activation(
+            game.zone_identities.active_source(monster.card_ref, zone="monster_slot"),
+            controller=player_id,
+            target=game.monster_target(slot),
         ),
+        effect=effect,
     )
     events = []
     while not game.stack.empty():
@@ -156,6 +176,7 @@ def test_replaced_draw_leaves_top_card_available(competing):
         assert decision is not None
         assert decision.owner_id == game.state.active_player_id
         assert tuple(game.zones.loot_deck.cards) == before
+        assert player.cents == cents_before
         prevention = next(
             target
             for target in decision.candidates
@@ -169,6 +190,8 @@ def test_replaced_draw_leaves_top_card_available(competing):
         assert game.pending_decision is None
     assert tuple(game.zones.loot_deck.cards) == before
     assert not any(isinstance(event, CardDrawn) for event in events)
+    assert player.cents == cents_before + int(printed)
+    game.assert_card_conservation()
 
 
 def test_prevented_shop_acquisition_preserves_card_and_payment():

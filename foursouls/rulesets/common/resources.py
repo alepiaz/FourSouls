@@ -124,6 +124,7 @@ def prepare_resource_resolution(item: StackItem, game: Game) -> StackItem:
     from foursouls.engine.replacement import (
         ReplaceableResource,
         ResourceReplacementSequence,
+        begin_resource_replacement,
     )
     from foursouls.rulesets.common.effects import EventCardEffect, PlayLootEffect
 
@@ -137,18 +138,15 @@ def prepare_resource_resolution(item: StackItem, game: Game) -> StackItem:
         game.state
     ):
         return item
-    proposal = resource.resource_proposal()
-    if proposal is None or not game.event_dispatcher.subscriptions_for(type(proposal)):
+    progress = begin_resource_replacement(resource, game)
+    if progress is None:
         return item
-    progress = game.replacements.begin_amount(proposal, game)
     candidates = progress.candidates(game)
-    if not candidates or len(progress.remaining) < 2:
-        return item
     first = next(iter(candidates.values()))
     if not isinstance(first, tuple):
         return item
     context = replace(first[1], controller_id=item.controller_id)
-    sequence = ResourceReplacementSequence((), resource, progress, proposal.player_id)
+    sequence = ResourceReplacementSequence((), resource, progress)
     if isinstance(wrapper, (PlayLootEffect, EventCardEffect)):
         return replace(item, context=context, effect=replace(wrapper, inner=sequence))
     return replace(item, context=context, effect=sequence)

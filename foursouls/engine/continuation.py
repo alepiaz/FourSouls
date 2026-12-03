@@ -49,6 +49,7 @@ class Stop:
 @dataclass(frozen=True, slots=True)
 class WaitForDecision:
     decision: PendingDecision
+    resume: InstructionRunner | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +117,7 @@ class Continuation:
         self._frames = {frame.stack_id: frame}
         self._running = False
         self._decision_ids: set[int] = set()
+        self._resumptions: dict[int, InstructionRunner | None] = {}
 
     @staticmethod
     def _new_frame(
@@ -254,7 +256,8 @@ class Continuation:
             for key in frame.instructions[frame.cursor :]:
                 frame = replace(frame, status=ExecutionStatus.RUNNING)
                 self._frames[stack_id] = frame
-                frame = self._apply(frame, run(frame, key, frame.resume_input))
+                dispatch = self._resumptions.pop(stack_id, None) or run
+                frame = self._apply(frame, dispatch(frame, key, frame.resume_input))
                 self._frames[stack_id] = frame
                 if frame.status is not ExecutionStatus.READY:
                     return frame
@@ -317,8 +320,11 @@ class Continuation:
             ):
                 raise ContinuationError("invalid or reused resolution decision")
             self._decision_ids.add(decision.decision_id)
+            self._resumptions[frame.stack_id] = outcome.resume
             return replace(
-                frame, status=ExecutionStatus.WAITING_DECISION, waiting=outcome
+                frame,
+                status=ExecutionStatus.WAITING_DECISION,
+                waiting=WaitForDecision(decision),
             )
         if isinstance(outcome, WaitForChild):
             if (

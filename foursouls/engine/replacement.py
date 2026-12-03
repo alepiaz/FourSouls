@@ -226,27 +226,51 @@ class ReplaceableResource(Effect, Protocol):
 class ResourceReplacementSequence(PrintedSequence):
     resource: ReplaceableResource
     progress: AmountReplacementProgress[ResourceProposal]
-    owner: PlayerId
 
     @property
     def instruction_keys(self) -> tuple[str, ...]:
         return ("replace_resource",)
 
     def advance(self, execution, stack_id, game, *, run=None):
-        def resolve(frame, key, response):
-            del key
-            wait = self.progress.advance_order(
-                game, frame, stack_id, response, self.owner
-            )
-            if wait is not None:
-                return wait
-            if self.resource.validate(game.state):
-                self.resource.commit_resource(game.state, self.progress.current.amount)
-            return Complete(True)
-
         return PrintedSequence.advance(
-            self, execution, stack_id, game, run=run or resolve
+            self,
+            execution,
+            stack_id,
+            game,
+            run=run or resource_replacement_runner(self.resource, self.progress, game),
         )
+
+
+def resource_replacement_runner(
+    resource: ReplaceableResource,
+    progress: AmountReplacementProgress[ResourceProposal],
+    game: Game,
+):
+    def resolve(frame, key, response):
+        wait = progress.advance_order(
+            game, frame, frame.stack_id, response, progress.current.player_id
+        )
+        if wait is not None:
+            return replace(wait, resume=resolve)
+        if resource.validate(game.state):
+            resource.commit_resource(game.state, progress.current.amount)
+        return Complete(True)
+
+    return resolve
+
+
+def begin_resource_replacement(
+    effect: Effect, game: Game
+) -> AmountReplacementProgress[ResourceProposal] | None:
+    if not isinstance(effect, ReplaceableResource):
+        return None
+    proposal = effect.resource_proposal()
+    if proposal is None or not game.event_dispatcher.subscriptions_for(type(proposal)):
+        return None
+    progress = game.replacements.begin_amount(proposal, game)
+    if len(progress.remaining) >= 2 and progress.candidates(game):
+        return progress
+    return None
 
 
 def prepare_damage_resolution(item: StackItem, game: Game) -> StackItem:
