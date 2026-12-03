@@ -20,7 +20,7 @@ Source snapshot on 30 November 2026, [`main@c6c1cbb`](https://github.com/alepiaz
 | Sprints 0–14.5; V2 Demo Pack | Merged; historical completion and demo exit evidence retained below. |
 | R16.1, R20.1 identity, R23.1, R23.2 contract, R16.2, R23.2 public integration | Merged and tested. Later pile/card integration and timing follow-ups remain open. |
 | R15.1–5/8 | Merged [PR #17](https://github.com/alepiaz/FourSouls/pull/17) at `9954c47`; optional R15.6–7 not counted as mandatory. |
-| QG1 | Merged [PR #18](https://github.com/alepiaz/FourSouls/pull/18) at `79e5d21`; quality ratchets apply to future code. See [CODE_QUALITY.md](CODE_QUALITY.md). |
+| Engineering quality checkpoint | Merged [PR #18](https://github.com/alepiaz/FourSouls/pull/18) at `79e5d21`; quality ratchets apply to future code. See [CODE_QUALITY.md](CODE_QUALITY.md). |
 | R16.3–7 mandatory scope | Merged [PR #19](https://github.com/alepiaz/FourSouls/pull/19) at `51a75ff`; No!, Butter Bean restrictions and paid activation provider. Optional Battery Bum and The Bone remain gated. |
 | R23.5 | Merged [PR #21](https://github.com/alepiaz/FourSouls/pull/21) at `d327fbc`; Cursed Gaper demo-wired, controlled-item subscriptions and beneficiary expiry implemented. Charged Baby remains gated by in-play item targeting/recharge; Later timing and damage integration remain open. |
 | R20.1 movement and public/private pile operations | Merged [PR #24](https://github.com/alepiaz/FourSouls/pull/24) at `f0240b1`. |
@@ -49,7 +49,7 @@ Source snapshot on 30 November 2026, [`main@c6c1cbb`](https://github.com/alepiaz
 | R26 and R17.6 | Printed-card fidelity and normal-play regression certification at R26; CLI interaction, private-view noninterference and legal-command round-trip regressions at R17.6. | P2 for catalog certification; P1 for R17 exit |
 | R27 | Graphical board, authentic permitted artwork and human-vs-AI interactions reuse the same viewer and action contracts. | P1 within R27 |
 
-**Early CLI acceptance:** a human can inspect their legal board, card text and stack, choose an action/card/ability/target through menus, back out without a command, and submit the same typed command exposed by the referee. Cover own and off-turn responses, a pending die, an activated paid ability, delegated choice, stale target and equivalent physical copies. Verify menu leaves match the entitled seat's offered commands, no private hand/deck leakage, and no extra RNG or commands for inspection/back navigation. Display reward previews distinctly from committed reward events; do not simulate reward logic in the client. Compare scripted selections to direct public-command traces and preserve QG1 gates. Later R17.6 adds complete pass-only advancement and supported timing coverage; R26 remains the full fidelity gate.
+**Early CLI acceptance:** a human can inspect their legal board, card text and stack, choose an action/card/ability/target through menus, back out without a command, and submit the same typed command exposed by the referee. Cover own and off-turn responses, a pending die, an activated paid ability, delegated choice, stale target and equivalent physical copies. Verify menu leaves match the entitled seat's offered commands, no private hand/deck leakage, and no extra RNG or commands for inspection/back navigation. Display reward previews distinctly from committed reward events; do not simulate reward logic in the client. Compare scripted selections to direct public-command traces and preserve engineering checks. Later R17.6 adds complete pass-only advancement and supported timing coverage; R26 remains the full fidelity gate.
 
 ### Manual CLI follow-up and acceptance
 
@@ -69,7 +69,7 @@ Source review at `c6c1cbb` confirms the defects below. A [local two-seat probe](
 
 **Delivery order.** Correct setup, priority and combat scheduling in R23.4/R17.1 first. Integrate R24.2 and the required R24.4 prevention/ordering slice before certifying the Yum Heart scenario. Finish lethal staging in R24.3 and close cross-window coverage in R23.6/R24.5. R25 base queries can proceed alongside engine corrections. Names, menus and ability labels can proceed in parallel using the shipped viewer. Combat and effect feedback consume R24/R25 projections as they land. R17.6 verifies the integrated CLI before optional passing is accepted. R26 catalog closure and R27 graphical integration consume the same rules and observations as CLI, AI and simulation.
 
-**Regression gate.** Use real YAML fixtures through `setup_game()`, `Game.get_legal_actions()` and actor-bound `Game.step()`. Replay identical ordered commands, typed events and final state, and check physical card conservation at public boundaries including cancellation and lethal cleanup. R17.6 compares CLI selections with direct commands and tests private-view isolation. For gameplay changes run focused tests, full pytest on Python 3.11/3.12, relevant [QG1 checks](CODE_QUALITY.md#reproduce-and-verify), and the seeds 0–19 panel with two combat-policy seats, default demo and 4,000 commands maximum. Review per-seed command counts, winners, trace and final digests against the parent and investigate changed results, errors, caps, conservation failures and replay divergence. Record local and CI evidence separately.
+**Regression gate.** Use real YAML fixtures through `setup_game()`, `Game.get_legal_actions()` and actor-bound `Game.step()`. Replay identical ordered commands, typed events and final state, and check physical card conservation at public boundaries including cancellation and lethal cleanup. R17.6 compares CLI selections with direct commands and tests private-view isolation. Use focused tests as needed during iteration. For a gameplay delivery candidate, verify full pytest on Python 3.11/3.12, relevant [engineering checks](CODE_QUALITY.md#reproduce-and-verify), and the seeds 0–19 panel with two combat-policy seats, default demo and 4,000 commands maximum. Review per-seed command counts, winners, trace and final digests against the parent and investigate changed results, errors, caps, conservation failures and replay divergence. Record local and CI evidence separately.
 
 
 ## V2 Demo Pack — completed historical milestone
@@ -119,7 +119,7 @@ Sprint and release IDs remain ownership keys, not a serial schedule. Parenthetic
 | R21.1–3/6, R22.1/3–4/6, R25.3–5 (P1/P2) | Relevant providers above; R21 compound costs need transaction API; R22 death/ordinary soul stages; R25 restrictions integrate R23.4 | Transfers/votes, curses/bonus souls, complex continuous effects. Independent slices may overlap; no rooms. |
 | R18.1–3/6 (P2) | Demo diagnostics for runner skeleton; stable commands/decisions for replay; R17 viewer boundary for fair comparisons | Bounded headless batches on explicitly supported profiles; no full-catalog dependency. Complete research/replay certification once relevant contracts settle. |
 | R26 incremental content (P2), R19 experiments (P2) | Per-design capability conjunction / R17 fair policy API and R18 measured runner, respectively | Verified content increments independent of bot strength. Multiplicity research starts now. P3: multiprocessing/RL/million-game optimization after correctness and measurement contracts. |
-| R27.1–2 (client foundation/artwork, P2) | R20.1 identity, R23.1, R16.1; R17 viewer slice for live state | Framework spike, optional graphical package, read-only viewer adapter, edition-aware artwork. Static mockups/assets may start earlier; no QG1 or existing release gate is displaced. |
+| R27.1–2 (client foundation/artwork, P2) | R20.1 identity, R23.1, R16.1; R17 viewer slice for live state | Framework spike, optional graphical package, read-only viewer adapter, edition-aware artwork. Static mockups/assets may start earlier; no engineering check or existing release gate is displaced. |
 | R27.3–5 (board, human vs AI, stack, P1 within R27) | R27.1–2, R17.1–3/6 for supported windows, R23.2 integration, relevant R15/R16 timing | Complete local human vs AI demo on the supported profile, using the same legal actions and seat-bound decisions as the CLI and fair agents. |
 | R27.6–8 (visual effects and configuration, P1/P2) | R27.3–5; relevant R23/R24/R25 effect and event providers | State-driven visual feedback, animations, accessible interaction and match configuration; incrementally extend supported effects as providers ship. |
 | R27.9–10 (replay and full release, P2) | R18.6 replay, R26 certified Base V2 profile, R27.1–8 | Replay/debug client and polished local Base V2 human vs AI release. No reverse dependency from R26, R18 or R19 onto the GUI. |
@@ -213,21 +213,21 @@ R15.1–2 add a roll stack kind and resumable consumers in `engine/stack.py`, `g
 
 R15.1–5 and R15.8 are implemented and tested. [Dice lifecycle, consumers and replay evidence](IMPL_STATUS.md#r15-dice-on-stack-and-roll-control).
 
-## QG1 — Engineering Quality Checkpoint
+## Engineering quality checkpoint
 
-R15 merged in PR #17 at `9954c47`. QG1 precedes further gameplay implementation and applies to subsequent milestones as a cross-cutting engineering gate. Gameplay dependencies and milestone ownership follow the existing graph.
+R15 merged in PR #17 at `9954c47`. The engineering checkpoint precedes further gameplay implementation and applies to subsequent milestones as a cross-cutting engineering gate. Gameplay dependencies and milestone ownership follow the existing graph.
 
 | Slice | Delivery and exit evidence |
 |---|---|
-| QG1.1 — Linting and formatting | Reproducible Ruff checks for lint and format. |
-| QG1.2 — Static typing and architecture checks | A primary checker, documented boundaries and enforced import contracts. |
-| QG1.3 — Maintainability and quality ratings | Executed complexity, duplication and maintainability measurements with ranked hotspots. |
-| QG1.4 — AI-assisted code review | Evidence-based review rubric and defect calibration, with human review retaining merge authority. |
-| QG1.5 — Security and test quality | Production line and branch coverage, dependency and source scans, and focused mutation evidence. |
-| QG1.6 — Prioritized technical debt remediation | Fix confirmed critical defects with regressions and route larger work to existing owners. |
-| QG1.7 — CI integration and quality gate verification | Publish reports and verify both supported interpreters, the fixed diagnostic panel, and R15/R23 public regressions against the pre-QG1 baseline. |
+| Linting and formatting | Reproducible Ruff checks for lint and format. |
+| Static typing and architecture checks | A primary checker, documented boundaries and enforced import contracts. |
+| Maintainability and quality ratings | Executed complexity, duplication and maintainability measurements with ranked hotspots. |
+| AI-assisted code review | Evidence-based review rubric and defect calibration, with human review retaining merge authority. |
+| Security and test quality | Production line and branch coverage, dependency and source scans, and focused mutation evidence. |
+| Prioritized technical debt remediation | Fix confirmed critical defects with regressions and route larger work to existing owners. |
+| CI integration and quality gate verification | Publish reports and verify both supported interpreters, the fixed diagnostic panel, and R15/R23 public regressions against the pre-checkpoint baseline. |
 
-QG1 merged in PR #18 at `79e5d21`; its executable quality gates apply to subsequent releases. See [CODE_QUALITY.md](CODE_QUALITY.md) for measured baseline, ratchets, commands and tracked debt; latest main quality CI is linked in the status snapshot above.
+The engineering checkpoint merged in PR #18 at `79e5d21`; its executable quality gates apply to subsequent releases. See [CODE_QUALITY.md](CODE_QUALITY.md) for measured baseline, ratchets, commands and tracked debt; latest main quality CI is linked in the status snapshot above.
 
 ### Sprint 16 — Cancel / response stack interaction
 
@@ -302,7 +302,7 @@ Deliver remaining audited items, loot, monsters, characters, curses and events i
 
 ### Sprint 27 — Player vs AI interactive graphical client
 
-**Goal:** a local, playable digital Four Souls experience using authentic edition-specific card images and the same deterministic rules engine as the CLI, AI and research simulator. The client is also a manual rules-testing and debugging surface. R27 is an additional delivery lane, not a replacement for R15–26 or QG1. Priorities below apply within R27; eligible GUI work may run alongside engine/content delivery, without delaying mandatory correctness work.
+**Goal:** a local, playable digital Four Souls experience using authentic edition-specific card images and the same deterministic rules engine as the CLI, AI and research simulator. The client is also a manual rules-testing and debugging surface. R27 is an additional delivery lane, not a replacement for R15–26 or the engineering checks. Priorities below apply within R27; eligible GUI work may run alongside engine/content delivery, without delaying mandatory correctness work.
 
 | Task | Deliverable and acceptance |
 |---|---|
