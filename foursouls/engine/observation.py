@@ -82,6 +82,8 @@ class MonsterView:
     covered: tuple[CardView, ...]
     modifiers: tuple[ModifierView, ...]
     prevent_damage_instances: int = 0
+    reward_coin_roll: bool = False
+    double_rewards_on_kill_roll: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,6 +224,12 @@ def _visible_events(
     return tuple(events)
 
 
+def coin_reward_text(coins: int, rolled: bool) -> str:
+    if not rolled:
+        return f"{coins}¢"
+    return f"{coins}¢ + roll in cents" if coins else "roll for cents"
+
+
 def _card(ref: CardRef, incarnation: str | None = None) -> CardView:
     name = pretty_name(ref.card_id)
     if ref.card_id is None:
@@ -234,8 +242,9 @@ def _card(ref: CardRef, incarnation: str | None = None) -> CardView:
         stats = (
             f"Base HP {monster.base_hp}, ATK {monster.attack}, evasion {monster.evade}"
         )
+        coin_reward = coin_reward_text(monster.reward_coin, monster.reward_coin_roll)
         reward = (
-            f"Reward preview: {monster.reward_coin}c, {monster.reward_loot} loot, "
+            f"Reward preview: {coin_reward}, {monster.reward_loot} loot, "
             f"{monster.reward_treasure} treasure, {int(monster.has_soul)} soul"
         )
         rules = tuple(
@@ -349,6 +358,8 @@ def _monster(
             for item in game.durations.modifiers_for(monster.zone_entry_id)
         ),
         prevent_damage_instances=monster.prevent_damage_instances,
+        reward_coin_roll=monster.reward_coin_roll,
+        double_rewards_on_kill_roll=monster.double_rewards_on_kill_roll,
     )
 
 

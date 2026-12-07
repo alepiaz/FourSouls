@@ -313,3 +313,66 @@ WIZOOB:
         - {type: chosen_soul, stage: resolution}
       effects:
         - {type: destroy_soul}
+
+# Base Game V2: https://foursouls.com/cards/b2-holy_dinga/
+HOLY_DINGA:
+  base_hp: 3
+  evade: 3
+  attack: 1
+  reward_coin_roll: true
+  abilities:
+    - ability_id: holy_dinga_heal_roller
+      kind: triggered
+      trigger: {type: event, event_type: RollFinalized}
+      conditions:
+        - {type: source_in_zone, zone: monster_slot}
+        - {type: roll_equals, value: 6}
+      targets:
+        - {type: triggering_player}
+      effects:
+        - {type: heal, amount: 1}
+
+# Base Game V2: https://foursouls.com/cards/b2-the_duke_of_flies/
+THE_DUKE_OF_FLIES:
+  base_hp: 4
+  evade: 3
+  attack: 1
+  has_soul: true
+  is_boss: true
+  reward_loot: 2
+  abilities:
+    - ability_id: duke_of_flies_prevent_damage
+      kind: replacement
+      trigger: {type: event, event_type: DamageWouldBeDealt}
+      conditions:
+        - {type: source_in_zone, zone: monster_slot}
+        - {type: event_target_is_ability_source}
+      effects:
+        - {type: prevent_damage_on_roll, face: 1}
+
+# Base Game V1: https://foursouls.com/cards/b-dinga/
+DINGA_V1:
+  base_hp: 3
+  evade: 3
+  attack: 1
+  reward_coin_roll: true
+  double_rewards_on_kill_roll: 6
+
+# Base Game V2: https://foursouls.com/cards/b2-death/
+DEATH:
+  base_hp: 3
+  evade: 4
+  attack: 2
+  has_soul: true
+  is_boss: true
+  reward_treasure: 1
+  abilities:
+    - ability_id: death_kill_player
+      kind: triggered
+      trigger: {type: event, event_type: MonsterDied}
+      conditions:
+        - {type: event_source_is_ability_source}
+      targets:
+        - {type: chosen_player}
+      effects:
+        - {type: kill_player}

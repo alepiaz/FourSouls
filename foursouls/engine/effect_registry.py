@@ -8,6 +8,7 @@ from foursouls.model.abilities import (
     EffectDefinition,
     ForceEndTurnDefinition,
     ModifyEventAmountEffect,
+    PreventDamageOnRollEffect,
     PreventEventEffect,
     ScheduleTurnDefinition,
 )
@@ -36,6 +37,7 @@ from foursouls.model.abilities import (
 from foursouls.model.abilities import (
     HealSourceEffect as HealSourceDefinition,
 )
+from foursouls.model.abilities import KillPlayerEffect as KillPlayerDefinition
 from foursouls.model.abilities import (
     ModifyMonsterGroupStatsEffect as ModifyMonsterGroupStatsDefinition,
 )
@@ -56,6 +58,7 @@ from foursouls.rulesets.common.effects import (
     GrantDeckAttackEffect,
     HealEffect,
     HealMonsterEffect,
+    KillPlayerEffect,
     ModifyMonsterGroupStatsEffect,
     ModifyMonsterStatsEffect,
     QueueAbilityDamageEffect,
@@ -84,6 +87,7 @@ class EffectRegistry:
         self.register(ForceEndTurnDefinition, self._build_force_end_turn)
         self.register(ScheduleTurnDefinition, self._build_schedule_turn)
         self.register(HealDefinition, self._build_heal)
+        self.register(KillPlayerDefinition, self._build_kill_player)
         self.register(HealSourceDefinition, self._build_heal_source)
         self.register(DestroyItemDefinition, self._build_destroy_item)
         self.register(ForceAttackDefinition, self._build_force_attack)
@@ -95,6 +99,7 @@ class EffectRegistry:
         )
         self.register(ModifyEventAmountEffect, self._replacement_only)
         self.register(PreventEventEffect, self._replacement_only)
+        self.register(PreventDamageOnRollEffect, self._replacement_only)
         self.register(MoveCardDefinition, self._build_move_card)
         self.register(ExpandSlotsDefinition, self._build_expand_slots)
 
@@ -210,6 +215,15 @@ class EffectRegistry:
             raise TypeError("invalid heal definition")
         target = _single_target(context, PlayerTarget)
         return HealEffect(player_id=target.player_id, amount=definition.amount)
+
+    @staticmethod
+    def _build_kill_player(
+        definition: object, context: AbilityContext, game: Game
+    ) -> Effect:
+        target = _single_target(context, PlayerTarget)
+        if not isinstance(target, PlayerTarget):
+            raise EffectBuildError("killing a player requires a player target")
+        return KillPlayerEffect(target.player_id)
 
     @staticmethod
     def _build_heal_source(
