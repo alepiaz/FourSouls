@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from foursouls.model.effects import Effect
+    from foursouls.model.rolls import RollOperation
 
 
 # ── Loot effect factories ─────────────────────────────────────────────────────
@@ -156,14 +157,31 @@ def _make_roll_branches(branches: dict):
     return make_effect
 
 
-def _make_reroll():
+def _make_roll_control(operation: RollOperation, *, options: tuple[int, ...] = ()):
     def make_effect(controller_id, *, target, **_):
         from foursouls.engine.dice import RollControl
-        from foursouls.model.rolls import RollOperation
 
-        return RollControl((), target, RollOperation.REROLL)
+        return RollControl((), target, operation, options)
 
     return make_effect
+
+
+def _make_reroll():
+    from foursouls.model.rolls import RollOperation
+
+    return _make_roll_control(RollOperation.REROLL)
+
+
+def _make_set_roll(options: list[int]):
+    from foursouls.model.rolls import RollOperation
+
+    if not options or any(
+        type(face) is not int or not 1 <= face <= 6 for face in options
+    ):
+        raise ValueError("roll face choices must be integers from 1 to 6")
+    if len(set(options)) != len(options):
+        raise ValueError("roll face choices must be unique")
+    return _make_roll_control(RollOperation.SET, options=tuple(options))
 
 
 LOOT_EFFECT_REGISTRY = {
@@ -173,6 +191,7 @@ LOOT_EFFECT_REGISTRY = {
     "cancel_stack_item": _make_cancel_stack_item,
     "roll_branches": _make_roll_branches,
     "reroll": _make_reroll,
+    "set_roll": _make_set_roll,
 }
 
 

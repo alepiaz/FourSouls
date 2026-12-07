@@ -80,3 +80,9 @@ DICE_SHARD:
   allows_roll_target: true
   effect:
     type: reroll
+
+# Base Game V2: https://foursouls.com/cards/b2-i_the_magician/
+I_THE_MAGICIAN:
+  requires_target: true
+  allows_roll_target: true
+  effect: {type: set_roll, options: [1, 2, 3, 4, 5, 6]}

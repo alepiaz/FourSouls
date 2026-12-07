@@ -614,3 +614,9 @@ The R24.2 damage stack and the R24.4 damage-ordering slice are prerequisites mer
   - *Depends on* the existing R20.1 setup and draw paths and R24.2–5 combat, damage, death and reward handling.
   - *Done when* `python -m pytest tests/acceptance/test_v2_demo_pack.py -k r26_fixed` passes for all ten monsters.
   - *Satisfies* Printed stats, threshold hits, zero-damage misses, one reward for the active player, an exclusive soul or discard destination, and refill with card conservation. The pack is available in custom layouts, outside the default demo.
+
+### R26 — I. The Magician
+
+- [x] **R26 I. The Magician** — implement the Base Game V2 loot card using R15 roll control and the R23 owner-bound resolution decision.
+  - *Done when* [public dice acceptance](tests/acceptance/test_dice_on_stack.py) verifies both attack and non-attack targets, six offered faces, rejection of the wrong actor, the same finalized die identity and one physical discard.
+  - *Satisfies* The player chooses a pending die when playing the loot, then chooses a replacement face as the loot resolves. Custom decks can use the card.
