@@ -86,6 +86,10 @@ These release gates narrow the workload. An engineer can add a candidate to the 
 
 See the [manual CLI acceptance criteria](ROADMAP.md#manual-cli-follow-up-and-acceptance) for the associated timing and viewer gates.
 
+## R26 fixed-reward monster pack
+
+Cod Worm, Conjoined Fatty, Fat Bat, Fatty, Gurdy, Leech, Little Horn, Pooter, Squirt and Trite are registered with no active or triggered abilities. Public combat acceptance covers their printed stat lines, fixed rewards and physical destinations. The default demo deck does not include these ten cards. This verifies the pack's supported combat path. R26 still owns the set-wide manifest and combined certification. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_v2_demo_pack.py)
+
 ## Audit row routing
 
 Reconciliation check at `a8c9aa2`: programmatically parsed 370 audit table rows (lines 24–393 inclusive), 287 distinct representative IDs and the union of all 14 capability-family ranges. Every audit line is present, with zero missing or out-of-range indices. The row routing and family ownership remain unchanged. This checks index completeness, not proof that every card is correct or implemented.

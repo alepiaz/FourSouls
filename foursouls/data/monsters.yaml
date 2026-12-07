@@ -384,3 +384,77 @@ DEATH:
         - {type: chosen_player}
       effects:
         - {type: kill_player}
+
+# Base Game V2: https://foursouls.com/cards/b2-cod_worm/
+COD_WORM:
+  base_hp: 2
+  evade: 5
+  attack: 0
+  reward_coin: 3
+
+# Base Game V2: https://foursouls.com/cards/b2-conjoined_fatty/
+CONJOINED_FATTY:
+  base_hp: 4
+  evade: 3
+  attack: 2
+  reward_loot: 2
+
+# Base Game V2: https://foursouls.com/cards/b2-fat_bat/
+FAT_BAT:
+  base_hp: 3
+  evade: 5
+  attack: 1
+  reward_treasure: 1
+
+# Base Game V2: https://foursouls.com/cards/b2-fatty/
+FATTY:
+  base_hp: 4
+  evade: 2
+  attack: 1
+  reward_loot: 1
+
+# Base Game V2: https://foursouls.com/cards/b2-gurdy/
+GURDY:
+  base_hp: 5
+  evade: 4
+  attack: 1
+  reward_coin: 7
+  has_soul: true
+  is_boss: true
+
+# Base Game V2: https://foursouls.com/cards/b2-leech/
+LEECH:
+  base_hp: 1
+  evade: 4
+  attack: 2
+  reward_loot: 1
+
+# Base Game V2: https://foursouls.com/cards/b2-little_horn/
+LITTLE_HORN:
+  base_hp: 2
+  evade: 6
+  attack: 1
+  reward_loot: 2
+  has_soul: true
+  is_boss: true
+
+# Base Game V2: https://foursouls.com/cards/b2-pooter/
+POOTER:
+  base_hp: 2
+  evade: 3
+  attack: 1
+  reward_loot: 1
+
+# Base Game V2: https://foursouls.com/cards/b2-squirt/
+SQUIRT:
+  base_hp: 2
+  evade: 3
+  attack: 1
+  reward_loot: 1
+
+# Base Game V2: https://foursouls.com/cards/b2-trite/
+TRITE:
+  base_hp: 1
+  evade: 5
+  attack: 1
+  reward_loot: 2

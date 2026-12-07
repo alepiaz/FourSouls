@@ -34,7 +34,7 @@ from foursouls.cards.monsters import (
     WE_NEED_TO_GO_DEEPER,
     WIZOOB,
 )
-from foursouls.cards.treasures import MAMA_MEGA, THE_D6, YUM_HEART
+from foursouls.cards.treasures import DRY_BABY, MAMA_MEGA, THE_D6, YUM_HEART
 from foursouls.engine.conservation import physical_locations
 from foursouls.engine.events import (
     CardDiscarded,
@@ -88,7 +88,7 @@ from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
-from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.rolls import RollCategory
 from foursouls.model.stack_metadata import (
     ActivationMode,
@@ -1713,3 +1713,79 @@ def test_duke_orders_a_shield_granted_during_its_damage_prevention_roll(
         events += result.events
     assert duke.current_hp == 4 and duke.prevent_damage_instances == 0
     assert not any(isinstance(event, DamageDealt) for event in events)
+
+
+@pytest.mark.parametrize(
+    ("card_id", "hp", "evade", "attack", "coins", "loot", "treasure", "soul"),
+    [
+        ("COD_WORM", 2, 5, 0, 3, 0, 0, False),
+        ("CONJOINED_FATTY", 4, 3, 2, 0, 2, 0, False),
+        ("FAT_BAT", 3, 5, 1, 0, 0, 1, False),
+        ("FATTY", 4, 2, 1, 0, 1, 0, False),
+        ("GURDY", 5, 4, 1, 7, 0, 0, True),
+        ("LEECH", 1, 4, 2, 0, 1, 0, False),
+        ("LITTLE_HORN", 2, 6, 1, 0, 2, 0, True),
+        ("POOTER", 2, 3, 1, 0, 1, 0, False),
+        ("SQUIRT", 2, 3, 1, 0, 1, 0, False),
+        ("TRITE", 1, 5, 1, 0, 2, 0, False),
+    ],
+)
+def test_r26_fixed_monster_reward_and_destination(
+    monkeypatch, card_id, hp, evade, attack, coins, loot, treasure, soul
+):
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    card = CardId(card_id)
+    game, active, opponent = _card_game(
+        monster_ids=(FLY, FLY, card),
+        loot_ids=(LOOT_COIN,) * 9,
+        treasure_ids=(DRY_BABY,) * 3,
+    )
+    monster = game.zones.monster_slots.get(0)
+    ref = monster.card_ref
+    assert ref.card_id == card
+    assert (monster.current_hp, monster.evade, monster.attack) == (hp, evade, attack)
+    assert monster.has_soul == monster.is_boss == soul and not monster.abilities
+    refill = game.zones.monster_deck.peek()
+    expected_loot = list(reversed(game.zones.loot_deck.cards))[:loot]
+    expected_items = list(reversed(game.zones.treasure_deck.cards))[:treasure]
+
+    before = active.cents
+    hand = list(active.hand)
+    items = [item.card_ref for item in active.items]
+    other = (opponent.cents, tuple(opponent.hand), tuple(opponent.items))
+    choose_attack(game, AttackMonster(0), submit=lambda command: _step(game, command))
+    if attack == 0:
+        monkeypatch.setattr(RNG, "roll_d6", lambda self: evade - 1)
+        miss = roll_and_pass(game).events
+        assert game.stack.empty()
+        assert active.hp == active.max_hp and monster.current_hp == hp
+        assert not any(
+            isinstance(event, (DamageWouldBeDealt, DamageDealt)) for event in miss
+        )
+
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: evade)
+    events = []
+    for remaining in range(hp - 1, -1, -1):
+        events.extend(roll_and_pass(game).events)
+        assert monster.current_hp == remaining
+        if remaining:
+            assert not any(
+                isinstance(event, (MonsterDied, MonsterRewardsGained))
+                for event in events
+            )
+
+    assert [event.card_ref for event in events if isinstance(event, MonsterDied)] == [
+        ref
+    ]
+    assert [event for event in events if isinstance(event, MonsterRewardsGained)] == [
+        MonsterRewardsGained(active.player_id, 0, ref)
+    ]
+    assert active.cents == before + coins
+    assert active.hand == hand + expected_loot
+    assert [item.card_ref for item in active.items] == items + expected_items
+    assert (opponent.cents, tuple(opponent.hand), tuple(opponent.items)) == other
+    assert active.souls == ([ref] if soul else []) and not opponent.souls
+    assert game.zones.monster_discard.cards == ([] if soul else [ref])
+    assert game.zones.monster_slots.get(0).card_ref == refill
+    assert game.combat is None and game.stack.empty()
+    game.assert_card_conservation()
