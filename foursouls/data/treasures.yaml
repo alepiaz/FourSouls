@@ -58,6 +58,7 @@ GODHEAD:
   name: "No!"
   activations:
     - ability_id: cancel
+      description: Cancel an activated item ability.
       costs:
         - type: tap_source
       cancellation_scope: item_activation

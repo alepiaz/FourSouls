@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 
 from foursouls.engine.observation import ActionView, CardView, Observation
@@ -63,13 +64,38 @@ def _ability_menu(actions: tuple[ActionView, ...]) -> tuple[MenuOption, ...]:
     groups: dict[str | None, list[ActionView]] = {}
     for action in actions:
         groups.setdefault(action.ability, []).append(action)
-    return tuple(
-        MenuOption(
-            options[0].ability_label or str(ability),
-            tuple(map(_leaf, options)),
-        )
+    labels = {
+        ability: options[0].ability_label or str(ability)
         for ability, options in groups.items()
+    }
+    counts = Counter(labels.values())
+    return tuple(
+        _ability_option(
+            label if counts[label] == 1 else f"{label} [{ability}]",
+            groups[ability],
+        )
+        for ability, label in labels.items()
     )
+
+
+def _ability_option(label: str, options: list[ActionView]) -> MenuOption:
+    first = options[0]
+    if len(options) == 1:
+        target = f" → {first.target_label}" if first.target_label else ""
+        return MenuOption(label + target, action=first)
+    return MenuOption(label, tuple(map(_leaf, options)))
+
+
+def _card_option(label: str, actions: tuple[ActionView, ...]) -> MenuOption:
+    choices = _ability_menu(actions)
+    if len(choices) != 1:
+        return MenuOption(label, choices)
+    choice = choices[0]
+    if actions[0].ability is not None:
+        label = f"{label} — {choice.label}"
+    elif actions[0].target_label:
+        label = f"{label} → {actions[0].target_label}"
+    return MenuOption(label, choice.children, choice.action)
 
 
 def _copy_menu(
@@ -82,15 +108,12 @@ def _copy_menu(
         for card in cards
     }
     if len(cards) == 1:
-        return MenuOption(
-            cards[0].name, _ability_menu(choices[cards[0].ref.instance_id])
-        )
+        card = cards[0]
+        return _card_option(card.name, choices[card.ref.instance_id])
     return MenuOption(
         f"{cards[0].name} \u00d7{len(cards)}",
         tuple(
-            MenuOption(
-                str(card.ref.instance_id), _ability_menu(choices[card.ref.instance_id])
-            )
+            _card_option(str(card.ref.instance_id), choices[card.ref.instance_id])
             for card in cards
         ),
     )
@@ -115,7 +138,7 @@ def _category(
         if sources == {None}
         else _cards_menu(view, actions, sources)
     )
-    if len(children) == 1 and children[0].action is not None:
+    if sources == {None} and len(children) == 1 and children[0].action is not None:
         return children[0]
     return MenuOption(label, children)
 

@@ -8,7 +8,13 @@ import pytest
 from agents.combat_bot import choose_command
 from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, DIME, LOOT_COIN
 from foursouls.cards.monsters import CLOTTY, FLY
-from foursouls.cards.treasures import THE_D6, TREASURE_REGISTRY, _load_registry
+from foursouls.cards.treasures import (
+    MAMA_MEGA,
+    THE_D6,
+    TREASURE_REGISTRY,
+    YUM_HEART,
+    _load_registry,
+)
 from foursouls.cli.app import run
 from foursouls.cli.controller import prompt_action
 from foursouls.cli.menus import build_menu
@@ -20,7 +26,7 @@ from foursouls.model.commands import ActivateItem, PassPriority, PlayLoot
 from foursouls.model.game_state import GameState
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
-from foursouls.model.target import RollTarget, StackItemTarget
+from foursouls.model.target import PlayerTarget, RollTarget, StackItemTarget
 from foursouls.rulesets.common.combat import place_monster_card
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import choose_attack, pass_death, place_die, reach_action
@@ -152,6 +158,31 @@ def test_grouped_copies_expand_to_exact_command_and_inspection_is_read_only(
     game.assert_card_conservation()
 
 
+def test_item_selection_skips_forced_ability_but_preserves_target_choices(monkeypatch):
+    mama, heart = ref("mama", MAMA_MEGA), ref("heart", YUM_HEART)
+    game = setup(items=((A, mama), (A, heart)), monsters=(ref("fly", FLY),))
+    reach_action(game)
+    view = game.observe(A)
+    before = snapshot(game)
+    category = next(
+        option for option in build_menu(view) if option.label == "Activate an item"
+    )
+    single, targeted = category.children
+    assert single.label.startswith("Mama Mega — Tap: Destroy this.")
+    assert single.action.command == ActivateItem(mama.instance_id)
+    assert not single.children
+    assert targeted.label.startswith("Yum Heart — Tap: Choose a player or monster.")
+    assert targeted.action is None
+    assert {option.action.command for option in targeted.children} == {
+        ActivateItem(heart.instance_id, PlayerTarget(A)),
+        ActivateItem(heart.instance_id, PlayerTarget(B)),
+        ActivateItem(heart.instance_id, game.monster_target(0)),
+    }
+    command = ActivateItem(heart.instance_id, PlayerTarget(B))
+    assert choose_in_terminal(monkeypatch, view, command, prefix=("b",)) == command
+    assert snapshot(game) == before
+
+
 def test_off_turn_paid_response_to_item_over_pending_roll(monkeypatch, tmp_path):
     card = CardId("VIEWER_PAID_CANCEL")
     path = tmp_path / "fixture.yaml"
@@ -187,6 +218,12 @@ VIEWER_PAID_CANCEL:
         no.instance_id, StackItemTarget(activation.stack_id), ability_id="cancel"
     )
     assert game.observe(B).players[1].cents == 10
+    category = next(
+        option for option in build_menu(view) if option.label == "Activate an item"
+    )
+    (choice,) = category.children
+    assert "Pay 2¢: Cancel stack item" in choice.label
+    assert choice.action.command == command and not choice.children
     game.step(choose_in_terminal(monkeypatch, view, command), actor=B)
     events = cycle(game)
     assert any(
@@ -195,6 +232,61 @@ VIEWER_PAID_CANCEL:
     )
     assert game.state.get_player(B).cents == 8
     assert game.pending_rolls() == (die,)
+
+
+@pytest.mark.parametrize("same_label", [False, True])
+def test_item_with_two_legal_modes_keeps_both_costs_and_exact_commands(
+    monkeypatch, tmp_path, same_label
+):
+    card = CardId("VIEWER_TWO_MODES")
+    path = tmp_path / "fixture.yaml"
+    definition = """
+VIEWER_TWO_MODES:
+  name: Two modes
+  activations:
+    - ability_id: reroll
+      description: Reroll the die.
+      costs: [{type: tap_source}]
+      target_type: roll
+      effect: {type: control_roll, operation: reroll}
+    - ability_id: set_face
+      description: Set the die to 6.
+      costs: [{type: pay_cents, amount: 2}]
+      target_type: roll
+      effect: {type: control_roll, operation: set, options: [6]}
+"""
+    if same_label:
+        definition = (
+            definition.replace("      description: Reroll the die.\n", "")
+            .replace("      description: Set the die to 6.\n", "")
+            .replace("{type: pay_cents, amount: 2}", "{type: tap_source}")
+        )
+    path.write_text(definition, encoding="utf-8")
+    monkeypatch.setitem(TREASURE_REGISTRY, card, _load_registry(path)[card])
+    rune, item = ref("rune", BLANK_RUNE), ref("modes", card)
+    game = setup(own=(rune,), items=((A, item),), monsters=(ref("fly", FLY),))
+    reach_action(game)
+    game.step(PlayLoot(rune), actor=A)
+    cycle(game)
+    (die,) = game.pending_rolls()
+    view = game.observe(A)
+    category = next(
+        option for option in build_menu(view) if option.label == "Activate an item"
+    )
+    (source,) = category.children
+    assert source.label == "Two modes" and source.action is None
+    target = RollTarget(die.stack_id)
+    assert {option.action.command for option in source.children} == {
+        ActivateItem(item.instance_id, target, ability_id="reroll"),
+        ActivateItem(item.instance_id, target, ability_id="set_face"),
+    }
+    labels = {option.label.split(" → ")[0] for option in source.children}
+    if same_label:
+        assert labels == {"Tap: Control roll [reroll]", "Tap: Control roll [set_face]"}
+    else:
+        assert labels == {"Tap: Reroll the die.", "Pay 2¢: Set the die to 6."}
+    command = ActivateItem(item.instance_id, target, ability_id="set_face")
+    assert choose_in_terminal(monkeypatch, view, command, prefix=("b",)) == command
 
 
 def test_stale_menu_target_keeps_its_original_incarnation(monkeypatch):

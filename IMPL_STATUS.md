@@ -39,6 +39,10 @@ The deterministic baseline figures below remain historical. The next Demo Pack r
 | Stack, effects and cleanup | `StackItem.stack_id`, existing all-pass loop and `PlayLootEffect` discard wrapper provide a single normal entry point. | R16 makes a printed ability one stack item containing ordered instructions. Pause only for a rule-defined response, child roll or decision. Current reverse-push-per-effect permits cancellation or priority between printed sentences. Test Box! cannot receive the benefit when destruction fails or its entire ability was canceled. |
 | Mutating rules in `common/combat.py`, `effects.py`, `items.py`, `turn.py` | Keep definition validation outside the simulation hot path. Keep concrete operations and core state independent of CLI/agents. | R24 calls shared gain, damage, destruction, acquisition and death operations with a result, cause, and origin-aware destination. Replace one producer at a time; prove shop and kill-reward entry produce the same acquired item. R25 owns queries for live characteristics. |
 
+### R17.2 CLI card and ability menus
+
+After selecting a card or physical copy, the terminal returns its sole offered action or takes the user to the required ability or target choice. Item actions carry a readable cost and effect label from their registered definitions. Multiple modes and the exact referee commands stay distinct, and navigation leaves referee state untouched. [Viewer and terminal acceptance](tests/acceptance/test_viewer_cli.py)
+
 ### R23.6 cross-window timing
 
 A public acceptance scenario runs with two, three and four seats and a non-first active player. An off-turn Blank Rune response clears previous passes, a nested Lucky Foot activation pauses for its owner's roll choice, and a final four produces one Cursed Gaper trigger before the original Dime resolves. The scenario rejects a wrong actor and a repeated decision response, checks single physical destinations, and compares ordered commands, events and final-state digests across seeded runs. It complements the existing registration lifecycle and continuation tests. [Timing acceptance](tests/acceptance/test_r23_timing.py)

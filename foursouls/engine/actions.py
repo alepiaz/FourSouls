@@ -348,11 +348,11 @@ def _activate_character(game: Game, cmd: ActivateCharacterAbility) -> LegalActio
 def _cost_label(cost: dict) -> str:
     match cost["type"]:
         case "pay_cents":
-            return f"{cost['amount']} cents"
+            return f"Pay {cost['amount']}¢"
         case "remove_source_counters":
-            return f"{cost['amount']} {cost['counter']} counters"
+            return f"Remove {cost['amount']} {cost['counter']} counter(s)"
         case _:
-            return "tap"
+            return "Tap"
 
 
 def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
@@ -370,17 +370,19 @@ def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
     item_name = definition.name
     costs = tuple(cost.model_dump() for cost in activation.costs)
     mode = activation.mode
+    cost_label = ", ".join(map(_cost_label, costs))
     ability_label = (
-        f"{activation.ability_id} ({mode}, {', '.join(map(_cost_label, costs))})"
+        f"{cost_label}: {activation.description}"
+        if activation.description
+        else cost_label
     )
-    detail = f" / {ability_label}" if cmd.ability_id else ""
     target_label = _target_label(game, cmd.target)
     target_key = _target_key_suffix(cmd.target)
     iid = str(cmd.instance_id)
     return LegalAction(
         key=f"item:{iid}{':' + cmd.ability_id if cmd.ability_id else ''}{target_key}",
         kind=cmd.kind,
-        description=f"Use {item_name}{detail}{target_label}",
+        description=f"Use {item_name} ({ability_label}){target_label}",
         command=cmd,
         metadata={
             "instance_id": iid,
