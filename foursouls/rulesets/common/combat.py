@@ -616,6 +616,32 @@ class MonsterDeathFrame:
     reward_roll: PendingRoll | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class DoubleHeldMonsterRewards:
+    game: Game
+    card_ref: CardRef
+
+    def _frame(self) -> MonsterDeathFrame | None:
+        return next(
+            (
+                frame
+                for frame in reversed(self.game.death_frames)
+                if isinstance(frame, MonsterDeathFrame)
+                and frame.monster.card_ref == self.card_ref
+                and not frame.rewards_committed
+            ),
+            None,
+        )
+
+    def validate(self, ctx: GameState) -> bool:
+        return ctx is self.game.state and self._frame() is not None
+
+    def apply(self, ctx: GameState) -> None:
+        frame = self._frame()
+        if frame is not None:
+            frame.reward_multiplier *= 2
+
+
 @dataclass(slots=True)
 class PlayerDeathFrame:
     player_id: PlayerId
@@ -704,9 +730,6 @@ def _begin_monster_death(
                 if subscription.ability.source.zone_entry_id
                 == dead_monster.zone_entry_id
             ),
-            reward_multiplier=2
-            if dead_monster.double_rewards_on_kill_roll == kill_roll
-            else 1,
             reward_source=reward_source,
         )
     )

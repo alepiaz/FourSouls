@@ -66,11 +66,6 @@ def _monster(monster):
         "soul": monster.has_soul,
         "entry": monster.zone_entry_id,
         **({"reward_coin_roll": True} if monster.reward_coin_roll else {}),
-        **(
-            {"double_rewards_on_kill_roll": monster.double_rewards_on_kill_roll}
-            if monster.double_rewards_on_kill_roll is not None
-            else {}
-        ),
     }
 
 

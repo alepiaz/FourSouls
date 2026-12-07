@@ -221,6 +221,12 @@ class AmountReplacementProgress(Generic[ProposalT]):
             self.prevented = True
             self.applied.append(ability.instance_id)
             ability.record_use(game.state.turn_number)
+        elif (
+            isinstance(self.current, DamageWouldBeDealt)
+            and _WHOLE_DAMAGE_SHIELD not in self.applied
+            and _whole_damage_shield(self.current, game) is not None
+        ):
+            self.remaining.add(_WHOLE_DAMAGE_SHIELD)
 
     def apply(
         self, candidate: ReplacementCandidate, game: Game, stack_id: int | None = None

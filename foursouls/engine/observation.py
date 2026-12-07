@@ -83,7 +83,6 @@ class MonsterView:
     modifiers: tuple[ModifierView, ...]
     prevent_damage_instances: int = 0
     reward_coin_roll: bool = False
-    double_rewards_on_kill_roll: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -359,7 +358,6 @@ def _monster(
         ),
         prevent_damage_instances=monster.prevent_damage_instances,
         reward_coin_roll=monster.reward_coin_roll,
-        double_rewards_on_kill_roll=monster.double_rewards_on_kill_roll,
     )
 
 

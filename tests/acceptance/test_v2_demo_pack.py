@@ -70,7 +70,7 @@ from foursouls.engine.events import (
     TreasureWouldBeAcquired,
 )
 from foursouls.engine.rng import RNG
-from foursouls.model.abilities import AbilityDefinition
+from foursouls.model.abilities import AbilityDefinition, PreventEventEffect
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
@@ -102,6 +102,7 @@ from foursouls.model.target import (
     RollTarget,
     StackItemTarget,
 )
+from foursouls.rulesets.common.effects import CancelStackItemEffect
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
@@ -1446,9 +1447,11 @@ def test_active_death_waits_for_both_penalty_replacement_windows(
     game.assert_card_conservation()
 
 
-@pytest.mark.parametrize(("kill_face", "coins"), [(5, 4), (6, 8)])
+@pytest.mark.parametrize(
+    ("kill_face", "cancel", "coins"), [(5, False, 4), (6, False, 8), (6, True, 4)]
+)
 def test_dinga_v1_doubles_the_rolled_reward_only_on_a_lethal_six(
-    monkeypatch, kill_face, coins
+    monkeypatch, kill_face, cancel, coins
 ):
     game, active, _ = _card_game(DINGA_V1)
     faces = iter((6, 6, kill_face, 4))
@@ -1458,6 +1461,23 @@ def test_dinga_v1_doubles_the_rolled_reward_only_on_a_lethal_six(
     for _ in range(3):
         roll_and_pass(game)
     assert active.cents == before
+    if kill_face == 6:
+        trigger = game.stack.top()
+        assert trigger.context.ability_id == "dinga_double_rewards"
+        assert not game.pending_rolls()
+        if cancel:
+            game.push_to_stack(
+                controller_id=active.player_id,
+                effect=CancelStackItemEffect(trigger.stack_id, game.stack, game.log),
+                metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+            )
+        events = _pass_round(game)
+        if cancel:
+            assert [
+                event.stack_id
+                for event in events
+                if isinstance(event, StackItemCancelled)
+            ] == [trigger.stack_id]
     (die,) = game.pending_rolls()
     assert die.category is RollCategory.NON_ATTACK and die.roller == active.player_id
     events = pass_die(game).events
@@ -1632,3 +1652,64 @@ def test_holy_dinga_heals_the_off_turn_roller_on_a_final_six(monkeypatch):
     assert final.roller == opponent.player_id and final.value == 6
     _pass_round(game)
     assert opponent.hp == opponent.max_hp and active.hp == 1
+
+
+@pytest.mark.parametrize("competing", [False, True])
+def test_duke_orders_a_shield_granted_during_its_damage_prevention_roll(
+    monkeypatch, competing
+):
+    game, active, opponent = _card_game(
+        THE_DUKE_OF_FLIES, loot_ids=(GOLD_BOMB_BANG_BANG,) * 7
+    )
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 5)
+    duke = game.zones.monster_slots.get(0)
+    target = game.monster_target(0)
+    if competing:
+        (subscription,) = game.event_dispatcher.subscriptions_for(DamageWouldBeDealt)
+        original = subscription.ability
+        reduction = original.definition.model_copy(
+            update={"effects": (PreventEventEffect(),)}
+        )
+        game.event_dispatcher.subscribe(
+            DamageWouldBeDealt,
+            replace(
+                original, instance_id="prevent_remaining_damage", definition=reduction
+            ),
+        )
+    _step(game, PlayLoot(card_ref=active.hand[0], target=target))
+    _pass_round(game)
+    _pass_round(game)
+    if competing:
+        decision = game.pending_decision
+        assert decision.owner_id == active.player_id
+        rolled = next(
+            candidate
+            for candidate in decision.candidates
+            if candidate.ability_instance_id != "prevent_remaining_damage"
+        )
+        game.step(ChooseTarget(decision.decision_id, rolled), actor=active.player_id)
+    assert game.pending_rolls() and duke.current_hp == 4
+
+    yum_heart = next(
+        item for item in opponent.items if item.card_ref.card_id == YUM_HEART
+    )
+    _step(game, PassPriority())
+    _step(game, ActivateItem(yum_heart.card_ref.instance_id, target))
+    _pass_round(game)
+    assert duke.prevent_damage_instances == 1
+    events = pass_die(game).events
+    if competing:
+        decision = game.pending_decision
+        assert decision.owner_id == active.player_id
+        assert len(decision.candidates) == 2
+        shield = next(
+            candidate
+            for candidate in decision.candidates
+            if candidate.ability_instance_id != "prevent_remaining_damage"
+        )
+        result = game.step(
+            ChooseTarget(decision.decision_id, shield), actor=active.player_id
+        )
+        events += result.events
+    assert duke.current_hp == 4 and duke.prevent_damage_instances == 0
+    assert not any(isinstance(event, DamageDealt) for event in events)

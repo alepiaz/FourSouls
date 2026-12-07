@@ -205,6 +205,10 @@ class PreventDamageOnRollEffect(_StrictDefinition):
     face: int = Field(ge=1, le=6)
 
 
+class DoubleMonsterRewardsEffect(_StrictDefinition):
+    type: Literal["double_monster_rewards"] = "double_monster_rewards"
+
+
 class KillPlayerEffect(_StrictDefinition):
     type: Literal["kill_player"] = "kill_player"
 
@@ -300,6 +304,7 @@ EffectDefinition = Annotated[
     | PreventDamageOnRollEffect
     | HealEffect
     | KillPlayerEffect
+    | DoubleMonsterRewardsEffect
     | HealSourceEffect
     | DestroyItemEffect
     | ForceAttackEffect

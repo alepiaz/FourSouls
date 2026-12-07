@@ -356,7 +356,15 @@ DINGA_V1:
   evade: 3
   attack: 1
   reward_coin_roll: true
-  double_rewards_on_kill_roll: 6
+  abilities:
+    - ability_id: dinga_double_rewards
+      kind: triggered
+      trigger: {type: event, event_type: MonsterDied}
+      conditions:
+        - {type: event_source_is_ability_source}
+        - {type: roll_equals, value: 6}
+      effects:
+        - {type: double_monster_rewards}
 
 # Base Game V2: https://foursouls.com/cards/b2-death/
 DEATH:
