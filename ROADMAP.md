@@ -600,3 +600,10 @@ The R24.2 damage stack and the R24.4 damage-ordering slice are prerequisites mer
   - *Depends on* R15 rolls, R16 stack metadata, R23.1–5 timing and continuations, and R24 damage and death stages.
   - *Done when* the [2–4 seat timing scenario](tests/acceptance/test_r23_timing.py), existing [roll listeners](tests/acceptance/test_universal_roll_listeners.py), and [decision and continuation cases](tests/acceptance/test_player_decisions.py) pass.
   - *Satisfies* Off-turn placement starts a fresh pass cycle at the placing seat. The roll-control decision stays with its owner, replay agrees on commands, events and final state, and the once-only finalized-roll trigger resolves before the underlying loot.
+
+### R17.2 — Finish CLI card and ability menus
+
+- [x] **R17.2 Finish CLI card and ability menus** — complete the menu follow-up before integrated R17.6 CLI acceptance.
+  - *Depends on* the shipped seat-specific viewer, R16 activation metadata and integrated timing from R23.6/R24.5.
+  - *Done when* [viewer and CLI acceptance](tests/acceptance/test_viewer_cli.py) verifies distinct copies, one or several targets, tap and paid modes, backing out, stale targets and exact offered commands.
+  - *Satisfies* Selecting a card with one legal action submits that action. A sole ability with several targets moves straight to the target menu. Multiple legal modes keep distinct readable cost and effect labels.

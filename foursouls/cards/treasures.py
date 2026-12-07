@@ -50,6 +50,7 @@ class ItemActivation:
     target_type: str | None = None
     cancellation_scope: CancellationScope | None = None
     inspection_effect: str = ""
+    description: str = ""
 
     @property
     def mode(self) -> ActivationMode:
@@ -125,7 +126,11 @@ class TreasureDef:
             return self.activations
         return (
             ItemActivation(
-                "tap", (TapSourceCost(),), self.make_tap_effect, self.tap_target_type
+                "tap",
+                (TapSourceCost(),),
+                self.make_tap_effect,
+                self.tap_target_type,
+                description=self.tap_effect_description or "",
             ),
             *self.activations,
         )
@@ -153,6 +158,7 @@ class _ItemActivationEntry(BaseModel):
     ) = None
     cancellation_scope: CancellationScope | None = None
     effect: _TreasureEffect
+    description: str = ""
 
 
 def _build_activation(entry: _ItemActivationEntry) -> ItemActivation:
@@ -178,6 +184,7 @@ def _build_activation(entry: _ItemActivationEntry) -> ItemActivation:
         entry.target_type,
         entry.cancellation_scope,
         entry.effect.model_dump_json(),
+        entry.description or entry.effect.type.replace("_", " ").capitalize(),
     )
 
 
