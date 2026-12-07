@@ -13,6 +13,12 @@ Two or more seats can run a seeded CLI demo, draw/play loot, activate supported 
 
 ## Current main status and next delivery
 
+R23.4/R17.1 setup, priority and combat progression landed in [PR #30](https://github.com/alepiaz/FourSouls/pull/30). R24.2–5 shipped through [PR #40](https://github.com/alepiaz/FourSouls/pull/40), including staged death, affected-player replacement ordering and integrated reward and prevention acceptance. The R23.6 public timing scenarios verify nested priority and continuation behavior across two, three and four seats. [Timing acceptance](#r236--verify-cross-window-timing)
+
+The R17.6 CLI exit remains open. It includes the remaining menu and presentation integration, end-to-end CLI/public-command equivalence, and private-view isolation. The existing delivery order and dependency graph govern that work.
+
+### Historical main status snapshot
+
 Source snapshot on 30 November 2026, [`main@c6c1cbb`](https://github.com/alepiaz/FourSouls/commit/c6c1cbb6b4b25037f5cedff97b576db105a1f815). The historical baseline below and the older engineering findings remain evidence of their recorded revisions, not assertions about current code.
 
 | Milestone / slice | Status at snapshot |
@@ -554,7 +560,7 @@ The card text reads: *"This can be done on any player's turn in response to any 
 
 ## Tasks
 
-The R24.2 damage stack and the R24.4 damage-ordering slice are prerequisites present on the delivery branch. Verify them with `python -m pytest tests/acceptance/test_v2_demo_pack.py tests/acceptance/test_dice_on_stack.py`. They consume R24.1, R20 movement, R23 continuation and R16 metadata.
+The R24.2 damage stack and the R24.4 damage-ordering slice are prerequisites merged on main. Verify them with `python -m pytest tests/acceptance/test_v2_demo_pack.py tests/acceptance/test_dice_on_stack.py`. They consume R24.1, R20 movement, R23 continuation and R16 metadata.
 
 ### Group 1 — Complete R24.3 staged death
 
@@ -587,3 +593,10 @@ The R24.2 damage stack and the R24.4 damage-ordering slice are prerequisites pre
   - *Done when* `python -m pytest tests/acceptance -k "wizoob or reward or death or damage or yum_heart"` passes with the listed cases.
   - *Satisfies* Wizoob's two owners and loot-three order, bounded reward supply, simultaneous deaths, lethal damage to a non-attacker, zero damage versus direct kill, unique boss destination, both penalty windows, variable and doubled rewards, and rolled prevention.
   - *Commit* `Verify integrated Sprint 24 acceptance scenarios`
+
+### R23.6 — Verify cross-window timing
+
+- [x] **R23.6 Verify cross-window timing** — close the timing acceptance gate after R24.5.
+  - *Depends on* R15 rolls, R16 stack metadata, R23.1–5 timing and continuations, and R24 damage and death stages.
+  - *Done when* the [2–4 seat timing scenario](tests/acceptance/test_r23_timing.py), existing [roll listeners](tests/acceptance/test_universal_roll_listeners.py), and [decision and continuation cases](tests/acceptance/test_player_decisions.py) pass.
+  - *Satisfies* Off-turn placement starts a fresh pass cycle at the placing seat. The roll-control decision stays with its owner, replay agrees on commands, events and final state, and the once-only finalized-roll trigger resolves before the underlying loot.
