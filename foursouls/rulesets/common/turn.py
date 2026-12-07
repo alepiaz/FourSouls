@@ -5,12 +5,14 @@ from typing import TYPE_CHECKING
 from foursouls.engine.events import (
     ActivePlayerChanged,
     CardDiscarded,
+    CardsWouldBeDrawn,
     CharacterActivated,
     PhaseChanged,
     TurnEnded,
     TurnEnding,
     TurnStarted,
 )
+from foursouls.engine.replacement import resolve_inline_amount
 from foursouls.model.phase import Phase
 from foursouls.model.stack_metadata import (
     ActivationMode,
@@ -55,12 +57,19 @@ def enter_start_phase(game: Game) -> None:
 
 def draw_start_loot(game: Game) -> None:
     if game.zones is not None:
-        DrawLoot1Effect(
+        effect = DrawLoot1Effect(
             player_id=game.state.active_player_id,
             loot_deck=game.zones.draw_source("loot", game.rng),
             log=game.log,
             game=game,
-        ).apply(game.state)
+        )
+        proposal = CardsWouldBeDrawn(effect.player_id, 1, "loot_deck")
+        resolve_inline_amount(
+            game,
+            proposal,
+            effect.player_id,
+            lambda amount: effect.commit_resource(game.state, amount),
+        )
 
 
 def on_activate_character_ability(game: Game) -> None:

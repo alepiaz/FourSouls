@@ -6,12 +6,14 @@ from typing import TYPE_CHECKING, Literal
 from foursouls.cards.validation import validate_card_ref
 from foursouls.engine.deck_draw import DeckDraw
 from foursouls.engine.events import CoinsSpent, ShopBought, TreasureWouldBeAcquired
+from foursouls.engine.replacement import resolve_inline_amount
 from foursouls.rulesets.common.items import acquire_treasure
 from foursouls.rulesets.common.legality import TREASURE_COST
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
     from foursouls.model.game_state import GameState
+    from foursouls.model.refs import CardRef, PlayerId
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +91,6 @@ def on_buy_shop(game: Game, slot_index: int) -> None:
     assert game.zones is not None, "on_buy_shop requires game.zones"
 
     active_id = game.state.active_player_id
-    active = game.state.get_player(active_id)
 
     card_ref = game.zones.shop_slots.get(slot_index)
     assert card_ref is not None, (
@@ -105,14 +106,39 @@ def on_buy_shop(game: Game, slot_index: int) -> None:
     source = _shop_refill_source(game)
 
     proposal = TreasureWouldBeAcquired(active_id, 1, "shop_buy", card_ref)
-    if game.replacements.apply_amount(proposal, game).amount == 0:
-        game.state.turn_flags.purchase_used = True
+    resolve_inline_amount(
+        game,
+        proposal,
+        active_id,
+        lambda amount: _commit_purchase(
+            game, active_id, slot_index, card_ref, source, amount
+        ),
+    )
+
+
+def _commit_purchase(
+    game: Game,
+    active_id: PlayerId,
+    slot_index: int,
+    card_ref: CardRef,
+    source: DeckDraw,
+    amount: int,
+) -> None:
+    game.state.turn_flags.purchase_used = True
+    if amount == 0:
         return
 
+    if game.zones is None:
+        raise RuntimeError("shop purchase requires game zones")
+    active = game.state.get_player(active_id)
+    if (
+        game.zones.shop_slots.get(slot_index) != card_ref
+        or active.cents < TREASURE_COST
+    ):
+        return
     game.zones.shop_slots.clear(slot_index)
     active.cents -= TREASURE_COST
     acquire_treasure(game, active_id, card_ref)
-    game.state.turn_flags.purchase_used = True
 
     _place_shop_refill(game, slot_index, source)
 

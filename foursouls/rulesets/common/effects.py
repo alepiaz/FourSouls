@@ -5,7 +5,13 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
 from foursouls.engine.dice import attack_roll_is_live
-from foursouls.engine.events import DamageDealt, DamageWouldBeDealt
+from foursouls.engine.events import (
+    CardsWouldBeDrawn,
+    CoinsWouldBeGained,
+    DamageDealt,
+    DamageWouldBeDealt,
+    PreventionWouldBeGranted,
+)
 from foursouls.engine.zones import DiscardZone
 from foursouls.model.abilities import AbilitySource
 from foursouls.model.effects import Effect
@@ -93,16 +99,35 @@ class DrawLoot1Effect:
     log: Optional[EventLog] = field(default=None)
 
     game: Game | None = None
+    count: int = 1
+    source: str = "loot_deck"
 
     def validate(self, ctx: GameState) -> bool:
         return self.loot_deck.available()
 
+    def resource_proposal(self) -> tuple[CardsWouldBeDrawn, PlayerId] | None:
+        if self.game is not None:
+            return CardsWouldBeDrawn(
+                self.player_id, self.count, self.source
+            ), self.player_id
+        return None
+
+    def commit_resource(self, ctx: GameState, amount: int) -> None:
+        draw_cards(
+            self.loot_deck,
+            amount,
+            self.player_id,
+            self.source,
+            ctx.get_player(self.player_id).hand.append,
+            self.log.append if self.log is not None else None,
+        )
+
     def apply(self, ctx: GameState) -> None:
         draw_cards(
             self.loot_deck,
-            1,
+            self.count,
             self.player_id,
-            "loot_deck",
+            self.source,
             ctx.get_player(self.player_id).hand.append,
             self.log.append if self.log is not None else None,
             game=self.game,
@@ -120,6 +145,23 @@ class GainCentsEffect:
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
+
+    def resource_proposal(self) -> tuple[CoinsWouldBeGained, PlayerId] | None:
+        if self.game is not None and self.amount > 0:
+            return CoinsWouldBeGained(
+                self.player_id, self.amount, "ability"
+            ), self.player_id
+        return None
+
+    def commit_resource(self, ctx: GameState, amount: int) -> None:
+        if amount:
+            gain_cents(
+                ctx,
+                self.player_id,
+                amount,
+                "ability",
+                self.log.append if self.log is not None else None,
+            )
 
     def apply(self, ctx: GameState) -> None:
         gain_cents(
@@ -268,12 +310,29 @@ class PreventDamageEffect:
         return True
 
     def apply(self, ctx: GameState) -> None:
+        self._grant(ctx, self.amount, replace_amount=True)
+
+    def resource_proposal(self) -> tuple[PreventionWouldBeGranted, PlayerId] | None:
+        if self.game is None:
+            return None
+        return (
+            PreventionWouldBeGranted(
+                PlayerTarget(self.player_id), self.amount, self.entire_instance
+            ),
+            self.player_id,
+        )
+
+    def commit_resource(self, ctx: GameState, amount: int) -> None:
+        self._grant(ctx, amount, replace_amount=False)
+
+    def _grant(self, ctx: GameState, amount: int, *, replace_amount: bool) -> None:
         grant_prevention(
             ctx.get_player(self.player_id),
             PlayerTarget(self.player_id),
-            self.amount,
+            amount,
             self.game,
             entire_instance=self.entire_instance,
+            replace_amount=replace_amount,
         )
 
 
@@ -343,16 +402,15 @@ class AllPlayersGainCentsEffect:
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
 
+    def resource_effects(self, ctx: GameState):
+        return (
+            GainCentsEffect(pid, self.amount, self.log, self.game)
+            for pid in ctx.turn_order
+        )
+
     def apply(self, ctx: GameState) -> None:
-        for pid in ctx.turn_order:
-            gain_cents(
-                ctx,
-                pid,
-                self.amount,
-                "ability",
-                self.log.append if self.log is not None else None,
-                game=self.game,
-            )
+        for effect in self.resource_effects(ctx):
+            effect.apply(ctx)
 
 
 @dataclass(slots=True)
@@ -383,17 +441,17 @@ class AllPlayersDrawLootEffect:
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
 
-    def apply(self, ctx: GameState) -> None:
-        for pid in ctx.turn_order:
-            draw_cards(
-                self.loot_deck,
-                self.count,
-                pid,
-                "loot_rune",
-                ctx.get_player(pid).hand.append,
-                self.log.append if self.log is not None else None,
-                game=self.game,
+    def resource_effects(self, ctx: GameState):
+        return (
+            DrawLoot1Effect(
+                pid, self.loot_deck, self.log, self.game, self.count, "loot_rune"
             )
+            for pid in ctx.turn_order
+        )
+
+    def apply(self, ctx: GameState) -> None:
+        for effect in self.resource_effects(ctx):
+            effect.apply(ctx)
 
 
 @dataclass(slots=True)
@@ -587,15 +645,34 @@ class PreventDamageToMonsterEffect:
             self.monster_slots.get(self.slot_index)
         )
 
-    def apply(self, ctx: GameState) -> None:  # noqa: ARG002
+    def apply(self, ctx: GameState) -> None:
+        self._grant(ctx, self.amount, replace_amount=True)
+
+    def resource_proposal(self) -> tuple[PreventionWouldBeGranted, PlayerId] | None:
+        if self.game is None:
+            return None
+        return (
+            PreventionWouldBeGranted(
+                self.target or MonsterTarget(self.slot_index),
+                self.amount,
+                self.entire_instance,
+            ),
+            self.game.state.active_player_id,
+        )
+
+    def commit_resource(self, ctx: GameState, amount: int) -> None:
+        self._grant(ctx, amount, replace_amount=False)
+
+    def _grant(self, _ctx: GameState, amount: int, *, replace_amount: bool) -> None:
         monster = self.monster_slots.get(self.slot_index)  # type: ignore[union-attr]
         if (self.target or MonsterTarget(self.slot_index)).matches(monster):
             grant_prevention(
                 monster,
                 self.target or MonsterTarget(self.slot_index),
-                self.amount,
+                amount,
                 self.game,
                 entire_instance=self.entire_instance,
+                replace_amount=replace_amount,
             )
 
 

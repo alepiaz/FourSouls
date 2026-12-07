@@ -38,6 +38,7 @@ from foursouls.engine.printed_sequence import PrintedSequence
 from foursouls.engine.priority import PriorityManager
 from foursouls.engine.replacement import (
     DamageReplacementSequence,
+    InlineReplacement,
     ReplacementPipeline,
     prepare_damage_resolution,
 )
@@ -88,10 +89,9 @@ from foursouls.rulesets.common.combat import (
     MonsterDeathFrame,
     PlayerDeathFrame,
     advance_death_frames,
-    check_all_monster_deaths_out_of_combat,
-    check_combat_defender_death,
     enter_combat,
     place_revealed_monster,
+    queue_pending_monster_deaths,
     queue_player_deaths,
     reveal_deck_attack,
     service_pending_monster_refills,
@@ -103,6 +103,7 @@ from foursouls.rulesets.common.effects import (
 )
 from foursouls.rulesets.common.items import on_activate_item
 from foursouls.rulesets.common.loot import on_play_loot
+from foursouls.rulesets.common.resources import prepare_resource_resolution
 from foursouls.rulesets.common.shop import on_buy_shop, service_pending_shop_refills
 from foursouls.rulesets.common.turn import (
     declare_end_turn,
@@ -171,6 +172,7 @@ class Game:
         default_factory=list, init=False
     )
     _sequences: list[ResolvingSequence] = field(default_factory=list, init=False)
+    inline_replacement: InlineReplacement | None = field(default=None, init=False)
     roll_priority: PlayerId | None = field(default=None, init=False)
     log: EventLog = field(default_factory=EventLog)
     event_dispatcher: EventDispatcher = field(default_factory=EventDispatcher)
@@ -250,6 +252,8 @@ class Game:
     def pending_decision(self) -> PendingDecision | None:
         if self.game_over:
             return None
+        if self.inline_replacement is not None:
+            return self.inline_replacement.decision
         if self._sequences:
             sequence = self._sequences[-1]
             wait = sequence.execution.frame(sequence.current.stack_id).waiting
@@ -510,7 +514,11 @@ class Game:
         )
         self._applying_command = True
         try:
-            if decision.kind is DecisionKind.DEATH_PENALTY:
+            if self.inline_replacement is not None:
+                self.log.clear()
+                self.log.append(DecisionCompleted(result))
+                self.inline_replacement.advance(self, result)
+            elif decision.kind is DecisionKind.DEATH_PENALTY:
                 frame = self._player_death_frame()
                 if frame is None or not isinstance(
                     result.target, (ItemTarget, HandCardTarget)
@@ -529,6 +537,12 @@ class Game:
             self._applying_command = False
 
     def _complete_command(self) -> StepResult:
+        if self.inline_replacement is None:
+            self._advance_after_command()
+        self.assert_card_conservation()
+        return StepResult(events=tuple(self.log.events))
+
+    def _advance_after_command(self) -> None:
         self._retire_removed_children()
         # A respondable child can have a placement choice from a response above it.
         placement_open = (
@@ -540,10 +554,8 @@ class Game:
             self.activate_next_trigger()
         if not self.game_over:
             advance_death_frames(self)
-        if not self.game_over:
+        if not self.game_over and self.inline_replacement is None:
             finish_active_death_cleanup(self)
-        self.assert_card_conservation()
-        return StepResult(events=tuple(self.log.events))
 
     def execution_frames(self) -> tuple[ExecutionFrame, ...]:
         """Trusted inspection in resolution order."""
@@ -574,7 +586,7 @@ class Game:
                 self._admit_child(sequence, item)
                 self._drive_sequence(sequence)
                 return
-        item = prepare_damage_resolution(item, self)
+        item = prepare_resource_resolution(prepare_damage_resolution(item, self), self)
         effect = self._printed_effect(item)
         if effect is not None:
             sequence = ResolvingSequence(
@@ -740,8 +752,11 @@ class Game:
             # Stack player deaths first so simultaneous monster deaths resolve first.
             queue_player_deaths(self)
             roll = damage.roll if isinstance(damage, CombatHitDamageEffect) else 0
-            check_combat_defender_death(self, kill_roll=roll)
-            check_all_monster_deaths_out_of_combat(self)
+            queue_pending_monster_deaths(self, roll, self._finish_resolution_boundary)
+        else:
+            self._finish_resolution_boundary()
+
+    def _finish_resolution_boundary(self) -> None:
         # Event cleanup records only vacancies it actually created.
         # Refill after this resolution/death cleanup, before phase flow.
         service_pending_monster_refills(self)

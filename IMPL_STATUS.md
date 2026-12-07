@@ -1377,6 +1377,9 @@ The reroll and demo acceptance scenarios assert unchanged HP during the hit resp
 
 The damage replacement pipeline reevaluates eligibility against the current proposed amount after each replacement. Each subscribed instance has one opportunity per damage event, and a proposal reduced to zero ends processing. When several replacements are eligible on a damage entry, the referee pauses resolution for the affected player to choose the next one. Damage to a monster in a monster slot uses the active player for that decision. Whole-instance shields participate in this ordering. Legacy caps, point shields, and replacements on other event families still use their existing paths.
 
+R24.4 also orders competing replacements for coin gains, loot draws, destruction, and prevention grants that resolve as stack effects or printed instructions. Blank Rune resolves replacement choices for each recipient in turn order on the original stack entry. Turn-start draws, shop acquisitions, death-penalty coin loss, staged coin, loot, and treasure rewards, and monster-death prevention use the same ordering without creating an additional stack entry. The affected player chooses, the pipeline reevaluates eligibility, and the final amount commits once. A zero proposal stops the pipeline.
+
+
 Base Game V2 Yum Heart grants a whole-instance shield for the current turn. In the Headless Horseman acceptance scenario, Maggy can respond to either the roll or the pending hit. The shield absorbs both points, emits no damage event, and leaves the next hit unprotected. Turn cleanup expires unused shields and preserves the existing end-of-turn recharge.
 
 ### R24.1 resource transactions

@@ -64,6 +64,29 @@ class ResolutionGroup:
         return self.selector.type
 
 
+def apply_printed_instruction(effect: Effect, frame: ExecutionFrame, game: Game):
+    from foursouls.engine.replacement import (
+        ReplaceableResource,
+        ResourceBatch,
+        begin_resource_replacement,
+        resource_batch_runner,
+        resource_replacement_runner,
+    )
+
+    if isinstance(effect, ResourceBatch):
+        return resource_batch_runner(effect, game)(
+            frame, frame.instructions[frame.cursor], None
+        )
+    if isinstance(effect, ReplaceableResource):
+        ordered = begin_resource_replacement(effect, game)
+        if ordered is not None:
+            progress, owner = ordered
+            return resource_replacement_runner(effect, progress, owner, game)(
+                frame, frame.instructions[frame.cursor], None
+            )
+    return Complete(effect.apply(game.state) is not False)
+
+
 @dataclass(frozen=True, slots=True)
 class PrintedSequence:
     definitions: tuple[
@@ -193,7 +216,6 @@ class PrintedSequence:
                 ):
                     return Complete(False)
                 return Stop(StopReason.INVALID)
-            effect.apply(game.state)
-            return Complete(True)
+            return apply_printed_instruction(effect, frame, game)
 
         return execution.advance(stack_id, dispatch)

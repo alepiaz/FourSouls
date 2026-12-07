@@ -8,6 +8,7 @@ import pytest
 
 from foursouls.cards.characters import ISAAC, MAGDALENE
 from foursouls.cards.loot import (
+    BLANK_RUNE,
     BOMB_BANG,
     BUTTER_BEAN,
     DIME,
@@ -21,34 +22,44 @@ from foursouls.cards.monsters import (
     DIP,
     FLY,
     GAPER,
+    HEADLESS_HORSEMAN,
     MEGA_FATTY,
     MONSTRO,
     PALE_FATTY,
     RED_HOST,
     WE_NEED_TO_GO_DEEPER,
 )
-from foursouls.cards.treasures import MAMA_MEGA
+from foursouls.cards.treasures import MAMA_MEGA, YUM_HEART
 from foursouls.engine.conservation import physical_locations
 from foursouls.engine.events import (
     CardDiscarded,
     CardDrawn,
+    CardsWouldBeDrawn,
+    CardWouldBeDestroyed,
     CoinsGained,
+    CoinsWouldBeGained,
+    CoinsWouldBeLost,
     CombatEntered,
     CombatRollResult,
     DeathPenaltyPaid,
+    DestructionCommitted,
     EffectFizzled,
     EventEntered,
     LootPlayed,
+    MonsterDeathWouldOccur,
     MonsterDied,
     MonsterEnteredActiveSlot,
     MonsterRewardsGained,
     PlayerDied,
+    PreventionGranted,
+    PreventionWouldBeGranted,
     PriorityPassed,
     RewardDrawShortfall,
     SoulGranted,
     StackItemCancelled,
     StackItemPushed,
     StackItemResolved,
+    TreasureWouldBeAcquired,
 )
 from foursouls.engine.rng import RNG
 from foursouls.model.abilities import AbilityDefinition
@@ -76,7 +87,7 @@ from foursouls.model.stack_metadata import (
     StackMetadata,
     StackSourceKind,
 )
-from foursouls.model.target import HandCardTarget, StackItemTarget
+from foursouls.model.target import HandCardTarget, PlayerTarget, StackItemTarget
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
@@ -95,7 +106,9 @@ def _step(game, command):
     )
 
 
-def _card_game(monster_id=CLOTTY, *, loot_ids=(LOOT_COIN,) * 7, monster_ids=None):
+def _card_game(
+    monster_id=CLOTTY, *, loot_ids=(LOOT_COIN,) * 7, monster_ids=None, treasure_ids=()
+):
     players = [
         PlayerState(
             player_id=PlayerId(f"P{i}"),
@@ -112,7 +125,10 @@ def _card_game(monster_id=CLOTTY, *, loot_ids=(LOOT_COIN,) * 7, monster_ids=None
             CardRef(InstanceId(f"loot-{i}"), card_id)
             for i, card_id in enumerate(loot_ids)
         ],
-        treasure_cards=[],
+        treasure_cards=[
+            CardRef(InstanceId(f"treasure-{i}"), card_id)
+            for i, card_id in enumerate(treasure_ids)
+        ],
         monster_cards=[
             CardRef(InstanceId(f"monster-{i}"), card_id)
             for i, card_id in enumerate(
@@ -895,7 +911,291 @@ def test_simultaneous_monster_and_player_deaths_preserve_refill_events(
     game.assert_card_conservation()
 
 
-def test_monster_stays_held_through_both_reward_windows(monkeypatch):
+def _subscribe_amount_replacements(game, original, event_type):
+    for ability_id, delta in (("reduce", -1), ("increase", 2)):
+        definition = AbilityDefinition.model_validate(
+            {
+                "ability_id": ability_id,
+                "kind": "replacement",
+                "trigger": {"type": "event", "event_type": event_type.__name__},
+                "effects": [{"type": "modify_event_amount", "delta": delta}],
+            }
+        )
+        game.event_dispatcher.subscribe(
+            event_type, replace(original, instance_id=ability_id, definition=definition)
+        )
+
+
+def _choose_increase(game, owner, *, stack_id=None):
+    decision = game.pending_decision
+    assert decision is not None and decision.owner_id == owner
+    assert decision.stack_id == stack_id
+    action = next(
+        action
+        for action in game.get_legal_actions(actor=owner)
+        if isinstance(action.command, ChooseTarget)
+        and getattr(action.command.target, "ability_instance_id", None) == "increase"
+    )
+    return game.step(action.command, actor=owner).events
+
+
+def test_blank_rune_replacements_are_ordered_by_each_recipient(monkeypatch):
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
+    game, player, opponent = _card_game(GAPER, loot_ids=(BLANK_RUNE,) * 7)
+    original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    _subscribe_amount_replacements(game, original, CoinsWouldBeGained)
+    card = player.hand[0]
+    balances = (player.cents, opponent.cents)
+    _step(game, PlayLoot(card))
+    _pass_round(game)
+    events = pass_die(game).events
+    assert not any(isinstance(event, CoinsGained) for event in events)
+    first = game.pending_decision
+    assert first is not None and first.owner_id == player.player_id
+    reduce = next(
+        target for target in first.candidates if target.ability_instance_id == "reduce"
+    )
+    reduction = ChooseTarget(first.decision_id, reduce)
+    events = game.step(reduction, actor=player.player_id).events
+    assert not any(isinstance(event, CoinsGained) for event in events)
+    second = game.pending_decision
+    assert second is not None and second.owner_id == opponent.player_id
+    assert second.stack_id == first.stack_id
+    assert not game.get_legal_actions(actor=player.player_id)
+    events = _choose_increase(game, opponent.player_id, stack_id=second.stack_id)
+    (gain,) = [event for event in events if isinstance(event, CoinsGained)]
+    assert gain.player_id == opponent.player_id and gain.cents == 2
+    assert (player.cents, opponent.cents) == (balances[0], balances[1] + 2)
+    assert card in game.zones.loot_discard.cards and game.pending_decision is None
+    game.assert_card_conservation()
+
+
+def test_headless_horseman_replacement_order_pauses_before_death_entry():
+    game, player, _ = _card_game(HEADLESS_HORSEMAN, loot_ids=(BOMB_BANG,) * 7)
+    monster = game.zones.monster_slots.get(0)
+    original = game.event_dispatcher.subscriptions_for(MonsterDeathWouldOccur)[
+        0
+    ].ability
+    other = AbilityDefinition.model_validate(
+        {
+            "ability_id": "other_prevention",
+            "kind": "replacement",
+            "trigger": {"type": "event", "event_type": "MonsterDeathWouldOccur"},
+            "effects": [{"type": "prevent_event"}],
+        }
+    )
+    game.event_dispatcher.subscribe(
+        MonsterDeathWouldOccur,
+        replace(original, instance_id="other_prevention", definition=other),
+    )
+    monster.current_hp = 1
+    _step(game, PlayLoot(player.hand[0], game.monster_target(0)))
+    events = _pass_round(game)
+    if not game.stack.empty():
+        events += _pass_round(game)
+    assert sum(isinstance(event, MonsterDeathWouldOccur) for event in events) == 1
+    assert game.stack.empty() and monster.current_hp == 0
+    decision = game.pending_decision
+    assert decision is not None and decision.owner_id == player.player_id
+    assert decision.stack_id is None
+    target = next(
+        target
+        for target in decision.candidates
+        if target.ability_instance_id == original.instance_id
+    )
+    result = game.step(
+        ChooseTarget(decision.decision_id, target), actor=player.player_id
+    )
+    assert game.pending_decision is None and game.stack.empty()
+    assert monster.current_hp == 2
+    assert not any(isinstance(event, MonsterDied) for event in result.events)
+    assert game.zones.monster_slots.get(0) is monster
+    game.assert_card_conservation()
+
+
+def test_treasure_reward_replacements_finish_before_soul_and_refill():
+    game, player, _ = _card_game(
+        HEADLESS_HORSEMAN,
+        loot_ids=(BOMB_BANG,) * 7,
+        treasure_ids=(MAMA_MEGA,) * 4,
+    )
+    monster = game.zones.monster_slots.get(0)
+    original = game.event_dispatcher.subscriptions_for(MonsterDeathWouldOccur)[
+        0
+    ].ability
+    original.record_use(game.state.turn_number)
+    source = game.zone_identities.active_source(
+        player.character.card_ref, zone="character"
+    )
+    assert source is not None
+    for event_type in (TreasureWouldBeAcquired, CardsWouldBeDrawn):
+        _subscribe_amount_replacements(
+            game, replace(original, source=source), event_type
+        )
+    monster.current_hp = 1
+    _step(game, PlayLoot(player.hand[0], game.monster_target(0)))
+    _pass_round(game)
+    _pass_round(game)
+    _pass_round(game)
+    before = len(player.items)
+    ref = monster.card_ref
+    acquisition = game.pending_decision
+    assert acquisition is not None and ref.instance_id in game.zones.holding
+    assert isinstance(acquisition.context.triggering_event, TreasureWouldBeAcquired)
+    first_events = _choose_increase(game, player.player_id)
+    assert not any(isinstance(event, MonsterRewardsGained) for event in first_events)
+    draw = game.pending_decision
+    assert draw is not None and draw.decision_id != acquisition.decision_id
+    assert isinstance(draw.context.triggering_event, CardsWouldBeDrawn)
+    assert ref.instance_id in game.zones.holding and len(player.items) == before
+    events = _choose_increase(game, player.player_id)
+    assert sum(isinstance(event, MonsterRewardsGained) for event in events) == 1
+    assert len(player.items) == before + 2
+    (shortfall,) = [event for event in events if isinstance(event, RewardDrawShortfall)]
+    assert (shortfall.requested, shortfall.drawn) == (3, 2)
+    assert player.souls.count(ref) == 1 and ref.instance_id not in game.zones.holding
+    assert game.zones.monster_slots.get(0).card_ref != ref
+    game.assert_card_conservation()
+
+
+def test_item_destruction_replacement_order_belongs_to_off_turn_owner():
+    from foursouls.model.target import ItemTarget
+    from foursouls.rulesets.common.effects import DestroyItemEffect
+    from foursouls.rulesets.common.items import acquire_treasure
+    from foursouls.rulesets.common.resources import Destruction
+
+    game, active, owner = _card_game(GAPER, treasure_ids=(MAMA_MEGA,) * 3)
+    (ref,) = game.zones.draw_source("treasure", game.rng).draw().cards
+    acquire_treasure(game, owner.player_id, ref)
+    original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    _subscribe_amount_replacements(game, original, CardWouldBeDestroyed)
+    target = game.register_play_card("item", ItemTarget(owner.player_id, ref))
+    operation = DestroyItemEffect(
+        owner.player_id,
+        ref,
+        game.zones.treasure_discard,
+        target=target,
+        zone_identities=game.zone_identities,
+        on_remove=lambda card: game.retire_play_card(card, "item"),
+    )
+    item = game.push_to_stack(
+        controller_id=active.player_id,
+        metadata=StackMetadata(StackKind.SYSTEM, StackSourceKind.RULES),
+        effect=Destruction(game, ref, operation, owner.player_id),
+    )
+    _pass_round(game)
+    assert any(item.card_ref == ref for item in owner.items)
+    events = _choose_increase(game, owner.player_id, stack_id=item.stack_id)
+    (destroyed,) = [
+        event for event in events if isinstance(event, DestructionCommitted)
+    ]
+    assert destroyed.card_ref == ref
+    assert game.zones.treasure_discard.cards.count(ref) == 1
+    assert not any(item.card_ref == ref for item in owner.items)
+    game.assert_card_conservation()
+
+
+def _give_treasure_from_deck(game, player):
+    from foursouls.rulesets.common.items import acquire_treasure
+
+    (ref,) = game.zones.draw_source("treasure", game.rng).draw().cards
+    acquire_treasure(game, player.player_id, ref)
+    return ref
+
+
+def test_yum_heart_prevention_replacements_belong_to_target_player():
+    game, active, target = _card_game(GAPER, treasure_ids=(YUM_HEART,) * 3)
+    ref = _give_treasure_from_deck(game, active)
+    original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    _subscribe_amount_replacements(game, original, PreventionWouldBeGranted)
+    _step(game, ActivateItem(ref.instance_id, PlayerTarget(target.player_id)))
+    entry = game.stack.top()
+    _pass_round(game)
+    events = _choose_increase(game, target.player_id, stack_id=entry.stack_id)
+    (grant,) = [event for event in events if isinstance(event, PreventionGranted)]
+    assert grant.amount == target.prevent_damage_instances == 2
+    assert active.prevent_damage_instances == 0
+    assert any(item.card_ref == ref and item.is_tapped for item in active.items)
+    game.assert_card_conservation()
+
+
+def _choose_destruction_reduction(game, owner, *, stack_id):
+    decision = game.pending_decision
+    assert decision is not None and decision.owner_id == owner
+    assert decision.stack_id == stack_id
+    target = next(
+        target
+        for target in decision.candidates
+        if target.ability_instance_id == "reduce"
+    )
+    return game.step(ChooseTarget(decision.decision_id, target), actor=owner).events
+
+
+@pytest.mark.parametrize("competing", [False, True])
+def test_mama_mega_destruction_replacement_gates_printed_damage(competing):
+    game, active, owner = _card_game(GAPER, treasure_ids=(MAMA_MEGA,) * 3)
+    ref = _give_treasure_from_deck(game, owner)
+    original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    _subscribe_amount_replacements(game, original, CardWouldBeDestroyed)
+    if not competing:
+        for subscription in game.event_dispatcher.subscriptions_for(
+            CardWouldBeDestroyed
+        ):
+            if subscription.ability.instance_id == "increase":
+                game.event_dispatcher.unsubscribe(subscription.subscription_id)
+    monster = game.zones.monster_slots.get(0)
+    hp = (active.hp, owner.hp, monster.current_hp)
+    _step(game, PassPriority())
+    _step(game, ActivateItem(ref.instance_id))
+    entry = game.stack.top()
+    _pass_round(game)
+    if competing:
+        _choose_destruction_reduction(game, owner.player_id, stack_id=entry.stack_id)
+    assert (active.hp, owner.hp, monster.current_hp) == hp
+    assert game.stack.empty() and game.pending_decision is None
+    (item,) = [item for item in owner.items if item.card_ref == ref]
+    assert item.is_tapped and ref not in game.zones.treasure_discard.cards
+    game.assert_card_conservation()
+
+
+def test_death_penalty_destruction_replacement_keeps_item_but_finishes_penalty(
+    monkeypatch,
+):
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
+    game, player, _ = _card_game(GAPER, treasure_ids=(MAMA_MEGA,) * 3)
+    ref = _give_treasure_from_deck(game, player)
+    original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    _subscribe_amount_replacements(game, original, CardWouldBeDestroyed)
+    player.hp = 1
+    player.cents = 2
+    choose_attack(game, AttackMonster(0))
+    roll_and_pass(game)
+    _pass_round(game)
+    _pass_round(game)
+    loot = player.hand[-1]
+    choice = next(
+        action.command
+        for action in game.get_legal_actions(actor=player.player_id)
+        if isinstance(action.command, ChooseTarget)
+        and action.command.target == HandCardTarget(player.player_id, loot)
+    )
+    events = game.step(choice, actor=player.player_id).events
+    assert not any(isinstance(event, DeathPenaltyPaid) for event in events)
+    assert loot in player.hand and player.cents == 2
+    events = _choose_destruction_reduction(game, player.player_id, stack_id=None)
+    (penalty,) = [event for event in events if isinstance(event, DeathPenaltyPaid)]
+    assert penalty.item_destroyed is None and penalty.loot_discarded == loot
+    assert penalty.cents_lost == player.cents == 1
+    assert any(item.card_ref == ref for item in player.items)
+    assert ref not in game.zones.treasure_discard.cards
+    assert game.pending_decision is None
+    game.assert_card_conservation()
+
+
+@pytest.mark.parametrize("competing", [False, True])
+def test_monster_stays_held_through_both_reward_replacement_windows(
+    monkeypatch, competing
+):
     monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
     game, player, _ = _card_game(monster_ids=(DIP, FLY, GAPER))
@@ -916,6 +1216,14 @@ def test_monster_stays_held_through_both_reward_windows(monkeypatch):
         MonsterRewardsGained,
         replace(original, instance_id="after_rewards", definition=listener),
     )
+    if competing:
+        source = game.zone_identities.active_source(
+            player.character.card_ref, zone="character"
+        )
+        assert source is not None
+        _subscribe_amount_replacements(
+            game, replace(original, source=source), CoinsWouldBeGained
+        )
     before = player.cents
     choose_attack(game, AttackMonster(0))
     events = roll_and_pass(game).events
@@ -928,11 +1236,17 @@ def test_monster_stays_held_through_both_reward_windows(monkeypatch):
     game.assert_card_conservation()
 
     events = _pass_round(game)
+    if competing:
+        assert game.stack.empty()
+        assert ref.instance_id in game.zones.holding
+        assert player.cents == before
+        assert not any(isinstance(event, MonsterRewardsGained) for event in events)
+        events += _choose_increase(game, player.player_id)
     assert sum(isinstance(event, MonsterRewardsGained) for event in events) == 1
     assert game.stack.top().metadata.ability_id == "after_rewards"
     assert game.zones.monster_slots.get(0) is None
     assert ref.instance_id in game.zones.holding
-    assert player.cents == before + monster.reward_coin
+    assert player.cents == before + monster.reward_coin + int(competing)
     assert not game.event_dispatcher.subscriptions_for(MonsterRewardsGained)
     game.assert_card_conservation()
 
@@ -944,12 +1258,17 @@ def test_monster_stays_held_through_both_reward_windows(monkeypatch):
     game.assert_card_conservation()
 
 
-def test_active_death_waits_for_both_penalty_windows(monkeypatch):
+@pytest.mark.parametrize("competing", [False, True])
+def test_active_death_waits_for_both_penalty_replacement_windows(
+    monkeypatch, competing
+):
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
     game, player, _ = _card_game(GAPER)
     player.hp = 1
     player.cents = 2
     original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    if competing:
+        _subscribe_amount_replacements(game, original, CoinsWouldBeLost)
     for event_type in (PlayerDied, DeathPenaltyPaid):
         ability_id = event_type.__name__
         definition = AbilityDefinition.model_validate(
@@ -988,9 +1307,14 @@ def test_active_death_waits_for_both_penalty_windows(monkeypatch):
         game.step(command, actor=other)
     events = game.step(command, actor=player.player_id).events
     assert wanted not in player.hand and wanted in game.zones.loot_discard.cards
+    if competing:
+        assert game.stack.empty() and player.cents == 2
+        assert game.state.phase is Phase.ACTION
+        assert not any(isinstance(event, DeathPenaltyPaid) for event in events)
+        events += _choose_increase(game, player.player_id)
     assert sum(isinstance(event, DeathPenaltyPaid) for event in events) == 1
     assert game.stack.top().metadata.ability_id == "DeathPenaltyPaid"
-    assert player.cents == 1
+    assert player.cents == 1 - int(competing)
     assert game.state.phase is Phase.ACTION
 
     events = _pass_round(game)

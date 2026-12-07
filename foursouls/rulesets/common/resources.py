@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from foursouls.engine.deck_draw import DeckDraw, DrawResult
@@ -27,6 +27,7 @@ from foursouls.model.target import MonsterTarget, PlayerTarget
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
+    from foursouls.engine.stack import StackItem
 
 
 def gain_cents(
@@ -49,10 +50,14 @@ def gain_cents(
 
 
 def lose_cents(game: Game, player_id: PlayerId, amount: int, reason: str) -> int:
-    player = game.state.get_player(player_id)
     amount = game.replacements.apply_amount(
         CoinsWouldBeLost(player_id, amount, reason), game
     ).amount
+    return commit_coin_loss(game, player_id, amount, reason)
+
+
+def commit_coin_loss(game: Game, player_id: PlayerId, amount: int, reason: str) -> int:
+    player = game.state.get_player(player_id)
     lost = min(amount, player.cents)
     if lost:
         player.cents -= lost
@@ -89,8 +94,9 @@ def grant_prevention(
     game: Game | None,
     *,
     entire_instance: bool = False,
+    replace_amount: bool = True,
 ) -> None:
-    if game is not None:
+    if game is not None and replace_amount:
         proposal = PreventionWouldBeGranted(target, amount, entire_instance)
         amount = game.replacements.apply_amount(proposal, game).amount
     if entire_instance:
@@ -106,14 +112,76 @@ class Destruction:
     game: Game
     card: CardRef
     operation: Effect
+    owner: PlayerId
 
     def validate(self, ctx: GameState) -> bool:
         return self.operation.validate(ctx)
 
-    def apply(self, ctx: GameState) -> None:
+    def apply(self, ctx: GameState) -> bool:
         proposal = CardWouldBeDestroyed(self.card)
-        if self.game.replacements.apply_amount(
-            proposal, self.game
-        ).amount and self.operation.validate(ctx):
+        return self.commit_resource(
+            ctx, self.game.replacements.apply_amount(proposal, self.game).amount
+        )
+
+    def resource_proposal(self) -> tuple[CardWouldBeDestroyed, PlayerId]:
+        return CardWouldBeDestroyed(self.card), self.owner
+
+    def commit_resource(self, ctx: GameState, amount: int) -> bool:
+        if amount and self.operation.validate(ctx):
             self.operation.apply(ctx)
             self.game.emit(DestructionCommitted(self.card))
+            return True
+        return False
+
+
+def prepare_resource_resolution(item: StackItem, game: Game) -> StackItem:
+    from foursouls.rulesets.common.effects import (
+        EventCardEffect,
+        PlayLootEffect,
+        TreasureActivateEffect,
+    )
+
+    wrapper = item.effect
+    resource = (
+        wrapper.inner
+        if isinstance(wrapper, (PlayLootEffect, EventCardEffect))
+        else wrapper
+    )
+    if isinstance(wrapper, TreasureActivateEffect) and not wrapper.is_one_use:
+        resource = wrapper.inner
+    prepared = _prepare_ordered_resource(resource, game)
+    if prepared is None:
+        return item
+    sequence, context = prepared
+    context = item.context or replace(context, controller_id=item.controller_id)
+    if isinstance(wrapper, (PlayLootEffect, EventCardEffect)):
+        return replace(item, context=context, effect=replace(wrapper, inner=sequence))
+    return replace(item, context=context, effect=sequence)
+
+
+def _prepare_ordered_resource(resource, game: Game):
+    from foursouls.engine.replacement import (
+        ReplaceableResource,
+        ResourceBatch,
+        ResourceBatchSequence,
+        ResourceReplacementSequence,
+        begin_resource_replacement,
+    )
+
+    if isinstance(resource, ResourceBatch):
+        for effect in resource.resource_effects(game.state):
+            ordered = begin_resource_replacement(effect, game)
+            if ordered is not None:
+                first = next(iter(ordered[0].candidates(game).values()))
+                if isinstance(first, tuple):
+                    return ResourceBatchSequence((), resource), first[1]
+    if isinstance(resource, ReplaceableResource) and resource.validate(game.state):
+        ordered = begin_resource_replacement(resource, game)
+        if ordered is not None:
+            progress, owner = ordered
+            first = next(iter(progress.candidates(game).values()))
+            if isinstance(first, tuple):
+                return ResourceReplacementSequence(
+                    (), resource, progress, owner
+                ), first[1]
+    return None

@@ -343,7 +343,7 @@ class AbilityEngine:
         self,
         context: AbilityContext,
         owner_id: PlayerId,
-        stack_id: int,
+        stack_id: int | None,
         candidates: tuple[ReplacementOrderTarget, ...],
     ) -> PendingDecision:
         return self._allocate_decision(
