@@ -28,6 +28,7 @@ from foursouls.cards.monsters import (
     PALE_FATTY,
     RED_HOST,
     WE_NEED_TO_GO_DEEPER,
+    WIZOOB,
 )
 from foursouls.cards.treasures import MAMA_MEGA, YUM_HEART
 from foursouls.engine.conservation import physical_locations
@@ -518,6 +519,115 @@ def test_off_turn_bomb_kills_monstro_and_rewards_active_player(monkeypatch):
         replacement_ref,
     ]
     assert game.zones.loot_discard.cards == [gold_bomb, bomb]
+
+
+@pytest.mark.parametrize(
+    ("choose_opponent", "loot_supply", "loot_reward"),
+    [(True, 18, 3), (False, 18, 3), (True, 12, 2)],
+)
+def test_wizoob_death_choices_resolve_before_loot_and_refill(
+    monkeypatch, choose_opponent, loot_supply, loot_reward
+):
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
+    game, active, opponent = _card_game(
+        monster_ids=(FLY, FLY, WIZOOB, MONSTRO, MONSTRO),
+        loot_ids=(GOLD_BOMB_BANG_BANG,) * loot_supply,
+    )
+    for _ in range(2):
+        complete_turn(game)
+        reach_action(game)
+        assert game.state.active_player_id == opponent.player_id
+        boss = game.zones.monster_slots.get(0)
+        choose_attack(
+            game, AttackMonster(0), submit=lambda command: _step(game, command)
+        )
+        for _ in range(boss.base_hp):
+            roll_and_pass(game)
+        assert boss.card_ref in opponent.souls
+        assert game.pending_decision is None
+        complete_turn(game)
+        reach_action(game)
+
+    wizoob = game.zones.monster_slots.get(0)
+    refill = game.zones.monster_deck.peek()
+    assert wizoob.card_ref.card_id == WIZOOB
+    assert game.state.active_player_id == active.player_id
+    hand = set(active.hand)
+    bomb = next(ref for ref in opponent.hand if ref.card_id == GOLD_BOMB_BANG_BANG)
+    opponent_hand = [ref for ref in opponent.hand if ref != bomb]
+    _step(game, PassPriority())
+    _step(game, ActivateCharacterAbility())
+    _pass_round(game)
+    _step(game, PassPriority())
+    _step(game, PlayLoot(card_ref=bomb, target=game.monster_target(0)))
+    events = _pass_round(game)
+    events.extend(_pass_round(game))
+    events.extend(pass_death(game))
+
+    placement = game.pending_decision
+    assert placement.owner_id == active.player_id
+    assert game.get_legal_actions(actor=opponent.player_id) == []
+    target = opponent if choose_opponent else active
+    choose_player = ChooseTarget(placement.decision_id, PlayerTarget(target.player_id))
+    assert choose_player in game.legal_commands(actor=active.player_id)
+    game.step(choose_player, actor=active.player_id)
+    events.extend(_pass_round(game))
+    if choose_opponent:
+        resolution = game.pending_decision
+        assert resolution.owner_id == opponent.player_id
+        assert game.get_legal_actions(actor=active.player_id) == []
+        assert game.zones.monster_slots.get(0) is None
+        assert set(active.hand) == hand
+        assert len(resolution.candidates) == 2
+        choice = resolution.candidates[-1]
+        choose_soul = ChooseTarget(resolution.decision_id, choice)
+        with pytest.raises(ValueError):
+            game.step(choose_soul, actor=active.player_id)
+        assert choose_soul in game.legal_commands(actor=opponent.player_id)
+        events.extend(game.step(choose_soul, actor=opponent.player_id).events)
+        assert choice.card_ref not in opponent.souls
+        assert game.zones.monster_discard.cards.count(choice.card_ref) == 1
+        with pytest.raises(ValueError):
+            game.step(choose_soul, actor=opponent.player_id)
+    else:
+        assert len(opponent.souls) == 2
+
+    assert game.pending_decision is None
+    assert len(set(active.hand) - hand) == loot_reward
+    shortfalls = [event for event in events if isinstance(event, RewardDrawShortfall)]
+    if loot_reward < 3:
+        assert shortfalls == [
+            RewardDrawShortfall(
+                player_id=active.player_id,
+                source_card_ref=wizoob.card_ref,
+                deck="loot",
+                requested=3,
+                drawn=loot_reward,
+            )
+        ]
+    else:
+        assert not shortfalls
+    assert opponent.hand == opponent_hand
+    assert game.zones.monster_discard.cards.count(wizoob.card_ref) == 1
+    assert game.zones.monster_slots.get(0).card_ref == refill
+    stages = [
+        type(event)
+        for event in events
+        if isinstance(
+            event,
+            (
+                MonsterDied,
+                DestructionCommitted,
+                MonsterRewardsGained,
+                MonsterEnteredActiveSlot,
+            ),
+        )
+    ]
+    expected = [MonsterDied]
+    if choose_opponent:
+        expected.append(DestructionCommitted)
+    assert stages == [*expected, MonsterRewardsGained, MonsterEnteredActiveSlot]
 
 
 def test_bony_trigger_captures_source_incarnation_and_controller(monkeypatch):

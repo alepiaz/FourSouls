@@ -295,3 +295,21 @@ CURSED_GAPER:
         - {type: all_monsters, stage: resolution}
       effects:
         - {type: modify_monster_group_stats, attack_delta: 1}
+
+# Base Game V2: https://foursouls.com/cards/b2-wizoob/
+WIZOOB:
+  base_hp: 3
+  evade: 5
+  attack: 1
+  reward_loot: 3
+  abilities:
+    - ability_id: wizoob_destroy_chosen_soul
+      kind: triggered
+      trigger: {type: event, event_type: MonsterDied}
+      conditions:
+        - {type: event_source_is_ability_source}
+      targets:
+        - {type: chosen_player}
+        - {type: chosen_soul, stage: resolution}
+      effects:
+        - {type: destroy_soul}
