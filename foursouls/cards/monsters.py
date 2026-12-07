@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 # ── Card ID constants ─────────────────────────────────────────────────────────
 
 DINGA = CardId("DINGA")
+DINGA_V1 = CardId("DINGA_V1")
 ATTACK_FLY = CardId("ATTACK_FLY")
 BOOM_FLY = CardId("BOOM_FLY")
 CLOTTY = CardId("CLOTTY")
@@ -40,6 +41,10 @@ CARRION_QUEEN = CardId("CARRION_QUEEN")
 THE_BLOAT = CardId("THE_BLOAT")
 CURSED_GAPER = CardId("CURSED_GAPER")
 CURSED_PSY_HORF = CardId("CURSED_PSY_HORF")
+WIZOOB = CardId("WIZOOB")
+HOLY_DINGA = CardId("HOLY_DINGA")
+THE_DUKE_OF_FLIES = CardId("THE_DUKE_OF_FLIES")
+DEATH = CardId("DEATH")
 
 # Boss card IDs
 MONSTRO = CardId("MONSTRO")  # Base Game V2
@@ -72,6 +77,7 @@ class MonsterDef:
     )
     inspection_effect: str = ""
     soul_value: int = 1
+    reward_coin_roll: bool = False
 
 
 # ── YAML schema (Pydantic) ────────────────────────────────────────────────────
@@ -89,6 +95,7 @@ class _MonsterEntry(BaseModel):
     has_soul: bool = False
     soul_value: int = Field(default=1, ge=0)
     reward_coin: int = Field(default=0, ge=0)
+    reward_coin_roll: bool = False
     reward_loot: int = Field(default=0, ge=0)
     reward_treasure: int = Field(default=0, ge=0)
     is_boss: bool = False
@@ -119,6 +126,7 @@ def _load_registry() -> dict[CardId, MonsterDef]:
             has_soul=entry.has_soul,
             soul_value=entry.soul_value,
             reward_coin=entry.reward_coin,
+            reward_coin_roll=entry.reward_coin_roll,
             reward_loot=entry.reward_loot,
             reward_treasure=entry.reward_treasure,
             is_boss=entry.is_boss,
@@ -201,6 +209,7 @@ def make_monster_in_play(
         current_hp=defn.base_hp,
         evade=defn.evade,
         reward_coin=defn.reward_coin,
+        reward_coin_roll=defn.reward_coin_roll,
         has_soul=defn.has_soul,
         attack=defn.attack,
         reward_loot=defn.reward_loot,

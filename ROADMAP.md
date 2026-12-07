@@ -583,7 +583,7 @@ The R24.2 damage stack and the R24.4 damage-ordering slice are prerequisites pre
 
 - *Depends on* Groups 1–2 and R15 for rolled rewards and prevention.
 
-- [ ] **3.1 Verify integrated public-command scenarios** — R24.5 exit.
+- [x] **3.1 Verify integrated public-command scenarios** — R24.5 exit.
   - *Done when* `python -m pytest tests/acceptance -k "wizoob or reward or death or damage or yum_heart"` passes with the listed cases.
   - *Satisfies* Wizoob's two owners and loot-three order, bounded reward supply, simultaneous deaths, lethal damage to a non-attacker, zero damage versus direct kill, unique boss destination, both penalty windows, variable and doubled rewards, and rolled prevention.
   - *Commit* `Verify integrated Sprint 24 acceptance scenarios`

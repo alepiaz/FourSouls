@@ -200,6 +200,19 @@ class PreventEventEffect(_StrictDefinition):
     type: Literal["prevent_event"] = "prevent_event"
 
 
+class PreventDamageOnRollEffect(_StrictDefinition):
+    type: Literal["prevent_damage_on_roll"] = "prevent_damage_on_roll"
+    face: int = Field(ge=1, le=6)
+
+
+class DoubleMonsterRewardsEffect(_StrictDefinition):
+    type: Literal["double_monster_rewards"] = "double_monster_rewards"
+
+
+class KillPlayerEffect(_StrictDefinition):
+    type: Literal["kill_player"] = "kill_player"
+
+
 class HealEffect(_StrictDefinition):
     type: Literal["heal"] = "heal"
     amount: int = Field(gt=0)
@@ -288,7 +301,10 @@ EffectDefinition = Annotated[
     | DealDamageEffect
     | ModifyEventAmountEffect
     | PreventEventEffect
+    | PreventDamageOnRollEffect
     | HealEffect
+    | KillPlayerEffect
+    | DoubleMonsterRewardsEffect
     | HealSourceEffect
     | DestroyItemEffect
     | ForceAttackEffect
@@ -330,7 +346,22 @@ class AbilityDefinition(_StrictDefinition):
             raise ValueError(f"{self.kind.value} abilities cannot declare a trigger")
         if self.kind is not AbilityKind.ACTIVATED and self.costs:
             raise ValueError("only activated abilities can declare costs")
+        self._validate_rolled_prevention()
         return self
+
+    def _validate_rolled_prevention(self) -> None:
+        if any(
+            isinstance(effect, PreventDamageOnRollEffect) for effect in self.effects
+        ) and (
+            self.kind is not AbilityKind.REPLACEMENT
+            or self.trigger is None
+            or self.trigger.event_type != "DamageWouldBeDealt"
+            or len(self.effects) != 1
+            or self.targets
+        ):
+            raise ValueError(
+                "rolled prevention requires a standalone damage replacement"
+            )
 
 
 @dataclass(frozen=True, slots=True)

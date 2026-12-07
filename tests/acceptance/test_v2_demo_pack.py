@@ -19,17 +19,22 @@ from foursouls.cards.monsters import (
     BONY,
     CLOTTY,
     CURSED_CHEST,
+    DEATH,
+    DINGA_V1,
     DIP,
     FLY,
     GAPER,
     HEADLESS_HORSEMAN,
+    HOLY_DINGA,
     MEGA_FATTY,
     MONSTRO,
     PALE_FATTY,
     RED_HOST,
+    THE_DUKE_OF_FLIES,
     WE_NEED_TO_GO_DEEPER,
+    WIZOOB,
 )
-from foursouls.cards.treasures import MAMA_MEGA, YUM_HEART
+from foursouls.cards.treasures import MAMA_MEGA, THE_D6, YUM_HEART
 from foursouls.engine.conservation import physical_locations
 from foursouls.engine.events import (
     CardDiscarded,
@@ -41,6 +46,8 @@ from foursouls.engine.events import (
     CoinsWouldBeLost,
     CombatEntered,
     CombatRollResult,
+    DamageDealt,
+    DamageWouldBeDealt,
     DeathPenaltyPaid,
     DestructionCommitted,
     EffectFizzled,
@@ -55,6 +62,7 @@ from foursouls.engine.events import (
     PreventionWouldBeGranted,
     PriorityPassed,
     RewardDrawShortfall,
+    RollFinalized,
     SoulGranted,
     StackItemCancelled,
     StackItemPushed,
@@ -62,7 +70,7 @@ from foursouls.engine.events import (
     TreasureWouldBeAcquired,
 )
 from foursouls.engine.rng import RNG
-from foursouls.model.abilities import AbilityDefinition
+from foursouls.model.abilities import AbilityDefinition, PreventEventEffect
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
@@ -81,13 +89,20 @@ from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.rolls import RollCategory
 from foursouls.model.stack_metadata import (
     ActivationMode,
     StackKind,
     StackMetadata,
     StackSourceKind,
 )
-from foursouls.model.target import HandCardTarget, PlayerTarget, StackItemTarget
+from foursouls.model.target import (
+    HandCardTarget,
+    PlayerTarget,
+    RollTarget,
+    StackItemTarget,
+)
+from foursouls.rulesets.common.effects import CancelStackItemEffect
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
@@ -518,6 +533,115 @@ def test_off_turn_bomb_kills_monstro_and_rewards_active_player(monkeypatch):
         replacement_ref,
     ]
     assert game.zones.loot_discard.cards == [gold_bomb, bomb]
+
+
+@pytest.mark.parametrize(
+    ("choose_opponent", "loot_supply", "loot_reward"),
+    [(True, 18, 3), (False, 18, 3), (True, 12, 2)],
+)
+def test_wizoob_death_choices_resolve_before_loot_and_refill(
+    monkeypatch, choose_opponent, loot_supply, loot_reward
+):
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
+    game, active, opponent = _card_game(
+        monster_ids=(FLY, FLY, WIZOOB, MONSTRO, MONSTRO),
+        loot_ids=(GOLD_BOMB_BANG_BANG,) * loot_supply,
+    )
+    for _ in range(2):
+        complete_turn(game)
+        reach_action(game)
+        assert game.state.active_player_id == opponent.player_id
+        boss = game.zones.monster_slots.get(0)
+        choose_attack(
+            game, AttackMonster(0), submit=lambda command: _step(game, command)
+        )
+        for _ in range(boss.base_hp):
+            roll_and_pass(game)
+        assert boss.card_ref in opponent.souls
+        assert game.pending_decision is None
+        complete_turn(game)
+        reach_action(game)
+
+    wizoob = game.zones.monster_slots.get(0)
+    refill = game.zones.monster_deck.peek()
+    assert wizoob.card_ref.card_id == WIZOOB
+    assert game.state.active_player_id == active.player_id
+    hand = set(active.hand)
+    bomb = next(ref for ref in opponent.hand if ref.card_id == GOLD_BOMB_BANG_BANG)
+    opponent_hand = [ref for ref in opponent.hand if ref != bomb]
+    _step(game, PassPriority())
+    _step(game, ActivateCharacterAbility())
+    _pass_round(game)
+    _step(game, PassPriority())
+    _step(game, PlayLoot(card_ref=bomb, target=game.monster_target(0)))
+    events = _pass_round(game)
+    events.extend(_pass_round(game))
+    events.extend(pass_death(game))
+
+    placement = game.pending_decision
+    assert placement.owner_id == active.player_id
+    assert game.get_legal_actions(actor=opponent.player_id) == []
+    target = opponent if choose_opponent else active
+    choose_player = ChooseTarget(placement.decision_id, PlayerTarget(target.player_id))
+    assert choose_player in game.legal_commands(actor=active.player_id)
+    game.step(choose_player, actor=active.player_id)
+    events.extend(_pass_round(game))
+    if choose_opponent:
+        resolution = game.pending_decision
+        assert resolution.owner_id == opponent.player_id
+        assert game.get_legal_actions(actor=active.player_id) == []
+        assert game.zones.monster_slots.get(0) is None
+        assert set(active.hand) == hand
+        assert len(resolution.candidates) == 2
+        choice = resolution.candidates[-1]
+        choose_soul = ChooseTarget(resolution.decision_id, choice)
+        with pytest.raises(ValueError):
+            game.step(choose_soul, actor=active.player_id)
+        assert choose_soul in game.legal_commands(actor=opponent.player_id)
+        events.extend(game.step(choose_soul, actor=opponent.player_id).events)
+        assert choice.card_ref not in opponent.souls
+        assert game.zones.monster_discard.cards.count(choice.card_ref) == 1
+        with pytest.raises(ValueError):
+            game.step(choose_soul, actor=opponent.player_id)
+    else:
+        assert len(opponent.souls) == 2
+
+    assert game.pending_decision is None
+    assert len(set(active.hand) - hand) == loot_reward
+    shortfalls = [event for event in events if isinstance(event, RewardDrawShortfall)]
+    if loot_reward < 3:
+        assert shortfalls == [
+            RewardDrawShortfall(
+                player_id=active.player_id,
+                source_card_ref=wizoob.card_ref,
+                deck="loot",
+                requested=3,
+                drawn=loot_reward,
+            )
+        ]
+    else:
+        assert not shortfalls
+    assert opponent.hand == opponent_hand
+    assert game.zones.monster_discard.cards.count(wizoob.card_ref) == 1
+    assert game.zones.monster_slots.get(0).card_ref == refill
+    stages = [
+        type(event)
+        for event in events
+        if isinstance(
+            event,
+            (
+                MonsterDied,
+                DestructionCommitted,
+                MonsterRewardsGained,
+                MonsterEnteredActiveSlot,
+            ),
+        )
+    ]
+    expected = [MonsterDied]
+    if choose_opponent:
+        expected.append(DestructionCommitted)
+    assert stages == [*expected, MonsterRewardsGained, MonsterEnteredActiveSlot]
 
 
 def test_bony_trigger_captures_source_incarnation_and_controller(monkeypatch):
@@ -1321,3 +1445,271 @@ def test_active_death_waits_for_both_penalty_replacement_windows(
     assert not any(isinstance(event, DeathPenaltyPaid) for event in events)
     assert game.state.phase is Phase.END
     game.assert_card_conservation()
+
+
+@pytest.mark.parametrize(
+    ("kill_face", "cancel", "coins"), [(5, False, 4), (6, False, 8), (6, True, 4)]
+)
+def test_dinga_v1_doubles_the_rolled_reward_only_on_a_lethal_six(
+    monkeypatch, kill_face, cancel, coins
+):
+    game, active, _ = _card_game(DINGA_V1)
+    faces = iter((6, 6, kill_face, 4))
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: next(faces))
+    choose_attack(game, AttackMonster(0))
+    before = active.cents
+    for _ in range(3):
+        roll_and_pass(game)
+    assert active.cents == before
+    if kill_face == 6:
+        trigger = game.stack.top()
+        assert trigger.context.ability_id == "dinga_double_rewards"
+        assert not game.pending_rolls()
+        if cancel:
+            game.push_to_stack(
+                controller_id=active.player_id,
+                effect=CancelStackItemEffect(trigger.stack_id, game.stack, game.log),
+                metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
+            )
+        events = _pass_round(game)
+        if cancel:
+            assert [
+                event.stack_id
+                for event in events
+                if isinstance(event, StackItemCancelled)
+            ] == [trigger.stack_id]
+    (die,) = game.pending_rolls()
+    assert die.category is RollCategory.NON_ATTACK and die.roller == active.player_id
+    events = pass_die(game).events
+    assert active.cents - before == coins
+    assert [event.cents for event in events if isinstance(event, CoinsGained)] == [
+        coins
+    ]
+
+
+def test_holy_dinga_rewards_the_final_face_of_a_separate_die(monkeypatch):
+    monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
+    faces = iter((1, 5))
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: next(faces))
+    game, active, opponent = _card_game(
+        monster_ids=(FLY, FLY, HOLY_DINGA), loot_ids=(GOLD_BOMB_BANG_BANG,) * 7
+    )
+    monster = game.zones.monster_slots.get(0).card_ref
+    before = active.cents
+    _step(game, PlayLoot(card_ref=active.hand[0], target=game.monster_target(0)))
+    _pass_round(game)
+    _pass_round(game)
+    pass_death(game)
+    (die,) = game.pending_rolls()
+    assert (die.roller, die.category, die.value) == (
+        active.player_id,
+        RollCategory.NON_ATTACK,
+        1,
+    )
+    assert game.zones.monster_slots.get(0) is None and active.cents == before
+    d6 = next(item for item in active.items if item.card_ref.card_id == THE_D6)
+    _step(game, ActivateItem(d6.card_ref.instance_id, RollTarget(die.stack_id)))
+    _pass_round(game)
+    assert active.cents == before
+    events = pass_die(game).events
+    (final,) = (event for event in events if isinstance(event, RollFinalized))
+    assert (final.stack_id, final.value, final.source_ref) == (die.stack_id, 5, monster)
+    assert active.cents - before == 5 and opponent.cents == 0
+    assert [event.cents for event in events if isinstance(event, CoinsGained)] == [5]
+    assert (
+        len([event for event in events if isinstance(event, MonsterRewardsGained)]) == 1
+    )
+    assert game.zones.monster_slots.get(0).card_ref.card_id == FLY
+    assert game.zones.monster_discard.cards == [monster]
+
+
+@pytest.mark.parametrize(("final_face", "damage"), [(1, 0), (5, 3)])
+def test_duke_rolls_to_prevent_the_current_damage(monkeypatch, final_face, damage):
+    game, active, _ = _card_game(THE_DUKE_OF_FLIES, loot_ids=(GOLD_BOMB_BANG_BANG,) * 7)
+    initial_face = 5 if final_face == 1 else 1
+    faces = iter((initial_face, final_face))
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: next(faces))
+    duke = game.zones.monster_slots.get(0)
+    _step(game, PlayLoot(card_ref=active.hand[0], target=game.monster_target(0)))
+    _pass_round(game)
+    entry = game.stack.top()
+    assert entry.metadata.kind is StackKind.ABILITY_DAMAGE
+    events = _pass_round(game)
+    (die,) = game.pending_rolls()
+    assert (die.roller, die.category, die.value) == (
+        active.player_id,
+        RollCategory.NON_ATTACK,
+        initial_face,
+    )
+    assert die.cause_stack_id == entry.stack_id and duke.current_hp == 4
+    d6 = next(item for item in active.items if item.card_ref.card_id == THE_D6)
+    _step(game, ActivateItem(d6.card_ref.instance_id, RollTarget(die.stack_id)))
+    events.extend(_pass_round(game))
+    events.extend(pass_die(game).events)
+    assert duke.current_hp == 4 - damage
+    assert [event.amount for event in events if isinstance(event, DamageDealt)] == (
+        [damage] if damage else []
+    )
+    assert [event.value for event in events if isinstance(event, RollFinalized)] == [
+        final_face
+    ]
+    assert game.stack.empty() and game.pending_decision is None
+
+
+def test_death_direct_kill_bypasses_damage_and_leaves_the_shield():
+    game, active, opponent = _card_game(DEATH, loot_ids=(GOLD_BOMB_BANG_BANG,) * 7)
+    yum_heart = next(
+        item for item in opponent.items if item.card_ref.card_id == YUM_HEART
+    )
+    target = PlayerTarget(opponent.player_id)
+    _step(game, PassPriority())
+    _step(game, ActivateItem(yum_heart.card_ref.instance_id, target))
+    _pass_round(game)
+    assert opponent.prevent_damage_instances == 1
+
+    _step(game, PlayLoot(card_ref=active.hand[0], target=game.monster_target(0)))
+    _pass_round(game)
+    _pass_round(game)
+    pass_death(game)
+    decision = game.pending_decision
+    command = ChooseTarget(decision.decision_id, target)
+    assert command in game.legal_commands(actor=active.player_id)
+    game.step(command, actor=active.player_id)
+    events = _pass_round(game)
+    events.extend(pass_death(game))
+    assert opponent.death_resolved and opponent.hp == 0
+    assert opponent.prevent_damage_instances == 1
+    assert not any(
+        isinstance(event, (DamageWouldBeDealt, DamageDealt)) for event in events
+    )
+    assert [event.player_id for event in events if isinstance(event, PlayerDied)] == [
+        opponent.player_id
+    ]
+
+
+def test_lethal_damage_to_non_attacker_runs_triggers_around_death_penalty():
+    game, active, opponent = _card_game(GAPER, loot_ids=(GOLD_BOMB_BANG_BANG,) * 7)
+    original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
+    for ability_id, event_type in (
+        ("before_penalty", PlayerDied),
+        ("after_penalty", DeathPenaltyPaid),
+    ):
+        definition = AbilityDefinition.model_validate(
+            {
+                "ability_id": ability_id,
+                "kind": "triggered",
+                "trigger": {"type": "event", "event_type": event_type.__name__},
+                "effects": [{"type": "grant_deck_attack", "required": False}],
+            }
+        )
+        game.event_dispatcher.subscribe(
+            event_type, replace(original, instance_id=ability_id, definition=definition)
+        )
+    choose_attack(game, AttackMonster(0))
+    combat = game.combat
+    hand_before = tuple(opponent.hand)
+    _step(
+        game, PlayLoot(card_ref=active.hand[0], target=PlayerTarget(opponent.player_id))
+    )
+    _pass_round(game)
+    damage = _pass_round(game)
+    assert [
+        event.target_player_id for event in damage if isinstance(event, DamageDealt)
+    ] == [opponent.player_id]
+
+    death = pass_death(game)
+    assert len([event for event in death if isinstance(event, PlayerDied)]) == 1
+    assert not any(isinstance(event, DeathPenaltyPaid) for event in death)
+    assert tuple(opponent.hand) == hand_before
+    assert game.stack.top().context.ability_id == "before_penalty"
+    before = _pass_round(game)
+    assert not any(isinstance(event, DeathPenaltyPaid) for event in before)
+    assert game.pending_decision.owner_id == opponent.player_id
+    penalty = pass_death(game)
+    assert [
+        event.player_id for event in penalty if isinstance(event, DeathPenaltyPaid)
+    ] == [opponent.player_id]
+    assert len(opponent.hand) == len(hand_before) - 1
+    assert game.stack.top().context.ability_id == "after_penalty"
+    _pass_round(game)
+    assert opponent.death_resolved and game.combat is combat and combat.is_active
+
+
+def test_holy_dinga_heals_the_off_turn_roller_on_a_final_six(monkeypatch):
+    game, active, opponent = _card_game(HOLY_DINGA, loot_ids=(BLANK_RUNE,) * 7)
+    active.hp = opponent.hp = 1
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
+    _step(game, PassPriority())
+    opponent.character.untap()
+    _step(game, ActivateCharacterAbility())
+    _pass_round(game)
+    _step(game, PassPriority())
+    _step(game, PlayLoot(card_ref=opponent.hand[0]))
+    _pass_round(game)
+    assert active.hp == opponent.hp == 1
+    events = pass_die(game).events
+    (final,) = (event for event in events if isinstance(event, RollFinalized))
+    assert final.roller == opponent.player_id and final.value == 6
+    _pass_round(game)
+    assert opponent.hp == opponent.max_hp and active.hp == 1
+
+
+@pytest.mark.parametrize("competing", [False, True])
+def test_duke_orders_a_shield_granted_during_its_damage_prevention_roll(
+    monkeypatch, competing
+):
+    game, active, opponent = _card_game(
+        THE_DUKE_OF_FLIES, loot_ids=(GOLD_BOMB_BANG_BANG,) * 7
+    )
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 5)
+    duke = game.zones.monster_slots.get(0)
+    target = game.monster_target(0)
+    if competing:
+        (subscription,) = game.event_dispatcher.subscriptions_for(DamageWouldBeDealt)
+        original = subscription.ability
+        reduction = original.definition.model_copy(
+            update={"effects": (PreventEventEffect(),)}
+        )
+        game.event_dispatcher.subscribe(
+            DamageWouldBeDealt,
+            replace(
+                original, instance_id="prevent_remaining_damage", definition=reduction
+            ),
+        )
+    _step(game, PlayLoot(card_ref=active.hand[0], target=target))
+    _pass_round(game)
+    _pass_round(game)
+    if competing:
+        decision = game.pending_decision
+        assert decision.owner_id == active.player_id
+        rolled = next(
+            candidate
+            for candidate in decision.candidates
+            if candidate.ability_instance_id != "prevent_remaining_damage"
+        )
+        game.step(ChooseTarget(decision.decision_id, rolled), actor=active.player_id)
+    assert game.pending_rolls() and duke.current_hp == 4
+
+    yum_heart = next(
+        item for item in opponent.items if item.card_ref.card_id == YUM_HEART
+    )
+    _step(game, PassPriority())
+    _step(game, ActivateItem(yum_heart.card_ref.instance_id, target))
+    _pass_round(game)
+    assert duke.prevent_damage_instances == 1
+    events = pass_die(game).events
+    if competing:
+        decision = game.pending_decision
+        assert decision.owner_id == active.player_id
+        assert len(decision.candidates) == 2
+        shield = next(
+            candidate
+            for candidate in decision.candidates
+            if candidate.ability_instance_id != "prevent_remaining_damage"
+        )
+        result = game.step(
+            ChooseTarget(decision.decision_id, shield), actor=active.player_id
+        )
+        events += result.events
+    assert duke.current_hp == 4 and duke.prevent_damage_instances == 0
+    assert not any(isinstance(event, DamageDealt) for event in events)

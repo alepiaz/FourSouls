@@ -32,6 +32,7 @@ class MonsterInPlay:
     evade_bonus: int = 0
     attack_bonus: int = 0
     prevent_damage_instances: int = 0
+    reward_coin_roll: bool = False
 
     def is_alive(self) -> bool:
         return self.current_hp > 0

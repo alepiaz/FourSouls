@@ -9,11 +9,16 @@ from foursouls.engine.condition_evaluator import (
     ConditionEvaluator,
 )
 from foursouls.engine.continuation import (
+    ChildResult,
     Complete,
     InstructionRunner,
     InterruptionResult,
+    Stop,
+    StopReason,
+    WaitForChild,
     WaitForDecision,
 )
+from foursouls.engine.dice import place_roll
 from foursouls.engine.events import (
     CardsWouldBeDrawn,
     CardWouldBeDestroyed,
@@ -32,12 +37,14 @@ from foursouls.model.abilities import (
     AbilityInstance,
     AbilityKind,
     ModifyEventAmountEffect,
+    PreventDamageOnRollEffect,
     PreventEventEffect,
 )
 from foursouls.model.decisions import DecisionResult, PendingDecision
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.refs import PlayerId
+from foursouls.model.rolls import RollCategory
 from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import ReplacementOrderTarget
 
@@ -57,6 +64,16 @@ class WholeDamageShield:
 
 
 ReplacementCandidate = tuple[AbilityInstance, AbilityContext] | WholeDamageShield
+
+
+def _rolled_prevention(
+    candidate: ReplacementCandidate,
+) -> PreventDamageOnRollEffect | None:
+    if isinstance(candidate, tuple):
+        effect = candidate[0].definition.effects[0]
+        if isinstance(effect, PreventDamageOnRollEffect):
+            return effect
+    return None
 
 
 def _whole_damage_shield(
@@ -131,6 +148,7 @@ class AmountReplacementProgress(Generic[ProposalT]):
     remaining: set[str]
     applied: list[str]
     prevented: bool = False
+    pending_prevention: tuple[AbilityInstance, int] | None = None
 
     def candidates(self, game: Game) -> dict[str, ReplacementCandidate]:
         if self.current.amount <= 0 or self.prevented or not self.remaining:
@@ -157,11 +175,19 @@ class AmountReplacementProgress(Generic[ProposalT]):
         stack_id: int | None,
         response: InterruptionResult | None,
         owner: PlayerId,
-    ) -> WaitForDecision | None:
-        if isinstance(response, DecisionResult) and isinstance(
+    ) -> WaitForDecision | WaitForChild | None:
+        if self.pending_prevention is not None:
+            self._resume_prevention(game, response, self.pending_prevention)
+        elif isinstance(response, DecisionResult) and isinstance(
             response.target, ReplacementOrderTarget
         ):
-            self.apply(self.candidates(game)[response.target.ability_instance_id], game)
+            wait = self.apply(
+                self.candidates(game)[response.target.ability_instance_id],
+                game,
+                stack_id,
+            )
+            if wait is not None:
+                return wait
         while candidates := self.candidates(game):
             if len(candidates) > 1:
                 return WaitForDecision(
@@ -172,25 +198,71 @@ class AmountReplacementProgress(Generic[ProposalT]):
                         tuple(ReplacementOrderTarget(key) for key in candidates),
                     )
                 )
-            self.apply(next(iter(candidates.values())), game)
+            wait = self.apply(next(iter(candidates.values())), game, stack_id)
+            if wait is not None:
+                return wait
         return None
 
-    def apply(self, candidate: ReplacementCandidate, game: Game) -> None:
+    def _resume_prevention(
+        self,
+        game: Game,
+        response: InterruptionResult | None,
+        prevention: tuple[AbilityInstance, int],
+    ) -> None:
+        ability, face = prevention
+        self.pending_prevention = None
+        if (
+            isinstance(response, ChildResult)
+            and isinstance(response.outcome, Complete)
+            and response.outcome.value == face
+            and game.zone_identities.is_active(ability.source.zone_entry_id)
+        ):
+            self.current = replace(self.current, amount=0)
+            self.prevented = True
+            self.applied.append(ability.instance_id)
+            ability.record_use(game.state.turn_number)
+        elif (
+            isinstance(self.current, DamageWouldBeDealt)
+            and _WHOLE_DAMAGE_SHIELD not in self.applied
+            and _whole_damage_shield(self.current, game) is not None
+        ):
+            self.remaining.add(_WHOLE_DAMAGE_SHIELD)
+
+    def apply(
+        self, candidate: ReplacementCandidate, game: Game, stack_id: int | None = None
+    ) -> WaitForChild | None:
         if isinstance(candidate, WholeDamageShield):
             candidate.recipient.prevent_damage_instances -= 1
             self.remaining.remove(_WHOLE_DAMAGE_SHIELD)
             self.applied.append(_WHOLE_DAMAGE_SHIELD)
             self.current = replace(self.current, amount=0)
             self.prevented = True
-            return
+            return None
         ability, context = candidate
         self.remaining.remove(ability.instance_id)
+        effect = _rolled_prevention(candidate)
+        if effect is not None:
+            if stack_id is None:
+                raise ReplacementPipelineError(
+                    "rolled damage replacement requires a stack entry"
+                )
+            roller = game.state.active_player_id
+            roll = place_roll(
+                game,
+                context,
+                roller=roller,
+                category=RollCategory.NON_ATTACK,
+                cause_stack_id=stack_id,
+            )
+            self.pending_prevention = (ability, effect.face)
+            return WaitForChild(roll.stack_id, opens_priority=True)
         amount, self.prevented, changed = self.pipeline._apply_amount_replacement(
             ability, context, self.current.amount, game
         )
         self.current = replace(self.current, amount=amount)
         if changed:
             self.applied.append(ability.instance_id)
+        return None
 
     def apply_default_order(self, game: Game) -> None:
         while candidates := self.candidates(game):
@@ -210,6 +282,8 @@ class DamageReplacementSequence(PrintedSequence):
         def resolve(frame, key, response):
             del key
             progress = self.progress
+            if not self.damage.validate(game.state):
+                return Stop(StopReason.INVALID)
             owner = progress.current.target_player_id or game.state.active_player_id
             wait = progress.advance_order(
                 game, frame.context, stack_id, response, owner
@@ -254,7 +328,7 @@ class InlineReplacement:
         wait = self.progress.advance_order(
             game, self.context, None, response, self.owner
         )
-        if wait is not None:
+        if isinstance(wait, WaitForDecision):
             self.decision = wait.decision
             game.inline_replacement = self
             return
@@ -393,6 +467,15 @@ def resource_batch_runner(batch: ResourceBatch, game: Game) -> InstructionRunner
     return advance
 
 
+def _needs_damage_sequence(
+    candidates: dict[str, ReplacementCandidate], remaining: int
+) -> bool:
+    return bool(candidates) and (
+        remaining >= 2
+        or any(_rolled_prevention(candidate) for candidate in candidates.values())
+    )
+
+
 def prepare_damage_resolution(item: StackItem, game: Game) -> StackItem:
     if item.metadata.kind not in (StackKind.COMBAT_DAMAGE, StackKind.ABILITY_DAMAGE):
         return item
@@ -404,7 +487,7 @@ def prepare_damage_resolution(item: StackItem, game: Game) -> StackItem:
     proposal = damage.damage_proposal()
     progress = game.replacements.begin_damage(proposal, game)
     candidates = progress.candidates(game)
-    if not candidates or len(progress.remaining) < 2:
+    if not _needs_damage_sequence(candidates, len(progress.remaining)):
         return item
     first = next(
         (

@@ -187,6 +187,17 @@ class HealEffect:
         player.hp = min(player.max_hp, player.hp + self.amount)
 
 
+@dataclass(frozen=True, slots=True)
+class KillPlayerEffect:
+    player_id: PlayerId
+
+    def validate(self, ctx: GameState) -> bool:
+        return ctx.get_player(self.player_id).is_alive()
+
+    def apply(self, ctx: GameState) -> None:
+        ctx.get_player(self.player_id).hp = 0
+
+
 @dataclass(slots=True)
 class DealDamageEffect:
     """Deal damage to a player, reducing their HP (minimum 0)."""

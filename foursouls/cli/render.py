@@ -15,6 +15,7 @@ from foursouls.engine.observation import (
     Observation,
     PlayerView,
     StackView,
+    coin_reward_text,
 )
 from foursouls.model.target import (
     MonsterTarget,
@@ -220,6 +221,7 @@ def _monster_row(monster: MonsterView) -> str:
     if monster.is_event:
         return f"{name} [event]"
     coins, loot, treasure, soul = monster.reward
+    coin_reward = coin_reward_text(coins, monster.reward_coin_roll)
     attack = monster.attack + monster.attack_bonus
     evade = monster.evade + monster.evade_bonus
     covered = ", ".join(card.name for card in monster.covered)
@@ -240,7 +242,7 @@ def _monster_row(monster: MonsterView) -> str:
     )
     lines = [
         f"{name} | HP {monster.hp}/{monster.max_hp} | ATK {attack} | Evasion {evade}",
-        f"   Reward preview: {coins}¢, {loot} loot, {treasure} treasure, {int(soul)} soul",
+        f"   Reward preview: {coin_reward}, {loot} loot, {treasure} treasure, {int(soul)} soul",
     ]
     lines.extend(f"   {label}: {value}" for label, value in extras if value)
     return "\n".join(lines)

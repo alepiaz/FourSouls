@@ -38,7 +38,7 @@ from foursouls.model.abilities import (
 from foursouls.model.combat_state import CombatState
 from foursouls.model.decisions import PendingDecision
 from foursouls.model.refs import CardRef, PlayerId
-from foursouls.model.rolls import RollCategory
+from foursouls.model.rolls import PendingRoll, RollCategory
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import HandCardTarget, ItemTarget, MonsterTarget, SoulTarget
 from foursouls.rulesets.common.effects import (
@@ -611,6 +611,35 @@ class MonsterDeathFrame:
     prior_entries: frozenset[int]
     reward_listeners: tuple[AbilityInstance, ...]
     rewards_committed: bool = False
+    reward_multiplier: int = 1
+    reward_source: AbilitySource | None = None
+    reward_roll: PendingRoll | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DoubleHeldMonsterRewards:
+    game: Game
+    card_ref: CardRef
+
+    def _frame(self) -> MonsterDeathFrame | None:
+        return next(
+            (
+                frame
+                for frame in reversed(self.game.death_frames)
+                if isinstance(frame, MonsterDeathFrame)
+                and frame.monster.card_ref == self.card_ref
+                and not frame.rewards_committed
+            ),
+            None,
+        )
+
+    def validate(self, ctx: GameState) -> bool:
+        return ctx is self.game.state and self._frame() is not None
+
+    def apply(self, ctx: GameState) -> None:
+        frame = self._frame()
+        if frame is not None:
+            frame.reward_multiplier *= 2
 
 
 @dataclass(slots=True)
@@ -680,6 +709,11 @@ def _begin_monster_death(
 
     if not game.zones.can_hold(dead_monster.card_ref):
         raise ValueError("Defeated monster already has a held location")
+    reward_source = (
+        game.zone_identities.active_source(dead_monster.card_ref, zone="monster_slot")
+        if dead_monster.reward_coin_roll
+        else None
+    )
     game.zones.monster_slots.clear(slot_index)
     game.zones.hold_detached(dead_monster.card_ref, "monster")
     game.death_frames.append(
@@ -696,6 +730,7 @@ def _begin_monster_death(
                 if subscription.ability.source.zone_entry_id
                 == dead_monster.zone_entry_id
             ),
+            reward_source=reward_source,
         )
     )
     game.emit(
@@ -716,13 +751,14 @@ def _begin_monster_death(
 
 def _grant_monster_rewards(game: Game, frame: MonsterDeathFrame) -> None:
     def commit(amount: int) -> None:
-        if amount or frame.monster.reward_coin <= 0:
+        if amount or (frame.monster.reward_coin <= 0 and frame.reward_roll is None):
             gain_cents(
                 game.state, frame.recipient_id, amount, "monster_kill", game.log.append
             )
         _grant_loot_reward(game, frame)
 
-    amount = frame.monster.reward_coin
+    rolled = frame.reward_roll.final_value if frame.reward_roll is not None else None
+    amount = (frame.monster.reward_coin + (rolled or 0)) * frame.reward_multiplier
     if amount > 0:
         resolve_inline_amount(
             game,
@@ -739,7 +775,7 @@ def _grant_loot_reward(game: Game, frame: MonsterDeathFrame) -> None:
         raise RuntimeError("Held monster has no game zones")
     attacker_id = frame.recipient_id
     attacker = game.state.get_player(attacker_id)
-    requested = frame.monster.reward_loot
+    requested = frame.monster.reward_loot * frame.reward_multiplier
     source = "monster_kill_loot"
 
     def commit(amount: int) -> None:
@@ -775,7 +811,7 @@ def _grant_loot_reward(game: Game, frame: MonsterDeathFrame) -> None:
 def _grant_treasure_reward(game: Game, frame: MonsterDeathFrame) -> None:
     if game.zones is None:
         raise RuntimeError("Held monster has no game zones")
-    requested = frame.monster.reward_treasure
+    requested = frame.monster.reward_treasure * frame.reward_multiplier
     if requested <= 0:
         _emit_monster_rewards(game, frame)
         return
@@ -889,6 +925,19 @@ def _advance_death_frame(
         if _select_death_penalty_cards(game, frame):
             game.death_frames.pop()
             _pay_player_death_penalty(game, frame)
+    elif frame.reward_source is not None and frame.reward_roll is None:
+        source = frame.reward_source
+        frame.reward_roll = place_roll(
+            game,
+            AbilityContext(
+                f"{source.zone_entry_id}:reward",
+                source,
+                frame.recipient_id,
+                roller_id=frame.recipient_id,
+            ),
+            roller=frame.recipient_id,
+            category=RollCategory.NON_ATTACK,
+        )
     elif not frame.rewards_committed:
         frame.rewards_committed = True
         _grant_monster_rewards(game, frame)

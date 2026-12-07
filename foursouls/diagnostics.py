@@ -65,6 +65,7 @@ def _monster(monster):
         "event": monster.is_event,
         "soul": monster.has_soul,
         "entry": monster.zone_entry_id,
+        **({"reward_coin_roll": True} if monster.reward_coin_roll else {}),
     }
 
 
@@ -88,6 +89,16 @@ def _held_deaths(game):
                 monster=_monster(frame.monster),
                 recipient=frame.recipient_id,
                 rewards_committed=frame.rewards_committed,
+                **(
+                    {"reward_multiplier": frame.reward_multiplier}
+                    if frame.reward_multiplier != 1
+                    else {}
+                ),
+                **(
+                    {"reward_roll": asdict(frame.reward_roll)}
+                    if frame.reward_roll
+                    else {}
+                ),
                 reward_listeners=[
                     ability.instance_id for ability in frame.reward_listeners
                 ],
