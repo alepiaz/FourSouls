@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 
 from foursouls.engine.observation import ActionView, CardView, Observation
@@ -63,14 +64,22 @@ def _ability_menu(actions: tuple[ActionView, ...]) -> tuple[MenuOption, ...]:
     groups: dict[str | None, list[ActionView]] = {}
     for action in actions:
         groups.setdefault(action.ability, []).append(action)
+    labels = {
+        ability: options[0].ability_label or str(ability)
+        for ability, options in groups.items()
+    }
+    counts = Counter(labels.values())
     return tuple(
-        _ability_option(ability, options) for ability, options in groups.items()
+        _ability_option(
+            label if counts[label] == 1 else f"{label} [{ability}]",
+            groups[ability],
+        )
+        for ability, label in labels.items()
     )
 
 
-def _ability_option(ability: str | None, options: list[ActionView]) -> MenuOption:
+def _ability_option(label: str, options: list[ActionView]) -> MenuOption:
     first = options[0]
-    label = first.ability_label or str(ability)
     if len(options) == 1:
         target = f" → {first.target_label}" if first.target_label else ""
         return MenuOption(label + target, action=first)
@@ -79,7 +88,7 @@ def _ability_option(ability: str | None, options: list[ActionView]) -> MenuOptio
 
 def _card_option(label: str, actions: tuple[ActionView, ...]) -> MenuOption:
     choices = _ability_menu(actions)
-    if len(choices) > 1:
+    if len(choices) != 1:
         return MenuOption(label, choices)
     choice = choices[0]
     if actions[0].ability is not None:

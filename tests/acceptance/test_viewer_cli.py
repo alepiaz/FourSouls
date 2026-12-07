@@ -234,13 +234,13 @@ VIEWER_PAID_CANCEL:
     assert game.pending_rolls() == (die,)
 
 
+@pytest.mark.parametrize("same_label", [False, True])
 def test_item_with_two_legal_modes_keeps_both_costs_and_exact_commands(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, same_label
 ):
     card = CardId("VIEWER_TWO_MODES")
     path = tmp_path / "fixture.yaml"
-    path.write_text(
-        """
+    definition = """
 VIEWER_TWO_MODES:
   name: Two modes
   activations:
@@ -254,9 +254,14 @@ VIEWER_TWO_MODES:
       costs: [{type: pay_cents, amount: 2}]
       target_type: roll
       effect: {type: control_roll, operation: set, options: [6]}
-""",
-        encoding="utf-8",
-    )
+"""
+    if same_label:
+        definition = (
+            definition.replace("      description: Reroll the die.\n", "")
+            .replace("      description: Set the die to 6.\n", "")
+            .replace("{type: pay_cents, amount: 2}", "{type: tap_source}")
+        )
+    path.write_text(definition, encoding="utf-8")
     monkeypatch.setitem(TREASURE_REGISTRY, card, _load_registry(path)[card])
     rune, item = ref("rune", BLANK_RUNE), ref("modes", card)
     game = setup(own=(rune,), items=((A, item),), monsters=(ref("fly", FLY),))
@@ -275,10 +280,11 @@ VIEWER_TWO_MODES:
         ActivateItem(item.instance_id, target, ability_id="reroll"),
         ActivateItem(item.instance_id, target, ability_id="set_face"),
     }
-    assert {option.label.split(" → ")[0] for option in source.children} == {
-        "Tap: Reroll the die.",
-        "Pay 2¢: Set the die to 6.",
-    }
+    labels = {option.label.split(" → ")[0] for option in source.children}
+    if same_label:
+        assert labels == {"Tap: Control roll [reroll]", "Tap: Control roll [set_face]"}
+    else:
+        assert labels == {"Tap: Reroll the die.", "Pay 2¢: Set the die to 6."}
     command = ActivateItem(item.instance_id, target, ability_id="set_face")
     assert choose_in_terminal(monkeypatch, view, command, prefix=("b",)) == command
 
