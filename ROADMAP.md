@@ -607,3 +607,10 @@ The R24.2 damage stack and the R24.4 damage-ordering slice are prerequisites mer
   - *Depends on* the shipped seat-specific viewer, R16 activation metadata and integrated timing from R23.6/R24.5.
   - *Done when* [viewer and CLI acceptance](tests/acceptance/test_viewer_cli.py) verifies distinct copies, one or several targets, tap and paid modes, backing out, stale targets and exact offered commands.
   - *Satisfies* Selecting a card with one legal action submits that action. A sole ability with several targets moves straight to the target menu. Multiple legal modes keep distinct readable cost and effect labels.
+
+### R26 — Fixed-reward monster pack
+
+- [x] **R26 fixed-reward monster pack** — register Cod Worm, Conjoined Fatty, Fat Bat, Fatty, Gurdy, Leech, Little Horn, Pooter, Squirt and Trite using Base Game V2 definitions.
+  - *Depends on* the existing R20.1 setup and draw paths and R24.2–5 combat, damage, death and reward handling.
+  - *Done when* `python -m pytest tests/acceptance/test_v2_demo_pack.py -k r26_fixed` passes for all ten monsters.
+  - *Satisfies* Printed stats, threshold hits, zero-damage misses, one reward for the active player, an exclusive soul or discard destination, and refill with card conservation. The pack is available in custom layouts, outside the default demo.

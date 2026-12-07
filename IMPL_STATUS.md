@@ -39,6 +39,10 @@ The deterministic baseline figures below remain historical. The next Demo Pack r
 | Stack, effects and cleanup | `StackItem.stack_id`, existing all-pass loop and `PlayLootEffect` discard wrapper provide a single normal entry point. | R16 makes a printed ability one stack item containing ordered instructions. Pause only for a rule-defined response, child roll or decision. Current reverse-push-per-effect permits cancellation or priority between printed sentences. Test Box! cannot receive the benefit when destruction fails or its entire ability was canceled. |
 | Mutating rules in `common/combat.py`, `effects.py`, `items.py`, `turn.py` | Keep definition validation outside the simulation hot path. Keep concrete operations and core state independent of CLI/agents. | R24 calls shared gain, damage, destruction, acquisition and death operations with a result, cause, and origin-aware destination. Replace one producer at a time; prove shop and kill-reward entry produce the same acquired item. R25 owns queries for live characteristics. |
 
+### R26 fixed-reward monster pack
+
+Ten Base Game V2 definitions load through the existing monster registry and are available through normal setup with an explicit monster deck. Public commands verify printed stats, hit thresholds, Cod Worm's zero damage on a miss, once-only coins, loot and treasure, exclusive soul or discard destinations and refill. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_v2_demo_pack.py)
+
 ### R17.2 CLI card and ability menus
 
 After selecting a card or physical copy, the terminal returns its sole offered action or takes the user to the required ability or target choice. Item actions carry a readable cost and effect label from their registered definitions. Multiple modes and the exact referee commands stay distinct, and navigation leaves referee state untouched. [Viewer and terminal acceptance](tests/acceptance/test_viewer_cli.py)
