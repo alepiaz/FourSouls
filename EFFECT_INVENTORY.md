@@ -86,6 +86,10 @@ These release gates narrow the workload. An engineer can add a candidate to the 
 
 See the [manual CLI acceptance criteria](ROADMAP.md#manual-cli-follow-up-and-acceptance) for the associated timing and viewer gates.
 
+## R26 roll-control loot
+
+I. The Magician is registered as Base Game V2 loot. Public commands verify an attack die and a non-attack die, the chooser's six options on resolution, stable die identity, and one physical discard. It uses the existing roll control and continuation without adding a card to the default demo. [Definition](foursouls/data/loot.yaml) · [Acceptance](tests/acceptance/test_dice_on_stack.py)
+
 ## R26 fixed-reward monster pack
 
 Cod Worm, Conjoined Fatty, Fat Bat, Fatty, Gurdy, Leech, Little Horn, Pooter, Squirt and Trite are registered with no active or triggered abilities. Public combat acceptance covers their printed stat lines, fixed rewards and physical destinations. The default demo deck does not include these ten cards. This verifies the pack's supported combat path. R26 still owns the set-wide manifest and combined certification. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_v2_demo_pack.py)

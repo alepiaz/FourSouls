@@ -36,7 +36,7 @@ from foursouls.model.commands import (
 from foursouls.model.game_state import GameState
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
-from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.rolls import RollCategory, RollOperation
 from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import ItemTarget, PlayerTarget, RollTarget, StackItemTarget
@@ -379,3 +379,50 @@ def test_recorded_seeded_roll_and_decision_replay(monkeypatch):
         assert replay.step(command, actor=actor).events == events
         assert _digest(_summary(replay)) == digest
     assert not replay.pending_rolls() and not replay.execution_frames()
+
+
+@pytest.mark.parametrize("category", [RollCategory.ATTACK, RollCategory.NON_ATTACK])
+def test_r26_magician_sets_the_bound_die_without_rerolling(monkeypatch, category):
+    rune, magician = ref("rune", BLANK_RUNE), ref("magician", CardId("I_THE_MAGICIAN"))
+    game, a, b = setup(monkeypatch, [2], loot=(rune, magician))
+    if category is RollCategory.ATTACK:
+        choose_attack(game, AttackMonster(0))
+        place_die(game)
+    else:
+        game.state.turn_flags.loot_plays_allowed = 2
+        game.step(PlayLoot(rune), actor=A)
+        cycle(game)
+    (die,) = game.pending_rolls()
+    assert die.category is category and die.value == 2
+
+    command = PlayLoot(magician, RollTarget(die.stack_id))
+    assert command in [action.command for action in game.get_legal_actions(actor=A)]
+    game.step(command, actor=A)
+    assert game.pending_decision is None
+    cycle(game)
+    decision = game.pending_decision
+    assert decision.owner_id == A
+    assert [action.command for action in game.get_legal_actions(actor=A)] == [
+        ChooseTarget(decision.decision_id, RollTarget(die.stack_id, face))
+        for face in range(1, 7)
+    ]
+    assert game.get_legal_actions(actor=B) == []
+    choose = ChooseTarget(decision.decision_id, RollTarget(die.stack_id, 6))
+    with pytest.raises(ValueError):
+        game.step(choose, actor=B)
+    game.step(choose, actor=A)
+    (modified,) = game.pending_rolls()
+    assert (modified.stack_id, modified.roller, modified.value) == (die.stack_id, A, 6)
+    assert game.zones.loot_discard.cards.count(magician) == 1
+
+    events = cycle(game)
+    finals = [event for event in events if isinstance(event, RollFinalized)]
+    assert [(event.stack_id, event.value) for event in finals] == [(die.stack_id, 6)]
+    if category is RollCategory.ATTACK:
+        assert game.stack.top().metadata.kind is StackKind.COMBAT_DAMAGE
+        cycle(game)
+        assert game.zones.monster_slots.get(0).current_hp == 1
+    else:
+        assert (a.cents, b.cents) == (6, 6)
+        assert game.zones.loot_discard.cards == [magician, rune]
+    game.assert_card_conservation()
