@@ -184,10 +184,22 @@ CURSED_CHEST:
       4: {type: deal_damage, amount: 2}
       5: {type: deal_damage, amount: 2}
 
+# Base Game V2: https://foursouls.com/cards/b2-we_need_to_go_deeper/
 WE_NEED_TO_GO_DEEPER:
   is_event: true
-  event_effect:
-    type: reset_attack
+  abilities:
+    - ability_id: return_monsters
+      kind: triggered
+      trigger: {type: event, event_type: EventEntered}
+      conditions: [{type: event_source_is_ability_source}]
+      effects:
+        - {type: pile_operation, operation: return_non_event_monsters, deck: monster, pile: discard}
+    - ability_id: additional_attack
+      kind: triggered
+      trigger: {type: event, event_type: EventEntered}
+      conditions: [{type: event_source_is_ability_source}]
+      effects:
+        - {type: grant_attack}
 
 
 # R13.6 — Four Souls+ V2: https://foursouls.com/cards/fsp2-bony/

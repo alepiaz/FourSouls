@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from foursouls.cards.monsters import get_monster_def
 from foursouls.engine.continuation import Complete, Stop, StopReason, WaitForDecision
 from foursouls.engine.events import PileObserved
 from foursouls.model.abilities import PileOperationEffect
@@ -49,6 +50,8 @@ def _resolve_choice(
         PileCardTarget(definition.deck, definition.pile, index, card)
         for index, card in enumerate(window)
     )
+    if definition.operation == "return_non_event_monsters":
+        return _return_non_event_monsters(targets, frame, response, game)
     if definition.operation == "search":
         if isinstance(response, DecisionResult):
             return _complete_search(definition, response, game)
@@ -60,6 +63,42 @@ def _resolve_choice(
         return _choose(frame, eligible, definition.optional, game)
 
     return _reorder(cards, targets, frame, response, definition.optional, game)
+
+
+def _return_non_event_monsters(
+    targets: tuple[PileCardTarget, ...],
+    frame: ExecutionFrame,
+    response: InterruptionResult | None,
+    game: Game,
+) -> Complete | Stop | WaitForDecision:
+    zones = game.zones
+    if zones is None:
+        return Stop(StopReason.INVALID)
+    eligible = _non_event_targets(targets, game)
+    selected = _prior_picks(frame)
+    selected_set = set(selected)
+    if not selected_set.issubset(eligible):
+        return Stop(StopReason.INVALID)
+    remaining = tuple(target for target in eligible if target not in selected_set)
+    finished = isinstance(response, DecisionResult) and response.target is None
+    if remaining and not finished:
+        return _choose(frame, remaining, True, game)
+    if not zones.return_discard_to_top("monster", selected):
+        return Stop(StopReason.INVALID)
+    return Complete(True)
+
+
+def _non_event_targets(
+    targets: tuple[PileCardTarget, ...], game: Game
+) -> tuple[PileCardTarget, ...]:
+    return tuple(
+        target
+        for target in targets
+        if not get_monster_def(
+            target.card_ref.card_id,
+            allow_synthetic_cards=game.allow_synthetic_cards,
+        ).is_event
+    )
 
 
 def _reorder(

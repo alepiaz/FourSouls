@@ -33,6 +33,7 @@ from foursouls.rulesets.common.combat import place_monster_card
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
+    choose_event_order,
     complete_turn,
     pass_cycle,
     pass_die,
@@ -345,19 +346,23 @@ def test_cursed_chest_roll6_is_noop():
     assert p1.hp == hp_before  # no damage — stub branch
 
 
-def test_we_need_to_go_deeper_resets_attack():
+@pytest.mark.parametrize("attack_used", [False, True])
+def test_we_need_to_go_deeper_grants_an_additional_attack(attack_used):
     g = build_demo_game(["P1", "P2"], seed=0)
     while g.state.phase != Phase.ACTION:
         g.step(pass_command(g.observe(g.acting_seat)))
 
-    g.state.turn_flags.attack_used = True
+    g.state.turn_flags.attack_used = attack_used
 
     deeper_ref = CardRef(InstanceId("deeper"), WE_NEED_TO_GO_DEEPER)
     place_monster_card(g, 0, deeper_ref)
 
+    choose_event_order(g)
+    _resolve(g)
     _resolve(g)
 
-    assert g.state.turn_flags.attack_used is False
+    assert not g.state.turn_flags.attack_used
+    assert g.state.turn_flags.additional_attacks == int(not attack_used)
 
 
 # ---------------------------------------------------------------------------

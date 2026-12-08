@@ -106,7 +106,9 @@ from foursouls.rulesets.common.effects import CancelStackItemEffect
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
+    choose_event_order,
     complete_turn,
+    decline_pile_choice,
     pass_death,
     pass_die,
     reach_action,
@@ -737,6 +739,8 @@ def test_deck_event_covers_and_uncover_reregisters_same_bony(monkeypatch):
     assert game.zone_identities.resolve(old.zone_entry_id) is None
     assert not game.event_dispatcher.subscriptions_for(CombatRollResult)
 
+    choose_event_order(game)
+    _pass_round(game)
     _pass_round(game)
     restored = game.monster_target(0)
     assert restored.card_ref == old.card_ref
@@ -766,8 +770,9 @@ def _run_integrated_demo(monkeypatch):
     trace = []
 
     def act(actor, command):
-        assert game.priority.current() == actor
-        events = _step(game, command).events
+        assert game.acting_seat == actor
+        assert command in [a.command for a in game.get_legal_actions(actor=actor)]
+        events = game.step(command, actor=actor).events
         stack = tuple(
             (item.stack_id, item.controller_id, item.metadata)
             for item in game.stack.items()
@@ -848,16 +853,26 @@ def _run_integrated_demo(monkeypatch):
         for e in second
         if isinstance(
             e,
-            (MonsterDied, CoinsGained, EventEntered, StackItemPushed),
+            (MonsterDied, CoinsGained, EventEntered),
         )
     ]
     assert [type(e) for e in relevant] == [
         MonsterDied,
         CoinsGained,
         EventEntered,
-        StackItemPushed,
     ]
-    death, gain, entered, pushed = relevant
+    death, gain, entered = relevant
+
+    def submitted(command):
+        return act(p1, command)
+
+    pushes = [
+        e
+        for e in choose_event_order(game, submit=submitted)
+        if isinstance(e, StackItemPushed)
+    ]
+    assert len(pushes) == 2
+    pushed = pushes[-1]
     assert (roll.attacker_id, roll.roll, roll.is_hit) == (p1, 6, True)
     assert death.card_ref == clotty.card_ref and death.attacker_id == p1
     assert gain.player_id == p1 and gain.cents == 4
@@ -866,7 +881,8 @@ def _run_integrated_demo(monkeypatch):
         StackKind.MONSTER_EVENT,
         StackSourceKind.MONSTER,
         event,
-        ability_id="event",
+        ability_id="return_monsters",
+        ability_instance_id=game.stack.top().context.ability_instance_id,
         zone_entry_id=game.zones.monster_slots.get(0).zone_entry_id,
     )
     assert not game.stack.top().metadata.holds_physical_card
@@ -882,6 +898,14 @@ def _run_integrated_demo(monkeypatch):
     assert act(p1, PassPriority()) == (PriorityPassed(player_id=p1),)
     assert game.zones.monster_slots.get(0).card_ref == event
     assert game.stack.top().stack_id == pushed.stack_id
+    act(p2, PassPriority())
+    events = decline_pile_choice(game, submit=submitted)
+    assert any(
+        isinstance(e, StackItemResolved) and e.stack_id == pushed.stack_id
+        for e in events
+    )
+    assert game.zones.monster_slots.get(0).card_ref == event
+    act(p1, PassPriority())
     events = act(p2, PassPriority())
     assert [type(e) for e in events] == [
         PriorityPassed,
@@ -889,7 +913,7 @@ def _run_integrated_demo(monkeypatch):
         MonsterEnteredActiveSlot,
     ]
     assert events[0].player_id == p2
-    assert events[1].stack_id == pushed.stack_id
+    assert events[1].stack_id == pushes[0].stack_id
     assert events[2].card_ref == dip
     assert player.cents == before + 14 and opponent.cents == other_before
     assert not player.souls and not opponent.souls
@@ -1012,8 +1036,12 @@ def test_simultaneous_monster_and_player_deaths_preserve_refill_events(
     assert not any(isinstance(event, PlayerDied) for event in events)
     events = _pass_round(game)
     assert any(isinstance(event, MonsterDied) for event in events)
-    assert game.stack.top().label == str(WE_NEED_TO_GO_DEEPER)
+    choose_event_order(game)
+    assert game.stack.top().metadata.source_ref == refs[len(replacement_ids)]
     assert game.zones.monster_slots.get(0).current_hp == 1
+    _pass_round(game)
+    if game.pending_decision is not None:
+        decline_pile_choice(game)
     _pass_round(game)
     if replacement_ids == (FLY, CURSED_CHEST):
         assert game.stack.top().label == str(CURSED_CHEST)

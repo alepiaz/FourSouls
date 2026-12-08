@@ -40,6 +40,7 @@ from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
     AttackMonster,
     AttackMonsterDeck,
+    ChooseTarget,
     PassPriority,
     PlaceRevealedMonster,
     PlayLoot,
@@ -49,11 +50,13 @@ from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
-from foursouls.model.target import StackItemTarget
+from foursouls.model.target import PileCardTarget, StackItemTarget
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
+    choose_event_order,
     declare_attack,
+    decline_pile_choice,
     pass_die,
     reach_action,
     roll_and_pass,
@@ -229,10 +232,12 @@ def test_event_slot_refilled_after_resolution_available_supply(monkeypatch):
     _kill_fly(g, monkeypatch)
     assert g.zones.monster_slots.get(0).card_ref == event
     assert g.zones.monster_deck.cards == [replacement]
+    choose_event_order(g)
     g.step(PassPriority())
     assert g.zones.monster_slots.get(0).card_ref == event
     assert g.zones.monster_deck.cards == [replacement]
-    events = g.step(PassPriority()).events
+    g.step(PassPriority())
+    events = decline_pile_choice(g).events + _pass_round(g)
     assert g.zones.monster_discard.empty()
     assert set(g.zones.monster_deck.cards) == {fly, event}
     monster = g.zones.monster_slots.get(0)
@@ -255,6 +260,56 @@ def test_event_slot_refilled_after_resolution_available_supply(monkeypatch):
     assert g.stack.empty() and not g.pending_monster_refills
 
 
+@pytest.mark.parametrize("pick_all", [False, True])
+def test_deeper_returns_exact_discarded_copies_in_chosen_order(monkeypatch, pick_all):
+    game, (occupant, event, bottom, first, excluded, second, third) = _ordered_game(
+        monkeypatch, [FLY, WE_NEED_TO_GO_DEEPER, BONY, FLY, CURSED_CHEST, FLY, BONY]
+    )
+    deck = game.zones.monster_deck.cards
+    discard = game.zones.monster_discard.cards
+    for card in (first, excluded, second, third):
+        deck.remove(card)
+        discard.append(card)
+    choose_attack(game, AttackMonsterDeck())
+    game.step(PlaceRevealedMonster(0), actor=game.acting_seat)
+    choose_event_order(game, first="return_monsters")
+    _pass_round(game)
+    assert not game.state.turn_flags.attack_used
+    assert game.zones.monster_slots.get(0).card_ref == event
+    _pass_round(game)
+    owner = game.acting_seat
+    opponent = next(seat for seat in game.state.turn_order if seat != owner)
+
+    def options():
+        return {
+            action.command.target.card_ref: action.command
+            for action in game.get_legal_actions(actor=owner)
+            if isinstance(action.command, ChooseTarget)
+            and isinstance(action.command.target, PileCardTarget)
+        }
+
+    assert set(options()) == {first, second, third}
+    saved = options()[second]
+    with pytest.raises(ValueError, match="authorized acting seat"):
+        game.step(saved, actor=opponent)
+    assert game.get_legal_actions(actor=opponent) == []
+    game.step(saved, actor=owner)
+    assert discard == [first, excluded, second, third] and deck == [bottom]
+    assert set(options()) == {first, third}
+    with pytest.raises(ValueError):
+        game.step(saved, actor=owner)
+    game.step(options()[first], actor=owner)
+    if pick_all:
+        game.step(options()[third], actor=owner)
+        assert deck == [bottom, third, first, second] and discard == [excluded, event]
+    else:
+        decline_pile_choice(game)
+        assert deck == [bottom, first, second] and discard == [excluded, third, event]
+    assert game.zones.monster_slots.get(0).card_ref == occupant
+    assert game.stack.empty()
+    game.assert_card_conservation()
+
+
 def test_consecutive_events_have_separate_priority_windows(monkeypatch):
     g, (fly, first, second, replacement) = _ordered_game(
         monkeypatch,
@@ -262,13 +317,17 @@ def test_consecutive_events_have_separate_priority_windows(monkeypatch):
     )
     initial = _kill_fly(g, monkeypatch)
     assert [e.card_ref for e in initial if isinstance(e, EventEntered)] == [first]
+    choose_event_order(g)
     first_stack_id = g.stack.top().stack_id
     g.step(PassPriority())
     assert g.stack.top().stack_id == first_stack_id
-    events = g.step(PassPriority()).events
+    g.step(PassPriority())
+    events = decline_pile_choice(g).events
     assert [e.stack_id for e in events if isinstance(e, StackItemResolved)] == [
         first_stack_id
     ]
+    assert g.zones.monster_slots.get(0).card_ref == first
+    events = _pass_round(g)
     assert [e.card_ref for e in events if isinstance(e, EventEntered)] == [second]
     assert g.zones.monster_slots.get(0).card_ref == second
     assert g.zones.monster_discard.cards == [fly, first]
@@ -349,6 +408,7 @@ def test_cancelled_event_refills_without_resolving_inner_effect(monkeypatch):
         [FLY, WE_NEED_TO_GO_DEEPER, BONY],
     )
     _kill_fly(g, monkeypatch)
+    choose_event_order(g, first="return_monsters")
     p1 = g.state.get_player(PlayerId("P1"))
     bean = next(c for c in p1.hand if c.card_id == BUTTER_BEAN)
     target = StackItemTarget(stack_id=g.stack.top().stack_id)
@@ -364,7 +424,11 @@ def test_cancelled_event_refills_without_resolving_inner_effect(monkeypatch):
     )
     events = _pass_round(g)
     assert any(isinstance(e, StackItemCancelled) for e in events)
-    assert g.state.turn_flags.attack_used  # cancelled reset_attack did not run
+    assert g.state.turn_flags.attack_used
+    assert g.zones.monster_slots.get(0).card_ref == event
+    assert g.stack.top().metadata.ability_id == "return_monsters"
+    _pass_round(g)
+    decline_pile_choice(g)
     assert g.zones.monster_slots.get(0).card_ref == replacement
     assert g.zones.monster_discard.empty()
     assert set(g.zones.monster_deck.cards) == {fly, event}

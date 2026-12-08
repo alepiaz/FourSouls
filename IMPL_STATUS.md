@@ -193,6 +193,20 @@ On Python 3.11 and 3.12, the fixed panel preserved every command count, winner, 
 
 These are engine providers for the current three decks. Tests route declarative effects through the existing trigger, continuation, legal-action and observation paths. The card catalog is unchanged. R20.3 card integration, R20.6 continuous permissions and the wider exit, transfer semantics, and staged reward and death transactions retain their roadmap gates. The current providers cover standard face-up retirement. Card-specific visibility, outcomes for incomplete effects and exact costs remain separate rules.
 
+### R20.3 We Need to Go Deeper!
+
+The Base Game V2 event uses two independently ordered and cancelable entry
+triggers. It stays in the slot until the last trigger resolves or is canceled.
+The active player can finish the discard choice immediately or pick exact
+non-event monster copies in draw order. Selection leaves the piles intact until
+it finishes. The committed move retains the unselected discard order and puts
+the first selection on top. The other trigger grants one unrestricted optional
+attack through the existing turn allowance.
+
+[Official card](https://foursouls.com/cards/b2-we_need_to_go_deeper/) ·
+[Event rules](https://foursouls.com/rules/extended-rulebook/#events) ·
+[Public acceptance](tests/acceptance/test_sprint9_acceptance.py)
+
 ### R20.2 Trinket entry
 
 `LootDef.is_trinket` marks the category in declarative loot data. A successful loot resolution enters the same physical `CardRef` as an item under its controller and registers a fresh item incarnation. Cancellation and fizzle use the loot discard. `GameZones.origins` retains the loot-deck origin through entry, destruction, one-use cleanup and pile movement, so those removals route to the loot pile. Setup accepts a registered Trinket already in play as an item and rejects ordinary loot in that area. Trinket YAML cannot use the ordinary loot `effect` field for in-play text; item abilities require their own later integration. The non-production YAML fixture in `test_r20_trinket_entry.py` exercises legal `PlayLoot` commands, direct and printed-sequence resolution, cancellation, fizzle, public observation, movement, conservation and deterministic replay. No Base Game V2 Trinket definitions or printed abilities were added; their certification remains separate.

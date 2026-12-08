@@ -9,6 +9,7 @@ from foursouls.model.abilities import (
     DoubleMonsterRewardsEffect,
     EffectDefinition,
     ForceEndTurnDefinition,
+    GrantAttackDefinition,
     ModifyEventAmountEffect,
     PreventDamageOnRollEffect,
     PreventEventEffect,
@@ -64,6 +65,7 @@ from foursouls.rulesets.common.effects import (
     ModifyMonsterGroupStatsEffect,
     ModifyMonsterStatsEffect,
     QueueAbilityDamageEffect,
+    ResetAttackEffect,
     ScheduleTurnEffect,
 )
 from foursouls.rulesets.common.movement import MoveCardEffect
@@ -85,6 +87,7 @@ class EffectRegistry:
     def __init__(self) -> None:
         self._builders: dict[type[object], EffectBuilder] = {}
         self.register(GrantDeckAttackDefinition, self._build_grant_deck_attack)
+        self.register(GrantAttackDefinition, self._build_grant_attack)
         self.register(DealDamageDefinition, self._build_deal_damage)
         self.register(ForceEndTurnDefinition, self._build_force_end_turn)
         self.register(ScheduleTurnDefinition, self._build_schedule_turn)
@@ -162,6 +165,10 @@ class EffectRegistry:
         return tuple(
             self.build(definition, context, game) for definition in definitions
         )
+
+    @staticmethod
+    def _build_grant_attack(_definition, _context, _game) -> Effect:
+        return ResetAttackEffect()
 
     @staticmethod
     def _build_grant_deck_attack(

@@ -67,13 +67,7 @@ class GameZones:
         rng: RNG,
     ) -> bool:
         """Move a previously identified physical card, checking its live pile position."""
-        if not self.matches_pile_card(target):
-            return False
-        iid = target.card_ref.instance_id
-        if (
-            not self.can_hold(target.card_ref)
-            or self.origins.get(iid, target.deck) != target.deck
-        ):
+        if not self._can_take_pile_card(target):
             return False
         cards = self.pile_cards(target.deck, target.pile)
         card = cards.pop(-target.offset - 1)
@@ -81,6 +75,34 @@ class GameZones:
         if target.pile == "deck":
             self.draw_source(target.deck, rng).recycle_if_empty()
         return True
+
+    def return_discard_to_top(
+        self, kind: DeckKind, targets: tuple[PileCardTarget, ...]
+    ) -> bool:
+        """Move an ordered selection atomically, with the first choice on top."""
+        refs = {target.card_ref.instance_id for target in targets}
+        if len(refs) != len(targets) or not all(
+            target.deck == kind
+            and target.pile == "discard"
+            and self._can_take_pile_card(target)
+            for target in targets
+        ):
+            return False
+        deck, discard = self._piles(kind)
+        discard.cards[:] = [
+            card for card in discard.cards if card.instance_id not in refs
+        ]
+        for target in reversed(targets):
+            deck.put_on_top(target.card_ref)
+        return True
+
+    def _can_take_pile_card(self, target: PileCardTarget) -> bool:
+        return (
+            self.matches_pile_card(target)
+            and self.can_hold(target.card_ref)
+            and self.origins.get(target.card_ref.instance_id, target.deck)
+            == target.deck
+        )
 
     def can_hold(self, card: CardRef) -> bool:
         return (
