@@ -13,6 +13,7 @@ from foursouls.engine.observation import (
     HiddenDraw,
     MonsterView,
     Observation,
+    PileView,
     PlayerView,
     StackView,
     coin_reward_text,
@@ -248,6 +249,11 @@ def _monster_row(monster: MonsterView) -> str:
     return "\n".join(lines)
 
 
+def _pile_label(pile: PileView) -> str:
+    label = f"{pile.name} {pile.size} ({len(pile.discard)} discarded)"
+    return label + (f" — top: {pile.private_top.name}" if pile.private_top else "")
+
+
 def render_board(view: Observation) -> str:
     lines = [
         f"Turn {view.turn} · {view.phase.value} · Active {view.active}",
@@ -258,11 +264,7 @@ def render_board(view: Observation) -> str:
         *(_monster_row(monster) for monster in view.monsters),
         "Shop",
         *(f"  {slot + 1}. {card.name}" for slot, card in view.shop),
-        "Piles: "
-        + " | ".join(
-            f"{pile.name} {pile.size} ({len(pile.discard)} discarded)"
-            for pile in view.piles
-        ),
+        "Piles: " + " | ".join(_pile_label(pile) for pile in view.piles),
         *_stack_rows(view),
     ]
     if view.revealed_monster is not None:

@@ -289,6 +289,11 @@ R19.1–3 score public legal actions/decisions, including off-turn choices, and 
 
 **R20.2 Trinket entry provider complete.** A registered Trinket resolves from loot into the controller's item area with its original physical ref and loot-deck origin. Cancellation or fizzle discards it as loot; later destruction, one-use cleanup and pile movement return it to its original loot pile. [Implementation and verification](IMPL_STATUS.md#r202-trinket-entry). No Base Game V2 Trinket is certified by this provider alone.
 
+**R20.6 delivery scope.** Cain's Eye exercises private look and the optional
+move of the exact top loot card to the bottom before the loot step. The private
+deck-top permission is pulled forward from R25.3 with maintainer approval.
+R25.3 retains the remaining continuous conditions and restrictions.
+
 Card-specific incomplete effects and exact costs require their own rules before certification. R20.3 integrates pile abilities including We Need to Go Deeper! after R23 attack grants. R20.4–5 optional; R20.6 exit: short pile reorders preserve exact identities, buried cards have no active subscriptions, a previously covered ref becomes a fresh incarnation, a destroyed trinket goes to loot discard. Private “look”/continuous permission and public “reveal” have distinct views.
 
 ### Sprint 21 — Player interaction

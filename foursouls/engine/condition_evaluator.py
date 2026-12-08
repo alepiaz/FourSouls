@@ -24,6 +24,7 @@ from foursouls.model.abilities import (
     RollEqualsCondition,
     RollInCondition,
     SourceInZoneCondition,
+    TriggeringPlayerIsControllerCondition,
 )
 
 
@@ -69,19 +70,10 @@ class ConditionEvaluator:
             return True
 
         if isinstance(condition, (RollEqualsCondition, RollInCondition)):
-            if isinstance(event, RollFinalized):
-                roll = event.value
-            elif isinstance(event, MonsterDied):
-                roll = event.kill_roll
-            elif isinstance(event, (CombatRollResult, DamageWouldBeDealt)):
-                roll = event.roll
-            else:
-                return False
-            return (
-                roll == condition.value
-                if isinstance(condition, RollEqualsCondition)
-                else roll in condition.values
-            )
+            return self._matches_roll(condition, context)
+
+        if isinstance(condition, TriggeringPlayerIsControllerCondition):
+            return context.triggering_player_id == context.controller_id
 
         if isinstance(condition, PositiveDamageCondition):
             return (
@@ -126,3 +118,22 @@ class ConditionEvaluator:
             )
 
         raise TypeError(f"Unsupported condition: {type(condition).__name__}")
+
+    @staticmethod
+    def _matches_roll(
+        condition: RollEqualsCondition | RollInCondition, context: AbilityContext
+    ) -> bool:
+        event = context.triggering_event
+        if isinstance(event, RollFinalized):
+            roll = event.value
+        elif isinstance(event, MonsterDied):
+            roll = event.kill_roll
+        elif isinstance(event, (CombatRollResult, DamageWouldBeDealt)):
+            roll = event.roll
+        else:
+            return False
+        return (
+            roll == condition.value
+            if isinstance(condition, RollEqualsCondition)
+            else roll in condition.values
+        )

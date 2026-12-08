@@ -70,9 +70,14 @@ class EventTargetIsAbilitySourceCondition(_StrictDefinition):
     type: Literal["event_target_is_ability_source"] = "event_target_is_ability_source"
 
 
+class TriggeringPlayerIsControllerCondition(_StrictDefinition):
+    type: Literal["triggering_player_is_controller"] = "triggering_player_is_controller"
+
+
 ConditionDefinition = Annotated[
     Union[
         AlwaysCondition,
+        TriggeringPlayerIsControllerCondition,
         RollEqualsCondition,
         RollInCondition,
         PositiveDamageCondition,
@@ -266,7 +271,12 @@ class ModifySourceStatsEffect(_StrictDefinition):
 class PileOperationEffect(_StrictDefinition):
     type: Literal["pile_operation"] = "pile_operation"
     operation: Literal[
-        "look", "reveal", "reorder", "search", "return_non_event_monsters"
+        "look",
+        "reveal",
+        "reorder",
+        "search",
+        "look_and_bottom",
+        "return_non_event_monsters",
     ]
     deck: DeckKind
     pile: PileKind = "deck"
@@ -282,6 +292,14 @@ class PileOperationEffect(_StrictDefinition):
             self.deck != "monster" or self.pile != "discard" or self.count is not None
         ):
             raise ValueError("returning monsters requires the full monster discard")
+        return self
+
+    @model_validator(mode="after")
+    def validate_look_and_bottom(self) -> PileOperationEffect:
+        if self.operation == "look_and_bottom" and (
+            self.pile != "deck" or self.count != 1
+        ):
+            raise ValueError("looking and bottoming requires exactly the deck top")
         return self
 
     @model_validator(mode="after")
@@ -308,6 +326,11 @@ class MoveCardEffect(_StrictDefinition):
     target_index: int = Field(default=0, ge=0)
 
 
+class LookAtDeckTopPermission(_StrictDefinition):
+    type: Literal["look_at_deck_top"] = "look_at_deck_top"
+    deck: DeckKind
+
+
 EffectDefinition = Annotated[
     GrantDeckAttackEffect
     | GrantAttackDefinition
@@ -329,7 +352,8 @@ EffectDefinition = Annotated[
     | ModifyMonsterGroupStatsEffect
     | PileOperationEffect
     | ExpandSlotsEffect
-    | MoveCardEffect,
+    | MoveCardEffect
+    | LookAtDeckTopPermission,
     Field(discriminator="type"),
 ]
 
@@ -361,8 +385,22 @@ class AbilityDefinition(_StrictDefinition):
             raise ValueError(f"{self.kind.value} abilities cannot declare a trigger")
         if self.kind is not AbilityKind.ACTIVATED and self.costs:
             raise ValueError("only activated abilities can declare costs")
+        self._validate_deck_top_permission()
         self._validate_rolled_prevention()
         return self
+
+    def _validate_deck_top_permission(self) -> None:
+        if any(
+            isinstance(effect, LookAtDeckTopPermission) for effect in self.effects
+        ) and (
+            self.kind is not AbilityKind.STATIC
+            or self.conditions
+            or self.targets
+            or self.usage_limit is not None
+        ):
+            raise ValueError(
+                "deck-top look permissions must be unconditional static abilities"
+            )
 
     def _validate_rolled_prevention(self) -> None:
         if any(

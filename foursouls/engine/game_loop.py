@@ -4,8 +4,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Optional, TypeVar
 
+from foursouls.cards.loot import item_abilities
 from foursouls.cards.monsters import get_soul_value
-from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine.ability_engine import AbilityEngine
 from foursouls.engine.conservation import PhysicalCardManifest
 from foursouls.engine.continuation import (
@@ -213,11 +213,9 @@ class Game:
             )
             card_id = target.card_ref.card_id
             if isinstance(target, ItemTarget) and card_id is not None:
-                definition = TREASURE_REGISTRY.get(card_id)
-                if definition is not None:
-                    self.event_dispatcher.register_source(
-                        source, definition.abilities, target.player_id
-                    )
+                self.event_dispatcher.register_source(
+                    source, item_abilities(card_id), target.player_id
+                )
         bound = replace(target, zone_entry_id=source.zone_entry_id)
         if self.zone_identities.resolve(source.zone_entry_id) != bound:
             raise ValueError(

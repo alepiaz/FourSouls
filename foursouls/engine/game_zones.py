@@ -31,7 +31,7 @@ class GameZones:
     retired: dict[InstanceId, tuple[DeckKind, CardRef]] = field(default_factory=dict)
 
     def draw_source(self, kind: DeckKind, rng: RNG) -> DeckDraw:
-        deck, discard = self._piles(kind)
+        deck, discard = self.piles(kind)
         return DeckDraw(deck, discard, rng)
 
     def item_origin(self, card: CardRef) -> DeckKind:
@@ -50,9 +50,9 @@ class GameZones:
     def item_discard(self, card: CardRef) -> tuple[DiscardZone[CardRef], str]:
         """Return the discard pile of an item's original physical deck."""
         origin = self.item_origin(card)
-        return self._piles(origin)[1], f"{origin}_discard"
+        return self.piles(origin)[1], f"{origin}_discard"
 
-    def _piles(self, kind: DeckKind) -> tuple[DeckZone[CardRef], DiscardZone[CardRef]]:
+    def piles(self, kind: DeckKind) -> tuple[DeckZone[CardRef], DiscardZone[CardRef]]:
         if kind == "loot":
             return self.loot_deck, self.loot_discard
         if kind == "treasure":
@@ -88,7 +88,7 @@ class GameZones:
             for target in targets
         ):
             return False
-        deck, discard = self._piles(kind)
+        deck, discard = self.piles(kind)
         discard.cards[:] = [
             card for card in discard.cards if card.instance_id not in refs
         ]
@@ -120,7 +120,7 @@ class GameZones:
         )
 
     def pile_cards(self, kind: DeckKind, pile: PileKind) -> list[CardRef]:
-        deck, discard = self._piles(kind)
+        deck, discard = self.piles(kind)
         return deck.cards if pile == "deck" else discard.cards
 
     def matches_pile_card(self, target: PileCardTarget) -> bool:

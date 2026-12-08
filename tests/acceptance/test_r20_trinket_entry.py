@@ -8,10 +8,15 @@ import pytest
 from foursouls.cards import loot
 from foursouls.cards.loot import BUTTER_BEAN, LOOT_COIN
 from foursouls.cards.validation import InvalidCardDefinition
-from foursouls.engine.events import CardDiscarded, StackItemCancelled
+from foursouls.engine.events import CardDiscarded, PileObserved, StackItemCancelled
 from foursouls.engine.printed_sequence import PreparedInstruction, PrintedSequence
 from foursouls.engine.rng import RNG
-from foursouls.model.commands import PassPriority, PlayLoot
+from foursouls.model.commands import (
+    ChooseTarget,
+    DeclineDecision,
+    PassPriority,
+    PlayLoot,
+)
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.player_state import PlayerState
@@ -24,7 +29,7 @@ from foursouls.rulesets.common.effects import (
 )
 from foursouls.rulesets.common.movement import MoveCardEffect
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import reach_action
+from tests.roll_support import complete_turn, reach_action
 
 A, B = PlayerId("A"), PlayerId("B")
 TRINKET = CardId("R20_TEST_TRINKET")
@@ -43,8 +48,14 @@ def _ref(instance: str, card_id: CardId) -> CardRef:
     return CardRef(InstanceId(instance), card_id)
 
 
-def _game(*, responder: bool = False, in_play: bool = False):
-    trinket = _ref("trinket", TRINKET)
+def _game(
+    *,
+    responder: bool = False,
+    in_play: bool = False,
+    card_id: CardId = TRINKET,
+    loot_cards=(),
+):
+    trinket = _ref("trinket", card_id)
     first = PlayerState(A, 3, 3)
     second = PlayerState(B, 3, 3)
     if in_play:
@@ -55,7 +66,7 @@ def _game(*, responder: bool = False, in_play: bool = False):
         second.hand.append(_ref("bean", BUTTER_BEAN))
     game = setup_game(
         GameState.from_players([first, second]),
-        loot_cards=[],
+        loot_cards=[_ref(f"deck-{i}", card) for i, card in enumerate(loot_cards)],
         treasure_cards=[],
         monster_cards=[],
         rng=RNG(20),
@@ -259,3 +270,105 @@ def test_trinket_resolution_replays_identically(trinket_definition):
         )
 
     assert run() == run()
+
+
+@pytest.mark.parametrize("bottom", [False, True])
+def test_cains_eye_looks_privately_before_its_controllers_start_draw(bottom):
+    game, trinket = _game(card_id=CardId("CAINS_EYE"), loot_cards=[LOOT_COIN] * 5)
+    _step(game, PlayLoot(trinket))
+    _resolve(game)
+    complete_turn(game)
+    assert game.state.active_player_id == B
+    assert game.pending_decision is None
+    reach_action(game)
+    complete_turn(game)
+
+    assert game.state.active_player_id == A
+    deck = game.zones.loot_deck
+    before = tuple(deck.cards)
+    _resolve(game)
+    assert game.observe(A).decision is not None
+    assert game.observe(B).decision is None
+    assert [
+        event.cards
+        for event in game.observe(A).events
+        if isinstance(event, PileObserved)
+    ] == [(before[-1],)]
+    assert not any(isinstance(event, PileObserved) for event in game.observe(B).events)
+    assert tuple(deck.cards) == before
+
+    decision_type = ChooseTarget if bottom else DeclineDecision
+    command = next(
+        action.command
+        for action in game.get_legal_actions()
+        if isinstance(action.command, decision_type)
+    )
+    _step(game, command)
+    expected_draw = before[-2] if bottom else before[-1]
+    reach_action(game)
+    assert expected_draw in game.state.get_player(A).hand
+    if bottom:
+        assert deck.cards[0] == before[-1]
+    game.assert_card_conservation()
+
+
+def test_cains_eye_bottoms_a_singleton_without_recycling_discard():
+    game, trinket = _game(card_id=CardId("CAINS_EYE"), loot_cards=[LOOT_COIN] * 3)
+    _step(game, PlayLoot(trinket))
+    _resolve(game)
+    complete_turn(game)
+    reach_action(game)
+    (coin,) = game.state.get_player(B).hand
+    _step(game, PlayLoot(coin))
+    _resolve(game)
+    complete_turn(game)
+
+    deck = game.zones.loot_deck
+    (top,) = deck.cards
+    assert game.zones.loot_discard.cards == [coin]
+    _resolve(game)
+    command = next(
+        action.command
+        for action in game.get_legal_actions()
+        if isinstance(action.command, ChooseTarget)
+    )
+    _step(game, command)
+    assert deck.cards == [top]
+    assert game.zones.loot_discard.cards == [coin]
+    reach_action(game)
+    assert top in game.state.get_player(A).hand
+    game.assert_card_conservation()
+
+
+def test_continuous_deck_top_permission_tracks_current_top_and_controller(
+    tmp_path, monkeypatch
+):
+    fixture = tmp_path / "permission.yaml"
+    fixture.write_text(
+        """R20_TEST_TRINKET:
+  is_trinket: true
+  abilities:
+    - ability_id: private_top
+      kind: static
+      effects:
+        - {type: look_at_deck_top, deck: loot}
+""",
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(
+        loot._LOOT_REGISTRY, TRINKET, loot._load_registry(fixture)[TRINKET]
+    )
+    game, trinket = _game(loot_cards=[LOOT_COIN] * 5)
+    assert game.observe(A).piles[0].private_top is None
+    _step(game, PlayLoot(trinket))
+    _resolve(game)
+    original = game.zones.loot_deck.peek()
+    assert game.observe(A).piles[0].private_top.ref == original
+    assert game.observe(B).piles[0].private_top is None
+    complete_turn(game)
+    reach_action(game)
+    new_top = game.zones.loot_deck.peek()
+    assert new_top != original
+    assert game.observe(A).piles[0].private_top.ref == new_top
+    assert game.observe(B).piles[0].private_top is None
+    game.assert_card_conservation()

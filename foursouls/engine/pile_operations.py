@@ -35,7 +35,31 @@ def resolve_pile_operation(
     if definition.operation in ("look", "reveal"):
         return Complete(True)
 
+    if definition.operation == "look_and_bottom":
+        return _look_and_bottom(definition, frame, response, game, cards)
     return _resolve_choice(definition, frame, response, game, cards, window)
+
+
+def _look_and_bottom(
+    definition: PileOperationEffect,
+    frame: ExecutionFrame,
+    response: InterruptionResult | None,
+    game: Game,
+    cards: list[CardRef],
+) -> Complete | Stop | WaitForDecision:
+    if isinstance(response, DecisionResult):
+        if response.target is None:
+            return Complete(False)
+        if not cards or response.target != PileCardTarget(
+            definition.deck, "deck", 0, cards[-1]
+        ):
+            return Stop(StopReason.INVALID)
+        cards.insert(0, cards.pop())
+        return Complete(True)
+    if not cards:
+        return Complete(False)
+    target = PileCardTarget(definition.deck, "deck", 0, cards[-1])
+    return _choose(frame, (target,), definition.optional, game)
 
 
 def _resolve_choice(
