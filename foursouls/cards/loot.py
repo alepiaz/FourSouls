@@ -74,6 +74,10 @@ def _load_registry(data_path: Path | None = None) -> dict[CardId, LootDef]:
     for card_id_str, entry_dict in raw.items():
         card_id = CardId(card_id_str)
         entry = _LootEntry.model_validate(entry_dict or {})
+        if entry.is_trinket and entry.effect is not None:
+            raise ValueError(
+                f"{card_id}: Trinket item abilities cannot use a loot effect"
+            )
         registry[card_id] = LootDef(
             card_id=card_id,
             is_trinket=entry.is_trinket,

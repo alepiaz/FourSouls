@@ -235,6 +235,17 @@ def test_known_nontrinket_loot_cannot_start_as_item(trinket_definition):
         )
 
 
+def test_trinket_yaml_rejects_item_text_as_loot_effect(tmp_path):
+    fixture = tmp_path / "invalid-trinket.yaml"
+    fixture.write_text(
+        "R20_TEST_TRINKET:\n  is_trinket: true\n  effect:\n"
+        "    type: gain_cents\n    amount: 1\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Trinket item abilities cannot use"):
+        loot._load_registry(fixture)
+
+
 def test_trinket_resolution_replays_identically(trinket_definition):
     def run():
         game, trinket = _game()
