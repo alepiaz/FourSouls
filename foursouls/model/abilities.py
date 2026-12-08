@@ -268,6 +268,11 @@ class ModifySourceStatsEffect(_StrictDefinition):
     duration: Literal["immediate", "end_of_turn", "permanent"] = "immediate"
 
 
+class DiscardLootFromHandDefinition(_StrictDefinition):
+    type: Literal["discard_loot_from_hand"] = "discard_loot_from_hand"
+    player_target_index: int = Field(default=0, ge=0)
+
+
 class PileOperationEffect(_StrictDefinition):
     type: Literal["pile_operation"] = "pile_operation"
     operation: Literal[
@@ -366,6 +371,7 @@ EffectDefinition = Annotated[
     | DestroySourceEffect
     | ModifySourceStatsEffect
     | ModifyMonsterGroupStatsEffect
+    | DiscardLootFromHandDefinition
     | PileOperationEffect
     | ExpandSlotsEffect
     | MoveCardEffect
@@ -404,6 +410,10 @@ class AbilityDefinition(_StrictDefinition):
             raise ValueError(f"{self.kind.value} abilities cannot declare a trigger")
         if self.kind is not AbilityKind.ACTIVATED and self.costs:
             raise ValueError("only activated abilities can declare costs")
+        if self.kind is not AbilityKind.TRIGGERED and any(
+            isinstance(effect, DiscardLootFromHandDefinition) for effect in self.effects
+        ):
+            raise ValueError("discard_loot_from_hand requires a triggered ability")
         self._validate_static_effects()
         self._validate_rolled_prevention()
         return self

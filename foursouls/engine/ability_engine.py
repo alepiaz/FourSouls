@@ -26,6 +26,7 @@ from foursouls.model.abilities import (
     AbilityKind,
     AllMonstersSelector,
     ChoiceSelector,
+    DiscardLootFromHandDefinition,
     PileOperationEffect,
 )
 from foursouls.model.commands import ChooseTarget, DeclineDecision
@@ -357,6 +358,25 @@ class AbilityEngine:
             stack_id=stack_id,
         )
 
+    def hand_discard_decision(
+        self,
+        context: AbilityContext,
+        owner_id: PlayerId,
+        stack_id: int,
+        game: Game,
+    ) -> PendingDecision:
+        return self._allocate_decision(
+            context,
+            owner_id,
+            BindingStage.RESOLUTION,
+            tuple(
+                HandCardTarget(owner_id, card)
+                for card in game.state.get_player(owner_id).hand
+            ),
+            optional=False,
+            stack_id=stack_id,
+        )
+
     def pile_decision(
         self,
         context: AbilityContext,
@@ -480,7 +500,9 @@ class AbilityEngine:
             self.effect_registry.build(definitions[0], pending.context, game)
             if len(definitions) == 1
             and not bindings
-            and not isinstance(definitions[0], PileOperationEffect)
+            and not isinstance(
+                definitions[0], (DiscardLootFromHandDefinition, PileOperationEffect)
+            )
             else PrintedSequence((*bindings, *definitions))
         )
 
