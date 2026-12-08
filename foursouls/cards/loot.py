@@ -8,6 +8,7 @@ from typing import Any, Dict, Optional
 import yaml
 from pydantic import BaseModel, ConfigDict
 
+from foursouls.model.abilities import AbilityDefinition
 from foursouls.model.effects import Effect
 from foursouls.model.refs import CardId, CardRef
 from foursouls.model.stack_metadata import CancellationScope
@@ -41,6 +42,7 @@ class LootDef:
     make_effect: object = field(default=None, compare=False, hash=False)
     allows_roll_target: bool = False
     inspection_effect: str = ""
+    abilities: tuple[AbilityDefinition, ...] = ()
 
 
 # ── YAML schema (Pydantic) ────────────────────────────────────────────────────
@@ -58,6 +60,7 @@ class _LootEntry(BaseModel):
     cancellation_scope: CancellationScope | None = None
     allows_roll_target: bool = False
     effect: Optional[_LootEffect] = None
+    abilities: tuple[AbilityDefinition, ...] = ()
 
 
 # ── Registry loader ───────────────────────────────────────────────────────────
@@ -78,7 +81,10 @@ def _load_registry(data_path: Path | None = None) -> dict[CardId, LootDef]:
             raise ValueError(
                 f"{card_id}: Trinket item abilities cannot use a loot effect"
             )
+        if entry.abilities and not entry.is_trinket:
+            raise ValueError(f"{card_id}: only Trinkets can declare item abilities")
         registry[card_id] = LootDef(
+            abilities=entry.abilities,
             card_id=card_id,
             is_trinket=entry.is_trinket,
             requires_target=entry.requires_target,
@@ -97,6 +103,13 @@ def _load_registry(data_path: Path | None = None) -> dict[CardId, LootDef]:
 
 
 _LOOT_REGISTRY: Dict[CardId, LootDef] = _load_registry()
+
+
+def item_abilities(card_id: CardId) -> tuple[AbilityDefinition, ...]:
+    from foursouls.cards.treasures import TREASURE_REGISTRY
+
+    definition = _LOOT_REGISTRY.get(card_id) or TREASURE_REGISTRY.get(card_id)
+    return definition.abilities if definition is not None else ()
 
 
 def is_trinket(card_id: CardId | None) -> bool:

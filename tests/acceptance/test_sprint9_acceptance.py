@@ -30,6 +30,7 @@ from foursouls.cards.monsters import (
 )
 from foursouls.cli.app import build_demo_game
 from foursouls.engine.events import (
+    CombatRollResult,
     EventEntered,
     MonsterEnteredActiveSlot,
     StackItemCancelled,
@@ -362,17 +363,29 @@ def test_covered_event_restores_occupant_without_drawing(monkeypatch):
     )
     covered = g.zones.monster_slots.get(0)
     old_entry = covered.zone_entry_id
+
+    def subscriptions():
+        return [
+            item.zone_entry_id
+            for item in g.event_dispatcher.subscriptions_for(CombatRollResult)
+            if item.ability.source.card_ref == bony
+        ]
+
+    assert subscriptions() == [old_entry]
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
     choose_attack(g, AttackMonsterDeck())
     g.step(PlaceRevealedMonster(0))
     assert g.zones.monster_slots.get(0).card_ref == event
     assert not g.zone_identities.is_active(old_entry)
+    assert subscriptions() == []
     _pass_round(g)
     events = pass_die(g).events
     assert g.zones.monster_slots.get(0) is covered
     assert covered.card_ref == bony
     assert covered.zone_entry_id != old_entry
     assert g.zone_identities.is_active(covered.zone_entry_id)
+    assert subscriptions() == [covered.zone_entry_id]
+    g.assert_card_conservation()
     assert g.zones.monster_deck.cards == [replacement]
     assert g.zones.monster_discard.cards == [event]
     assert [e.card_ref for e in events if isinstance(e, MonsterEnteredActiveSlot)] == [

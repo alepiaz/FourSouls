@@ -193,6 +193,21 @@ On Python 3.11 and 3.12, the fixed panel preserved every command count, winner, 
 
 These are engine providers for the current three decks. Tests route declarative effects through the existing trigger, continuation, legal-action and observation paths. The card catalog is unchanged. R20.3 card integration, R20.6 continuous permissions and the wider exit, transfer semantics, and staged reward and death transactions retain their roadmap gates. The current providers cover standard face-up retirement. Card-specific visibility, outcomes for incomplete effects and exact costs remain separate rules.
 
+### R20.6 private pile visibility and Cain’s Eye
+
+Cain’s Eye registers its printed turn-start ability when the Trinket enters
+the item area. At its controller’s turn start, the controller sees the top
+loot card before the loot step and can move that exact copy to the bottom.
+The other seats cannot see the card or submit the choice.
+
+The approved R25.3 deck-top permission is projected from the viewer’s
+currently controlled items. It reports the current top card without
+moving it or publishing a reveal. The fixture tests this continuous
+permission independently of the real Cain’s Eye turn-start trigger.
+
+[Official card](https://foursouls.com/cards/b2-cains_eye/) ·
+[Public acceptance](tests/acceptance/test_r20_trinket_entry.py)
+
 ### R20.3 We Need to Go Deeper!
 
 The Base Game V2 event uses two independently ordered and cancelable entry

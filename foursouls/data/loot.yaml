@@ -86,3 +86,19 @@ I_THE_MAGICIAN:
   requires_target: true
   allows_roll_target: true
   effect: {type: set_roll, options: [1, 2, 3, 4, 5, 6]}
+
+# Base Game V2: https://foursouls.com/cards/b2-cains_eye/
+CAINS_EYE:
+  is_trinket: true
+  abilities:
+    - ability_id: cains_eye_start
+      kind: triggered
+      trigger: {event_type: TurnStarted}
+      conditions:
+        - type: triggering_player_is_controller
+      effects:
+        - type: pile_operation
+          operation: look_and_bottom
+          deck: loot
+          count: 1
+          optional: true
