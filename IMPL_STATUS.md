@@ -1376,7 +1376,7 @@ The event projection expressly permits the current public producers. Opponents' 
 
 Menus organize offered commands by action category. Card groups compare the visible design, charge, Eternal status, counters and offered options. Expansion retains each physical copy and any bound target. Paid ability entries show the offered cost and current targets or parameters. Reward previews are distinct from the events that commit coins, draws and souls. Inspections show the registered card's existing text when available, implemented instructions and live state. Complete printed text, artwork and edition certification remain with the later content and client work.
 
-The early pass helper takes one public priority pass only when it is the sole offer and no decision is pending. It works at existing referee command boundaries and preserves every currently offered response in start, action, combat and end windows. Private look, reveal and reorder events, broader trigger and reward timing, and the complete R17.1/R17.6 exit remain open.
+The early pass helper takes one public priority pass only when it is the sole offer and no decision is pending. It works at existing referee command boundaries and preserves every currently offered response in start, action, combat and end windows. Private look, reveal and reorder events and broader trigger and reward timing remain governed by their owning milestones. R17.6 CLI exit evidence is recorded below.
 
 [Viewer DTO and projection](foursouls/engine/observation.py) · [Terminal menu](foursouls/cli/menus.py) · [Acceptance scenarios](tests/acceptance/test_viewer_cli.py)
 
