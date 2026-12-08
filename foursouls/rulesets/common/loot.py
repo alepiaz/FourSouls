@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
 
-from foursouls.cards.loot import make_loot_effect
+from foursouls.cards.loot import is_trinket, make_loot_effect
 from foursouls.cards.validation import validate_card_ref
 from foursouls.engine.events import LootPlayed
 from foursouls.engine.printed_sequence import PrintedSequence
@@ -73,6 +73,8 @@ def on_play_loot(
         loot_discard=game.zones.loot_discard,
         player_id=player_id,
         log=game.log,
+        is_trinket=is_trinket(card_ref.card_id),
+        game=game,
     )
 
     game.push_to_stack(

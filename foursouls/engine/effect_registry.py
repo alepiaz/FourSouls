@@ -265,6 +265,7 @@ class EffectRegistry:
             target.player_id,
             target.card_ref,
             game.zones.treasure_discard,
+            zones=game.zones,
             target=target,
             zone_identities=game.zone_identities,
             on_remove=lambda ref: game.retire_play_card(ref, "item"),

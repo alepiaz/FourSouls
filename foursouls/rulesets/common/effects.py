@@ -34,6 +34,7 @@ from foursouls.rulesets.common.resources import draw_cards, gain_cents, grant_pr
 if TYPE_CHECKING:
     from foursouls.engine.deck_draw import DeckDraw
     from foursouls.engine.game_loop import Game
+    from foursouls.engine.game_zones import GameZones
     from foursouls.engine.log import EventLog
     from foursouls.engine.printed_sequence import PrintedSequence
     from foursouls.engine.stack import Stack
@@ -746,12 +747,35 @@ def build_cancellation_effect(
     return CancelStackItemEffect(target.stack_id, stack, log, scope)
 
 
+@dataclass(frozen=True, slots=True)
+class NoOpEffect:
+    """A printed Trinket has no one-shot effect before entering play."""
+
+    def validate(self, ctx: GameState) -> bool:
+        return True
+
+    def apply(self, ctx: GameState) -> None:
+        pass
+
+
+def _discard_item_card(
+    card: CardRef, treasure_discard: DiscardZone, zones: GameZones | None
+) -> str:
+    discard, zone = (
+        zones.item_discard(card)
+        if zones is not None
+        else (treasure_discard, "treasure_discard")
+    )
+    discard.add(card)
+    return zone
+
+
 @dataclass(slots=True)
 class PlayLootEffect:
     """
-    Wrapper that resolves a loot card's inner effect then discards the card.
+    Resolve a loot card, then discard it or put a Trinket into play.
 
-    Discard the card on resolution, cancellation, or fizzle.
+    Cancellation and fizzle always discard the physical loot card.
     """
 
     card_ref: CardRef
@@ -759,13 +783,25 @@ class PlayLootEffect:
     loot_discard: DiscardZone
     player_id: Optional[PlayerId] = field(default=None)
     log: Optional[EventLog] = field(default=None)
+    is_trinket: bool = False
+    game: Game | None = None
 
     def validate(self, ctx: GameState) -> bool:
         return self.inner.validate(ctx)
 
     def apply(self, ctx: GameState) -> None:
         self.inner.apply(ctx)
-        self.discard()
+        self.complete()
+
+    def complete(self) -> None:
+        if self.is_trinket:
+            if self.game is None or self.player_id is None:
+                raise RuntimeError("trinket resolution requires a game and controller")
+            from foursouls.rulesets.common.items import acquire_trinket
+
+            acquire_trinket(self.game, self.player_id, self.card_ref)
+        else:
+            self.discard()
 
     def discard(self) -> None:
         from foursouls.engine.events import CardDiscarded
@@ -807,6 +843,9 @@ class EventCardEffect:
     def apply(self, ctx: GameState) -> None:
         if self.inner.validate(ctx):
             self.inner.apply(ctx)
+        self.discard()
+
+    def complete(self) -> None:
         self.discard()
 
     def discard(self) -> None:
@@ -882,8 +921,7 @@ class TreasureActivateEffect:
 
     On resolution:
       1. Apply inner effect (if it validates).
-      2. If is_one_use, remove the item from the owner's items list and
-         add its CardRef to the treasure discard.
+      2. If is_one_use, remove the item and return it to its original discard.
     """
 
     player_id: PlayerId
@@ -895,6 +933,7 @@ class TreasureActivateEffect:
     on_remove: Callable[[CardRef], None] | None = None
     source_entry_id: str | None = None
     zone_identities: ZoneIdentityRegistry | None = None
+    zones: GameZones | None = None
 
     def validate(self, ctx: GameState) -> bool:
         return self.inner.validate(ctx)
@@ -923,14 +962,16 @@ class TreasureActivateEffect:
                 player.items.remove(item)
                 if self.on_remove is not None:
                     self.on_remove(item.card_ref)
-                self.treasure_discard.add(item.card_ref)
+                zone = _discard_item_card(
+                    item.card_ref, self.treasure_discard, self.zones
+                )
                 if self.log is not None:
                     self.log.append(
                         CardDiscarded(
                             player_id=self.player_id,
                             card_id=item.card_ref.card_id,
                             card_name=str(item.card_ref.card_id or "unknown"),
-                            zone="treasure_discard",
+                            zone=zone,
                         )
                     )
 
@@ -944,6 +985,7 @@ class DestroyItemEffect:
     zone_identities: ZoneIdentityRegistry | None = None
     on_remove: Callable[[CardRef], None] | None = None
     log: EventLog | None = None
+    zones: GameZones | None = None
 
     def _target(self, ctx: GameState):
         if self.target is not None and self.target.zone_entry_id is not None:
@@ -972,7 +1014,7 @@ class DestroyItemEffect:
             ctx.get_player(self.player_id).items.remove(item)
             if self.on_remove is not None:
                 self.on_remove(item.card_ref)
-            self.treasure_discard.add(item.card_ref)
+            zone = _discard_item_card(item.card_ref, self.treasure_discard, self.zones)
             if self.log is not None:
                 from foursouls.engine.events import CardDiscarded
 
@@ -981,7 +1023,7 @@ class DestroyItemEffect:
                         player_id=self.player_id,
                         card_id=item.card_ref.card_id,
                         card_name=str(item.card_ref.card_id),
-                        zone="treasure_discard",
+                        zone=zone,
                     )
                 )
 

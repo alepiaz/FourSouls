@@ -66,3 +66,19 @@ def validate_card_ref(
         location=f"{location} (instance {ref.instance_id})",
         allow_synthetic_cards=allow_synthetic_cards,
     )
+
+
+def validate_item_ref(
+    ref: CardRef, *, location: str, allow_synthetic_cards: bool = False
+) -> None:
+    """An item is a treasure or a registered trinket from the loot deck."""
+    from foursouls.cards.loot import is_trinket
+
+    if is_trinket(ref.card_id):
+        return
+    validate_card_ref(
+        ref,
+        "treasure",
+        location=location,
+        allow_synthetic_cards=allow_synthetic_cards,
+    )

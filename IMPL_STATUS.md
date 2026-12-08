@@ -191,7 +191,13 @@ A resolving instruction can look at or publicly reveal a bounded window, reorder
 
 On Python 3.11 and 3.12, the fixed panel preserved every command count, winner, ordered trace digest and final-state digest from the drawing/recycling slice. The new acceptance cases exercise the providers independently of the demo policy, including wrong-seat and stale responses, declined prerequisite choices, returning monsters with fresh targets, and physical conservation through holding and retirement.
 
-These are engine providers for the current three decks. Tests route declarative effects through the existing trigger, continuation, legal-action and observation paths. The card catalog is unchanged. R20.2 trinkets, R20.3 card integration, R20.6 continuous permissions and the wider exit, transfer semantics, and staged reward and death transactions retain their roadmap gates. The current providers cover standard face-up retirement. Card-specific visibility, outcomes for incomplete effects and exact costs remain separate rules.
+These are engine providers for the current three decks. Tests route declarative effects through the existing trigger, continuation, legal-action and observation paths. The card catalog is unchanged. R20.3 card integration, R20.6 continuous permissions and the wider exit, transfer semantics, and staged reward and death transactions retain their roadmap gates. The current providers cover standard face-up retirement. Card-specific visibility, outcomes for incomplete effects and exact costs remain separate rules.
+
+### R20.2 Trinket entry
+
+`LootDef.is_trinket` marks the category in declarative loot data. A successful loot resolution enters the same physical `CardRef` as an item under its controller and registers a fresh item incarnation. Cancellation and fizzle use the loot discard. `GameZones.origins` retains the loot-deck origin through entry, destruction, one-use cleanup and pile movement, so those removals route to the loot pile. Setup accepts a registered Trinket already in play as an item and rejects ordinary loot in that area. Trinket YAML cannot use the ordinary loot `effect` field for in-play text; item abilities require their own later integration. The non-production YAML fixture in `test_r20_trinket_entry.py` exercises legal `PlayLoot` commands, direct and printed-sequence resolution, cancellation, fizzle, public observation, movement, conservation and deterministic replay. No Base Game V2 Trinket definitions or printed abilities were added; their certification remains separate.
+
+Local Python 3.12 QG1 passed with 910 tests passed and 1 skipped. Against an archive of the exact parent `4471b51`, the fixed seeds 0–19 had identical winners, command counts, ordered trace hashes and final-state hashes: 20 wins, 36,052 commands, zero caps, errors, conservation failures or replay divergences. Python 3.11 and CI remain to be verified on the published candidate.
 
 ### R20.1 identity
 
@@ -566,8 +572,7 @@ The rules that depend on this zone:
 - ⚠️ The character ↷ ability grants an extra loot play via `GrantExtraLootPlayEffect`, so the quota tracks "extra plays" correctly. A true "play without consuming a loot play" ability (e.g. a card that says "play a loot for free") is not generically supported. [Easy] — add a `free=True` flag to `PlayLoot` command; in `on_play_loot()` skip quota decrement when set.
 
 **"Trinket: when a trinket resolves it becomes an item. Gain it."**
-- ❌ Not implemented. Trinkets are listed in the Deck Ratio table but the `Trinket` keyword and its resolution behaviour (loot → item, gains Eternal, placed in play) are absent from the card data and engine.
-  [Medium] — requires: `is_trinket` flag on `LootDef`, a `TrinketResolveEffect` that creates an `ItemInPlay` from the loot card's associated `TreasureDef`, calls `fire_on_enters_play()`, and adds it to the player's items instead of discarding it.
+- ✅ Generic entry is implemented by R20.2. A Trinket is a loot card that becomes an item under its controller when it resolves. The engine retains its loot origin and does not grant Eternal merely because it is a Trinket. Printed abilities and Base Game V2 card definitions remain unverified.
 
 ---
 
@@ -744,7 +749,7 @@ The rules that depend on this zone:
 - ✅ Fully implemented as `ItemInPlay.eternal = True`. Eternal objects are skipped by death-penalty item destruction and by `resolve_monster_death` discard routing. The `Destroy/Kill` logic in `combat.py` respects the eternal flag. Functions correctly in play; correctly absent outside play (characters that are deactivated/killed still go through death steps because the Eternal constraint is on items, not characters).
 
 **Trinket**
-- ❌ Not implemented. No `is_trinket` flag, no loot-to-item resolution path. [Medium] — see Card Types section.
+- ✅ Generic `is_trinket` flag and loot-to-item resolution path are implemented by R20.2. Individual card abilities remain open.
 
 **Ambush**
 - ❌ Not implemented. No `is_ambush` flag, no "place in monster slot and force additional attack" logic. [Hard] — requires covered-in-slot support (see Game Zones section) plus a mechanism to grant an additional forced attack against the newly placed monster.

@@ -4,7 +4,11 @@ from typing import Optional, Sequence
 
 from foursouls.cards.characters import get_character_def
 from foursouls.cards.monsters import get_monster_def
-from foursouls.cards.validation import validate_card_id, validate_card_ref
+from foursouls.cards.validation import (
+    validate_card_id,
+    validate_card_ref,
+    validate_item_ref,
+)
 from foursouls.engine.conservation import PhysicalCardManifest, player_locations
 from foursouls.engine.events import GameSetupCompleted
 from foursouls.engine.game_loop import Game
@@ -70,9 +74,8 @@ def _validate_setup_cards(
                 allow_synthetic_cards=allow_synthetic_cards,
             )
         for index, item in enumerate(player.items):
-            validate_card_ref(
+            validate_item_ref(
                 item.card_ref,
-                "treasure",
                 location=f"{player_id}.items[{index}]",
                 allow_synthetic_cards=allow_synthetic_cards,
             )
@@ -141,6 +144,8 @@ def _make_deck(
 def _deck_origins(
     state: GameState, loot, treasure, monster
 ) -> dict[InstanceId, DeckKind]:
+    from foursouls.cards.loot import is_trinket
+
     groups: tuple[tuple[DeckKind, Sequence[CardRef]], ...] = (
         ("loot", loot),
         ("treasure", treasure),
@@ -153,7 +158,10 @@ def _deck_origins(
         for ref in player.hand:
             origins.setdefault(ref.instance_id, "loot")
         for item in player.items:
-            origins.setdefault(item.card_ref.instance_id, "treasure")
+            origins.setdefault(
+                item.card_ref.instance_id,
+                "loot" if is_trinket(item.card_ref.card_id) else "treasure",
+            )
         for ref in player.souls:
             origins.setdefault(ref.instance_id, "monster")
     return origins

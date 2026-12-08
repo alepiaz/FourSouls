@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from foursouls.cards.treasures import TREASURE_REGISTRY, ItemActivation
-from foursouls.cards.validation import validate_card_ref
+from foursouls.cards.validation import validate_item_ref
 from foursouls.engine.cost_engine import CostEngine
 from foursouls.engine.events import ItemActivated
 from foursouls.engine.printed_sequence import PreparedInstruction, PrintedSequence
@@ -38,13 +38,23 @@ def acquire_treasure(game: Game, player_id: PlayerId, card: CardRef) -> None:
     fire_on_enters_play(game, player_id, player.items[-1])
 
 
+def acquire_trinket(game: Game, player_id: PlayerId, card: CardRef) -> None:
+    """Move the resolving loot card into play without changing its physical ref."""
+    from foursouls.cards.loot import is_trinket
+
+    if not is_trinket(card.card_id):
+        raise ValueError("only a registered trinket can enter from loot resolution")
+    player = game.state.get_player(player_id)
+    player.gain_treasure(card)
+    fire_on_enters_play(game, player_id, player.items[-1])
+
+
 def fire_on_enters_play(game: Game, player_id: PlayerId, item: ItemInPlay) -> None:
     """Call TreasureDef.on_enters_play for the given item, if defined."""
     from foursouls.cards.treasures import TREASURE_REGISTRY
 
-    validate_card_ref(
+    validate_item_ref(
         item.card_ref,
-        "treasure",
         location=f"{player_id}.item entry",
         allow_synthetic_cards=game.allow_synthetic_cards,
     )
@@ -225,6 +235,7 @@ def on_activate_item(
             acting_id,
             item.card_ref,
             game.zones.treasure_discard,
+            zones=game.zones,
             target=source_target,
             zone_identities=game.zone_identities,
             on_remove=lambda ref: game.retire_play_card(ref, "item"),
@@ -249,6 +260,7 @@ def on_activate_item(
             inner=inner,
             is_one_use=defn.is_one_use and activation.ability_id == "tap",
             treasure_discard=game.zones.treasure_discard,
+            zones=game.zones,
             log=game.log,
             on_remove=lambda ref: game.retire_play_card(ref, "item"),
             source_entry_id=context.source.zone_entry_id,

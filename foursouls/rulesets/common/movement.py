@@ -50,7 +50,7 @@ class MoveCardEffect:
                 next(item for item in items if item.card_ref == target.card_ref)
             )
             game.retire_play_card(target.card_ref, "item")
-            zones.hold_detached(target.card_ref, "treasure")
+            zones.hold_detached(target.card_ref, zones.item_origin(target.card_ref))
             zones.move_held(target.card_ref.instance_id, self.destination, game.rng)
         elif isinstance(target, SoulTarget):
             ctx.get_player(target.player_id).souls.remove(target.card_ref)

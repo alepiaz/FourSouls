@@ -1121,6 +1121,7 @@ def _pay_player_death_penalty(game: Game, frame: PlayerDeathFrame) -> None:
         frame.player_id,
         card_ref,
         zones.treasure_discard,
+        zones=zones,
         target=frame.item,
         zone_identities=game.zone_identities,
         on_remove=lambda ref: game.retire_play_card(ref, "item"),

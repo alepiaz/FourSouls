@@ -34,6 +34,7 @@ DICE_SHARD = CardId("DICE_SHARD")
 @dataclass(frozen=True, slots=True)
 class LootDef:
     card_id: CardId
+    is_trinket: bool = False
     requires_target: bool = False
     allows_monster_target: bool = False
     cancellation_scope: CancellationScope | None = None
@@ -51,6 +52,7 @@ class _LootEffect(BaseModel):
 
 
 class _LootEntry(BaseModel):
+    is_trinket: bool = False
     requires_target: bool = False
     allows_monster_target: bool = False
     cancellation_scope: CancellationScope | None = None
@@ -61,18 +63,24 @@ class _LootEntry(BaseModel):
 # ── Registry loader ───────────────────────────────────────────────────────────
 
 
-def _load_registry() -> Dict[CardId, LootDef]:
+def _load_registry(data_path: Path | None = None) -> dict[CardId, LootDef]:
     from foursouls.cards.loot_handlers import build_loot_effect
 
-    data_path = Path(__file__).parent.parent / "data" / "loot.yaml"
+    if data_path is None:
+        data_path = Path(__file__).parent.parent / "data" / "loot.yaml"
     raw: dict = yaml.safe_load(data_path.read_text(encoding="utf-8"))
 
     registry: Dict[CardId, LootDef] = {}
     for card_id_str, entry_dict in raw.items():
         card_id = CardId(card_id_str)
         entry = _LootEntry.model_validate(entry_dict or {})
+        if entry.is_trinket and entry.effect is not None:
+            raise ValueError(
+                f"{card_id}: Trinket item abilities cannot use a loot effect"
+            )
         registry[card_id] = LootDef(
             card_id=card_id,
+            is_trinket=entry.is_trinket,
             requires_target=entry.requires_target,
             allows_monster_target=entry.allows_monster_target,
             cancellation_scope=entry.cancellation_scope,
@@ -89,6 +97,13 @@ def _load_registry() -> Dict[CardId, LootDef]:
 
 
 _LOOT_REGISTRY: Dict[CardId, LootDef] = _load_registry()
+
+
+def is_trinket(card_id: CardId | None) -> bool:
+    if card_id is None:
+        return False
+    definition = _LOOT_REGISTRY.get(card_id)
+    return definition is not None and definition.is_trinket
 
 
 # ── Targeting metadata ────────────────────────────────────────────────────────
@@ -132,8 +147,12 @@ def make_loot_effect(
 ) -> Effect:
     """Return the resolved effect for a loot card played by controller_id."""
     defn = _LOOT_REGISTRY.get(card_id)
-    if defn is None or defn.make_effect is None:
+    if defn is None or (defn.make_effect is None and not defn.is_trinket):
         raise ValueError(f"Unknown loot card_id: {card_id!r}")
+    if defn.make_effect is None:
+        from foursouls.rulesets.common.effects import NoOpEffect
+
+        return NoOpEffect()
     return defn.make_effect(
         controller_id,
         target=target,
