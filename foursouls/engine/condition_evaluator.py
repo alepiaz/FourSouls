@@ -6,10 +6,11 @@ from foursouls.engine.events import (
     CombatRollResult,
     DamageDealt,
     DamageWouldBeDealt,
-    MonsterDied,
-    MonsterRewardsGained,
+    EventEntered,
     MonsterDeathWouldOccur,
+    MonsterDied,
     MonsterEnteredActiveSlot,
+    MonsterRewardsGained,
     RollFinalized,
 )
 from foursouls.model.abilities import (
@@ -102,6 +103,7 @@ class ConditionEvaluator:
                     MonsterRewardsGained,
                     MonsterDeathWouldOccur,
                     MonsterEnteredActiveSlot,
+                    EventEntered,
                 ),
             ):
                 return event.card_ref == context.source.card_ref

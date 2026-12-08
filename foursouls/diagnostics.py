@@ -175,12 +175,19 @@ def _summary(game, *, continuation: Continuation | None = None):
     }
 
 
+def _has_open_rules_window(game):
+    return (
+        not game.stack.empty()
+        or game.pending_deck_attack is not None
+        or game.pending_decision is not None
+    )
+
+
 def _check_board(game):
     from foursouls.rulesets.common.combat import has_monster_refill_supply
 
     # A slot can stay vacant when there is no monster to fill it.
-    # A pending reveal occupies its own physical location.
-    if game.game_over or not game.stack.empty() or game.pending_deck_attack is not None:
+    if game.game_over or _has_open_rules_window(game):
         return
     zones = game.zones
     if zones.monster_slots.empty_indices() and has_monster_refill_supply(game):

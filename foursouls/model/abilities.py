@@ -186,6 +186,10 @@ class ScheduleTurnDefinition(_StrictDefinition):
     type: Literal["extra_turn", "skip_turn"]
 
 
+class GrantAttackDefinition(_StrictDefinition):
+    type: Literal["grant_attack"] = "grant_attack"
+
+
 class GrantDeckAttackEffect(_StrictDefinition):
     type: Literal["grant_deck_attack"] = "grant_deck_attack"
     required: bool = False
@@ -261,7 +265,9 @@ class ModifySourceStatsEffect(_StrictDefinition):
 
 class PileOperationEffect(_StrictDefinition):
     type: Literal["pile_operation"] = "pile_operation"
-    operation: Literal["look", "reveal", "reorder", "search"]
+    operation: Literal[
+        "look", "reveal", "reorder", "search", "return_non_event_monsters"
+    ]
     deck: DeckKind
     pile: PileKind = "deck"
     count: int | None = Field(default=None, ge=1)
@@ -271,8 +277,16 @@ class PileOperationEffect(_StrictDefinition):
     shuffle_after: bool = False
 
     @model_validator(mode="after")
+    def validate_monster_return(self) -> PileOperationEffect:
+        if self.operation == "return_non_event_monsters" and (
+            self.deck != "monster" or self.pile != "discard" or self.count is not None
+        ):
+            raise ValueError("returning monsters requires the full monster discard")
+        return self
+
+    @model_validator(mode="after")
     def validate_scope(self) -> PileOperationEffect:
-        if self.count is None and self.operation != "search":
+        if self.count is None and self.operation in ("look", "reveal", "reorder"):
             raise ValueError("look, reveal and reorder require a finite count")
         if self.operation != "search" and (
             self.card_ids or self.destination != "top" or self.shuffle_after
@@ -296,6 +310,7 @@ class MoveCardEffect(_StrictDefinition):
 
 EffectDefinition = Annotated[
     GrantDeckAttackEffect
+    | GrantAttackDefinition
     | ScheduleTurnDefinition
     | ForceEndTurnDefinition
     | DealDamageEffect

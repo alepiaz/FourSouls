@@ -1,7 +1,12 @@
 """Public-command helpers for turn and combat windows."""
 
 from foursouls.engine.game_loop import StepResult
-from foursouls.model.commands import DeclareAttack, EndTurn, PassPriority
+from foursouls.model.commands import (
+    DeclareAttack,
+    DeclineDecision,
+    EndTurn,
+    PassPriority,
+)
 from foursouls.model.decisions import DecisionKind
 from foursouls.model.phase import Phase
 from foursouls.model.stack_metadata import StackKind
@@ -17,6 +22,34 @@ def pass_cycle(game, submit=None):
     for _ in game.state.turn_order:
         events.extend(submit(PassPriority()).events)
     return StepResult(events=tuple(events))
+
+
+def choose_event_order(game, first="additional_attack", submit=None):
+    decision = game.pending_decision
+    assert decision.kind is DecisionKind.TRIGGER_ORDER
+    command = next(
+        action.command
+        for action in game.get_legal_actions(actor=decision.owner_id)
+        if game.ability_engine.trigger_queue.get(
+            action.command.target
+        ).context.ability_id
+        == first
+    )
+    if submit is not None:
+        return submit(command)
+    return game.step(command, actor=decision.owner_id)
+
+
+def decline_pile_choice(game, submit=None):
+    decision = game.pending_decision
+    command = next(
+        action.command
+        for action in game.get_legal_actions(actor=decision.owner_id)
+        if isinstance(action.command, DeclineDecision)
+    )
+    if submit is not None:
+        return submit(command)
+    return game.step(command, actor=decision.owner_id)
 
 
 def reach_action(game):

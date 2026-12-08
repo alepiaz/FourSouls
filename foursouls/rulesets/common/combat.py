@@ -44,6 +44,7 @@ from foursouls.model.target import HandCardTarget, ItemTarget, MonsterTarget, So
 from foursouls.rulesets.common.effects import (
     CombatMissDamageEffect,
     DestroyItemEffect,
+    EventCardEffect,
     emit_committed_damage,
     replace_damage,
 )
@@ -52,6 +53,8 @@ from foursouls.rulesets.common.resources import commit_coin_loss, draw_cards, ga
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
+    from foursouls.engine.printed_sequence import PrintedSequence
+    from foursouls.model.effects import Effect
     from foursouls.model.game_state import GameState
     from foursouls.model.monster_in_play import MonsterInPlay
     from foursouls.model.player_state import PlayerState
@@ -91,6 +94,10 @@ def unregister_monster_abilities(game: Game, monster) -> None:
     zone_entry_id = monster.zone_entry_id
     if zone_entry_id is None:
         return
+    if monster.is_event:
+        for entry in game.stack.matching(kind=StackKind.MONSTER_EVENT):
+            if entry.metadata.zone_entry_id == zone_entry_id:
+                game.stack.remove(entry.stack_id)
     game.leave_zone_entry(zone_entry_id)
     monster.zone_entry_id = None
 
@@ -118,8 +125,6 @@ def place_monster_card(
     ability onto the stack, wrapped in EventCardEffect so the slot is cleared
     and the card discarded when the effect resolves.
     """
-    from foursouls.rulesets.common.effects import EventCardEffect
-
     validate_card_ref(
         card_ref,
         "monster",
@@ -148,6 +153,12 @@ def place_monster_card(
 
     if monster.is_event:
         defn = get_monster_def(card_ref.card_id)
+        card_name = str(card_ref.card_id)
+        entered = EventEntered(slot_index, card_ref, card_name)
+        if defn.abilities and defn.event_effect is None:
+            game.emit(entered)
+            game.activate_next_trigger()
+            return
         metadata = StackMetadata(
             StackKind.MONSTER_EVENT,
             StackSourceKind.MONSTER,
@@ -160,28 +171,8 @@ def place_monster_card(
             if defn.event_effect is not None
             else _NoOpEffect()
         )
-        wrapped = EventCardEffect(
-            card_ref=card_ref,
-            slot_index=slot_index,
-            inner=inner,
-            monster_slots=game.zones.monster_slots,
-            monster_discard=game.zones.monster_discard,
-            on_uncover=lambda uncovered: activate_monster_in_slot(
-                game,
-                slot_index,
-                uncovered,
-            ),
-            on_vacant=game.pending_monster_refills.add,
-            on_remove=lambda: unregister_monster_abilities(game, monster),
-        )
-        card_name = str(card_ref.card_id or "event")
-        game.log.append(
-            EventEntered(
-                slot_index=slot_index,
-                card_ref=card_ref,
-                card_name=card_name,
-            )
-        )
+        wrapped = wrap_monster_event_ability(game, slot_index, inner)
+        game.log.append(entered)
         game.push_to_stack(
             controller_id=game.state.active_player_id,
             metadata=metadata,
@@ -194,6 +185,35 @@ def place_monster_card(
                 ability_id="event",
             ),
         )
+
+
+def wrap_monster_event_ability(
+    game: Game, slot_index: int, inner: Effect | PrintedSequence
+) -> EventCardEffect:
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("event abilities require monster zones")
+    monster = zones.monster_slots.get(slot_index)
+    if monster is None:
+        raise RuntimeError("event ability requires a live source")
+    entry_id = monster.zone_entry_id
+
+    return EventCardEffect(
+        card_ref=monster.card_ref,
+        slot_index=slot_index,
+        inner=inner,
+        monster_slots=zones.monster_slots,
+        monster_discard=zones.monster_discard,
+        on_uncover=lambda uncovered: activate_monster_in_slot(
+            game, slot_index, uncovered
+        ),
+        on_vacant=game.pending_monster_refills.add,
+        on_remove=lambda: unregister_monster_abilities(game, monster),
+        ready_to_discard=lambda: not any(
+            item.metadata.zone_entry_id == entry_id
+            for item in game.stack.matching(kind=StackKind.MONSTER_EVENT)
+        ),
+    )
 
 
 def has_monster_refill_supply(game: Game) -> bool:

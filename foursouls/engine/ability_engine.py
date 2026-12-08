@@ -10,7 +10,7 @@ from foursouls.engine.condition_evaluator import (
     ConditionEvaluator,
 )
 from foursouls.engine.effect_registry import EffectRegistry
-from foursouls.engine.events import DecisionCompleted, Event
+from foursouls.engine.events import DecisionCompleted, Event, EventEntered
 from foursouls.engine.printed_sequence import (
     PrintedSequence,
     ResolutionChoice,
@@ -422,9 +422,31 @@ class AbilityEngine:
         self.trigger_queue.pop()
         pending.ability.record_use(game.state.turn_number)
 
+        self._place_trigger(pending, effect, game)
+        return pending
+
+    @staticmethod
+    def _place_trigger(
+        pending: PendingTrigger, effect: Effect | PrintedSequence, game: Game
+    ) -> None:
         context = pending.context
+        event = context.triggering_event
+        kind = StackKind.TRIGGERED_ABILITY
+        label = f"Ability:{pending.ability.definition.ability_id}"
+        if len(pending.ability.definition.effects) == 1:
+            label += ":0"
+        if (
+            context.source.zone == "monster_slot"
+            and isinstance(event, EventEntered)
+            and context.source.card_ref == event.card_ref
+        ):
+            from foursouls.rulesets.common.combat import wrap_monster_event_ability
+
+            kind = StackKind.MONSTER_EVENT
+            effect = wrap_monster_event_ability(game, event.slot_index, effect)
+            label = f"{event.card_name}: {context.ability_id}"
         metadata = StackMetadata(
-            StackKind.TRIGGERED_ABILITY,
+            kind,
             StackSourceKind.MONSTER
             if context.source.zone == "monster_slot"
             else StackSourceKind(context.source.zone),
@@ -433,17 +455,13 @@ class AbilityEngine:
             ability_id=context.ability_id,
             ability_instance_id=context.ability_instance_id,
         )
-        label = f"Ability:{pending.ability.definition.ability_id}"
         game.push_to_stack(
             controller_id=context.controller_id,
             metadata=metadata,
             effect=effect,
             context=context,
-            label=f"{label}:0"
-            if len(pending.ability.definition.effects) == 1
-            else label,
+            label=label,
         )
-        return pending
 
     def _build_trigger_effect(
         self, pending: PendingTrigger, game: Game

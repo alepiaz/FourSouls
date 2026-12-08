@@ -27,7 +27,7 @@ The following are matches to grouped V2 designs by intent or name, including kno
 | Characters and starting items | Isaac, Maggy (MAGDALENE), Cain, Eve. Setup assigns The D6, Yum Heart, Sleight of Hand and The Curse. | — | Sprint 11/12 cover setup/tap. The D6 has no tap factory. Off-turn grants still meet an ACTION-only loot gate. Cain's first-seat rule is missing. |
 | Loot | A Penny!, 2/3/4 Cents!, A Nickel!, Bomb!, Gold Bomb!!, Blank Rune, Butter Bean!, Soul Heart | — | `test_phase0_cards.py` and Sprints 10/14 exercise legacy paths. Soul Heart wrongly offers a monster. R16.4 corrects Butter Bean target eligibility. Blank Rune's seeded parameter case is skipped. |
 | Other treasures | Dry Baby, Meat! | Lucky Foot in the shop mix | Dry Baby and Meat! use lifecycle callbacks. Lucky Foot offers a response to pending non-attack rolls. No effective-characteristics layer. |
-| Monsters and events | Dinga, Boom Fly, Clotty, Fly, Spider, Horf, Big Spider, Carrion Queen, Monstro, Mega Fatty, Cursed Chest, We Need to Go Deeper! | Cursed Psy Horf | Exact-definition tests can preserve old data. Cursed Chest lacks its search outcome. Cursed Psy Horf has a public test for off-turn item activation and for excluding character activation. The promo THE_BLOAT definition does not implement b2-the_bloat. |
+| Monsters and events | Dinga, Boom Fly, Clotty, Fly, Spider, Horf, Big Spider, Carrion Queen, Monstro, Mega Fatty, Cursed Chest | Cursed Psy Horf, We Need to Go Deeper! | Exact-definition tests can preserve old data. Cursed Chest lacks its search outcome. Cursed Psy Horf has a public test for off-turn item activation and for excluding character activation. The promo THE_BLOAT definition does not implement b2-the_bloat. |
 
 ## V2 Demo Pack implementation progress
 

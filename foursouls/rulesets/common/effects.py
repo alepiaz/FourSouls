@@ -722,8 +722,7 @@ class CancelStackItemEffect:
         elif item.metadata.kind is StackKind.MONSTER_EVENT and isinstance(
             item.effect, EventCardEffect
         ):
-            # Future event cancellation must retire the event occupying its slot.
-            item.effect.discard()
+            item.effect.complete()
         elif isinstance(item.effect, (MonsterDeathEffect, PlayerDeathEffect)):
             item.effect.cancel(ctx)
         if self.log is not None:
@@ -824,8 +823,8 @@ class EventCardEffect:
     """
     Wrapper for an event card's triggered ability.
 
-    On resolution: apply inner effect (if it validates), then discard the
-    event. Restore a covered occupant or schedule a vacant-slot refill.
+    Apply the inner effect on resolution. Once the final ability resolves or
+    is canceled, discard the event and restore the covered occupant or refill.
     """
 
     card_ref: CardRef
@@ -836,6 +835,7 @@ class EventCardEffect:
     on_uncover: object = None
     on_vacant: Optional[Callable[[int], None]] = None
     on_remove: Callable[[], None] | None = None
+    ready_to_discard: Callable[[], bool] | None = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True  # event resolution never cancels
@@ -843,10 +843,11 @@ class EventCardEffect:
     def apply(self, ctx: GameState) -> None:
         if self.inner.validate(ctx):
             self.inner.apply(ctx)
-        self.discard()
+        self.complete()
 
     def complete(self) -> None:
-        self.discard()
+        if self.ready_to_discard is None or self.ready_to_discard():
+            self.discard()
 
     def discard(self) -> None:
         occupant = self.monster_slots.get(self.slot_index)
