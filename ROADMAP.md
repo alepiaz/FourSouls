@@ -637,6 +637,13 @@ The R24.2 damage stack and the R24.4 damage-ordering slice are prerequisites mer
   - *Done when* `python -m pytest tests/acceptance/test_v2_demo_pack.py -k r26_fixed` passes for all ten monsters.
   - *Satisfies* Printed stats, threshold hits, zero-damage misses, one reward for the active player, an exclusive soul or discard destination, and refill with card conservation. The pack is available in custom layouts, outside the default demo.
 
+### R17.6 — Integrated CLI exit
+
+- [x] **R17.6 Close the CLI exit** — verify the terminal, seat-specific observation, and public command path as one interaction.
+  - *Depends on* the shipped R17.2–3 viewer and menus, R23.6/R24.5 timing, and available R25 combat queries.
+  - *Done when* the viewer/CLI, player-decision, cross-window timing, and universal roll-listener acceptance tests pass, along with full engineering checks and a CLI smoke.
+  - *Satisfies* private hand and deck-order noninterference; exact menu leaves from the entitled viewer's legal actions; direct-command equivalence for a selected terminal loot action; own-turn and off-turn item responses; pending dice and owner-bound delegated choices; stale target rejection without state changes; pass-only advancement; inspection/back navigation without RNG or game-state changes; and private reward projection.
+
 ### R26 — I. The Magician
 
 - [x] **R26 I. The Magician** — implement the Base Game V2 loot card using R15 roll control and the R23 owner-bound resolution decision.

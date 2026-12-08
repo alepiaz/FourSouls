@@ -47,6 +47,10 @@ Ten Base Game V2 definitions load through the existing monster registry and are 
 
 `attack_roll_outcome` derives the required roll, hit or miss, and effective attack stat from the supplied die value and current combatant stats. Attack resolution uses the same query before stacking damage. The public Magician scenario exercises the switch from miss to hit after changing a pending die. This covers the query needed by R17.3. The viewer projection, broader derived stats, and continuous roll modifiers have separate acceptance criteria.
 
+### R17.6 integrated CLI exit
+
+The integrated CLI exit is covered across the viewer/CLI, owner-bound decision, R23 cross-window timing, and finalized-roll acceptance tests. Coverage verifies opponent-hand and secret deck-order noninterference, exact offered menu actions, read-only inspection/navigation, direct-command parity, paid off-turn responses, pending dice, stale target rejection, pass-only advancement, private reward projection, and terminal handoff clearing. Local Python 3.11 and 3.12 suites passed with 901 tests and one skip on each version. QG1 passed on Python 3.12. CLI setup and quit smoke passed. GitHub CI remains the publication gate.
+
 ### R17.2 CLI card and ability menus
 
 After selecting a card or physical copy, the terminal returns its sole offered action or takes the user to the required ability or target choice. Item actions carry a readable cost and effect label from their registered definitions. Multiple modes and the exact referee commands stay distinct, and navigation leaves referee state untouched. [Viewer and terminal acceptance](tests/acceptance/test_viewer_cli.py)
