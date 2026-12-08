@@ -40,6 +40,7 @@ from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.rolls import RollCategory, RollOperation
 from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import ItemTarget, PlayerTarget, RollTarget, StackItemTarget
+from foursouls.rulesets.common.combat import attack_roll_outcome
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import choose_attack, pass_death, place_die, reach_action
 
@@ -394,6 +395,13 @@ def test_r26_magician_sets_the_bound_die_without_rerolling(monkeypatch, category
         cycle(game)
     (die,) = game.pending_rolls()
     assert die.category is category and die.value == 2
+    if category is RollCategory.ATTACK:
+        defender = game.zones.monster_slots.get(0)
+        assert defender is not None
+        miss = attack_roll_outcome(a, defender, die.value)
+        assert miss.required_roll == defender.evade
+        assert not miss.is_hit
+        assert miss.attack_stat == defender.attack
 
     command = PlayLoot(magician, RollTarget(die.stack_id))
     assert command in [action.command for action in game.get_legal_actions(actor=A)]
@@ -414,6 +422,10 @@ def test_r26_magician_sets_the_bound_die_without_rerolling(monkeypatch, category
     (modified,) = game.pending_rolls()
     assert (modified.stack_id, modified.roller, modified.value) == (die.stack_id, A, 6)
     assert game.zones.loot_discard.cards.count(magician) == 1
+    if category is RollCategory.ATTACK:
+        hit = attack_roll_outcome(a, defender, modified.value)
+        assert hit.is_hit
+        assert hit.attack_stat == a.attack
 
     events = cycle(game)
     finals = [event for event in events if isinstance(event, RollFinalized)]

@@ -43,6 +43,10 @@ The deterministic baseline figures below remain historical. The next Demo Pack r
 
 Ten Base Game V2 definitions load through the existing monster registry and are available through normal setup with an explicit monster deck. Public commands verify printed stats, hit thresholds, Cod Worm's zero damage on a miss, once-only coins, loot and treasure, exclusive soul or discard destinations and refill. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_v2_demo_pack.py)
 
+### R25.1–2 combat roll query
+
+`attack_roll_outcome` derives the required roll, hit or miss, and effective attack stat from the supplied die value and current combatant stats. Attack resolution uses the same query before stacking damage. The public Magician scenario exercises the switch from miss to hit after changing a pending die. This covers the query needed by R17.3. The viewer projection, broader derived stats, and continuous roll modifiers have separate acceptance criteria.
+
 ### R17.2 CLI card and ability menus
 
 After selecting a card or physical copy, the terminal returns its sole offered action or takes the user to the required ability or target choice. Item actions carry a readable cost and effect label from their registered definitions. Multiple modes and the exact referee commands stay distinct, and navigation leaves referee state untouched. [Viewer and terminal acceptance](tests/acceptance/test_viewer_cli.py)

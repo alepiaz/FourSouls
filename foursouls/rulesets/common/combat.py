@@ -422,6 +422,23 @@ def end_combat(game: Game, combat: CombatState) -> None:
         game.log.append(EffectFizzled(item.stack_id, "combat_ended", item.label))
 
 
+@dataclass(frozen=True, slots=True)
+class AttackRollOutcome:
+    required_roll: int
+    is_hit: bool
+    attack_stat: int
+
+
+def attack_roll_outcome(
+    attacker: PlayerState, defender: MonsterInPlay, roll: int
+) -> AttackRollOutcome:
+    """Evaluate the current roll and stats before damage replacement."""
+    required_roll = defender.evade + defender.evade_bonus
+    is_hit = roll >= required_roll
+    source = attacker if is_hit else defender
+    return AttackRollOutcome(required_roll, is_hit, source.attack + source.attack_bonus)
+
+
 def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
     """Consume a finalized attack roll through the existing combat path."""
     monster = game.zones.monster_slots.get(combat.defender_slot)
@@ -430,11 +447,10 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
     attacker = game.state.get_player(combat.attacker_id)
     combat.last_combat_roll = roll
 
-    effective_evade = monster.evade + monster.evade_bonus
-    is_hit = roll >= effective_evade
+    outcome = attack_roll_outcome(attacker, monster, roll)
 
-    if is_hit:
-        attack_stat = attacker.attack + attacker.attack_bonus
+    attack_stat = outcome.attack_stat
+    if outcome.is_hit:
         if attack_stat > 0:
             game.push_to_stack(
                 controller_id=combat.attacker_id,
@@ -443,7 +459,6 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
                 label="CombatHitDamage",
             )
     else:
-        attack_stat = monster.attack + monster.attack_bonus
         if attack_stat > 0:
             game.push_to_stack(
                 controller_id=combat.attacker_id,
@@ -467,8 +482,8 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
             attacker_id=combat.attacker_id,
             defender_slot=combat.defender_slot,
             roll=roll,
-            evade=effective_evade,
-            is_hit=is_hit,
+            evade=outcome.required_roll,
+            is_hit=outcome.is_hit,
             attack_stat=attack_stat,
         )
     )
