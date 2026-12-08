@@ -287,7 +287,9 @@ R19.1–3 score public legal actions/decisions, including off-turn choices, and 
 
 **R20.1 provider complete for loot, treasure and monster zones.** It supplies incarnation-aware movement from supported public targets, physical holding and retirement, bounded draws and immediate recycling, shop and monster expansion with refill, and resolution-authorized look, reveal, reorder and search. [Implementation and verification](IMPL_STATUS.md#r201-movement-and-pile-operations).
 
-Card-specific incomplete effects and exact costs require their own rules before certification. R20.2 models trinket entry carrying loot origin; R20.3 integrates pile abilities including We Need to Go Deeper! after R23 attack grants. R20.4–5 optional; R20.6 exit: short pile reorders preserve exact identities, buried cards have no active subscriptions, a previously covered ref becomes a fresh incarnation, a destroyed trinket goes to loot discard. Private “look”/continuous permission and public “reveal” have distinct views.
+**R20.2 Trinket entry provider complete.** A registered Trinket resolves from loot into the controller's item area with its original physical ref and loot-deck origin. Cancellation or fizzle discards it as loot; later destruction, one-use cleanup and pile movement return it to its original loot pile. [Implementation and verification](IMPL_STATUS.md#r202-trinket-entry). No Base Game V2 Trinket is certified by this provider alone.
+
+Card-specific incomplete effects and exact costs require their own rules before certification. R20.3 integrates pile abilities including We Need to Go Deeper! after R23 attack grants. R20.4–5 optional; R20.6 exit: short pile reorders preserve exact identities, buried cards have no active subscriptions, a previously covered ref becomes a fresh incarnation, a destroyed trinket goes to loot discard. Private “look”/continuous permission and public “reveal” have distinct views.
 
 ### Sprint 21 — Player interaction
 

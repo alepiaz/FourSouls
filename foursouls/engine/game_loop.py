@@ -678,7 +678,7 @@ class Game:
                     isinstance(item.effect, PlayLootEffect)
                     and frame.status is ExecutionStatus.COMPLETED
                 ):
-                    item.effect.discard()
+                    item.effect.complete()
                 self._finish_stack_item(
                     item,
                     fizzled=frame.status is not ExecutionStatus.COMPLETED,

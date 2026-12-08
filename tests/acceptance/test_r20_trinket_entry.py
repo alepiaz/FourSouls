@@ -1,0 +1,250 @@
+"""R20.2: a resolved Trinket keeps its loot identity and deck origin."""
+
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from foursouls.cards import loot
+from foursouls.cards.loot import BUTTER_BEAN, LOOT_COIN
+from foursouls.cards.validation import InvalidCardDefinition
+from foursouls.engine.events import CardDiscarded, StackItemCancelled
+from foursouls.engine.printed_sequence import PreparedInstruction, PrintedSequence
+from foursouls.engine.rng import RNG
+from foursouls.model.commands import PassPriority, PlayLoot
+from foursouls.model.game_state import GameState
+from foursouls.model.item_in_play import ItemInPlay
+from foursouls.model.player_state import PlayerState
+from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.target import ItemTarget, StackItemTarget
+from foursouls.rulesets.common.effects import (
+    DestroyItemEffect,
+    NoOpEffect,
+    TreasureActivateEffect,
+)
+from foursouls.rulesets.common.movement import MoveCardEffect
+from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import reach_action
+
+A, B = PlayerId("A"), PlayerId("B")
+TRINKET = CardId("R20_TEST_TRINKET")
+
+
+@pytest.fixture
+def trinket_definition(tmp_path: Path, monkeypatch):
+    fixture = tmp_path / "trinket.yaml"
+    fixture.write_text("R20_TEST_TRINKET:\n  is_trinket: true\n", encoding="utf-8")
+    monkeypatch.setitem(
+        loot._LOOT_REGISTRY, TRINKET, loot._load_registry(fixture)[TRINKET]
+    )
+
+
+def _ref(instance: str, card_id: CardId) -> CardRef:
+    return CardRef(InstanceId(instance), card_id)
+
+
+def _game(*, responder: bool = False, in_play: bool = False):
+    trinket = _ref("trinket", TRINKET)
+    first = PlayerState(A, 3, 3)
+    second = PlayerState(B, 3, 3)
+    if in_play:
+        first.items.append(ItemInPlay(trinket))
+    else:
+        first.hand.append(trinket)
+    if responder:
+        second.hand.append(_ref("bean", BUTTER_BEAN))
+    game = setup_game(
+        GameState.from_players([first, second]),
+        loot_cards=[],
+        treasure_cards=[],
+        monster_cards=[],
+        rng=RNG(20),
+        starting_hand_size=0,
+        shop_size=1,
+        monster_slot_count=1,
+        check_conservation=True,
+    )
+    reach_action(game)
+    if responder:
+        game.state.turn_flags.extra_loot_plays[str(B)] = 1
+    return game, trinket
+
+
+def _step(game, command):
+    assert command in [action.command for action in game.get_legal_actions()]
+    return game.step(command, actor=game.acting_seat).events
+
+
+def _resolve(game):
+    _step(game, PassPriority())
+    _step(game, PassPriority())
+
+
+def test_trinket_enters_as_same_physical_item_and_destruction_returns_to_loot(
+    trinket_definition,
+):
+    game, trinket = _game()
+    _step(game, PlayLoot(trinket))
+    _resolve(game)
+
+    player = game.state.get_player(A)
+    assert [item.card_ref for item in player.items] == [trinket]
+    assert player.items[0].eternal is False
+    assert game.zones.origins[trinket.instance_id] == "loot"
+    assert game.zones.loot_discard.cards == []
+    assert game.zones.treasure_discard.cards == []
+    assert game.zone_identities.active_source(trinket, zone="item") is not None
+    opponent_view = game.observe(B)
+    assert [card.ref for card in opponent_view.players[0].items] == [trinket]
+    assert opponent_view.players[0].items[0].eternal is False
+    game.assert_card_conservation()
+
+    source = game.register_play_card("item", ItemTarget(A, trinket))
+    destroy = DestroyItemEffect(
+        A,
+        trinket,
+        game.zones.treasure_discard,
+        target=source,
+        zone_identities=game.zone_identities,
+        on_remove=lambda ref: game.retire_play_card(ref, "item"),
+        log=game.log,
+        zones=game.zones,
+    )
+    assert destroy.validate(game.state)
+    destroy.apply(game.state)
+    assert player.items == []
+    assert game.zones.loot_discard.cards == [trinket]
+    assert game.zones.treasure_discard.cards == []
+    assert any(
+        isinstance(event, CardDiscarded) and event.zone == "loot_discard"
+        for event in game.log.events
+    )
+    game.assert_card_conservation()
+
+
+def test_cancelled_trinket_is_discarded_without_entering_play(trinket_definition):
+    game, trinket = _game(responder=True)
+    _step(game, PlayLoot(trinket))
+    pending = game.stack.top()
+    bean = game.state.get_player(B).hand[0]
+    _step(game, PassPriority())
+    _step(game, PlayLoot(bean, StackItemTarget(pending.stack_id)))
+    _resolve(game)
+
+    assert any(isinstance(event, StackItemCancelled) for event in game.log.events)
+    assert game.state.get_player(A).items == []
+    assert trinket in game.zones.loot_discard.cards
+    assert game.zone_identities.active_source(trinket, zone="item") is None
+    game.assert_card_conservation()
+
+
+def test_fizzled_trinket_is_discarded_without_entering_play(
+    trinket_definition, monkeypatch
+):
+    class InvalidEffect:
+        def validate(self, ctx):
+            return False
+
+        def apply(self, ctx):
+            raise AssertionError("fizzled effect cannot apply")
+
+    monkeypatch.setitem(
+        loot._LOOT_REGISTRY,
+        TRINKET,
+        replace(
+            loot._LOOT_REGISTRY[TRINKET],
+            make_effect=lambda *_args, **_kwargs: InvalidEffect(),
+        ),
+    )
+    game, trinket = _game()
+    _step(game, PlayLoot(trinket))
+    _resolve(game)
+    assert game.state.get_player(A).items == []
+    assert game.zones.loot_discard.cards == [trinket]
+    game.assert_card_conservation()
+
+
+def test_printed_sequence_trinket_enters_after_completed_resolution(
+    trinket_definition, monkeypatch
+):
+    monkeypatch.setitem(
+        loot._LOOT_REGISTRY,
+        TRINKET,
+        replace(
+            loot._LOOT_REGISTRY[TRINKET],
+            make_effect=lambda *_args, **_kwargs: PrintedSequence(
+                (PreparedInstruction("printed", NoOpEffect()),)
+            ),
+        ),
+    )
+    game, trinket = _game()
+    _step(game, PlayLoot(trinket))
+    _resolve(game)
+    assert [item.card_ref for item in game.state.get_player(A).items] == [trinket]
+    assert game.zones.loot_discard.cards == []
+    game.assert_card_conservation()
+
+
+def test_trinket_item_move_preserves_loot_origin(trinket_definition):
+    game, trinket = _game(in_play=True)
+    source = game.register_play_card("item", ItemTarget(A, trinket))
+    move = MoveCardEffect(game, source, "discard")
+    assert move.validate(game.state)
+    move.apply(game.state)
+    assert game.zones.loot_discard.cards == [trinket]
+    assert game.zones.treasure_discard.cards == []
+    game.assert_card_conservation()
+
+
+def test_one_use_trinket_returns_to_loot_discard(trinket_definition):
+    game, trinket = _game(in_play=True)
+    source = game.register_play_card("item", ItemTarget(A, trinket))
+    activation = TreasureActivateEffect(
+        A,
+        trinket.instance_id,
+        NoOpEffect(),
+        True,
+        game.zones.treasure_discard,
+        log=game.log,
+        on_remove=lambda ref: game.retire_play_card(ref, "item"),
+        source_entry_id=source.zone_entry_id,
+        zone_identities=game.zone_identities,
+        zones=game.zones,
+    )
+    assert activation.validate(game.state)
+    activation.apply(game.state)
+    assert game.state.get_player(A).items == []
+    assert game.zones.loot_discard.cards == [trinket]
+    assert game.zones.treasure_discard.cards == []
+    game.assert_card_conservation()
+
+
+def test_known_nontrinket_loot_cannot_start_as_item(trinket_definition):
+    player = PlayerState(A, 3, 3)
+    player.items.append(ItemInPlay(_ref("coin", LOOT_COIN)))
+    with pytest.raises(InvalidCardDefinition, match="expected treasure"):
+        setup_game(
+            GameState.from_players([player, PlayerState(B, 3, 3)]),
+            loot_cards=[],
+            treasure_cards=[],
+            monster_cards=[],
+            rng=RNG(20),
+            starting_hand_size=0,
+            shop_size=1,
+            monster_slot_count=1,
+        )
+
+
+def test_trinket_resolution_replays_identically(trinket_definition):
+    def run():
+        game, trinket = _game()
+        _step(game, PlayLoot(trinket))
+        _resolve(game)
+        game.assert_card_conservation()
+        return (
+            tuple(repr(event) for event in game.log.events),
+            tuple(item.card_ref for item in game.state.get_player(A).items),
+            game.rng.randint(1, 2**31),
+        )
+
+    assert run() == run()

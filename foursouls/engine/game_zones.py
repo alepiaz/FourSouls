@@ -34,6 +34,24 @@ class GameZones:
         deck, discard = self._piles(kind)
         return DeckDraw(deck, discard, rng)
 
+    def item_origin(self, card: CardRef) -> DeckKind:
+        """Find an item's deck origin, including low-level fixture items."""
+        origin = self.origins.get(card.instance_id)
+        if origin is None:
+            # Low-level fixtures may construct zones without the setup origin map.
+            from foursouls.cards.loot import is_trinket
+
+            origin = "loot" if is_trinket(card.card_id) else "treasure"
+            self.origins[card.instance_id] = origin
+        if origin not in ("loot", "treasure"):
+            raise ValueError(f"item {card.instance_id} has invalid origin: {origin}")
+        return origin
+
+    def item_discard(self, card: CardRef) -> tuple[DiscardZone[CardRef], str]:
+        """Return the discard pile of an item's original physical deck."""
+        origin = self.item_origin(card)
+        return self._piles(origin)[1], f"{origin}_discard"
+
     def _piles(self, kind: DeckKind) -> tuple[DeckZone[CardRef], DiscardZone[CardRef]]:
         if kind == "loot":
             return self.loot_deck, self.loot_discard
