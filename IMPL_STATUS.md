@@ -221,6 +221,24 @@ empty hand completes the instruction without discarding.
 [Public acceptance](tests/acceptance/test_player_decisions.py) exercises the
 provider using a test-only declarative monster trigger.
 
+### R21.3 Base Game V2 interaction pack
+
+The four cards are defined in the treasure registry and exercised in custom
+layouts via offered item activations and decisions. Decoy uses the existing
+atomic exchange, including when its source has Eternal. Incubus exposes the
+viewed hand and exact swap options to its controller and allows returning its
+newly drawn card. Chaos transfers snapshots of the hands clockwise. Remote
+Detonator records one vote per seat in controller-relative order, resolves a
+tie without destruction, and routes the sole winner through shared destruction,
+including eligible shop targets and refill. Cast votes are public, following the
+tabletop sequential procedure. Eternal items remain eligible to receive votes.
+
+[Public acceptance](tests/acceptance/test_r21_interaction_pack.py) ·
+[Decoy](https://foursouls.com/cards/b2-decoy/) ·
+[Incubus](https://foursouls.com/cards/b2-incubus/) ·
+[Chaos](https://foursouls.com/cards/b2-chaos/) ·
+[Remote Detonator](https://foursouls.com/cards/b2-remote_detonator/)
+
 ### R20.6 private pile visibility and Cain’s Eye
 
 Cain’s Eye registers its printed turn-start ability when the Trinket enters
