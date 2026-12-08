@@ -215,6 +215,14 @@ class CardDiscarded(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class ItemGiven(Event):
+    card_ref: CardRef
+    giver_id: PlayerId
+    recipient_id: PlayerId
+    zone_entry_id: str
+
+
+@dataclass(frozen=True, slots=True)
 class ItemActivated(Event):
     """A successfully committed item activation."""
 

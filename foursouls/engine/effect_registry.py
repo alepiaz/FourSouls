@@ -14,6 +14,7 @@ from foursouls.model.abilities import (
     PreventDamageOnRollEffect,
     PreventEventEffect,
     ScheduleTurnDefinition,
+    TransferItemDefinition,
 )
 from foursouls.model.abilities import (
     DealDamageEffect as DealDamageDefinition,
@@ -68,7 +69,7 @@ from foursouls.rulesets.common.effects import (
     ResetAttackEffect,
     ScheduleTurnEffect,
 )
-from foursouls.rulesets.common.movement import MoveCardEffect
+from foursouls.rulesets.common.movement import MoveCardEffect, TransferItemEffect
 from foursouls.rulesets.common.resources import Destruction
 from foursouls.rulesets.common.shop import ExpandSlotsEffect
 
@@ -107,6 +108,7 @@ class EffectRegistry:
         self.register(PreventEventEffect, self._replacement_only)
         self.register(PreventDamageOnRollEffect, self._replacement_only)
         self.register(MoveCardDefinition, self._build_move_card)
+        self.register(TransferItemDefinition, self._build_transfer_item)
         self.register(ExpandSlotsDefinition, self._build_expand_slots)
 
     @staticmethod
@@ -131,6 +133,15 @@ class EffectRegistry:
         except IndexError as exc:
             raise EffectBuildError("move_card requires a bound target") from exc
         return MoveCardEffect(game, target, definition.destination)
+
+    @staticmethod
+    def _build_transfer_item(definition, context, game) -> Effect:
+        try:
+            item = context.selected_targets[definition.item_target_index]
+            destination = context.selected_targets[definition.destination_target_index]
+        except IndexError as exc:
+            raise EffectBuildError("transfer_item requires two bound targets") from exc
+        return TransferItemEffect(game, item, destination)
 
     def register(
         self,

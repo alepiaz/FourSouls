@@ -3,13 +3,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from foursouls.engine.events import ItemGiven
 from foursouls.engine.target_resolver import TargetResolver
 from foursouls.model.piles import PileDestination
-from foursouls.model.target import AnyTarget, ItemTarget, MonsterTarget, SoulTarget
+from foursouls.model.target import (
+    AnyTarget,
+    ItemTarget,
+    MonsterTarget,
+    PlayerTarget,
+    SoulTarget,
+)
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
     from foursouls.model.game_state import GameState
+    from foursouls.model.refs import PlayerId
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,3 +91,59 @@ class MoveCardEffect:
             game.pending_monster_refills.add(slot)
         else:
             activate_monster_in_slot(game, slot, uncovered)
+
+
+@dataclass(frozen=True, slots=True)
+class TransferItemEffect:
+    """Give an item to a player or exchange two items simultaneously."""
+
+    game: Game
+    item: AnyTarget
+    destination: AnyTarget
+
+    def _transfers(self) -> tuple[tuple[ItemTarget, PlayerId], ...]:
+        item, destination = self.item, self.destination
+        if not isinstance(item, ItemTarget) or not isinstance(
+            destination, (PlayerTarget, ItemTarget)
+        ):
+            return ()
+        if isinstance(destination, ItemTarget):
+            return ((item, destination.player_id), (destination, item.player_id))
+        return ((item, destination.player_id),)
+
+    def validate(self, ctx: GameState) -> bool:
+        transfers = self._transfers()
+        resolver = TargetResolver(self.game.zone_identities)
+        return bool(transfers) and all(
+            recipient in ctx.turn_order
+            and target.player_id != recipient
+            and resolver.is_eligible(target, self.game)
+            for target, recipient in transfers
+        )
+
+    def apply(self, ctx: GameState) -> None:
+        if not self.validate(ctx):
+            return
+        game = self.game
+        transfers = self._transfers()
+        moved = []
+        for target, recipient in transfers:
+            source = ctx.get_player(target.player_id)
+            item = next(
+                item for item in source.items if item.card_ref == target.card_ref
+            )
+            source.items.remove(item)
+            moved.append((recipient, item))
+        for recipient, item in moved:
+            ctx.get_player(recipient).items.append(item)
+        game.emit_simultaneous(
+            tuple(
+                ItemGiven(
+                    target.card_ref,
+                    target.player_id,
+                    recipient,
+                    game.rebind_item(target, recipient),
+                )
+                for target, recipient in transfers
+            )
+        )

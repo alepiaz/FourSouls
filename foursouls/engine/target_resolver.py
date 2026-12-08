@@ -7,6 +7,7 @@ from foursouls.engine.events import (
     DamageDealt,
     DeathPenaltyPaid,
     ItemActivated,
+    ItemGiven,
     MonsterDied,
     MonsterRewardsGained,
     PlayerDied,
@@ -261,6 +262,8 @@ def _triggering_player(context: AbilityContext) -> PlayerId:
 
 def _trigger_target(context: AbilityContext) -> AnyTarget:
     event = context.triggering_event
+    if isinstance(event, ItemGiven):
+        return ItemTarget(event.recipient_id, event.card_ref, event.zone_entry_id)
     if isinstance(event, DamageDealt):
         if event.target_player_id is not None:
             return PlayerTarget(event.target_player_id)

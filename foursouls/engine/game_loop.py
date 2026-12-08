@@ -223,6 +223,25 @@ class Game:
             )
         return bound
 
+    def rebind_item(self, target: ItemTarget, recipient: PlayerId) -> str:
+        """Register the new controller while preserving the item's ability usage."""
+        if target.zone_entry_id is None:
+            raise ValueError("control transfer requires a bound item")
+        before = self.event_dispatcher.source_abilities(target.zone_entry_id)
+        self.retire_play_card(target.card_ref, "item")
+        rebound = self.register_play_card(
+            "item", ItemTarget(recipient, target.card_ref)
+        )
+        if rebound.zone_entry_id is None:
+            raise RuntimeError("registered item lacks a zone entry")
+        for ability_id, ability in self.event_dispatcher.source_abilities(
+            rebound.zone_entry_id
+        ).items():
+            old = before[ability_id]
+            ability.uses = old.uses
+            ability.last_used_turn = old.last_used_turn
+        return rebound.zone_entry_id
+
     def retire_play_card(self, card_ref: CardRef, zone: str) -> None:
         source = self.zone_identities.active_source(card_ref, zone=zone)
         if source is not None:
@@ -362,9 +381,15 @@ class Game:
 
     def emit(self, event: Event) -> tuple[AbilityContext, ...]:
         """Record an event and enqueue matching abilities exactly once."""
+        return self.emit_simultaneous((event,))
+
+    def emit_simultaneous(
+        self, events: tuple[Event, ...]
+    ) -> tuple[AbilityContext, ...]:
+        """Log each event and group their simultaneous triggers together."""
         self.sync_monster_abilities()
-        self.log.append(event)
-        return self.ability_engine.observe(event, self)
+        self.log.extend(events)
+        return self.ability_engine.observe(events, self)
 
     def activate_next_trigger(self) -> bool:
         """Place queued triggers before priority, pausing for mandatory choices."""

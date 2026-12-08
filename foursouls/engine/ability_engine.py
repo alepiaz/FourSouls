@@ -157,23 +157,16 @@ class AbilityEngine:
 
     def observe(
         self,
-        event: Event,
+        events: tuple[Event, ...],
         game: "Game",
     ) -> tuple[AbilityContext, ...]:
-        subscriptions = game.event_dispatcher.subscriptions_for(type(event))
-        contexts = game.capture_event_contexts(event)
         groups: dict[PlayerId | None, list[tuple[AbilityInstance, AbilityContext]]] = {}
         enqueued = []
 
         condition_state = ConditionEvaluationState(
             active_zone_entry_ids=game.zone_identities.active_zone_entry_ids
         )
-        for subscription, context in zip(
-            subscriptions,
-            contexts,
-            strict=True,
-        ):
-            ability = subscription.ability
+        for ability, context in self._captured_abilities(events, game):
             # Replacement abilities are resolved synchronously by the
             # replacement pipeline before the event reaches the normal queue.
             if ability.definition.kind is AbilityKind.REPLACEMENT:
@@ -206,6 +199,14 @@ class AbilityEngine:
             self.trigger_queue.enqueue_group(groups.get(controller, []))
 
         return tuple(enqueued)
+
+    @staticmethod
+    def _captured_abilities(events: tuple[Event, ...], game: Game):
+        for event in events:
+            subscriptions = game.event_dispatcher.subscriptions_for(type(event))
+            contexts = game.capture_event_contexts(event)
+            for subscription, context in zip(subscriptions, contexts, strict=True):
+                yield subscription.ability, context
 
     def prepare_next(
         self, game: "Game", *, allow_choice: bool = True

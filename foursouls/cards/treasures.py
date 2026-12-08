@@ -224,8 +224,8 @@ class _TreasureEntry(BaseModel):
         if self.tap_effect is not None:
             ids.append("tap")
         for ability in self.abilities:
-            if ability.kind is not AbilityKind.TRIGGERED:
-                raise ValueError(f"unsupported item listener kind on {card_id}")
+            if ability.kind not in (AbilityKind.TRIGGERED, AbilityKind.STATIC):
+                raise ValueError(f"unsupported item ability kind on {card_id}")
             ids.append(ability.ability_id)
         if len(ids) != len(set(ids)):
             raise ValueError(f"duplicate ability ID on {card_id}")
