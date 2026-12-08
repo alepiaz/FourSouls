@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
+from foursouls.cards.names import pretty_name
 from foursouls.engine.continuation import (
     Complete,
     Continuation,
@@ -15,18 +16,22 @@ from foursouls.engine.continuation import (
     StopReason,
     WaitForDecision,
 )
+from foursouls.engine.events import CardDiscarded
 from foursouls.engine.target_resolver import TargetResolver
 from foursouls.model.abilities import (
     AllMonstersSelector,
     ChoiceSelector,
+    DiscardLootFromHandDefinition,
     EffectDefinition,
     PileOperationEffect,
 )
 from foursouls.model.decisions import BindingStage, DecisionOutcome, DecisionResult
 from foursouls.model.effects import Effect
 from foursouls.model.target import (
+    AnyTarget,
     HandCardTarget,
     PileCardTarget,
+    PlayerTarget,
     ReplacementOrderTarget,
     TriggerOrderTarget,
 )
@@ -159,6 +164,10 @@ class PrintedSequence:
                     for target in result.bound_targets
                 ),
             )
+            if isinstance(definition, DiscardLootFromHandDefinition):
+                return _discard_loot_from_hand(
+                    definition, frame, targets, response, stack_id, game
+                )
             if isinstance(definition, ResolutionGroup):
                 context = replace(frame.context, selected_targets=targets)
                 resolution = TargetResolver(game.zone_identities).resolve(
@@ -219,3 +228,37 @@ class PrintedSequence:
             return apply_printed_instruction(effect, frame, game)
 
         return execution.advance(stack_id, dispatch)
+
+
+def _discard_loot_from_hand(
+    definition: DiscardLootFromHandDefinition,
+    frame: ExecutionFrame,
+    targets: tuple[AnyTarget, ...],
+    response: InterruptionResult | None,
+    stack_id: int,
+    game: Game,
+) -> Complete | Stop | WaitForDecision:
+    index = definition.player_target_index
+    player = targets[index] if index < len(targets) else None
+    if not isinstance(player, PlayerTarget) or game.zones is None:
+        return Stop(StopReason.INVALID)
+    if response is None:
+        return WaitForDecision(
+            game.ability_engine.hand_discard_decision(
+                frame.context, player.player_id, stack_id, game
+            )
+        )
+    if not isinstance(response, DecisionResult) or not isinstance(
+        response.target, HandCardTarget
+    ):
+        return Complete(False)
+    card = response.target.card_ref
+    hand = game.state.get_player(player.player_id).hand
+    hand.remove(card)
+    game.zones.loot_discard.add(card)
+    game.emit(
+        CardDiscarded(
+            player.player_id, card.card_id, pretty_name(card.card_id), "loot_discard"
+        )
+    )
+    return Complete(True)

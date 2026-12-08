@@ -210,6 +210,17 @@ for R21.3.
 
 [Acceptance scenarios](tests/acceptance/test_r21_item_control.py)
 
+### R21.2 private hand discard
+
+The printed sequence instruction `discard_loot_from_hand` takes a bound
+player target. That player chooses a physical loot card from their current
+hand as the instruction resolves. Other seats receive neither its options nor
+the choice event. The discarded card moves to the public loot discard. An
+empty hand completes the instruction without discarding.
+
+[Public acceptance](tests/acceptance/test_player_decisions.py) exercises the
+provider using a test-only declarative monster trigger.
+
 ### R20.6 private pile visibility and Cain’s Eye
 
 Cain’s Eye registers its printed turn-start ability when the Trinket enters

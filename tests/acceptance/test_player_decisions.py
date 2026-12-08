@@ -19,6 +19,7 @@ from foursouls.engine.continuation import (
     WaitForDecision,
 )
 from foursouls.engine.events import (
+    CardDiscarded,
     CharacterActivated,
     DecisionCompleted,
     EffectFizzled,
@@ -60,7 +61,13 @@ from foursouls.model.stack_metadata import (
     StackMetadata,
     StackSourceKind,
 )
-from foursouls.model.target import ItemTarget, PlayerTarget, SoulTarget, StackItemTarget
+from foursouls.model.target import (
+    HandCardTarget,
+    ItemTarget,
+    PlayerTarget,
+    SoulTarget,
+    StackItemTarget,
+)
 from foursouls.rulesets.common.combat import (
     place_monster_card,
     unregister_monster_abilities,
@@ -1144,3 +1151,83 @@ def test_forced_end_preserves_an_unrelated_entry_until_it_resolves():
     assert game.state.active_player_id == A
     _round(game)
     assert game.state.active_player_id == B
+
+
+def test_delegated_hand_discard_is_private_and_moves_the_selected_copy():
+    game, mama, slot = _setup()
+    _install(
+        game,
+        slot,
+        selectors=[{"type": "triggering_player"}],
+        effect={"type": "discard_loot_from_hand"},
+    )
+    _activate_off_turn(game, mama)
+    _round(game)
+    owner = game.state.get_player(B)
+    before = tuple(owner.hand)
+    assert len(before) > 1 and before[0].card_id == before[1].card_id
+    decision = game.pending_decision
+    assert decision.owner_id == B
+    assert game.observe(B).decision is not None
+    assert game.observe(A).decision is None
+    assert game.observe(C).decision is None
+    assert game.get_legal_actions(actor=A) == []
+    offered = [action.command for action in game.get_legal_actions(actor=B)]
+    assert offered == [
+        ChooseTarget(decision.decision_id, HandCardTarget(B, card)) for card in before
+    ]
+    chosen = offered[1]
+    with pytest.raises(ValueError):
+        game.step(chosen, actor=A)
+    with pytest.raises(ValueError):
+        game.step(replace(chosen, decision_id=decision.decision_id + 1), actor=B)
+    assert tuple(owner.hand) == before
+    assert not game.zones.loot_discard.cards
+
+    result = game.step(chosen, actor=B)
+    assert (
+        len([event for event in result.events if isinstance(event, CardDiscarded)]) == 1
+    )
+    assert tuple(owner.hand) == before[:1] + before[2:]
+    assert game.zones.loot_discard.cards == [before[1]]
+    assert not any(
+        isinstance(event, DecisionCompleted) for event in game.observe(A).events
+    )
+    game.assert_card_conservation()
+
+
+def test_delegated_hand_discard_continues_when_the_hand_is_empty():
+    game, mama, slot = _setup(loot_count=0)
+    _install(
+        game,
+        slot,
+        selectors=[{"type": "triggering_player"}],
+        effect={"type": "discard_loot_from_hand"},
+        following=({"type": "deal_damage", "amount": 1},),
+    )
+    _activate_off_turn(game, mama)
+    events = _round(game)
+    assert game.pending_decision is None
+    assert not any(isinstance(event, CardDiscarded) for event in events)
+    assert game.stack.top().metadata.kind is StackKind.ABILITY_DAMAGE
+    game.assert_card_conservation()
+
+
+@pytest.mark.parametrize(
+    ("kind", "trigger"),
+    [
+        ("activated", None),
+        ("static", None),
+        ("replacement", {"type": "event", "event_type": "CoinsWouldBeGained"}),
+    ],
+)
+def test_delegated_hand_discard_requires_a_triggered_ability(kind, trigger):
+    with pytest.raises(ValueError, match="requires a triggered ability"):
+        AbilityDefinition.model_validate(
+            {
+                "ability_id": "discard_fixture",
+                "kind": kind,
+                "trigger": trigger,
+                "effects": [{"type": "discard_loot_from_hand"}],
+            }
+        )

@@ -305,6 +305,12 @@ incarnations and preserve R23’s captured controller. Dry Baby and Meat! use
 live controller queries pulled forward from R25 with maintainer approval.
 The first card pack stays in R21.3.
 
+**R21.2 private hand-discard scope.** The player instructed to discard chooses
+the exact loot card at resolution through an owner-bound decision. The public
+acceptance fixture checks private options, rejected submissions, physical
+movement and an empty hand. Card wiring and the remaining Sprint 21 mechanics
+retain their roadmap gates.
+
 ### Sprint 22 — Curses + rooms
 
 R22.1/R22.3–4 deliver curse entry, transfer, owner-bound subscriptions and removal on owner death, then optional outside-game bonus souls, threshold checks, permanent retirement and victory on any grant/transfer. Depends on R20 incarnation/origin, R23 timing and R24 death/soul value. R22.6 exit: Curse of Loss fires at the correct death stage and leaves once; Soul of Greed is claimed at the threshold and cannot be reclaimed after destruction. R22.2/R22.5 room deck/room pack explicitly deferred beyond Base V2. This frees the original room capacity for the three audited bonus souls.
