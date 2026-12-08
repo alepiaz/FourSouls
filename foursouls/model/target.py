@@ -94,6 +94,17 @@ class HandCardTarget:
 
 
 @dataclass(frozen=True, slots=True)
+class ShopItemTarget:
+    slot_index: int
+    card_ref: CardRef
+
+
+@dataclass(frozen=True, slots=True)
+class ItemVoteTarget:
+    item: ItemTarget | ShopItemTarget
+
+
+@dataclass(frozen=True, slots=True)
 class TriggerOrderTarget:
     pending_id: int
 
@@ -117,6 +128,7 @@ DecisionTarget = (
     AnyTarget
     | PileCardTarget
     | HandCardTarget
+    | ItemVoteTarget
     | TriggerOrderTarget
     | ReplacementOrderTarget
 )

@@ -100,6 +100,7 @@ class TransferItemEffect:
     game: Game
     item: AnyTarget
     destination: AnyTarget
+    allow_eternal_source: bool = False
 
     def _transfers(self) -> tuple[tuple[ItemTarget, PlayerId], ...]:
         item, destination = self.item, self.destination
@@ -117,7 +118,11 @@ class TransferItemEffect:
         return bool(transfers) and all(
             recipient in ctx.turn_order
             and target.player_id != recipient
-            and resolver.is_eligible(target, self.game)
+            and resolver.is_live_item(
+                target,
+                self.game,
+                allow_eternal=self.allow_eternal_source and target == self.item,
+            )
             for target, recipient in transfers
         )
 

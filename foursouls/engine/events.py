@@ -25,6 +25,13 @@ class Event:
 
 
 @dataclass(frozen=True, slots=True)
+class HandObserved(Event):
+    player_id: PlayerId
+    cards: tuple[CardRef, ...]
+    viewer: PlayerId
+
+
+@dataclass(frozen=True, slots=True)
 class PileObserved(Event):
     deck: DeckKind
     pile: PileKind
@@ -220,6 +227,12 @@ class ItemGiven(Event):
     giver_id: PlayerId
     recipient_id: PlayerId
     zone_entry_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class ItemVoteCast(Event):
+    voter: PlayerId
+    card_ref: CardRef
 
 
 @dataclass(frozen=True, slots=True)

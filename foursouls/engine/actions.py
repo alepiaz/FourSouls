@@ -46,11 +46,13 @@ from foursouls.model.target import (
     DecisionTarget,
     HandCardTarget,
     ItemTarget,
+    ItemVoteTarget,
     MonsterTarget,
     PileCardTarget,
     PlayerTarget,
     ReplacementOrderTarget,
     RollTarget,
+    ShopItemTarget,
     SoulTarget,
     StackItemTarget,
     TriggerOrderTarget,
@@ -152,8 +154,8 @@ def _target_label(game: Game, target: DecisionTarget | None) -> str:
         return _stack_target_label(game, target)
     if isinstance(target, RollTarget):
         return _roll_target_label(game, target)
-    if isinstance(target, (ItemTarget, SoulTarget, HandCardTarget)):
-        return f" → {target.card_ref.card_id} ({target.player_id})"
+    if isinstance(target, (ItemTarget, SoulTarget, HandCardTarget, ItemVoteTarget)):
+        return _card_target_label(target)
     if isinstance(target, MonsterTarget):
         monster_name = "slot " + str(target.slot_index)
         if game.zones is not None:
@@ -162,6 +164,17 @@ def _target_label(game: Game, target: DecisionTarget | None) -> str:
                 monster_name = pretty_name(str(m.card_ref.card_id))
         return f" \u2192 {monster_name}"
     return ""
+
+
+def _card_target_label(
+    target: ItemTarget | SoulTarget | HandCardTarget | ItemVoteTarget,
+) -> str:
+    if isinstance(target, ItemVoteTarget):
+        item = target.item
+        if isinstance(item, ShopItemTarget):
+            return f" → {pretty_name(item.card_ref.card_id)} (shop slot {item.slot_index + 1})"
+        target = item
+    return f" → {target.card_ref.card_id} ({target.player_id})"
 
 
 def _stack_target_label(game: Game, target: StackItemTarget) -> str:

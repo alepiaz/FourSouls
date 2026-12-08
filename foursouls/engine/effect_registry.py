@@ -7,6 +7,7 @@ from foursouls.engine.events import MonsterDied
 from foursouls.model.abilities import (
     AbilityContext,
     DoubleMonsterRewardsEffect,
+    DrawControllerLootDefinition,
     EffectDefinition,
     ForceEndTurnDefinition,
     GrantAttackDefinition,
@@ -14,6 +15,7 @@ from foursouls.model.abilities import (
     PreventDamageOnRollEffect,
     PreventEventEffect,
     ScheduleTurnDefinition,
+    SwapSourceItemDefinition,
     TransferItemDefinition,
 )
 from foursouls.model.abilities import (
@@ -97,6 +99,8 @@ class EffectRegistry:
         self.register(DoubleMonsterRewardsEffect, self._build_double_monster_rewards)
         self.register(HealSourceDefinition, self._build_heal_source)
         self.register(DestroyItemDefinition, self._build_destroy_item)
+        self.register(DrawControllerLootDefinition, self._build_draw_controller_loot)
+        self.register(SwapSourceItemDefinition, self._build_swap_source_item)
         self.register(ForceAttackDefinition, self._build_force_attack)
         self.register(DestroySoulDefinition, self._build_destroy_soul)
         self.register(DestroySourceDefinition, self._build_destroy_source)
@@ -272,6 +276,30 @@ class EffectRegistry:
             monster=monster,
             amount=definition.amount,
             target=target,
+        )
+
+    @staticmethod
+    def _build_draw_controller_loot(definition, context, game) -> Effect:
+        from foursouls.rulesets.common.effects import DrawLoot1Effect
+
+        if game.zones is None:
+            raise EffectBuildError("game zones are not initialized")
+        return DrawLoot1Effect(
+            context.controller_id,
+            game.zones.draw_source("loot", game.rng),
+            log=game.log,
+            game=game,
+        )
+
+    @staticmethod
+    def _build_swap_source_item(definition, context, game) -> Effect:
+        from foursouls.rulesets.common.movement import TransferItemEffect
+
+        target = _single_target(context, ItemTarget)
+        if not isinstance(context.source_target, ItemTarget):
+            raise EffectBuildError("swapping the source requires an item source")
+        return TransferItemEffect(
+            game, context.source_target, target, allow_eternal_source=True
         )
 
     @staticmethod

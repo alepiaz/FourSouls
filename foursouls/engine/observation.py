@@ -177,6 +177,7 @@ _PUBLIC_EVENTS = (
     ev.EffectFizzled,
     ev.LootPlayed,
     ev.CardDiscarded,
+    ev.ItemVoteCast,
     ev.RewardDrawShortfall,
     ev.ItemActivated,
     ev.ItemGiven,
@@ -222,11 +223,17 @@ def _visible_events(
                 if visible
                 else HiddenDraw(event.player_id, event.source == "monster_kill_loot")
             )
-        elif (
-            isinstance(event, ev.DecisionCompleted) and event.result.owner_id == viewer
-        ) or (isinstance(event, ev.PileObserved) and event.viewer in (None, viewer)):
+        elif _visible_private_event(event, viewer):
             events.append(event)
     return tuple(events)
+
+
+def _visible_private_event(event: ev.Event, viewer: PlayerId) -> bool:
+    if isinstance(event, ev.DecisionCompleted):
+        return event.result.owner_id == viewer
+    if isinstance(event, ev.PileObserved):
+        return event.viewer in (None, viewer)
+    return isinstance(event, ev.HandObserved) and event.viewer == viewer
 
 
 def coin_reward_text(coins: int, rolled: bool) -> str:

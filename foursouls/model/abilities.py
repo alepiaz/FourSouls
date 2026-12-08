@@ -273,6 +273,23 @@ class DiscardLootFromHandDefinition(_StrictDefinition):
     player_target_index: int = Field(default=0, ge=0)
 
 
+class HandOperationDefinition(_StrictDefinition):
+    type: Literal["hand_operation"] = "hand_operation"
+    operation: Literal["rotate_left", "look_and_swap", "put_on_deck"]
+
+
+class VoteToDestroyItemDefinition(_StrictDefinition):
+    type: Literal["vote_to_destroy_item"] = "vote_to_destroy_item"
+
+
+class SwapSourceItemDefinition(_StrictDefinition):
+    type: Literal["swap_source_item"] = "swap_source_item"
+
+
+class DrawControllerLootDefinition(_StrictDefinition):
+    type: Literal["draw_controller_loot"] = "draw_controller_loot"
+
+
 class PileOperationEffect(_StrictDefinition):
     type: Literal["pile_operation"] = "pile_operation"
     operation: Literal[
@@ -372,6 +389,10 @@ EffectDefinition = Annotated[
     | ModifySourceStatsEffect
     | ModifyMonsterGroupStatsEffect
     | DiscardLootFromHandDefinition
+    | HandOperationDefinition
+    | VoteToDestroyItemDefinition
+    | SwapSourceItemDefinition
+    | DrawControllerLootDefinition
     | PileOperationEffect
     | ExpandSlotsEffect
     | MoveCardEffect
@@ -410,13 +431,21 @@ class AbilityDefinition(_StrictDefinition):
             raise ValueError(f"{self.kind.value} abilities cannot declare a trigger")
         if self.kind is not AbilityKind.ACTIVATED and self.costs:
             raise ValueError("only activated abilities can declare costs")
+        self._validate_sequence_effects()
+        self._validate_static_effects()
+        self._validate_rolled_prevention()
+        return self
+
+    def _validate_sequence_effects(self) -> None:
         if self.kind is not AbilityKind.TRIGGERED and any(
             isinstance(effect, DiscardLootFromHandDefinition) for effect in self.effects
         ):
             raise ValueError("discard_loot_from_hand requires a triggered ability")
-        self._validate_static_effects()
-        self._validate_rolled_prevention()
-        return self
+        if self.kind is not AbilityKind.TRIGGERED and any(
+            isinstance(effect, (HandOperationDefinition, VoteToDestroyItemDefinition))
+            for effect in self.effects
+        ):
+            raise ValueError("hand operations and voting require a printed sequence")
 
     def _validate_static_effects(self) -> None:
         if any(
