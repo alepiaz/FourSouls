@@ -331,6 +331,22 @@ class LookAtDeckTopPermission(_StrictDefinition):
     deck: DeckKind
 
 
+class ModifyAttackRollEffect(_StrictDefinition):
+    type: Literal["modify_attack_roll"] = "modify_attack_roll"
+    amount: int
+
+
+class LimitDamageTakenEffect(_StrictDefinition):
+    type: Literal["limit_damage_taken"] = "limit_damage_taken"
+    maximum: int = Field(gt=0)
+
+
+class TransferItemDefinition(_StrictDefinition):
+    type: Literal["transfer_item"] = "transfer_item"
+    item_target_index: int = Field(default=0, ge=0)
+    destination_target_index: int = Field(default=1, ge=0)
+
+
 EffectDefinition = Annotated[
     GrantDeckAttackEffect
     | GrantAttackDefinition
@@ -353,7 +369,10 @@ EffectDefinition = Annotated[
     | PileOperationEffect
     | ExpandSlotsEffect
     | MoveCardEffect
-    | LookAtDeckTopPermission,
+    | LookAtDeckTopPermission
+    | ModifyAttackRollEffect
+    | LimitDamageTakenEffect
+    | TransferItemDefinition,
     Field(discriminator="type"),
 ]
 
@@ -385,13 +404,21 @@ class AbilityDefinition(_StrictDefinition):
             raise ValueError(f"{self.kind.value} abilities cannot declare a trigger")
         if self.kind is not AbilityKind.ACTIVATED and self.costs:
             raise ValueError("only activated abilities can declare costs")
-        self._validate_deck_top_permission()
+        self._validate_static_effects()
         self._validate_rolled_prevention()
         return self
 
-    def _validate_deck_top_permission(self) -> None:
+    def _validate_static_effects(self) -> None:
         if any(
-            isinstance(effect, LookAtDeckTopPermission) for effect in self.effects
+            isinstance(
+                effect,
+                (
+                    LookAtDeckTopPermission,
+                    ModifyAttackRollEffect,
+                    LimitDamageTakenEffect,
+                ),
+            )
+            for effect in self.effects
         ) and (
             self.kind is not AbilityKind.STATIC
             or self.conditions
@@ -399,7 +426,7 @@ class AbilityDefinition(_StrictDefinition):
             or self.usage_limit is not None
         ):
             raise ValueError(
-                "deck-top look permissions must be unconditional static abilities"
+                "continuous effects must be unconditional static abilities"
             )
 
     def _validate_rolled_prevention(self) -> None:

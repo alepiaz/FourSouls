@@ -12,6 +12,7 @@ from foursouls.cards.names import pretty_name
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine import events as ev
 from foursouls.engine.actions import _target_label
+from foursouls.engine.controlled_effects import damage_cap
 from foursouls.model.abilities import LookAtDeckTopPermission
 from foursouls.model.commands import ActivateItem, Command, PlayLoot
 from foursouls.model.decisions import BindingStage, DecisionKind
@@ -178,6 +179,7 @@ _PUBLIC_EVENTS = (
     ev.CardDiscarded,
     ev.RewardDrawShortfall,
     ev.ItemActivated,
+    ev.ItemGiven,
     ev.CharacterActivated,
     ev.ShopBought,
     ev.CoinsGained,
@@ -326,7 +328,7 @@ def _player(game: Game, player: PlayerState) -> PlayerView:
         player.attack_bonus,
         player.cents,
         player.prevent_damage,
-        player.damage_cap,
+        damage_cap(player),
         len(player.hand),
         _controlled(game, player.character, "character") if player.character else None,
         tuple(_controlled(game, item, "item") for item in player.items),

@@ -17,6 +17,7 @@ from foursouls.engine.events import (
     Event,
     EventEntered,
     ItemActivated,
+    ItemGiven,
     MonsterDeathWouldOccur,
     MonsterDied,
     MonsterEnteredActiveSlot,
@@ -57,6 +58,7 @@ _ABILITY_EVENT_TYPES = {
         PreventionWouldBeGranted,
         DamageWouldBeDealt,
         ItemActivated,
+        ItemGiven,
         EventEntered,
         MonsterDeathWouldOccur,
         MonsterDied,
@@ -191,6 +193,14 @@ class EventDispatcher:
                 del self._subscriptions[event_type]
         return removed
 
+    def source_abilities(self, zone_entry_id: str) -> dict[str, AbilityInstance]:
+        return {
+            entry.ability.definition.ability_id: entry.ability
+            for subscriptions in self._subscriptions.values()
+            for entry in subscriptions
+            if entry.zone_entry_id == zone_entry_id
+        }
+
     def dispatch(
         self,
         event: Event,
@@ -205,6 +215,8 @@ class EventDispatcher:
             (TurnStarted, TurnEnding, AttackDeclared, PlayerDied, DeathPenaltyPaid),
         ):
             triggering_player = event.player_id
+        elif isinstance(event, ItemGiven):
+            triggering_player = event.giver_id
         elif isinstance(event, MonsterRewardsGained):
             triggering_player = event.attacker_id
         return tuple(

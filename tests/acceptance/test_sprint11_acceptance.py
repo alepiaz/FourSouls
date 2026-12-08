@@ -4,7 +4,7 @@ Sprint 11 acceptance tests — Treasure card effects + starting eternal items.
 R11.2 — ActivateItem command; TreasureActivateEffect; Mama Mega and Yum Heart
          card definitions; end_of_turn / start_of_turn item recharge.
 R11.3 — Starting Eternal items at setup; damage_cap (Dry Baby);
-         on_enters_play passive hook (Meat!); The D6 / Lucky Foot stubs.
+         continuous attack-roll modifier (Meat!); The D6 / Lucky Foot.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from foursouls.cards.treasures import (
     THE_D6,
     YUM_HEART,
 )
+from foursouls.engine.controlled_effects import attack_roll_modifier
 from foursouls.engine.events import DamageDealt
 from foursouls.engine.game_loop import Game
 from foursouls.engine.rng import RNG
@@ -512,18 +513,18 @@ def test_dry_baby_bought_sets_damage_cap():
 
     g.step(BuyShop(slot_index=0))
 
-    assert p1.damage_cap == 1
+    assert g.observe(p1.player_id).players[0].damage_cap == 1
 
 
 # ---------------------------------------------------------------------------
-# R11.3 — on_enters_play passive hook (Meat!)
+# R11.3 — Meat! modifies attack rolls while controlled
 # ---------------------------------------------------------------------------
 
 
-def test_meat_bought_increments_attack_bonus():
+def test_meat_bought_grants_attack_roll_modifier():
     g = _game_at_action()
     p1 = g.state.get_player(PlayerId("P1"))
-    bonus_before = p1.attack_bonus
+    bonus_before = attack_roll_modifier(p1)
     p1.cents = 100
     meat_ref = _ref("meat-0", MEAT_BANG)
     g.zones.shop_slots.set(0, meat_ref)
@@ -532,7 +533,7 @@ def test_meat_bought_increments_attack_bonus():
 
     g.step(BuyShop(slot_index=0))
 
-    assert p1.attack_bonus == bonus_before + 1
+    assert attack_roll_modifier(p1) == bonus_before + 1
 
 
 def test_meat_stacks_on_second_purchase():
@@ -548,4 +549,4 @@ def test_meat_stacks_on_second_purchase():
     g.state.turn_flags.purchase_used = False  # reset to allow second buy
     g.step(BuyShop(slot_index=1))
 
-    assert p1.attack_bonus == 2
+    assert attack_roll_modifier(p1) == 2

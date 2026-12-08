@@ -300,6 +300,11 @@ Card-specific incomplete effects and exact costs require their own rules before 
 
 R21.1–2 reuse R20 zone/ownership and R23 decision contracts for give, steal, swap, rotate, chooser-owned discard and compound costs. Include turn-relative neighbors, seeded random selection including self where printed, optional decisions and Remote Detonator ballots. R21.3 pack: Decoy, Incubus, Chaos or Remote Detonator after their own dependencies. R21.4–5 optional; R21.6 exit: exchange two items atomically with counters preserved, a previously activated ability resolves for its original controller, private hand selection goes to the proper seat, ties destroy nothing, failed costs leave all assets untouched.
 
+**R21.1 item control scope.** The atomic item transfer and swap use R20
+incarnations and preserve R23’s captured controller. Dry Baby and Meat! use
+live controller queries pulled forward from R25 with maintainer approval.
+The first card pack stays in R21.3.
+
 ### Sprint 22 — Curses + rooms
 
 R22.1/R22.3–4 deliver curse entry, transfer, owner-bound subscriptions and removal on owner death, then optional outside-game bonus souls, threshold checks, permanent retirement and victory on any grant/transfer. Depends on R20 incarnation/origin, R23 timing and R24 death/soul value. R22.6 exit: Curse of Loss fires at the correct death stage and leaves once; Soul of Greed is claimed at the threshold and cannot be reclaimed after destruction. R22.2/R22.5 room deck/room pack explicitly deferred beyond Base V2. This frees the original room capacity for the three audited bonus souls.

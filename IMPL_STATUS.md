@@ -193,6 +193,23 @@ On Python 3.11 and 3.12, the fixed panel preserved every command count, winner, 
 
 These are engine providers for the current three decks. Tests route declarative effects through the existing trigger, continuation, legal-action and observation paths. The card catalog is unchanged. R20.3 card integration, R20.6 continuous permissions and the wider exit, transfer semantics, and staged reward and death transactions retain their roadmap gates. The current providers cover standard face-up retirement. Card-specific visibility, outcomes for incomplete effects and exact costs remain separate rules.
 
+### R21.1 item control changes
+
+The shared transfer effect can give an item to another player or exchange two
+items simultaneously. It validates both live targets before mutating, preserves
+physical references, charge, counters and deck origins, and refreshes owner-bound
+subscriptions without resetting their use limits. A swap logs both gives after
+updating both bindings, then groups their simultaneous triggers in turn order.
+An activation already on the stack keeps its captured controller.
+
+The approved R25 slice reads Dry Baby’s damage cap from the current controller
+when damage commits and applies Meat!’s bonus to the current controller’s attack
+rolls during finalization. Meat! changes the roll face, up to 6. Dry Baby
+retains the existing damage-cap timing in the damage commit. Decoy is scheduled
+for R21.3.
+
+[Acceptance scenarios](tests/acceptance/test_r21_item_control.py)
+
 ### R20.6 private pile visibility and Cain’s Eye
 
 Cain’s Eye registers its printed turn-start ability when the Trinket enters

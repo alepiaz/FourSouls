@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
+from foursouls.engine.controlled_effects import damage_cap
 from foursouls.engine.dice import attack_roll_is_live
 from foursouls.engine.events import (
     CardsWouldBeDrawn,
@@ -49,8 +50,9 @@ def _commit_player_damage(player: PlayerState, amount: int) -> int:
     if player.prevent_damage_instances:
         player.prevent_damage_instances -= 1
         return 0
-    if player.damage_cap > 0:
-        amount = min(amount, player.damage_cap)
+    cap = damage_cap(player)
+    if cap > 0:
+        amount = min(amount, cap)
     absorbed = min(player.prevent_damage, amount)
     player.prevent_damage -= absorbed
     dealt = amount - absorbed

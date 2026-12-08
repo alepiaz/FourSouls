@@ -13,6 +13,7 @@ from foursouls.engine.continuation import (
     WaitForChild,
     WaitForDecision,
 )
+from foursouls.engine.controlled_effects import attack_roll_modifier
 from foursouls.engine.events import (
     RollCancelled,
     RollFinalized,
@@ -79,10 +80,10 @@ class DiceSequence(PrintedSequence):
             if not self.is_live(game):
                 self.cancel(game, "attack_no_longer_live")
                 return Stop(StopReason.CANCELLED)
-            # R23.5 and R25 provide the respective timing/continuous stages.
+            # Apply continuous modifiers after responses and before final-roll triggers.
             roll.status = RollStatus.PRE_FINAL
             roll.status = RollStatus.CONTINUOUS
-            roll.final_value = roll.value
+            roll.final_value = _continuous_roll_value(game, roll)
             roll.status = RollStatus.FINAL
             game.emit(
                 RollFinalized(
@@ -102,6 +103,13 @@ class DiceSequence(PrintedSequence):
             return Complete(roll.final_value)
 
         return execution.advance(stack_id, finalize)
+
+
+def _continuous_roll_value(game: Game, roll: PendingRoll) -> int:
+    if roll.category is not RollCategory.ATTACK:
+        return roll.value
+    player = game.state.get_player(roll.roller)
+    return max(1, min(6, roll.value + attack_roll_modifier(player)))
 
 
 def place_roll(

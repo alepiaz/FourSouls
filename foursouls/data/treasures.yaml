@@ -2,15 +2,19 @@
 
 DRY_BABY:
   name: "Dry Baby"
-  on_enters_play:
-    type: set_damage_cap
-    amount: 1
+  abilities:
+    - ability_id: dry_baby_damage_limit
+      kind: static
+      effects:
+        - {type: limit_damage_taken, maximum: 1}
 
 "MEAT!":
   name: "Meat!"
-  on_enters_play:
-    type: increase_attack_bonus
-    amount: 1
+  abilities:
+    - ability_id: meat_attack_roll
+      kind: static
+      effects:
+        - {type: modify_attack_roll, amount: 1}
 
 # ── Active items ──────────────────────────────────────────────────────────────
 
