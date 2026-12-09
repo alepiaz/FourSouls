@@ -4,7 +4,12 @@ from foursouls.cards.loot import DIME, LOOT_COIN
 from foursouls.cards.monsters import FLY
 from foursouls.cards.treasures import DRY_BABY, GODHEAD
 from foursouls.cli.render import render_events
-from foursouls.engine.events import DestructionCommitted, HandObserved, ItemVoteCast
+from foursouls.engine.events import (
+    DestructionCommitted,
+    EffectFizzled,
+    HandObserved,
+    ItemVoteCast,
+)
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
     ActivateItem,
@@ -27,7 +32,7 @@ def ref(instance, card):
     return CardRef(InstanceId(instance), CardId(card))
 
 
-def setup(card, *, seats=(A, B, C), controller=A, shop=False):
+def setup(card, *, seats=(A, B, C), controller=A, shop=False, response_card=None):
     players = {seat: PlayerState(seat, 5, 5) for seat in seats}
     players[controller].gain_treasure(ref("source", card))
     source = players[controller].items[0]
@@ -35,6 +40,8 @@ def setup(card, *, seats=(A, B, C), controller=A, shop=False):
         player.gain_treasure(ref(f"item-{seat}", DRY_BABY))
         player.hand.append(ref(f"hand-{seat}", DIME))
     players[A].gain_treasure(ref("duplicate-A", DRY_BABY))
+    if response_card is not None:
+        players[C].gain_treasure(ref("response-item", response_card))
     game = setup_game(
         GameState.from_players(list(players.values())),
         loot_cards=[ref(f"loot-{i}", LOOT_COIN) for i in range(25)],
@@ -209,4 +216,56 @@ def test_setup_and_shop_acquisition_apply_printed_eternal():
     command = offered(game, BuyShop)[0]
     game.step(command, actor=A)
     assert any(item.card_ref == card and item.eternal for item in player.items)
+    game.assert_card_conservation()
+
+
+def test_decoy_follows_a_target_that_stays_in_play_under_another_opponent():
+    game, players, source = setup("DECOY", response_card="DECOY")
+    target = players[B].items[0]
+    responder = players[C].items[-1]
+
+    def swap_command(item):
+        return next(
+            cmd
+            for cmd in offered(game, ActivateItem)
+            if cmd.instance_id == item.card_ref.instance_id
+            and cmd.target.card_ref == target.card_ref
+        )
+
+    game.step(swap_command(source), actor=A)
+    game.step(PassPriority(), actor=A)
+    game.step(PassPriority(), actor=B)
+    game.step(swap_command(responder), actor=C)
+    pass_cycle(game)
+    assert target in players[C].items and responder in players[B].items
+    pass_cycle(game)
+    assert target in players[A].items and source in players[C].items
+    assert source.is_tapped and responder.is_tapped
+    game.assert_card_conservation()
+
+
+def test_decoy_fizzles_if_the_target_leaves_play():
+    game, players, source = setup("DECOY", response_card="REMOTE_DETONATOR")
+    target = players[B].items[0].card_ref
+    original = next(
+        cmd
+        for cmd in offered(game, ActivateItem)
+        if cmd.instance_id == source.card_ref.instance_id
+        and cmd.target.card_ref == target
+    )
+    game.step(original, actor=A)
+    game.step(PassPriority(), actor=A)
+    game.step(PassPriority(), actor=B)
+    activate(game, players[C].items[-1], "vote")
+    for voter in (C, A, B):
+        cmd = next(
+            cmd
+            for cmd in offered(game, ChooseTarget)
+            if cmd.target.item.card_ref == target
+        )
+        game.step(cmd, actor=voter)
+    outcome = pass_cycle(game)
+    assert any(isinstance(event, EffectFizzled) for event in outcome.events)
+    assert source in players[A].items and source.is_tapped
+    assert target in game.zones.treasure_discard.cards
     game.assert_card_conservation()

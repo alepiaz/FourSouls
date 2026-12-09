@@ -241,12 +241,14 @@ class Game:
         if target.zone_entry_id is None:
             raise ValueError("control transfer requires a bound item")
         before = self.event_dispatcher.source_abilities(target.zone_entry_id)
+        history = self.zone_identities.item_control_history(target.zone_entry_id)
         self.retire_play_card(target.card_ref, "item")
         rebound = self.register_play_card(
             "item", ItemTarget(recipient, target.card_ref)
         )
         if rebound.zone_entry_id is None:
             raise RuntimeError("registered item lacks a zone entry")
+        self.zone_identities.bind_item_control_history(rebound.zone_entry_id, history)
         for ability_id, ability in self.event_dispatcher.source_abilities(
             rebound.zone_entry_id
         ).items():

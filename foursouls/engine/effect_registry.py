@@ -298,8 +298,15 @@ class EffectRegistry:
         target = _single_target(context, ItemTarget)
         if not isinstance(context.source_target, ItemTarget):
             raise EffectBuildError("swapping the source requires an item source")
+        source = game.zone_identities.resolve_continuous_item(context.source_target)
+        current_target = game.zone_identities.resolve_continuous_item(target)
+        if (
+            current_target is not None
+            and current_target.player_id == context.controller_id
+        ):
+            current_target = None
         return TransferItemEffect(
-            game, context.source_target, target, allow_eternal_source=True
+            game, source, current_target, allow_eternal_source=True
         )
 
     @staticmethod

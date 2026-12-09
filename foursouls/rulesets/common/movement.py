@@ -98,8 +98,8 @@ class TransferItemEffect:
     """Give an item to a player or exchange two items simultaneously."""
 
     game: Game
-    item: AnyTarget
-    destination: AnyTarget
+    item: AnyTarget | None
+    destination: AnyTarget | None
     allow_eternal_source: bool = False
 
     def _transfers(self) -> tuple[tuple[ItemTarget, PlayerId], ...]:

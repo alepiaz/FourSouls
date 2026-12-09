@@ -225,7 +225,9 @@ provider using a test-only declarative monster trigger.
 
 The four cards are defined in the treasure registry and exercised in custom
 layouts via offered item activations and decisions. Decoy uses the existing
-atomic exchange, including when its source has Eternal. Incubus exposes the
+atomic exchange, including when its source has Eternal. Owner registrations
+refresh on control changes while Decoy can still follow the same in-play
+object. A true exit clears that continuity. Incubus exposes the
 viewed hand and exact swap options to its controller and allows returning its
 newly drawn card. Chaos transfers snapshots of the hands clockwise. Remote
 Detonator records one vote per seat in controller-relative order, resolves a
