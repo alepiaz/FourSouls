@@ -242,7 +242,9 @@ def _play(game: Game) -> None:
         seated = actor
         view = game.observe(actor, events=events)
         display_board(view)
-        display_events(view.events)
+        display_events(
+            tuple(event for event in view.events if event not in view.item_ballots)
+        )
         chosen = prompt_action(view)
         if chosen is None:
             break

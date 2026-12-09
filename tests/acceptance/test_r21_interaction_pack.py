@@ -2,11 +2,13 @@ import pytest
 
 from foursouls.cards.loot import DIME, LOOT_COIN
 from foursouls.cards.monsters import FLY
-from foursouls.cards.treasures import DRY_BABY, GODHEAD, TREASURE_REGISTRY
+from foursouls.cards.treasures import DRY_BABY, GODHEAD
+from foursouls.cli.render import render_events
 from foursouls.engine.events import DestructionCommitted, HandObserved, ItemVoteCast
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
     ActivateItem,
+    BuyShop,
     ChooseTarget,
     DeclineDecision,
     PassPriority,
@@ -27,13 +29,12 @@ def ref(instance, card):
 
 def setup(card, *, seats=(A, B, C), controller=A, shop=False):
     players = {seat: PlayerState(seat, 5, 5) for seat in seats}
-    players[controller].gain_treasure(
-        ref("source", card), eternal=TREASURE_REGISTRY[CardId(card)].eternal
-    )
+    players[controller].gain_treasure(ref("source", card))
     source = players[controller].items[0]
     for seat, player in players.items():
         player.gain_treasure(ref(f"item-{seat}", DRY_BABY))
         player.hand.append(ref(f"hand-{seat}", DIME))
+    players[A].gain_treasure(ref("duplicate-A", DRY_BABY))
     game = setup_game(
         GameState.from_players(list(players.values())),
         loot_cards=[ref(f"loot-{i}", LOOT_COIN) for i in range(25)],
@@ -155,15 +156,26 @@ def test_remote_detonator_votes_in_controller_order_and_tallies(outcome):
         else players[A].items[0].card_ref
     )
     end_events = []
-    for voter in (B, C, A):
+    for ballot_count, voter in enumerate((B, C, A)):
         assert game.acting_seat == voter
         assert game.pending_decision.owner_id == voter
+        view = game.observe(voter)
+        assert [event.voter for event in view.item_ballots] == [B, C][:ballot_count]
+        if ballot_count:
+            assert [
+                event.voter for event in view.events if isinstance(event, ItemVoteCast)
+            ] == [[B, C][ballot_count - 1]]
+            empty = game.observe(voter, events=())
+            assert empty.events == () and empty.item_ballots == view.item_ballots
+        labels = [action.target_label for action in view.actions]
+        assert len(set(labels)) == len(labels)
         commands = offered(game, ChooseTarget)
         assert all(isinstance(cmd.target, ItemVoteTarget) for cmd in commands)
         selected = players[voter].items[0].card_ref if outcome == "tie" else target_ref
         command = next(cmd for cmd in commands if cmd.target.item.card_ref == selected)
         if outcome == "shop":
             assert isinstance(command.target.item, ShopItemTarget)
+        first_a_copy = selected == players[A].items[0].card_ref
         wrong = A if voter != A else B
         with pytest.raises(ValueError):
             game.step(command, actor=wrong)
@@ -172,9 +184,29 @@ def test_remote_detonator_votes_in_controller_order_and_tallies(outcome):
         assert any(
             isinstance(e, ItemVoteCast) and e.voter == voter for e in result.events
         )
+        if first_a_copy:
+            assert "(A, copy 1)" in render_events(result.events)
     assert game.pending_decision is None
     destroyed = [e.card_ref for e in end_events if isinstance(e, DestructionCommitted)]
     assert destroyed == ([target_ref] if outcome in {"destroy", "shop"} else [])
     if outcome == "shop":
         assert game.zones.shop_slots.get(0) != target_ref
+    game.assert_card_conservation()
+
+
+def test_setup_and_shop_acquisition_apply_printed_eternal():
+    player = PlayerState(A, 5, 5, cents=20)
+    card = ref("shop-incubus", "INCUBUS")
+    game = setup_game(
+        GameState.from_players([player]),
+        loot_cards=[],
+        treasure_cards=[card],
+        monster_cards=[ref("fly", FLY)],
+        rng=RNG(0),
+        check_conservation=True,
+    )
+    reach_action(game)
+    command = offered(game, BuyShop)[0]
+    game.step(command, actor=A)
+    assert any(item.card_ref == card and item.eternal for item in player.items)
     game.assert_card_conservation()

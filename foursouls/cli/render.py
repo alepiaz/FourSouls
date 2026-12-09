@@ -177,9 +177,18 @@ def _render_result_event(event: Event) -> str:
 
 def _render_observed_cards(event: HandObserved | ItemVoteCast | PileObserved) -> str:
     from foursouls.engine.events import HandObserved, ItemVoteCast
+    from foursouls.model.target import ShopItemTarget
 
     if isinstance(event, ItemVoteCast):
-        return f"  > {event.voter} votes for {pretty_name(event.card_ref.card_id)}"
+        item = event.item
+        location = (
+            f"shop slot {item.slot_index + 1}"
+            if isinstance(item, ShopItemTarget)
+            else str(item.player_id)
+        )
+        if event.copy_number is not None:
+            location += f", copy {event.copy_number}"
+        return f"  > {event.voter} votes for {pretty_name(item.card_ref.card_id)} ({location})"
     names = ", ".join(pretty_name(card.card_id) for card in event.cards) or "empty"
     if isinstance(event, HandObserved):
         return f"  > Looked at {event.player_id}'s hand: {names}"
@@ -284,6 +293,7 @@ def render_board(view: Observation) -> str:
         *(f"  {slot + 1}. {card.name}" for slot, card in view.shop),
         "Piles: " + " | ".join(_pile_label(pile) for pile in view.piles),
         *_stack_rows(view),
+        *map(_render_observed_cards, view.item_ballots),
     ]
     if view.revealed_monster is not None:
         lines.append(f"Revealed monster: {view.revealed_monster.name}")

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from foursouls.cards.treasures import TREASURE_REGISTRY
@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     )
     from foursouls.engine.game_loop import Game
     from foursouls.model.game_state import GameState
+    from foursouls.model.refs import PlayerId
 
 
 def live_vote_item(item: ItemTarget | ShopItemTarget, game: Game) -> bool:
@@ -55,26 +56,50 @@ def _options(game: Game) -> tuple[ItemVoteTarget, ...]:
     return tuple(choices)
 
 
-def _recorded_ballots(frame: ExecutionFrame) -> list[ItemTarget | ShopItemTarget]:
-    return [
-        entry.result.target.item
+def _recorded_ballots(frame: ExecutionFrame, game: Game) -> tuple[ItemVoteCast, ...]:
+    return tuple(
+        _ballot(frame.stack_id, entry.result.owner_id, entry.result.target.item, game)
         for entry in frame.received
         if entry.cursor == frame.cursor
         and isinstance(entry.result, DecisionResult)
         and isinstance(entry.result.target, ItemVoteTarget)
-    ]
+    )
+
+
+def _ballot(
+    stack_id: int, voter: PlayerId, item: ItemTarget | ShopItemTarget, game: Game
+) -> ItemVoteCast:
+    copy_number = (
+        game.state.item_copy_number(item.player_id, item.card_ref)
+        if isinstance(item, ItemTarget)
+        else None
+    )
+    return ItemVoteCast(stack_id, voter, item, copy_number)
+
+
+def pending_ballots(game: Game) -> tuple[ItemVoteCast, ...]:
+    decision = game.pending_decision
+    if decision is None or not any(
+        isinstance(option, ItemVoteTarget) for option in decision.candidates
+    ):
+        return ()
+    frame = next(
+        (
+            frame
+            for frame in game.execution_frames()
+            if frame.stack_id == decision.stack_id
+        ),
+        None,
+    )
+    return _recorded_ballots(frame, game) if frame is not None else ()
 
 
 def resolve_item_vote(
     frame: ExecutionFrame, response: InterruptionResult | None, game: Game
 ) -> InstructionOutcome:
-    from dataclasses import replace
-
-    if isinstance(response, DecisionResult) and isinstance(
-        response.target, ItemVoteTarget
-    ):
-        game.log.append(ItemVoteCast(response.owner_id, response.target.item.card_ref))
-    ballots = _recorded_ballots(frame)
+    ballots = _recorded_ballots(frame, game)
+    if response is not None and ballots:
+        game.log.append(ballots[-1])
     order = game.state.turn_order
     if len(ballots) < len(order):
         candidates = _options(game)
@@ -83,12 +108,11 @@ def resolve_item_vote(
         voter = order[
             (order.index(frame.context.controller_id) + len(ballots)) % len(order)
         ]
-        return WaitForDecision(
-            game.ability_engine.resolution_options(
-                frame.context, voter, frame.stack_id, candidates
-            )
+        decision = game.ability_engine.resolution_options(
+            frame.context, voter, frame.stack_id, candidates
         )
-    rankings = Counter(ballots).most_common(2)
+        return WaitForDecision(decision)
+    rankings = Counter(ballot.item for ballot in ballots).most_common(2)
     if len(rankings) == 2 and rankings[0][1] == rankings[1][1]:
         return Complete(False)
     winner = rankings[0][0]

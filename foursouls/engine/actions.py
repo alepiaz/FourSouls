@@ -155,7 +155,7 @@ def _target_label(game: Game, target: DecisionTarget | None) -> str:
     if isinstance(target, RollTarget):
         return _roll_target_label(game, target)
     if isinstance(target, (ItemTarget, SoulTarget, HandCardTarget, ItemVoteTarget)):
-        return _card_target_label(target)
+        return _card_target_label(game, target)
     if isinstance(target, MonsterTarget):
         monster_name = "slot " + str(target.slot_index)
         if game.zones is not None:
@@ -167,6 +167,7 @@ def _target_label(game: Game, target: DecisionTarget | None) -> str:
 
 
 def _card_target_label(
+    game: Game,
     target: ItemTarget | SoulTarget | HandCardTarget | ItemVoteTarget,
 ) -> str:
     if isinstance(target, ItemVoteTarget):
@@ -174,6 +175,12 @@ def _card_target_label(
         if isinstance(item, ShopItemTarget):
             return f" → {pretty_name(item.card_ref.card_id)} (shop slot {item.slot_index + 1})"
         target = item
+    if isinstance(target, ItemTarget):
+        copy_number = game.state.item_copy_number(target.player_id, target.card_ref)
+        if copy_number is not None:
+            return (
+                f" → {target.card_ref.card_id} ({target.player_id}, copy {copy_number})"
+            )
     return f" → {target.card_ref.card_id} ({target.player_id})"
 
 

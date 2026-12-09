@@ -8,7 +8,12 @@ from foursouls.model.phase import Phase
 from foursouls.model.piles import DeckKind, PileKind
 from foursouls.model.refs import CardId, CardRef, PlayerId
 from foursouls.model.rolls import RollCategory, RollOperation
-from foursouls.model.target import MonsterTarget, PlayerTarget
+from foursouls.model.target import (
+    ItemTarget,
+    MonsterTarget,
+    PlayerTarget,
+    ShopItemTarget,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,8 +236,10 @@ class ItemGiven(Event):
 
 @dataclass(frozen=True, slots=True)
 class ItemVoteCast(Event):
+    stack_id: int
     voter: PlayerId
-    card_ref: CardRef
+    item: ItemTarget | ShopItemTarget
+    copy_number: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

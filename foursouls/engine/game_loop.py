@@ -71,7 +71,7 @@ from foursouls.model.decisions import (
 )
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
-from foursouls.model.refs import CardRef, PlayerId
+from foursouls.model.refs import CardId, CardRef, PlayerId
 from foursouls.model.rolls import RollView
 from foursouls.model.stack_metadata import StackKind, StackMetadata
 from foursouls.model.target import (
@@ -213,15 +213,28 @@ class Game:
             )
             card_id = target.card_ref.card_id
             if isinstance(target, ItemTarget) and card_id is not None:
-                self.event_dispatcher.register_source(
-                    source, item_abilities(card_id), target.player_id
-                )
+                self._register_item_source(source, target, card_id)
         bound = replace(target, zone_entry_id=source.zone_entry_id)
         if self.zone_identities.resolve(source.zone_entry_id) != bound:
             raise ValueError(
                 "registered card location differs from its current controller"
             )
         return bound
+
+    def _register_item_source(
+        self, source: AbilitySource, target: ItemTarget, card_id: CardId
+    ) -> None:
+        from foursouls.cards.treasures import TREASURE_REGISTRY
+
+        definition = TREASURE_REGISTRY.get(card_id)
+        if definition is not None and definition.eternal:
+            for item in self.state.get_player(target.player_id).items:
+                if item.card_ref == target.card_ref:
+                    item.eternal = True
+                    break
+        self.event_dispatcher.register_source(
+            source, item_abilities(card_id), target.player_id
+        )
 
     def rebind_item(self, target: ItemTarget, recipient: PlayerId) -> str:
         """Register the new controller while preserving the item's ability usage."""

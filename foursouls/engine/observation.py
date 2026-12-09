@@ -154,6 +154,7 @@ class Observation:
     forced_deck_attack: bool
     combat_from_deck: bool
     retired: tuple[CardView, ...] = ()
+    item_ballots: tuple[ev.ItemVoteCast, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -516,6 +517,8 @@ def _decision(game: Game, viewer: PlayerId) -> DecisionView | None:
 def observe(
     game: Game, viewer: PlayerId, *, events: Sequence[ev.Event] | None = None
 ) -> Observation:
+    from foursouls.engine.item_voting import pending_ballots
+
     own = game.state.get_player(viewer)
     monsters, shop, piles = _zones(game, viewer)
     players = tuple(
@@ -558,4 +561,5 @@ def observe(
         bool(game.state.turn_flags.forced_deck_attacks),
         game.combat is not None and game.combat.from_deck,
         retired,
+        pending_ballots(game),
     )
