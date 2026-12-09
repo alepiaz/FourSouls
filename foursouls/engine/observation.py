@@ -154,6 +154,7 @@ class Observation:
     forced_deck_attack: bool
     combat_from_deck: bool
     retired: tuple[CardView, ...] = ()
+    item_ballots: tuple[ev.ItemVoteCast, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,6 +178,7 @@ _PUBLIC_EVENTS = (
     ev.EffectFizzled,
     ev.LootPlayed,
     ev.CardDiscarded,
+    ev.ItemVoteCast,
     ev.RewardDrawShortfall,
     ev.ItemActivated,
     ev.ItemGiven,
@@ -222,11 +224,17 @@ def _visible_events(
                 if visible
                 else HiddenDraw(event.player_id, event.source == "monster_kill_loot")
             )
-        elif (
-            isinstance(event, ev.DecisionCompleted) and event.result.owner_id == viewer
-        ) or (isinstance(event, ev.PileObserved) and event.viewer in (None, viewer)):
+        elif _visible_private_event(event, viewer):
             events.append(event)
     return tuple(events)
+
+
+def _visible_private_event(event: ev.Event, viewer: PlayerId) -> bool:
+    if isinstance(event, ev.DecisionCompleted):
+        return event.result.owner_id == viewer
+    if isinstance(event, ev.PileObserved):
+        return event.viewer in (None, viewer)
+    return isinstance(event, ev.HandObserved) and event.viewer == viewer
 
 
 def coin_reward_text(coins: int, rolled: bool) -> str:
@@ -509,6 +517,8 @@ def _decision(game: Game, viewer: PlayerId) -> DecisionView | None:
 def observe(
     game: Game, viewer: PlayerId, *, events: Sequence[ev.Event] | None = None
 ) -> Observation:
+    from foursouls.engine.item_voting import pending_ballots
+
     own = game.state.get_player(viewer)
     monsters, shop, piles = _zones(game, viewer)
     players = tuple(
@@ -551,4 +561,5 @@ def observe(
         bool(game.state.turn_flags.forced_deck_attacks),
         game.combat is not None and game.combat.from_deck,
         retired,
+        pending_ballots(game),
     )

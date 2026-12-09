@@ -70,7 +70,26 @@ def _make_control_roll(operation, options=(), category=None):
     return make_tap_effect
 
 
+def _make_printed_sequence(instructions):
+    from pydantic import TypeAdapter
+
+    from foursouls.engine.printed_sequence import PrintedSequence
+    from foursouls.model.abilities import EffectDefinition
+
+    definitions = TypeAdapter(tuple[EffectDefinition, ...]).validate_python(
+        instructions
+    )
+    if not definitions:
+        raise ValueError("an activation must have at least one instruction")
+
+    def make_tap_effect(target, game):
+        return PrintedSequence(definitions)
+
+    return make_tap_effect
+
+
 TAP_EFFECT_REGISTRY = {
+    "printed_sequence": _make_printed_sequence,
     "aoe_damage": _make_aoe_damage,
     "prevent_damage_to_target": _make_prevent_damage_to_target,
     "control_roll": _make_control_roll,

@@ -99,20 +99,30 @@ class TargetResolver:
                 and target.matches(monster)
                 and monster.is_alive()
             )
-        if isinstance(target, (ItemTarget, SoulTarget)):
+        if isinstance(target, ItemTarget):
+            return self.is_live_item(target, game)
+        if isinstance(target, SoulTarget):
             if (
                 target.zone_entry_id is None
                 or self.zone_identities.resolve(target.zone_entry_id) != target
             ):
                 return False
             player = game.state.get_player(target.player_id)
-            if isinstance(target, SoulTarget):
-                return target.card_ref in player.souls
-            return any(
-                item.card_ref == target.card_ref and not item.eternal
-                for item in player.items
-            )
+            return target.card_ref in player.souls
         return False
+
+    def is_live_item(
+        self, target: ItemTarget, game, *, allow_eternal: bool = False
+    ) -> bool:
+        entry = target.zone_entry_id
+        return (
+            entry is not None
+            and self.zone_identities.resolve(entry) == target
+            and any(
+                item.card_ref == target.card_ref and (allow_eternal or not item.eternal)
+                for item in game.state.get_player(target.player_id).items
+            )
+        )
 
     def resolve(
         self,

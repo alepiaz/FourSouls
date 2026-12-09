@@ -136,6 +136,9 @@ def _activation_targets(
 def _action_phase_targets(
     game: Game, target_type: str | None
 ) -> Iterator[AnyTarget | None]:
+    if target_type == "opponent_item":
+        yield from _opponent_items(game)
+        return
     if target_type not in ("player", "player_or_monster"):
         yield None
         return
@@ -145,6 +148,17 @@ def _action_phase_targets(
             monster = game.zones.monster_slots.get(idx)
             if monster is not None and not monster.is_event:
                 yield game.monster_target(idx)
+
+
+def _opponent_items(game: Game) -> Iterator[ItemTarget]:
+    actor = game.priority.current()
+    for seat in game.state.turn_order:
+        if seat == actor:
+            continue
+        for item in game.state.get_player(seat).items:
+            source = game.zone_identities.active_source(item.card_ref, zone="item")
+            if not item.eternal and source is not None:
+                yield ItemTarget(seat, item.card_ref, source.zone_entry_id)
 
 
 def item_activation_commands(

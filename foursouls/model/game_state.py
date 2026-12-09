@@ -5,7 +5,7 @@ from typing import Dict, List, Optional
 
 from .phase import Phase, TurnFlags
 from .player_state import PlayerState
-from .refs import PlayerId
+from .refs import CardRef, PlayerId
 
 
 @dataclass(slots=True)
@@ -42,6 +42,14 @@ class GameState:
             return self.players[player_id]
         except KeyError as e:
             raise KeyError(f"Unknown player_id: {player_id}") from e
+
+    def item_copy_number(self, owner: PlayerId, card: CardRef) -> int | None:
+        copies = [
+            item.card_ref
+            for item in self.get_player(owner).items
+            if item.card_ref.card_id == card.card_id
+        ]
+        return copies.index(card) + 1 if len(copies) > 1 and card in copies else None
 
     def next_player_id(self, player_id: PlayerId) -> PlayerId:
         idx = self.turn_order.index(player_id)

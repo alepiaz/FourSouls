@@ -154,7 +154,10 @@ class _ItemActivationEntry(BaseModel):
     ability_id: str = Field(min_length=1)
     costs: tuple[CostDefinition, ...] = Field(min_length=1, max_length=1)
     target_type: (
-        Literal["player", "player_or_monster", "roll", "non_attack_roll"] | None
+        Literal[
+            "player", "player_or_monster", "roll", "non_attack_roll", "opponent_item"
+        ]
+        | None
     ) = None
     cancellation_scope: CancellationScope | None = None
     effect: _TreasureEffect

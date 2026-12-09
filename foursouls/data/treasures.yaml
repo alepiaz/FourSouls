@@ -84,3 +84,54 @@ THE_CURSE:
   tap_effect_description: >
     Put the top card of any discard on top of its deck.
     (Stub — DeckTarget system in R11.4)
+
+DECOY:
+  name: Decoy
+  activations:
+    - ability_id: swap
+      description: Exchange this item with an opponent's non-Eternal item.
+      costs: [{type: tap_source}]
+      target_type: opponent_item
+      effect:
+        type: printed_sequence
+        instructions: [{type: swap_source_item}]
+
+INCUBUS:
+  name: Incubus
+  eternal: true
+  activations:
+    - ability_id: inspect_and_swap
+      description: Inspect a hand privately and optionally exchange one card from each hand.
+      costs: [{type: tap_source}]
+      target_type: player
+      effect:
+        type: printed_sequence
+        instructions: [{type: hand_operation, operation: look_and_swap}]
+    - ability_id: loot_and_return
+      description: Draw one loot card, then return a card from your hand to the deck top.
+      costs: [{type: tap_source}]
+      effect:
+        type: printed_sequence
+        instructions:
+          - {type: draw_controller_loot}
+          - {type: hand_operation, operation: put_on_deck}
+
+CHAOS:
+  name: Chaos
+  activations:
+    - ability_id: rotate
+      description: Pass all hands clockwise simultaneously.
+      costs: [{type: tap_source}]
+      effect:
+        type: printed_sequence
+        instructions: [{type: hand_operation, operation: rotate_left}]
+
+REMOTE_DETONATOR:
+  name: Remote Detonator
+  activations:
+    - ability_id: vote
+      description: All players vote on an item. Destroy the sole plurality winner.
+      costs: [{type: tap_source}]
+      effect:
+        type: printed_sequence
+        instructions: [{type: vote_to_destroy_item}]

@@ -27,7 +27,9 @@ from foursouls.model.abilities import (
     AllMonstersSelector,
     ChoiceSelector,
     DiscardLootFromHandDefinition,
+    HandOperationDefinition,
     PileOperationEffect,
+    VoteToDestroyItemDefinition,
 )
 from foursouls.model.commands import ChooseTarget, DeclineDecision
 from foursouls.model.decisions import (
@@ -45,6 +47,7 @@ from foursouls.model.target import (
     DecisionTarget,
     HandCardTarget,
     ItemTarget,
+    ItemVoteTarget,
     PileCardTarget,
     ReplacementOrderTarget,
     RollTarget,
@@ -65,6 +68,10 @@ def _decision_target_is_live(
         return game.zones is not None and game.zones.matches_pile_card(target)
     if isinstance(target, HandCardTarget):
         return target.card_ref in game.state.get_player(target.player_id).hand
+    if isinstance(target, ItemVoteTarget):
+        from foursouls.engine.item_voting import live_vote_item
+
+        return live_vote_item(target.item, game)
     if isinstance(target, ReplacementOrderTarget):
         decision = game.pending_decision
         return decision is not None and target in decision.candidates
@@ -377,6 +384,24 @@ class AbilityEngine:
             stack_id=stack_id,
         )
 
+    def resolution_options(
+        self,
+        context: AbilityContext,
+        owner_id: PlayerId,
+        stack_id: int,
+        candidates: tuple[DecisionTarget, ...],
+        *,
+        optional: bool = False,
+    ) -> PendingDecision:
+        return self._allocate_decision(
+            context,
+            owner_id,
+            BindingStage.RESOLUTION,
+            candidates,
+            optional=optional,
+            stack_id=stack_id,
+        )
+
     def pile_decision(
         self,
         context: AbilityContext,
@@ -501,7 +526,13 @@ class AbilityEngine:
             if len(definitions) == 1
             and not bindings
             and not isinstance(
-                definitions[0], (DiscardLootFromHandDefinition, PileOperationEffect)
+                definitions[0],
+                (
+                    DiscardLootFromHandDefinition,
+                    HandOperationDefinition,
+                    PileOperationEffect,
+                    VoteToDestroyItemDefinition,
+                ),
             )
             else PrintedSequence((*bindings, *definitions))
         )

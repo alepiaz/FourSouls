@@ -8,7 +8,12 @@ from foursouls.model.phase import Phase
 from foursouls.model.piles import DeckKind, PileKind
 from foursouls.model.refs import CardId, CardRef, PlayerId
 from foursouls.model.rolls import RollCategory, RollOperation
-from foursouls.model.target import MonsterTarget, PlayerTarget
+from foursouls.model.target import (
+    ItemTarget,
+    MonsterTarget,
+    PlayerTarget,
+    ShopItemTarget,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,6 +27,13 @@ class Event:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "name", type(self).__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class HandObserved(Event):
+    player_id: PlayerId
+    cards: tuple[CardRef, ...]
+    viewer: PlayerId
 
 
 @dataclass(frozen=True, slots=True)
@@ -220,6 +232,14 @@ class ItemGiven(Event):
     giver_id: PlayerId
     recipient_id: PlayerId
     zone_entry_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class ItemVoteCast(Event):
+    stack_id: int
+    voter: PlayerId
+    item: ItemTarget | ShopItemTarget
+    copy_number: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

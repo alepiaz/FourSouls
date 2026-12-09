@@ -311,6 +311,13 @@ acceptance fixture checks private options, rejected submissions, physical
 movement and an empty hand. Card wiring and the remaining Sprint 21 mechanics
 retain their roadmap gates.
 
+**R21.3 Base Game V2 interaction pack.** The maintainer approved delivery of
+Decoy, Incubus, Chaos and Remote Detonator in one PR, with their needed hand
+operations and voting implemented before the card wiring. The acceptance
+scenarios exercise both Incubus modes, the exact-item exchange, clockwise
+rotation, optional private choices, and ties and destruction through public
+commands. The rest of the R21.6 exit retains its own gate.
+
 ### Sprint 22 — Curses + rooms
 
 R22.1/R22.3–4 deliver curse entry, transfer, owner-bound subscriptions and removal on owner death, then optional outside-game bonus souls, threshold checks, permanent retirement and victory on any grant/transfer. Depends on R20 incarnation/origin, R23 timing and R24 death/soul value. R22.6 exit: Curse of Loss fires at the correct death stage and leaves once; Soul of Greed is claimed at the threshold and cannot be reclaimed after destruction. R22.2/R22.5 room deck/room pack explicitly deferred beyond Base V2. This frees the original room capacity for the three audited bonus souls.

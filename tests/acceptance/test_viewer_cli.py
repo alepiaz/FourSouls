@@ -364,7 +364,8 @@ def test_public_temporary_modifier_and_charged_item_groups(monkeypatch):
     assert "The D6 \u00d72" in render_board(game.observe(A))
     game.state.get_player(A).items[0].tap()
     split = render_board(game.observe(A))
-    assert "The D6 [exhausted]" in split and "The D6 [charged]" in split
+    assert "The D6 [exhausted, Eternal]" in split
+    assert "The D6 [charged, Eternal]" in split
     monkeypatch.setattr(RNG, "roll_d6", lambda _: 4)
     game.step(PlayLoot(rune), actor=A)
     cycle(game)

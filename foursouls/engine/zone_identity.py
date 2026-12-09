@@ -20,6 +20,7 @@ class ZoneIdentityRegistry:
     _active_targets: dict[str, AnyTarget] = field(default_factory=dict)
     _active_sources: dict[str, AbilitySource] = field(default_factory=dict)
     _active_by_instance: dict[InstanceId, str] = field(default_factory=dict)
+    _item_predecessors: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     def enter(
         self,
@@ -74,9 +75,28 @@ class ZoneIdentityRegistry:
         source = self._active_sources.pop(zone_entry_id, None)
         if source is None:
             return False
+        self._item_predecessors.pop(zone_entry_id, None)
         del self._active_targets[zone_entry_id]
         del self._active_by_instance[source.card_ref.instance_id]
         return True
+
+    def item_control_history(self, zone_entry_id: str) -> tuple[str, ...]:
+        return (*self._item_predecessors.get(zone_entry_id, ()), zone_entry_id)
+
+    def bind_item_control_history(
+        self, zone_entry_id: str, previous_entries: tuple[str, ...]
+    ) -> None:
+        self._item_predecessors[zone_entry_id] = previous_entries
+
+    def resolve_continuous_item(self, target: ItemTarget) -> ItemTarget | None:
+        # Owner registration can change while the object stays in the play zone.
+        source = self.active_source(target.card_ref, zone="item")
+        if source is None or target.zone_entry_id not in self.item_control_history(
+            source.zone_entry_id
+        ):
+            return None
+        current = self.resolve(source.zone_entry_id)
+        return current if isinstance(current, ItemTarget) else None
 
     def matches(
         self, card_ref: CardRef, *, zone: str, target: AnyTarget, zone_entry_id: str

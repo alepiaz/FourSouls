@@ -26,7 +26,13 @@ from foursouls.model.target import (
 )
 
 if TYPE_CHECKING:
-    from foursouls.engine.events import CardDrawn, Event
+    from foursouls.engine.events import (
+        CardDrawn,
+        Event,
+        HandObserved,
+        ItemVoteCast,
+        PileObserved,
+    )
     from foursouls.model.target import AnyTarget
 
 
@@ -150,6 +156,8 @@ def _render_draw(event: CardDrawn) -> str:
 
 def _render_result_event(event: Event) -> str:
     from foursouls.engine.events import (
+        HandObserved,
+        ItemVoteCast,
         MonsterDied,
         PileObserved,
         RewardDrawShortfall,
@@ -158,15 +166,34 @@ def _render_result_event(event: Event) -> str:
 
     if isinstance(event, MonsterDied):
         return f"  > {event.monster_name} dies"
-    if isinstance(event, PileObserved):
-        label = "Revealed" if event.viewer is None else "Looked at"
-        names = ", ".join(pretty_name(card.card_id) for card in event.cards) or "empty"
-        return f"  > {label} {event.deck} {event.pile}: {names}"
+    if isinstance(event, (HandObserved, ItemVoteCast, PileObserved)):
+        return _render_observed_cards(event)
     if isinstance(event, RewardDrawShortfall):
         return f"  > {event.player_id} drew {event.drawn} of {event.requested} from {event.deck}"
     if isinstance(event, StackItemCancelled):
         return f"  > Stack entry #{event.stack_id} was cancelled"
     return f"  > {event.name}"
+
+
+def _render_observed_cards(event: HandObserved | ItemVoteCast | PileObserved) -> str:
+    from foursouls.engine.events import HandObserved, ItemVoteCast
+    from foursouls.model.target import ShopItemTarget
+
+    if isinstance(event, ItemVoteCast):
+        item = event.item
+        location = (
+            f"shop slot {item.slot_index + 1}"
+            if isinstance(item, ShopItemTarget)
+            else str(item.player_id)
+        )
+        if event.copy_number is not None:
+            location += f", copy {event.copy_number}"
+        return f"  > {event.voter} votes for {pretty_name(item.card_ref.card_id)} ({location})"
+    names = ", ".join(pretty_name(card.card_id) for card in event.cards) or "empty"
+    if isinstance(event, HandObserved):
+        return f"  > Looked at {event.player_id}'s hand: {names}"
+    label = "Revealed" if event.viewer is None else "Looked at"
+    return f"  > {label} {event.deck} {event.pile}: {names}"
 
 
 def render_events(events: "Sequence[Event]") -> str:
@@ -266,6 +293,7 @@ def render_board(view: Observation) -> str:
         *(f"  {slot + 1}. {card.name}" for slot, card in view.shop),
         "Piles: " + " | ".join(_pile_label(pile) for pile in view.piles),
         *_stack_rows(view),
+        *map(_render_observed_cards, view.item_ballots),
     ]
     if view.revealed_monster is not None:
         lines.append(f"Revealed monster: {view.revealed_monster.name}")

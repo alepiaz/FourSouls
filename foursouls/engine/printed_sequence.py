@@ -22,14 +22,18 @@ from foursouls.model.abilities import (
     AllMonstersSelector,
     ChoiceSelector,
     DiscardLootFromHandDefinition,
+    DrawControllerLootDefinition,
     EffectDefinition,
+    HandOperationDefinition,
     PileOperationEffect,
+    VoteToDestroyItemDefinition,
 )
 from foursouls.model.decisions import BindingStage, DecisionOutcome, DecisionResult
 from foursouls.model.effects import Effect
 from foursouls.model.target import (
     AnyTarget,
     HandCardTarget,
+    ItemVoteTarget,
     PileCardTarget,
     PlayerTarget,
     ReplacementOrderTarget,
@@ -135,6 +139,7 @@ class PrintedSequence:
                             result.target,
                             (
                                 HandCardTarget,
+                                ItemVoteTarget,
                                 PileCardTarget,
                                 TriggerOrderTarget,
                                 ReplacementOrderTarget,
@@ -168,6 +173,16 @@ class PrintedSequence:
                 return _discard_loot_from_hand(
                     definition, frame, targets, response, stack_id, game
                 )
+            if isinstance(definition, VoteToDestroyItemDefinition):
+                from foursouls.engine.item_voting import resolve_item_vote
+
+                return resolve_item_vote(frame, response, game)
+            if isinstance(definition, HandOperationDefinition):
+                from foursouls.engine.hand_operations import resolve_hand_operation
+
+                return resolve_hand_operation(
+                    definition, frame, targets, response, game
+                )
             if isinstance(definition, ResolutionGroup):
                 context = replace(frame.context, selected_targets=targets)
                 resolution = TargetResolver(game.zone_identities).resolve(
@@ -184,6 +199,7 @@ class PrintedSequence:
                             selected,
                             (
                                 HandCardTarget,
+                                ItemVoteTarget,
                                 PileCardTarget,
                                 TriggerOrderTarget,
                                 ReplacementOrderTarget,
@@ -219,6 +235,8 @@ class PrintedSequence:
                     definition, context, game
                 )
             if not effect.validate(game.state):
+                if isinstance(definition, DrawControllerLootDefinition):
+                    return Complete(False)
                 if (
                     isinstance(definition, PreparedInstruction)
                     and definition.invalid_is_noop
