@@ -78,7 +78,9 @@ class TargetResolver:
             return selector.stage
         return BindingStage.PRE_STACK
 
-    def is_eligible(self, target: AnyTarget, game) -> bool:
+    def is_eligible(
+        self, target: AnyTarget, game, *, allow_eternal_item: bool = False
+    ) -> bool:
         """Validate a previously offered choice without binding or registering anything."""
         if isinstance(target, PlayerTarget):
             return target.player_id in game.state.turn_order
@@ -100,7 +102,7 @@ class TargetResolver:
                 and monster.is_alive()
             )
         if isinstance(target, ItemTarget):
-            return self.is_live_item(target, game)
+            return self.is_live_item(target, game, allow_eternal=allow_eternal_item)
         if isinstance(target, SoulTarget):
             if (
                 target.zone_entry_id is None

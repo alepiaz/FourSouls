@@ -14,12 +14,7 @@ from foursouls.engine import events as ev
 from foursouls.engine.actions import _target_label
 from foursouls.engine.controlled_effects import damage_cap
 from foursouls.model.abilities import LookAtDeckTopPermission
-from foursouls.model.commands import (
-    ActivateItem,
-    ActivateItemWithPayment,
-    Command,
-    PlayLoot,
-)
+from foursouls.model.commands import ActivateItem, Command, PlayLoot
 from foursouls.model.decisions import BindingStage, DecisionKind
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
@@ -495,8 +490,6 @@ def _actions(game: Game, viewer: PlayerId) -> tuple[ActionView, ...]:
         target = (
             _target_label(game, getattr(command, "target", None)).strip().lstrip("→- >")
         )
-        if isinstance(command, ActivateItemWithPayment):
-            target = action.description
         actions.append(
             ActionView(
                 action.key,

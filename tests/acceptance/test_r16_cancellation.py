@@ -13,6 +13,7 @@ from foursouls.cards.treasures import (
 )
 from foursouls.engine.events import (
     CardDrawn,
+    CardWouldBeDestroyed,
     DestructionCommitted,
     EffectFizzled,
     ItemActivated,
@@ -22,14 +23,17 @@ from foursouls.engine.events import (
 )
 from foursouls.engine.rng import RNG
 from foursouls.engine.stack import Stack
+from foursouls.model.abilities import AbilityDefinition
 from foursouls.model.commands import (
     ActivateItem,
-    ActivateItemWithPayment,
     AttackMonster,
     BuyShop,
+    ChooseTarget,
+    DeclineDecision,
     PassPriority,
     PlayLoot,
 )
+from foursouls.model.decisions import DecisionKind
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.player_state import PlayerState
@@ -118,12 +122,18 @@ R16_PAID_TEST:
       effect:
         type: control_roll
         operation: flip
+    - ability_id: bulk_payment
+      costs:
+        - {type: destroy_items, amount: 12}
+      target_type: roll
+      effect:
+        type: control_roll
+        operation: flip
 """,
         encoding="utf8",
     )
-    monkeypatch.setitem(
-        TREASURE_REGISTRY, PAID_FIXTURE, _load_registry(yaml_file)[PAID_FIXTURE]
-    )
+    cards = _load_registry(yaml_file)
+    monkeypatch.setitem(TREASURE_REGISTRY, PAID_FIXTURE, cards[PAID_FIXTURE])
 
 
 def setup(
@@ -481,6 +491,15 @@ def test_compound_activation_prechecks_all_costs_before_payment(
     game.assert_card_conservation()
 
 
+def _choose_payment_item(game, item, kind):
+    decision = game.pending_decision
+    assert decision.kind is kind
+    target = next(
+        option for option in decision.candidates if option.card_ref == item.card_ref
+    )
+    return step(game, ChooseTarget(decision.decision_id, target))
+
+
 def test_item_payment_commits_exact_distinct_cards_and_survives_cancellation(paid_card):
     game, player, opponent = setup(
         cards=(PAID_FIXTURE, NO), extra_items=(NO, CardId("DECOY"), YUM_HEART)
@@ -490,55 +509,12 @@ def test_item_payment_commits_exact_distinct_cards_and_survives_cancellation(pai
     gift.counters["charge"] = 2
     choose_attack(game, AttackMonster(0))
     place_die(game)
-    actions = game.get_legal_actions()
-    payments = [
-        action.command
-        for action in actions
-        if isinstance(action.command, ActivateItemWithPayment)
-    ]
-    assert len({action.key for action in actions}) == len(actions)
-    activate = next(
-        cmd
-        for cmd in payments
-        if tuple(target.card_ref for target in cmd.destroy)
-        == (source.card_ref, other.card_ref)
-        and cmd.give[0].card_ref == gift.card_ref
-    )
-    eternal_target = game.zone_identities.active_source(eternal.card_ref, zone="item")
-    assert eternal_target is not None
-    invalid_commands = (
-        replace(activate, destroy=(activate.destroy[0], activate.destroy[0])),
-        replace(activate, destroy=(activate.destroy[0], activate.give[0])),
-        replace(
-            activate,
-            destroy=(
-                activate.destroy[0],
-                replace(activate.destroy[1], zone_entry_id=None),
-            ),
-        ),
-        replace(
-            activate,
-            destroy=(
-                activate.destroy[0],
-                ItemTarget(
-                    player.player_id, eternal.card_ref, eternal_target.zone_entry_id
-                ),
-            ),
-        ),
-        replace(activate, recipient=PlayerTarget(player.player_id)),
+    target = RollTarget(game.pending_rolls()[0].stack_id)
+    activate = ActivateItem(
+        source.card_ref.instance_id, target, ability_id="item_payment"
     )
     stack = game.stack.items()
-    events = tuple(game.log.events)
-    for invalid in invalid_commands:
-        assert invalid not in payments
-        with pytest.raises(ValueError, match="Illegal command"):
-            game.step(invalid, actor=player.player_id)
-        assert player.cents == 20
-        assert player.items == [source, other, gift, eternal]
-        assert game.stack.items() == stack
-        assert tuple(game.log.events) == events
-        game.assert_card_conservation()
-
+    priority = game.priority.snapshot()
     player.cents = 3
     assert activate not in [action.command for action in game.get_legal_actions()]
     with pytest.raises(ValueError, match="Illegal command"):
@@ -547,7 +523,58 @@ def test_item_payment_commits_exact_distinct_cards_and_survives_cancellation(pai
     assert not game.zones.treasure_discard.cards
 
     player.cents = 4
-    events = step(game, activate)
+    step(game, activate)
+    first = game.pending_decision
+    assert game.get_legal_actions(actor=opponent.player_id) == []
+    assert first.kind is DecisionKind.DESTROY_PAYMENT_ITEM
+    assert {option.card_ref for option in first.candidates} == {
+        source.card_ref,
+        other.card_ref,
+        gift.card_ref,
+    }
+    source_target = next(
+        option for option in first.candidates if option.card_ref == source.card_ref
+    )
+    with pytest.raises(ValueError, match="authorized"):
+        game.step(
+            ChooseTarget(first.decision_id, source_target), actor=opponent.player_id
+        )
+
+    _choose_payment_item(game, source, DecisionKind.DESTROY_PAYMENT_ITEM)
+    decision = game.pending_decision
+    other_target = next(
+        option for option in decision.candidates if option.card_ref == other.card_ref
+    )
+    for invalid in (
+        ChooseTarget(first.decision_id, other_target),
+        ChooseTarget(decision.decision_id, source_target),
+        ChooseTarget(decision.decision_id, replace(other_target, zone_entry_id=None)),
+    ):
+        before = tuple(game.log.events)
+        with pytest.raises(ValueError, match="decision"):
+            game.step(invalid, actor=player.player_id)
+        assert tuple(game.log.events) == before
+    step(game, DeclineDecision(decision.decision_id))
+    assert game.pending_decision is None
+    assert game.stack.items() == stack
+    assert game.priority.snapshot() == priority
+    assert player.cents == 4 and player.items == [source, other, gift, eternal]
+    game.assert_card_conservation()
+
+    step(game, activate)
+    _choose_payment_item(game, source, DecisionKind.DESTROY_PAYMENT_ITEM)
+    _choose_payment_item(game, other, DecisionKind.DESTROY_PAYMENT_ITEM)
+    _choose_payment_item(game, gift, DecisionKind.GIVE_PAYMENT_ITEM)
+    decision = game.pending_decision
+    assert decision.kind is DecisionKind.ITEM_PAYMENT_RECIPIENT
+    assert decision.candidates == (PlayerTarget(opponent.player_id),)
+    assert player.cents == 4 and player.items == [source, other, gift, eternal]
+    assert game.stack.items() == stack
+    assert not game.zones.treasure_discard.cards
+
+    events = step(
+        game, ChooseTarget(decision.decision_id, PlayerTarget(opponent.player_id))
+    )
     entry = game.stack.top()
     assert entry.controller_id == player.player_id
     assert entry.context.source.card_ref == source.card_ref
@@ -557,17 +584,15 @@ def test_item_payment_commits_exact_distinct_cards_and_survives_cancellation(pai
     assert gift.is_tapped and gift.counters == {"charge": 2}
     assert [
         event.card_ref for event in events if isinstance(event, DestructionCommitted)
-    ] == [source.card_ref, other.card_ref]
+    ] == [
+        source.card_ref,
+        other.card_ref,
+    ]
     rebound = game.zone_identities.active_source(gift.card_ref, zone="item")
     assert rebound is not None
-    assert rebound.zone_entry_id != activate.give[0].zone_entry_id
-    given = [event for event in events if isinstance(event, ItemGiven)]
-    assert given == [
+    assert [event for event in events if isinstance(event, ItemGiven)] == [
         ItemGiven(
-            gift.card_ref,
-            player.player_id,
-            opponent.player_id,
-            rebound.zone_entry_id,
+            gift.card_ref, player.player_id, opponent.player_id, rebound.zone_entry_id
         )
     ]
     step(game, PassPriority())
@@ -575,6 +600,69 @@ def test_item_payment_commits_exact_distinct_cards_and_survives_cancellation(pai
     assert any(isinstance(event, StackItemCancelled) for event in resolve(game))
     assert player.cents == 0 and player.items == [eternal]
     assert opponent.items[-1] is gift
+    game.assert_card_conservation()
+
+
+def test_destruction_payment_cannot_bypass_an_applicable_replacement(paid_card):
+    game, player, _ = setup(
+        cards=(PAID_FIXTURE, NO), extra_items=(NO, NO), monster=CURSED_PSY_HORF
+    )
+    original = game.event_dispatcher.subscriptions_for(ItemActivated)[0].ability
+    definition = AbilityDefinition.model_validate(
+        {
+            "ability_id": "prevent_destruction",
+            "kind": "replacement",
+            "trigger": {"type": "event", "event_type": CardWouldBeDestroyed.__name__},
+            "effects": [{"type": "prevent_event"}],
+        }
+    )
+    game.event_dispatcher.subscribe(
+        CardWouldBeDestroyed,
+        replace(original, instance_id="prevent_destruction", definition=definition),
+    )
+    items = tuple(player.items)
+    choose_attack(game, AttackMonster(0))
+    place_die(game)
+    target = RollTarget(game.pending_rolls()[0].stack_id)
+    activate = ActivateItem(
+        items[0].card_ref.instance_id, target, ability_id="item_payment"
+    )
+    events = tuple(game.log.events)
+    stack = game.stack.items()
+
+    assert activate not in [action.command for action in game.get_legal_actions()]
+    with pytest.raises(ValueError, match="Illegal command"):
+        game.step(activate, actor=player.player_id)
+    assert player.cents == 20 and tuple(player.items) == items
+    assert game.stack.items() == stack
+    assert tuple(game.log.events) == events
+    assert not any(isinstance(event, CardWouldBeDestroyed) for event in events)
+    game.assert_card_conservation()
+
+
+def test_large_payment_offers_one_choice_per_item_and_preserves_chosen_order(paid_card):
+    game, player, _ = setup(cards=(PAID_FIXTURE, NO), extra_items=(NO,) * 11)
+    items = tuple(player.items)
+    choose_attack(game, AttackMonster(0))
+    place_die(game)
+    target = RollTarget(game.pending_rolls()[0].stack_id)
+    activate = ActivateItem(
+        items[0].card_ref.instance_id, target, ability_id="bulk_payment"
+    )
+    actions = game.get_legal_actions()
+    assert sum(action.command == activate for action in actions) == 1
+    assert any(isinstance(action.command, PassPriority) for action in actions)
+    step(game, activate)
+    for remaining, item in zip(range(12, 0, -1), reversed(items), strict=True):
+        assert len(game.get_legal_actions()) == remaining + 1
+        assert tuple(player.items) == items
+        _choose_payment_item(game, item, DecisionKind.DESTROY_PAYMENT_ITEM)
+    assert game.pending_decision is None
+    assert not player.items
+    assert game.zones.treasure_discard.cards == [
+        item.card_ref for item in reversed(items)
+    ]
+    step(game, PassPriority())
     game.assert_card_conservation()
 
 

@@ -27,7 +27,6 @@ from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
-    ActivateItemWithPayment,
     AttackMonster,
     AttackMonsterDeck,
     BuyShop,
@@ -40,7 +39,7 @@ from foursouls.model.commands import (
     PlaceRevealedMonster,
     PlayLoot,
 )
-from foursouls.model.decisions import PendingDecision
+from foursouls.model.decisions import DecisionKind, PendingDecision
 from foursouls.model.refs import PlayerId
 from foursouls.model.target import (
     AnyTarget,
@@ -232,13 +231,24 @@ def _target_key_suffix(target: Optional[AnyTarget]) -> str:
 # ---------------------------------------------------------------------------
 
 
+_PAYMENT_VERBS = {
+    DecisionKind.DESTROY_PAYMENT_ITEM: "pay by destroying",
+    DecisionKind.GIVE_PAYMENT_ITEM: "pay by giving",
+    DecisionKind.ITEM_PAYMENT_RECIPIENT: "give to",
+}
+
+
 def _decision_action(game: Game, cmd: ChooseTarget | DeclineDecision) -> LegalAction:
     decision = game.pending_decision
     assert decision is not None
     if isinstance(cmd, ChooseTarget):
         index = decision.candidates.index(cmd.target)
         key = f"decision:{decision.decision_id}:{index}"
-        verb = "stack next" if isinstance(cmd.target, TriggerOrderTarget) else "choose"
+        verb = (
+            "stack next"
+            if isinstance(cmd.target, TriggerOrderTarget)
+            else _PAYMENT_VERBS.get(decision.kind, "choose")
+        )
         description = f"{decision.owner_id}: {verb}{_target_label(game, cmd.target)}"
         if isinstance(cmd.target, ReplacementOrderTarget):
             description = (
@@ -380,21 +390,6 @@ def _cost_label(cost: dict) -> str:
             return "Tap"
 
 
-def _item_payment_label(game: Game, cmd: ActivateItemWithPayment) -> tuple[str, str]:
-    target_label, target_key = "", ""
-    for verb, items in (("Destroy", cmd.destroy), ("Give", cmd.give)):
-        if items:
-            names = ", ".join(
-                _card_target_label(game, item).removeprefix(" → ") for item in items
-            )
-            target_label += f" · {verb} {names}"
-        target_key += f":{verb}" + "".join(map(_target_key_suffix, items))
-    if cmd.recipient is not None:
-        target_label += f" to {cmd.recipient.player_id}"
-        target_key += _target_key_suffix(cmd.recipient)
-    return target_label, target_key
-
-
 def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
     player = game.state.get_player(game.priority.current())
     card_id = next(
@@ -418,10 +413,6 @@ def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
     )
     target_label = _target_label(game, cmd.target)
     target_key = _target_key_suffix(cmd.target)
-    if isinstance(cmd, ActivateItemWithPayment):
-        payment_label, payment_key = _item_payment_label(game, cmd)
-        target_label += payment_label
-        target_key += payment_key
     iid = str(cmd.instance_id)
     return LegalAction(
         key=f"item:{iid}{':' + cmd.ability_id if cmd.ability_id else ''}{target_key}",

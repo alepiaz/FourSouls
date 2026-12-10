@@ -59,7 +59,7 @@ if TYPE_CHECKING:
 
 
 def _decision_target_is_live(
-    target: DecisionTarget, game: Game, resolver: TargetResolver
+    target: DecisionTarget, game: Game, resolver: TargetResolver, kind: DecisionKind
 ) -> bool:
     if isinstance(target, TriggerOrderTarget):
         decision = game.ability_engine.trigger_queue.order_choice
@@ -75,7 +75,9 @@ def _decision_target_is_live(
     if isinstance(target, ReplacementOrderTarget):
         decision = game.pending_decision
         return decision is not None and target in decision.candidates
-    return resolver.is_eligible(target, game)
+    return resolver.is_eligible(
+        target, game, allow_eternal_item=kind is DecisionKind.GIVE_PAYMENT_ITEM
+    )
 
 
 @dataclass(slots=True)
@@ -259,11 +261,26 @@ class AbilityEngine:
         commands: list[ChooseTarget | DeclineDecision] = [
             ChooseTarget(decision.decision_id, target)
             for target in decision.candidates
-            if _decision_target_is_live(target, game, resolver)
+            if _decision_target_is_live(target, game, resolver, decision.kind)
         ]
         if decision.optional:
             commands.append(DeclineDecision(decision.decision_id))
         return commands
+
+    def item_payment_decision(
+        self,
+        context: AbilityContext,
+        kind: DecisionKind,
+        candidates: tuple[DecisionTarget, ...],
+    ) -> PendingDecision:
+        return self._allocate_decision(
+            context,
+            context.controller_id,
+            BindingStage.PRE_STACK,
+            candidates,
+            optional=True,
+            kind=kind,
+        )
 
     def resolution_decision(
         self,
