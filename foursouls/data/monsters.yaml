@@ -482,6 +482,6 @@ CURSE_OF_LOSS:
         - {type: triggering_player_is_controller}
       targets:
         - {type: controller}
-        - {type: chosen_soul, stage: resolution}
+        - {type: chosen_soul}
       effects:
         - {type: destroy_soul}

@@ -678,7 +678,8 @@ The rules that depend on this zone:
 - R22.1 registers curse entry and owner death through the shared dispatcher.
   The active player chooses a recipient during entry resolution. Assignment and
   transfer preserve the physical reference and create a fresh control binding.
-  Curse of Loss and the keyword discard trigger resolve before the death penalty
+  Curse of Loss binds its soul target when stacked. The printed ability and
+  the keyword discard trigger resolve before the death penalty
   in either order. A remaining deck curse is eligible for refill even if no
   monster remains. With an exhausted deck, the existing event-only recycle guard
   also applies to discarded curses. The default demo profile omits this card.

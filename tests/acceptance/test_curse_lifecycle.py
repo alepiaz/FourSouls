@@ -8,6 +8,7 @@ from foursouls.engine.conservation import physical_locations
 from foursouls.engine.events import DeathPenaltyPaid, DestructionCommitted, PlayerDied
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import AttackMonsterDeck, PlaceRevealedMonster, PlayLoot
+from foursouls.model.decisions import BindingStage
 from foursouls.model.game_state import GameState
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
@@ -32,7 +33,7 @@ def _grant_curse(*, refill_from: CardId | None = None):
     active = PlayerState(PlayerId("P1"), 2, 2)
     opponent = PlayerState(PlayerId("P2"), 2, 2)
     soul = CardRef(InstanceId("soul"), MONSTRO)
-    opponent.souls.append(soul)
+    opponent.souls.extend([CardRef(InstanceId("other-soul"), MONSTRO), soul])
     curse = CardRef(InstanceId("curse"), CardId("CURSE_OF_LOSS"))
     first = CardRef(InstanceId("first"), refill_from or FLY)
     replacement = CardRef(InstanceId("replacement"), MONSTRO)
@@ -104,15 +105,21 @@ def test_curse_of_loss_discards_and_destroys_soul_before_penalty(top):
     events.extend(pass_death(game))
     other = "curse_of_loss_destroy_soul" if top == "curse_discard" else "curse_discard"
     events.extend(choose_event_order(game, first=other).events)
-    assert game.stack.top().context.ability_id == top
-    events.extend(pass_cycle(game).events)
-    if game.pending_decision is None:
-        events.extend(pass_cycle(game).events)
-    assert game.pending_decision.owner_id == opponent.player_id
-    command = game.get_legal_actions()[0].command
+    decision = game.pending_decision
+    assert decision.owner_id == opponent.player_id
+    assert decision.stage is BindingStage.PRE_STACK
+    assert all(
+        entry.context.ability_id != "curse_of_loss_destroy_soul"
+        for entry in game.stack.items()
+    )
+    actions = game.get_legal_actions()
+    assert len(actions) == 2
+    command = next(a.command for a in actions if a.command.target.card_ref == soul)
     events.extend(game.step(command, actor=opponent.player_id).events)
-    if game.stack.top() is not None:
-        events.extend(pass_cycle(game).events)
+    assert game.stack.top().context.ability_id == top
+    assert soul in opponent.souls
+    events.extend(pass_cycle(game).events)
+    events.extend(pass_cycle(game).events)
     events.extend(pass_death(game))
     (destroyed,) = [
         i
@@ -122,7 +129,8 @@ def test_curse_of_loss_discards_and_destroys_soul_before_penalty(top):
     assert destroyed < next(
         i for i, ev in enumerate(events) if isinstance(ev, DeathPenaltyPaid)
     )
-    assert opponent.curses == opponent.souls == []
+    assert opponent.curses == []
+    assert opponent.souls == [CardRef(InstanceId("other-soul"), MONSTRO)]
     assert game.zones.monster_discard.cards.count(curse) == 1
     assert not game.event_dispatcher.subscriptions_for(PlayerDied)
     game.assert_card_conservation()
