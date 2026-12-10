@@ -511,7 +511,7 @@ class AbilityEngine:
         metadata = StackMetadata(
             kind,
             StackSourceKind.MONSTER
-            if context.source.zone == "monster_slot"
+            if context.source.zone in ("monster_slot", "curse")
             else StackSourceKind(context.source.zone),
             context.source.card_ref,
             zone_entry_id=context.source.zone_entry_id,

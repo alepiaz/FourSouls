@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Iterable, Iterator
 from foursouls.model.refs import CardRef, InstanceId
 from foursouls.model.target import (
     CharacterTarget,
+    CurseTarget,
     ItemTarget,
     MonsterTarget,
     SoulTarget,
@@ -41,6 +42,8 @@ def player_locations(state: GameState) -> Iterator[LocatedCard]:
             yield f"{pid}.hand[{index}]", ref
         for index, ref in enumerate(player.souls):
             yield f"{pid}.souls[{index}]", ref
+        for index, ref in enumerate(player.curses):
+            yield f"{pid}.curses[{index}]", ref
 
 
 def physical_locations(game: Game) -> Iterator[LocatedCard]:
@@ -147,13 +150,7 @@ def _assert_active_bindings(game: Game) -> None:
                     MonsterTarget(index, monster.card_ref, monster.zone_entry_id),
                 )
             )
-    for pid, player in game.state.players.items():
-        if player.character is not None:
-            expected.add(("character", CharacterTarget(pid, player.character.card_ref)))
-        expected.update(
-            ("item", ItemTarget(pid, item.card_ref)) for item in player.items
-        )
-        expected.update(("soul", SoulTarget(pid, ref)) for ref in player.souls)
+    expected.update(_player_bindings(game.state))
 
     actual = {
         (
@@ -169,3 +166,12 @@ def _assert_active_bindings(game: Game) -> None:
             f"active identity mismatch: missing {sorted(map(str, expected - actual))}, "
             f"unexpected {sorted(map(str, actual - expected))}"
         )
+
+
+def _player_bindings(state: GameState):
+    for pid, player in state.players.items():
+        if player.character is not None:
+            yield "character", CharacterTarget(pid, player.character.card_ref)
+        yield from (("item", ItemTarget(pid, item.card_ref)) for item in player.items)
+        yield from (("soul", SoulTarget(pid, ref)) for ref in player.souls)
+        yield from (("curse", CurseTarget(pid, ref)) for ref in player.curses)

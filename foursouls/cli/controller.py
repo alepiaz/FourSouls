@@ -68,7 +68,7 @@ def _menu_index(raw: str, size: int) -> int | None:
 
 def _player_cards(player: PlayerView) -> tuple[CardView, ...]:
     character = (player.character,) if player.character else ()
-    return (*character, *player.items, *player.souls)
+    return (*character, *player.items, *player.souls, *player.curses)
 
 
 def _inspection_sections(

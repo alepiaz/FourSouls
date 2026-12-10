@@ -59,6 +59,7 @@ class PlayerView:
     souls: tuple[CardView, ...]
     soul_total: int
     prevent_damage_instances: int = 0
+    curses: tuple[CardView, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -349,6 +350,11 @@ def _player(game: Game, player: PlayerState) -> PlayerView:
             )
             for ref in player.souls
         ),
+        curses=tuple(
+            _card(ref, source.zone_entry_id if source else None)
+            for ref in player.curses
+            for source in (game.zone_identities.active_source(ref, zone="curse"),)
+        ),
         soul_total=game.soul_total(player.player_id),
         prevent_damage_instances=player.prevent_damage_instances,
     )
@@ -446,7 +452,7 @@ def _public_cards(
     return frozenset(
         (
             *(p.character.ref for p in players if p.character is not None),
-            *(card.ref for p in players for card in (*p.items, *p.souls)),
+            *(card.ref for p in players for card in (*p.items, *p.souls, *p.curses)),
             *(card.ref for m in monsters for card in (m.card, *m.covered)),
             *(card.ref for _, card in shop),
             *(card.ref for pile in piles for card in pile.discard),

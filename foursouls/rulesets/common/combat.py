@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from foursouls.cards.monsters import get_monster_def, make_monster_in_play
+from foursouls.cards.monsters import get_monster_def, is_curse, make_monster_in_play
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.cards.validation import CardCategory, validate_card_ref
 from foursouls.engine.dice import DiceSequence, attack_roll_is_live, place_roll
@@ -41,6 +41,7 @@ from foursouls.model.refs import CardRef, PlayerId
 from foursouls.model.rolls import PendingRoll, RollCategory
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import HandCardTarget, ItemTarget, MonsterTarget, SoulTarget
+from foursouls.rulesets.common.curses import CURSE_ENTRY
 from foursouls.rulesets.common.effects import (
     CombatMissDamageEffect,
     DestroyItemEffect,
@@ -84,8 +85,11 @@ def register_monster_abilities(game: Game, slot_index: int, monster) -> None:
     )
     monster.zone_entry_id = source.zone_entry_id
 
+    abilities = (
+        (CURSE_ENTRY,) if is_curse(monster.card_ref.card_id) else monster.abilities
+    )
     game.event_dispatcher.register_source(
-        source, monster.abilities, game.state.active_player_id
+        source, abilities, game.state.active_player_id
     )
 
 
@@ -155,7 +159,7 @@ def place_monster_card(
         defn = get_monster_def(card_ref.card_id)
         card_name = str(card_ref.card_id)
         entered = EventEntered(slot_index, card_ref, card_name)
-        if defn.abilities and defn.event_effect is None:
+        if defn.is_curse or (defn.abilities and defn.event_effect is None):
             game.emit(entered)
             game.activate_next_trigger()
             return
@@ -197,6 +201,16 @@ def wrap_monster_event_ability(
     if monster is None:
         raise RuntimeError("event ability requires a live source")
     entry_id = monster.zone_entry_id
+    curse = is_curse(monster.card_ref.card_id)
+
+    def ready_to_discard() -> bool:
+        # A resolved curse can leave the slot for its new controller.
+        if curse and monster is not zones.monster_slots.get(slot_index):
+            return False
+        return not any(
+            item.metadata.zone_entry_id == entry_id
+            for item in game.stack.matching(kind=StackKind.MONSTER_EVENT)
+        )
 
     return EventCardEffect(
         card_ref=monster.card_ref,
@@ -209,10 +223,7 @@ def wrap_monster_event_ability(
         ),
         on_vacant=game.pending_monster_refills.add,
         on_remove=lambda: unregister_monster_abilities(game, monster),
-        ready_to_discard=lambda: not any(
-            item.metadata.zone_entry_id == entry_id
-            for item in game.stack.matching(kind=StackKind.MONSTER_EVENT)
-        ),
+        ready_to_discard=ready_to_discard,
     )
 
 

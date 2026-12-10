@@ -120,6 +120,13 @@ def _item_payment(game):
     }
 
 
+def _player_summary(player):
+    snapshot = asdict(player)
+    if not snapshot["curses"]:
+        del snapshot["curses"]
+    return snapshot
+
+
 def _summary(game, *, continuation: Continuation | None = None):
     zones = game.zones
     decision = game.pending_decision
@@ -140,7 +147,7 @@ def _summary(game, *, continuation: Continuation | None = None):
         "game_over": game.game_over,
         "flags": asdict(game.state.turn_flags),
         "players": [
-            asdict(game.state.get_player(pid)) for pid in game.state.turn_order
+            _player_summary(game.state.get_player(pid)) for pid in game.state.turn_order
         ],
         "board": [_monster(m) for m in zones.monster_slots.slots],
         "covered": [
