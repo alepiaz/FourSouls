@@ -4,6 +4,7 @@ import pytest
 
 from foursouls.cards.loot import GOLD_BOMB_BANG_BANG
 from foursouls.cards.monsters import FLY, MONSTRO
+from foursouls.engine.conservation import physical_locations
 from foursouls.engine.events import DeathPenaltyPaid, DestructionCommitted, PlayerDied
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import AttackMonsterDeck, PlaceRevealedMonster, PlayLoot
@@ -27,27 +28,34 @@ def _step(game, command):
     return game.step(action.command, actor=game.acting_seat)
 
 
-def _grant_curse():
+def _grant_curse(*, from_refill=False):
     active = PlayerState(PlayerId("P1"), 2, 2)
     opponent = PlayerState(PlayerId("P2"), 2, 2)
     soul = CardRef(InstanceId("soul"), MONSTRO)
     opponent.souls.append(soul)
     curse = CardRef(InstanceId("curse"), CardId("CURSE_OF_LOSS"))
     fly = CardRef(InstanceId("fly"), FLY)
+    replacement = CardRef(InstanceId("replacement"), MONSTRO)
     game = setup_game(
         GameState.from_players([active, opponent]),
         loot_cards=[
             CardRef(InstanceId(f"bomb-{i}"), GOLD_BOMB_BANG_BANG) for i in range(7)
         ],
         treasure_cards=[],
-        monster_cards=[fly, curse],
-        rng=RNG(seed=0),
+        monster_cards=[fly, curse, replacement] if from_refill else [fly, curse],
+        rng=RNG(seed=10 if from_refill else 0),
         monster_slot_count=1,
         check_conservation=True,
     )
     reach_action(game)
-    choose_attack(game, AttackMonsterDeck())
-    _step(game, PlaceRevealedMonster(0))
+    if from_refill:
+        _step(game, PlayLoot(card_ref=active.hand[0], target=game.monster_target(0)))
+        pass_cycle(game)
+        pass_cycle(game)
+        pass_death(game)
+    else:
+        choose_attack(game, AttackMonsterDeck())
+        _step(game, PlaceRevealedMonster(0))
     assert game.stack.top().context.ability_id == "curse_entry"
     pass_cycle(game)
     assert game.pending_decision.owner_id == active.player_id
@@ -63,9 +71,14 @@ def _grant_curse():
     assert game.pending_decision == decision
     game.step(command, actor=active.player_id)
     assert opponent.curses == [curse]
-    assert game.zones.monster_slots.get(0).card_ref == fly
+    assert game.zones.monster_slots.get(0).card_ref == (
+        replacement if from_refill else fly
+    )
     assert curse not in game.zones.monster_discard.cards
-    assert game.observe(active.player_id).players[1].curses[0].ref == curse
+    shown = game.observe(active.player_id).players[1].curses[0]
+    assert shown.ref == curse
+    assert shown.instructions[0].startswith("Curse:")
+    assert not any("Base HP" in line for line in shown.instructions)
     return game, active, opponent, curse, soul
 
 
@@ -105,6 +118,15 @@ def test_curse_of_loss_discards_and_destroys_soul_before_penalty(top):
     assert game.zones.monster_discard.cards.count(curse) == 1
     assert not game.event_dispatcher.subscriptions_for(PlayerDied)
     game.assert_card_conservation()
+
+
+def test_curse_refill_replays_with_the_same_public_view_and_physical_locations():
+    def run():
+        game, active, *_ = _grant_curse(from_refill=True)
+        game.assert_card_conservation()
+        return game.observe(active.player_id), tuple(physical_locations(game))
+
+    assert run() == run()
 
 
 def test_transfer_rebinds_exact_curse_and_invalidates_old_incarnation():

@@ -268,6 +268,21 @@ def _card(ref: CardRef, incarnation: str | None = None) -> CardView:
         return _loot_card(ref, name, incarnation, loot)
     monster = MONSTERS.get(ref.card_id)
     if monster is not None:
+        rules = tuple(
+            ability.model_dump_json(exclude_none=True, exclude_unset=True)
+            for ability in monster.abilities
+        )
+        if monster.is_curse:
+            return CardView(
+                ref,
+                name,
+                incarnation,
+                instructions=(
+                    "Curse: on entry, the active player chooses its controller.",
+                    "When its controller dies, put this curse in the monster discard.",
+                    *rules,
+                ),
+            )
         stats = (
             f"Base HP {monster.base_hp}, ATK {monster.attack}, evasion {monster.evade}"
         )
@@ -275,10 +290,6 @@ def _card(ref: CardRef, incarnation: str | None = None) -> CardView:
         reward = (
             f"Reward preview: {coin_reward}, {monster.reward_loot} loot, "
             f"{monster.reward_treasure} treasure, {int(monster.has_soul)} soul"
-        )
-        rules = tuple(
-            ability.model_dump_json(exclude_none=True, exclude_unset=True)
-            for ability in monster.abilities
         )
         return CardView(
             ref,
