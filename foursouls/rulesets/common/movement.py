@@ -129,26 +129,28 @@ class TransferItemEffect:
     def apply(self, ctx: GameState) -> None:
         if not self.validate(ctx):
             return
-        game = self.game
-        transfers = self._transfers()
-        moved = []
-        for target, recipient in transfers:
-            source = ctx.get_player(target.player_id)
-            item = next(
-                item for item in source.items if item.card_ref == target.card_ref
-            )
-            source.items.remove(item)
-            moved.append((recipient, item))
-        for recipient, item in moved:
-            ctx.get_player(recipient).items.append(item)
-        game.emit_simultaneous(
-            tuple(
-                ItemGiven(
-                    target.card_ref,
-                    target.player_id,
-                    recipient,
-                    game.rebind_item(target, recipient),
-                )
-                for target, recipient in transfers
-            )
+        self.game.emit_simultaneous(commit_item_transfers(self.game, self._transfers()))
+
+
+def commit_item_transfers(
+    game: Game, transfers: tuple[tuple[ItemTarget, PlayerId], ...]
+) -> tuple[ItemGiven, ...]:
+    """Move a prevalidated batch and return its events after all items are rebound."""
+    ctx = game.state
+    moved = []
+    for target, recipient in transfers:
+        source = ctx.get_player(target.player_id)
+        item = next(item for item in source.items if item.card_ref == target.card_ref)
+        source.items.remove(item)
+        moved.append((recipient, item))
+    for recipient, item in moved:
+        ctx.get_player(recipient).items.append(item)
+    return tuple(
+        ItemGiven(
+            target.card_ref,
+            target.player_id,
+            recipient,
+            game.rebind_item(target, recipient),
         )
+        for target, recipient in transfers
+    )

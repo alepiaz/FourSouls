@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from .refs import CardRef, InstanceId
-from .target import AnyTarget, DecisionTarget
+from .target import AnyTarget, DecisionTarget, ItemTarget, PlayerTarget
 
 
 class Command:
@@ -74,6 +74,13 @@ class ActivateItem(Command):
     target: Optional[AnyTarget] = None
     ability_id: str | None = field(default=None, kw_only=True)
     kind: str = "ACTIVATE_ITEM"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ActivateItemWithPayment(ActivateItem):
+    destroy: tuple[ItemTarget, ...] = ()
+    give: tuple[ItemTarget, ...] = ()
+    recipient: PlayerTarget | None = None
 
 
 @dataclass(frozen=True, slots=True)

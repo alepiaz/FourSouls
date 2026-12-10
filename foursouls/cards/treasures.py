@@ -152,7 +152,7 @@ class _TreasureHook(BaseModel):
 class _ItemActivationEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ability_id: str = Field(min_length=1)
-    costs: tuple[CostDefinition, ...] = Field(min_length=1, max_length=1)
+    costs: tuple[CostDefinition, ...] = Field(min_length=1)
     target_type: (
         Literal[
             "player", "player_or_monster", "roll", "non_attack_roll", "opponent_item"

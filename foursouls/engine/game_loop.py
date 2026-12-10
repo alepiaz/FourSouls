@@ -850,9 +850,7 @@ class Game:
             on_buy_shop(self, command.slot_index)
 
         elif isinstance(command, ActivateItem):
-            on_activate_item(
-                self, command.instance_id, command.target, command.ability_id
-            )
+            on_activate_item(self, command)
 
         elif isinstance(command, AttackMonsterDeck):
             reveal_deck_attack(self)

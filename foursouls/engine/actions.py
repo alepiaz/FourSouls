@@ -27,6 +27,7 @@ from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
+    ActivateItemWithPayment,
     AttackMonster,
     AttackMonsterDeck,
     BuyShop,
@@ -371,8 +372,27 @@ def _cost_label(cost: dict) -> str:
             return f"Pay {cost['amount']}¢"
         case "remove_source_counters":
             return f"Remove {cost['amount']} {cost['counter']} counter(s)"
+        case "destroy_items":
+            return f"Destroy {cost['amount']} item(s) you control"
+        case "give_items":
+            return f"Give {cost['amount']} item(s) you control"
         case _:
             return "Tap"
+
+
+def _item_payment_label(game: Game, cmd: ActivateItemWithPayment) -> tuple[str, str]:
+    target_label, target_key = "", ""
+    for verb, items in (("Destroy", cmd.destroy), ("Give", cmd.give)):
+        if items:
+            names = ", ".join(
+                _card_target_label(game, item).removeprefix(" → ") for item in items
+            )
+            target_label += f" · {verb} {names}"
+        target_key += f":{verb}" + "".join(map(_target_key_suffix, items))
+    if cmd.recipient is not None:
+        target_label += f" to {cmd.recipient.player_id}"
+        target_key += _target_key_suffix(cmd.recipient)
+    return target_label, target_key
 
 
 def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
@@ -398,6 +418,10 @@ def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
     )
     target_label = _target_label(game, cmd.target)
     target_key = _target_key_suffix(cmd.target)
+    if isinstance(cmd, ActivateItemWithPayment):
+        payment_label, payment_key = _item_payment_label(game, cmd)
+        target_label += payment_label
+        target_key += payment_key
     iid = str(cmd.instance_id)
     return LegalAction(
         key=f"item:{iid}{':' + cmd.ability_id if cmd.ability_id else ''}{target_key}",

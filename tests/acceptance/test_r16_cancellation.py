@@ -1,14 +1,22 @@
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from foursouls.cards.loot import BLANK_RUNE, BUTTER_BEAN, DICE_SHARD, DIME
 from foursouls.cards.monsters import CLOTTY, CURSED_PSY_HORF
-from foursouls.cards.treasures import NO, TREASURE_REGISTRY, YUM_HEART, _load_registry
+from foursouls.cards.treasures import (
+    NO,
+    TREASURE_REGISTRY,
+    YUM_HEART,
+    _load_registry,
+)
 from foursouls.engine.events import (
     CardDrawn,
+    DestructionCommitted,
     EffectFizzled,
     ItemActivated,
+    ItemGiven,
     RollFinalized,
     StackItemCancelled,
 )
@@ -16,6 +24,7 @@ from foursouls.engine.rng import RNG
 from foursouls.engine.stack import Stack
 from foursouls.model.commands import (
     ActivateItem,
+    ActivateItemWithPayment,
     AttackMonster,
     BuyShop,
     PassPriority,
@@ -85,6 +94,30 @@ R16_PAID_TEST:
       effect:
         type: control_roll
         operation: flip
+    - ability_id: compound_flip
+      costs:
+        - type: tap_source
+        - type: pay_cents
+          amount: 4
+        - type: remove_source_counters
+          counter: charge
+          amount: 1
+        - type: remove_source_counters
+          counter: charge
+          amount: 1
+      target_type: roll
+      effect:
+        type: control_roll
+        operation: flip
+    - ability_id: item_payment
+      costs:
+        - {type: pay_cents, amount: 4}
+        - {type: destroy_items, amount: 2}
+        - {type: give_items, amount: 1}
+      target_type: roll
+      effect:
+        type: control_roll
+        operation: flip
 """,
         encoding="utf8",
     )
@@ -93,7 +126,15 @@ R16_PAID_TEST:
     )
 
 
-def setup(*, cards=(NO, NO), seed=9, shop=(), loot=(BUTTER_BEAN,) * 6, monster=CLOTTY):
+def setup(
+    *,
+    cards=(NO, NO),
+    seed=9,
+    shop=(),
+    loot=(BUTTER_BEAN,) * 6,
+    monster=CLOTTY,
+    extra_items=(),
+):
     players = [
         PlayerState(
             PlayerId(f"P{i}"),
@@ -104,6 +145,9 @@ def setup(*, cards=(NO, NO), seed=9, shop=(), loot=(BUTTER_BEAN,) * 6, monster=C
         )
         for i, card in enumerate(cards, 1)
     ]
+    players[0].items.extend(
+        ItemInPlay(ref(f"extra{i}", card)) for i, card in enumerate(extra_items)
+    )
     game = setup_game(
         GameState.from_players(players),
         loot_cards=[ref(f"loot{i}", card) for i, card in enumerate(loot)],
@@ -379,6 +423,159 @@ def test_unaffordable_activations_and_ambiguous_command_preserve_state(paid_card
             game.step(request)
         assert game.stack.items() == stack
         assert player.cents == 3 and not item.counters and not item.is_tapped
+
+
+@pytest.mark.parametrize(
+    "cents,counters,tapped", [(3, 2, False), (20, 1, False), (20, 2, True)]
+)
+def test_compound_activation_prechecks_all_costs_before_payment(
+    paid_card, cents, counters, tapped
+):
+    game, player, opponent = setup(cards=(PAID_FIXTURE, NO))
+    item = player.items[0]
+    player.cents = cents
+    item.counters["charge"] = counters
+    if tapped:
+        item.tap()
+    choose_attack(game, AttackMonster(0))
+    place_die(game)
+    target = RollTarget(game.pending_rolls()[0].stack_id)
+    activate = ActivateItem(
+        item.card_ref.instance_id, target, ability_id="compound_flip"
+    )
+
+    actions = game.get_legal_actions()
+    stack = game.stack.items()
+    priority = game.priority.snapshot()
+    events = tuple(game.log.events)
+    assert activate not in [action.command for action in actions]
+    with pytest.raises(ValueError, match="Illegal command"):
+        game.step(activate, actor=player.player_id)
+
+    assert (player.cents, item.counters, item.is_tapped) == (
+        cents,
+        {"charge": counters},
+        tapped,
+    )
+    assert game.stack.items() == stack
+    assert game.priority.snapshot() == priority
+    assert tuple(game.log.events) == events
+    assert game.get_legal_actions() == actions
+    game.assert_card_conservation()
+
+    player.cents = 4
+    item.counters["charge"] = 2
+    item.untap()
+    step(game, activate)
+    entry = game.stack.top()
+    assert (player.cents, item.counters, item.is_tapped) == (0, {"charge": 0}, True)
+    step(game, PassPriority())
+    step(game, no_command(opponent.items[0], entry))
+    cancelled = [
+        event.stack_id
+        for event in resolve(game)
+        if isinstance(event, StackItemCancelled)
+    ]
+    assert cancelled == [entry.stack_id]
+    assert (player.cents, item.counters, item.is_tapped) == (0, {"charge": 0}, True)
+    game.assert_card_conservation()
+
+
+def test_item_payment_commits_exact_distinct_cards_and_survives_cancellation(paid_card):
+    game, player, opponent = setup(
+        cards=(PAID_FIXTURE, NO), extra_items=(NO, CardId("DECOY"), YUM_HEART)
+    )
+    source, other, gift, eternal = player.items
+    gift.tap()
+    gift.counters["charge"] = 2
+    choose_attack(game, AttackMonster(0))
+    place_die(game)
+    actions = game.get_legal_actions()
+    payments = [
+        action.command
+        for action in actions
+        if isinstance(action.command, ActivateItemWithPayment)
+    ]
+    assert len({action.key for action in actions}) == len(actions)
+    activate = next(
+        cmd
+        for cmd in payments
+        if tuple(target.card_ref for target in cmd.destroy)
+        == (source.card_ref, other.card_ref)
+        and cmd.give[0].card_ref == gift.card_ref
+    )
+    eternal_target = game.zone_identities.active_source(eternal.card_ref, zone="item")
+    assert eternal_target is not None
+    invalid_commands = (
+        replace(activate, destroy=(activate.destroy[0], activate.destroy[0])),
+        replace(activate, destroy=(activate.destroy[0], activate.give[0])),
+        replace(
+            activate,
+            destroy=(
+                activate.destroy[0],
+                replace(activate.destroy[1], zone_entry_id=None),
+            ),
+        ),
+        replace(
+            activate,
+            destroy=(
+                activate.destroy[0],
+                ItemTarget(
+                    player.player_id, eternal.card_ref, eternal_target.zone_entry_id
+                ),
+            ),
+        ),
+        replace(activate, recipient=PlayerTarget(player.player_id)),
+    )
+    stack = game.stack.items()
+    events = tuple(game.log.events)
+    for invalid in invalid_commands:
+        assert invalid not in payments
+        with pytest.raises(ValueError, match="Illegal command"):
+            game.step(invalid, actor=player.player_id)
+        assert player.cents == 20
+        assert player.items == [source, other, gift, eternal]
+        assert game.stack.items() == stack
+        assert tuple(game.log.events) == events
+        game.assert_card_conservation()
+
+    player.cents = 3
+    assert activate not in [action.command for action in game.get_legal_actions()]
+    with pytest.raises(ValueError, match="Illegal command"):
+        game.step(activate, actor=player.player_id)
+    assert player.cents == 3 and player.items == [source, other, gift, eternal]
+    assert not game.zones.treasure_discard.cards
+
+    player.cents = 4
+    events = step(game, activate)
+    entry = game.stack.top()
+    assert entry.controller_id == player.player_id
+    assert entry.context.source.card_ref == source.card_ref
+    assert player.cents == 0 and player.items == [eternal]
+    assert game.zones.treasure_discard.cards == [source.card_ref, other.card_ref]
+    assert opponent.items[-1] is gift
+    assert gift.is_tapped and gift.counters == {"charge": 2}
+    assert [
+        event.card_ref for event in events if isinstance(event, DestructionCommitted)
+    ] == [source.card_ref, other.card_ref]
+    rebound = game.zone_identities.active_source(gift.card_ref, zone="item")
+    assert rebound is not None
+    assert rebound.zone_entry_id != activate.give[0].zone_entry_id
+    given = [event for event in events if isinstance(event, ItemGiven)]
+    assert given == [
+        ItemGiven(
+            gift.card_ref,
+            player.player_id,
+            opponent.player_id,
+            rebound.zone_entry_id,
+        )
+    ]
+    step(game, PassPriority())
+    step(game, no_command(opponent.items[0], entry))
+    assert any(isinstance(event, StackItemCancelled) for event in resolve(game))
+    assert player.cents == 0 and player.items == [eternal]
+    assert opponent.items[-1] is gift
+    game.assert_card_conservation()
 
 
 @pytest.mark.parametrize("seed", [0, 1, 9])

@@ -177,8 +177,20 @@ class RemoveSourceCountersCost(_StrictDefinition):
     amount: int = Field(gt=0)
 
 
+class DestroyItemsCost(_StrictDefinition):
+    type: Literal["destroy_items"] = "destroy_items"
+    amount: int = Field(gt=0)
+
+
+class GiveItemsCost(_StrictDefinition):
+    type: Literal["give_items"] = "give_items"
+    amount: int = Field(gt=0)
+
+
+ItemCost = DestroyItemsCost | GiveItemsCost
+
 CostDefinition = Annotated[
-    TapSourceCost | PayCentsCost | RemoveSourceCountersCost,
+    TapSourceCost | PayCentsCost | RemoveSourceCountersCost | ItemCost,
     Field(discriminator="type"),
 ]
 
