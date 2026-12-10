@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from foursouls.engine.events import (
+    CardWouldBeDestroyed,
     CombatRollResult,
     DamageDealt,
     DamageWouldBeDealt,
@@ -107,11 +108,11 @@ class ConditionEvaluator:
             return (
                 isinstance(
                     event,
-                    (DamageWouldBeDealt, MonsterDeathWouldOccur),
+                    (CardWouldBeDestroyed, DamageWouldBeDealt, MonsterDeathWouldOccur),
                 )
                 and (
                     event.card_ref
-                    if isinstance(event, MonsterDeathWouldOccur)
+                    if isinstance(event, (CardWouldBeDestroyed, MonsterDeathWouldOccur))
                     else event.target_card_ref
                 )
                 == context.source.card_ref

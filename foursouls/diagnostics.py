@@ -107,6 +107,19 @@ def _held_deaths(game):
     return {"held_deaths": frames} if frames else {}
 
 
+def _item_payment(game):
+    payment = game.item_payment
+    if payment is None:
+        return {}
+    return {
+        "item_payment": {
+            "activation": asdict(payment.command),
+            "destroy": [asdict(target) for target in payment.destroy],
+            "give": [asdict(target) for target in payment.give],
+        }
+    }
+
+
 def _summary(game, *, continuation: Continuation | None = None):
     zones = game.zones
     decision = game.pending_decision
@@ -118,6 +131,7 @@ def _summary(game, *, continuation: Continuation | None = None):
         **({"execution": [asdict(frame) for frame in frames]} if frames else {}),
         **({"rolls": [asdict(roll) for roll in rolls]} if rolls else {}),
         **({"pending_decision": asdict(decision)} if decision is not None else {}),
+        **_item_payment(game),
         "turn": game.state.turn_number,
         "phase": game.state.phase.value,
         "active": game.state.active_player_id,
