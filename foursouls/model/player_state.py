@@ -27,6 +27,7 @@ class PlayerState:
     souls: List[CardRef] = field(default_factory=list)  # collected souls (bosses/bonus)
     prevent_damage_instances: int = 0
     death_resolved: bool = False
+    curses: list[CardRef] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.max_hp <= 0:

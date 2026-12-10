@@ -325,6 +325,14 @@ card delivery continues under its existing roadmap assignments.
 
 ### Sprint 22 — Curses + rooms
 
+**R22.1 curse lifecycle.** Revealed curses trigger an active-player recipient
+choice. The engine moves the physical card out of the slot, restores the covered
+monster or refills, and registers the curse under its controller. Transferring
+control rebinds its subscriptions to a fresh incarnation. Owner death triggers
+discard through the stack. Curse of Loss exercises destruction of the owner's
+chosen soul and discard in either trigger order before the death penalty.
+[Public acceptance](tests/acceptance/test_curse_lifecycle.py).
+
 R22.1/R22.3–4 deliver curse entry, transfer, owner-bound subscriptions and removal on owner death, then optional outside-game bonus souls, threshold checks, permanent retirement and victory on any grant/transfer. Depends on R20 incarnation/origin, R23 timing and R24 death/soul value. R22.6 exit: Curse of Loss fires at the correct death stage and leaves once; Soul of Greed is claimed at the threshold and cannot be reclaimed after destruction. R22.2/R22.5 room deck/room pack explicitly deferred beyond Base V2. This frees the original room capacity for the three audited bonus souls.
 
 ### Sprint 23 — Trigger queue

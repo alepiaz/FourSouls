@@ -675,8 +675,15 @@ The rules that depend on this zone:
 - ⚠️ Each event currently has exactly one effect function. A card with multiple distinct abilities would need a list of effect factories. [Easy] — change `event_effect` from a single callable to a list.
 
 **"Curse cards: active player chooses which player receives the curse. Placed near their character. When that player dies, put curses into discard."**
-- ❌ Curse cards not implemented. No `is_curse` flag, no per-player curse list, no discard-on-death hook.
-  [Medium] — requires: `is_curse` flag on `MonsterDef`, a curse assignment effect (active player picks target), a `PlayerState.curses` list, and a hook in `resolve_player_death()` that discards all curses from the dead player.
+- R22.1 registers curse entry and owner death through the shared dispatcher.
+  The active player chooses a recipient during entry resolution. Assignment and
+  transfer preserve the physical reference and create a fresh control binding.
+  Curse of Loss binds its soul target when stacked. The printed ability and
+  the keyword discard trigger resolve before the death penalty
+  in either order. A remaining deck curse is eligible for refill even if no
+  monster remains. With an exhausted deck, the existing event-only recycle guard
+  also applies to discarded curses. The default demo profile omits this card.
+  [Public acceptance](tests/acceptance/test_curse_lifecycle.py).
 
 ---
 
@@ -835,7 +842,7 @@ The rules that depend on this zone:
 - ⚠️ `TreasureDef.is_guppy: bool` flag exists and is set on the correct cards. However the flag is never read anywhere in the engine — there is no check that counts Guppy items a player controls, no soul-award when the threshold (2) is reached, and no guppy-count used by any ability. [Easy] — add a `count_guppy_items(player) -> int` helper; check it after any item enters or leaves play; award the Guppy soul if count reaches 2 (when playing with bonus souls).
 
 **Curse**
-- ❌ Not implemented. No `is_curse` flag on monster cards, no per-player curse list, no assignment step, no discard-on-death hook. [Medium] — see Card Types section.
+- R22.1 implements curse entry, control binding and discard on owner death.
 
 **Indomitable**
 - ❌ Not implemented. No `is_indomitable` flag. The expand-monster-slots mechanic (which Indomitable requires) is not implemented. "This can't be covered" is also not enforceable until covered-in-slot exists. [Medium] — requires slot expansion (add a slot to `SlotsZone`, fill it) and a pre-placement check.

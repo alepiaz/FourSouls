@@ -146,6 +146,8 @@ class TargetResolver:
             if source != context.source:
                 raise TargetResolutionError("ability source is no longer active")
             target = self.zone_identities.resolve(context.source.zone_entry_id)
+            if target is None:
+                raise TargetResolutionError("ability source is no longer active")
             return TargetResolution(selected=(target,))
 
         if isinstance(selector, ControllerSelector):

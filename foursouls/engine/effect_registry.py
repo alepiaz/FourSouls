@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 from foursouls.engine.events import MonsterDied
 from foursouls.model.abilities import (
     AbilityContext,
+    AssignCurseDefinition,
+    DiscardCurseDefinition,
     DoubleMonsterRewardsEffect,
     DrawControllerLootDefinition,
     EffectDefinition,
@@ -54,6 +56,7 @@ from foursouls.model.abilities import MoveCardEffect as MoveCardDefinition
 from foursouls.model.effects import Effect
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import ItemTarget, MonsterTarget, PlayerTarget, SoulTarget
+from foursouls.rulesets.common.curses import CurseMovement
 from foursouls.rulesets.common.effects import (
     DealDamageEffect,
     DestroyItemEffect,
@@ -103,6 +106,8 @@ class EffectRegistry:
         self.register(SwapSourceItemDefinition, self._build_swap_source_item)
         self.register(ForceAttackDefinition, self._build_force_attack)
         self.register(DestroySoulDefinition, self._build_destroy_soul)
+        self.register(AssignCurseDefinition, self._build_assign_curse)
+        self.register(DiscardCurseDefinition, self._build_discard_curse)
         self.register(DestroySourceDefinition, self._build_destroy_source)
         self.register(ModifySourceStatsDefinition, self._build_modify_source_stats)
         self.register(
@@ -341,6 +346,18 @@ class EffectRegistry:
         return ForceAttackEffect(target.slot_index, monster.card_ref, slots)
 
     @staticmethod
+    def _build_assign_curse(definition, context, game) -> Effect:
+        return CurseMovement(
+            game,
+            context.source,
+            _single_target(context, PlayerTarget).player_id,
+        )
+
+    @staticmethod
+    def _build_discard_curse(definition, context, game) -> Effect:
+        return CurseMovement(game, context.source)
+
+    @staticmethod
     def _build_destroy_soul(
         definition: object,
         context: AbilityContext,
@@ -455,7 +472,12 @@ class EffectRegistry:
         )
 
 
-def _single_target(context: AbilityContext, target_type: type[object]):
+TargetType = TypeVar("TargetType")
+
+
+def _single_target(
+    context: AbilityContext, target_type: type[TargetType]
+) -> TargetType:
     matching = tuple(
         target for target in context.selected_targets if isinstance(target, target_type)
     )

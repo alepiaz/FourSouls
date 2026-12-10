@@ -7,6 +7,7 @@ from foursouls.model.refs import CardRef, InstanceId
 from foursouls.model.target import (
     AnyTarget,
     CharacterTarget,
+    CurseTarget,
     ItemTarget,
     MonsterTarget,
     SoulTarget,
@@ -48,7 +49,10 @@ class ZoneIdentityRegistry:
             zone=zone,
             zone_entry_id=zone_entry_id,
         )
-        if isinstance(target, (MonsterTarget, CharacterTarget, ItemTarget, SoulTarget)):
+        if isinstance(
+            target,
+            (MonsterTarget, CharacterTarget, ItemTarget, SoulTarget, CurseTarget),
+        ):
             target = replace(target, card_ref=card_ref, zone_entry_id=zone_entry_id)
         self._active_targets[zone_entry_id] = target
         self._active_sources[zone_entry_id] = source

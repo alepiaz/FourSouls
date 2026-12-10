@@ -470,3 +470,18 @@ TRITE:
   evade: 5
   attack: 1
   reward_loot: 2
+
+# Base Game V2 https://foursouls.com/cards/b2-curse_of_loss/
+CURSE_OF_LOSS:
+  is_curse: true
+  abilities:
+    - ability_id: curse_of_loss_destroy_soul
+      kind: triggered
+      trigger: {type: event, event_type: PlayerDied}
+      conditions:
+        - {type: triggering_player_is_controller}
+      targets:
+        - {type: controller}
+        - {type: chosen_soul}
+      effects:
+        - {type: destroy_soul}

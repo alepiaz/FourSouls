@@ -258,6 +258,14 @@ class ForceAttackEffect(_StrictDefinition):
     type: Literal["force_attack"] = "force_attack"
 
 
+class AssignCurseDefinition(_StrictDefinition):
+    type: Literal["assign_curse"] = "assign_curse"
+
+
+class DiscardCurseDefinition(_StrictDefinition):
+    type: Literal["discard_curse"] = "discard_curse"
+
+
 class DestroySoulEffect(_StrictDefinition):
     type: Literal["destroy_soul"] = "destroy_soul"
 
@@ -397,6 +405,8 @@ EffectDefinition = Annotated[
     | DestroyItemEffect
     | ForceAttackEffect
     | DestroySoulEffect
+    | AssignCurseDefinition
+    | DiscardCurseDefinition
     | DestroySourceEffect
     | ModifySourceStatsEffect
     | ModifyMonsterGroupStatsEffect

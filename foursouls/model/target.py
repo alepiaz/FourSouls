@@ -49,6 +49,13 @@ class SoulTarget:
 
 
 @dataclass(frozen=True, slots=True)
+class CurseTarget:
+    player_id: PlayerId
+    card_ref: CardRef
+    zone_entry_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class ItemTarget:
     player_id: PlayerId
     card_ref: CardRef
@@ -118,6 +125,7 @@ AnyTarget = Union[
     PlayerTarget,
     MonsterTarget,
     SoulTarget,
+    CurseTarget,
     ItemTarget,
     CharacterTarget,
     StackItemTarget,

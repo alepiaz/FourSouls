@@ -96,6 +96,7 @@ from foursouls.rulesets.common.combat import (
     reveal_deck_attack,
     service_pending_monster_refills,
 )
+from foursouls.rulesets.common.curses import register_curse
 from foursouls.rulesets.common.effects import (
     CombatMissDamageEffect,
     EventCardEffect,
@@ -206,6 +207,8 @@ class Game:
                 self.register_play_card("item", ItemTarget(player_id, item.card_ref))
             for ref in player.souls:
                 self.register_play_card("soul", SoulTarget(player_id, ref))
+            for ref in player.curses:
+                register_curse(self, player_id, ref)
 
     def register_play_card(self, zone: str, target: PlayCardTarget) -> PlayCardTarget:
         source = self.zone_identities.active_source(target.card_ref, zone=zone)

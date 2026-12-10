@@ -46,6 +46,9 @@ def _validate_setup_cards(
             )
     for player_id in state.turn_order:
         player = state.get_player(player_id)
+        for ref in player.curses:
+            if not get_monster_def(ref.card_id).is_curse:
+                raise ValueError(f"{ref.card_id} is not a curse")
         if player.character is not None:
             char_ref = player.character.card_ref
             validate_card_ref(
@@ -162,7 +165,7 @@ def _deck_origins(
                 item.card_ref.instance_id,
                 "loot" if is_trinket(item.card_ref.card_id) else "treasure",
             )
-        for ref in player.souls:
+        for ref in (*player.souls, *player.curses):
             origins.setdefault(ref.instance_id, "monster")
     return origins
 

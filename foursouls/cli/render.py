@@ -241,6 +241,7 @@ def _player_row(view: Observation, player: PlayerView) -> str:
         f"{player.seat} · {name} | {stats} | {resources}\n"
         f"  Items: {_card_row(view, player.items)}\n"
         f"  Souls: {_card_row(view, player.souls)}"
+        + (f"\n  Curses: {_card_row(view, player.curses)}" if player.curses else "")
     )
 
 

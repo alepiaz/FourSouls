@@ -23,6 +23,7 @@ from foursouls.model.stack_metadata import StackKind, StackSourceKind
 from foursouls.model.target import AnyTarget
 
 if TYPE_CHECKING:
+    from foursouls.cards.monsters import MonsterDef
     from foursouls.engine.game_loop import Game
     from foursouls.engine.game_zones import GameZones
     from foursouls.engine.stack import StackItem
@@ -59,6 +60,7 @@ class PlayerView:
     souls: tuple[CardView, ...]
     soul_total: int
     prevent_damage_instances: int = 0
+    curses: tuple[CardView, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,6 +260,38 @@ def _loot_card(
     )
 
 
+def _monster_card(
+    ref: CardRef, name: str, incarnation: str | None, monster: MonsterDef
+) -> CardView:
+    rules = tuple(
+        ability.model_dump_json(exclude_none=True, exclude_unset=True)
+        for ability in monster.abilities
+    )
+    if monster.is_curse:
+        return CardView(
+            ref,
+            name,
+            incarnation,
+            instructions=(
+                "Curse: on entry, the active player chooses its controller.",
+                "When its controller dies, put this curse in the monster discard.",
+                *rules,
+            ),
+        )
+    stats = f"Base HP {monster.base_hp}, ATK {monster.attack}, evasion {monster.evade}"
+    coin_reward = coin_reward_text(monster.reward_coin, monster.reward_coin_roll)
+    reward = (
+        f"Reward preview: {coin_reward}, {monster.reward_loot} loot, "
+        f"{monster.reward_treasure} treasure, {int(monster.has_soul)} soul"
+    )
+    return CardView(
+        ref,
+        name,
+        incarnation,
+        instructions=(stats, reward, monster.inspection_effect, *rules),
+    )
+
+
 def _card(ref: CardRef, incarnation: str | None = None) -> CardView:
     name = pretty_name(ref.card_id)
     if ref.card_id is None:
@@ -267,24 +301,7 @@ def _card(ref: CardRef, incarnation: str | None = None) -> CardView:
         return _loot_card(ref, name, incarnation, loot)
     monster = MONSTERS.get(ref.card_id)
     if monster is not None:
-        stats = (
-            f"Base HP {monster.base_hp}, ATK {monster.attack}, evasion {monster.evade}"
-        )
-        coin_reward = coin_reward_text(monster.reward_coin, monster.reward_coin_roll)
-        reward = (
-            f"Reward preview: {coin_reward}, {monster.reward_loot} loot, "
-            f"{monster.reward_treasure} treasure, {int(monster.has_soul)} soul"
-        )
-        rules = tuple(
-            ability.model_dump_json(exclude_none=True, exclude_unset=True)
-            for ability in monster.abilities
-        )
-        return CardView(
-            ref,
-            name,
-            incarnation,
-            instructions=(stats, reward, monster.inspection_effect, *rules),
-        )
+        return _monster_card(ref, name, incarnation, monster)
     treasure = TREASURE_REGISTRY.get(ref.card_id)
     if treasure is None:
         return CardView(ref, name, incarnation)
@@ -348,6 +365,11 @@ def _player(game: Game, player: PlayerState) -> PlayerView:
                 else None,
             )
             for ref in player.souls
+        ),
+        curses=tuple(
+            _card(ref, source.zone_entry_id if source else None)
+            for ref in player.curses
+            for source in (game.zone_identities.active_source(ref, zone="curse"),)
         ),
         soul_total=game.soul_total(player.player_id),
         prevent_damage_instances=player.prevent_damage_instances,
@@ -446,7 +468,7 @@ def _public_cards(
     return frozenset(
         (
             *(p.character.ref for p in players if p.character is not None),
-            *(card.ref for p in players for card in (*p.items, *p.souls)),
+            *(card.ref for p in players for card in (*p.items, *p.souls, *p.curses)),
             *(card.ref for m in monsters for card in (m.card, *m.covered)),
             *(card.ref for _, card in shop),
             *(card.ref for pile in piles for card in pile.discard),

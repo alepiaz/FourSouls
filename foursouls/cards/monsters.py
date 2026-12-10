@@ -78,6 +78,7 @@ class MonsterDef:
     inspection_effect: str = ""
     soul_value: int = 1
     reward_coin_roll: bool = False
+    is_curse: bool = False
 
 
 # ── YAML schema (Pydantic) ────────────────────────────────────────────────────
@@ -100,6 +101,7 @@ class _MonsterEntry(BaseModel):
     reward_treasure: int = Field(default=0, ge=0)
     is_boss: bool = False
     is_event: bool = False
+    is_curse: bool = False
     abilities: tuple[AbilityDefinition, ...] = ()
     event_effect: Optional[_AbilityConfig] = None
 
@@ -130,7 +132,8 @@ def _load_registry() -> dict[CardId, MonsterDef]:
             reward_loot=entry.reward_loot,
             reward_treasure=entry.reward_treasure,
             is_boss=entry.is_boss,
-            is_event=entry.is_event,
+            is_event=entry.is_event or entry.is_curse,
+            is_curse=entry.is_curse,
             abilities=entry.abilities,
             inspection_effect=json.dumps(
                 entry.event_effect.model_dump(), ensure_ascii=False
@@ -160,6 +163,11 @@ _DEFAULT = MonsterDef(
 )
 
 # ── Lookup ────────────────────────────────────────────────────────────────────
+
+
+def is_curse(card_id: CardId | None) -> bool:
+    definition = _REGISTRY.get(card_id) if card_id is not None else None
+    return definition is not None and definition.is_curse
 
 
 def get_soul_value(card_id: CardId | None) -> int:
