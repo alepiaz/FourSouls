@@ -28,27 +28,30 @@ def _step(game, command):
     return game.step(action.command, actor=game.acting_seat)
 
 
-def _grant_curse(*, from_refill=False):
+def _grant_curse(*, refill_from: CardId | None = None):
     active = PlayerState(PlayerId("P1"), 2, 2)
     opponent = PlayerState(PlayerId("P2"), 2, 2)
     soul = CardRef(InstanceId("soul"), MONSTRO)
     opponent.souls.append(soul)
     curse = CardRef(InstanceId("curse"), CardId("CURSE_OF_LOSS"))
-    fly = CardRef(InstanceId("fly"), FLY)
+    first = CardRef(InstanceId("first"), refill_from or FLY)
     replacement = CardRef(InstanceId("replacement"), MONSTRO)
+    monsters = [first, curse]
+    if refill_from == FLY:
+        monsters.append(replacement)
     game = setup_game(
         GameState.from_players([active, opponent]),
         loot_cards=[
             CardRef(InstanceId(f"bomb-{i}"), GOLD_BOMB_BANG_BANG) for i in range(7)
         ],
         treasure_cards=[],
-        monster_cards=[fly, curse, replacement] if from_refill else [fly, curse],
-        rng=RNG(seed=10 if from_refill else 0),
+        monster_cards=monsters,
+        rng=RNG(seed=10 if refill_from else 0),
         monster_slot_count=1,
         check_conservation=True,
     )
     reach_action(game)
-    if from_refill:
+    if refill_from is not None:
         _step(game, PlayLoot(card_ref=active.hand[0], target=game.monster_target(0)))
         pass_cycle(game)
         pass_cycle(game)
@@ -71,9 +74,14 @@ def _grant_curse(*, from_refill=False):
     assert game.pending_decision == decision
     game.step(command, actor=active.player_id)
     assert opponent.curses == [curse]
-    assert game.zones.monster_slots.get(0).card_ref == (
-        replacement if from_refill else fly
-    )
+    occupant = game.zones.monster_slots.get(0)
+    if refill_from is None:
+        assert occupant.card_ref == first
+    elif refill_from == FLY:
+        assert occupant.card_ref == replacement
+    else:
+        assert occupant is None
+        assert first in active.souls
     assert curse not in game.zones.monster_discard.cards
     shown = game.observe(active.player_id).players[1].curses[0]
     assert shown.ref == curse
@@ -120,9 +128,12 @@ def test_curse_of_loss_discards_and_destroys_soul_before_penalty(top):
     game.assert_card_conservation()
 
 
-def test_curse_refill_replays_with_the_same_public_view_and_physical_locations():
+@pytest.mark.parametrize("refill_from", [FLY, CardId("LITTLE_HORN")])
+def test_curse_refill_replays_with_the_same_public_view_and_physical_locations(
+    refill_from,
+):
     def run():
-        game, active, *_ = _grant_curse(from_refill=True)
+        game, active, *_ = _grant_curse(refill_from=refill_from)
         game.assert_card_conservation()
         return game.observe(active.player_id), tuple(physical_locations(game))
 

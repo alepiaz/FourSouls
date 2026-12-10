@@ -228,17 +228,22 @@ def wrap_monster_event_ability(
 
 
 def has_monster_refill_supply(game: Game) -> bool:
-    """Check for a card that can stay in a vacant monster slot."""
+    """Check for a card that can fill a slot or move to a curse controller."""
     zones = game.zones
     if zones is None:
         return False
-    return any(
-        not get_monster_def(
-            ref.card_id, allow_synthetic_cards=game.allow_synthetic_cards
-        ).is_event
-        for pile in (zones.monster_deck, zones.monster_discard)
-        for ref in reversed(pile.cards)
-    )
+    for pile in (zones.monster_deck, zones.monster_discard):
+        for ref in reversed(pile.cards):
+            definition = get_monster_def(
+                ref.card_id, allow_synthetic_cards=game.allow_synthetic_cards
+            )
+            # Process curses in the current deck without keeping an
+            # event-only refill alive by recycling canceled curses.
+            if not definition.is_event or (
+                pile is zones.monster_deck and definition.is_curse
+            ):
+                return True
+    return False
 
 
 def refill_vacant_monster_slot(game: Game, slot_index: int) -> bool:
@@ -265,7 +270,7 @@ def refill_vacant_monster_slot(game: Game, slot_index: int) -> bool:
             location="monster_deck refill",
             allow_synthetic_cards=game.allow_synthetic_cards,
         )
-    # An event-only supply can otherwise keep recycling without filling a slot.
+    # Ordinary events alone can keep recycling without filling a slot.
     if not has_monster_refill_supply(game):
         return False
     drawn = source.draw()

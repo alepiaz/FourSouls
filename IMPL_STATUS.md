@@ -679,7 +679,9 @@ The rules that depend on this zone:
   The active player chooses a recipient during entry resolution. Assignment and
   transfer preserve the physical reference and create a fresh control binding.
   Curse of Loss and the keyword discard trigger resolve before the death penalty
-  in either order. The curse is public and the default demo profile omits it.
+  in either order. A remaining deck curse is eligible for refill even if no
+  monster remains. With an exhausted deck, the existing event-only recycle guard
+  also applies to discarded curses. The default demo profile omits this card.
   [Public acceptance](tests/acceptance/test_curse_lifecycle.py).
 
 ---

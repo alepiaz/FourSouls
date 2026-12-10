@@ -23,6 +23,7 @@ from foursouls.model.stack_metadata import StackKind, StackSourceKind
 from foursouls.model.target import AnyTarget
 
 if TYPE_CHECKING:
+    from foursouls.cards.monsters import MonsterDef
     from foursouls.engine.game_loop import Game
     from foursouls.engine.game_zones import GameZones
     from foursouls.engine.stack import StackItem
@@ -259,6 +260,38 @@ def _loot_card(
     )
 
 
+def _monster_card(
+    ref: CardRef, name: str, incarnation: str | None, monster: MonsterDef
+) -> CardView:
+    rules = tuple(
+        ability.model_dump_json(exclude_none=True, exclude_unset=True)
+        for ability in monster.abilities
+    )
+    if monster.is_curse:
+        return CardView(
+            ref,
+            name,
+            incarnation,
+            instructions=(
+                "Curse: on entry, the active player chooses its controller.",
+                "When its controller dies, put this curse in the monster discard.",
+                *rules,
+            ),
+        )
+    stats = f"Base HP {monster.base_hp}, ATK {monster.attack}, evasion {monster.evade}"
+    coin_reward = coin_reward_text(monster.reward_coin, monster.reward_coin_roll)
+    reward = (
+        f"Reward preview: {coin_reward}, {monster.reward_loot} loot, "
+        f"{monster.reward_treasure} treasure, {int(monster.has_soul)} soul"
+    )
+    return CardView(
+        ref,
+        name,
+        incarnation,
+        instructions=(stats, reward, monster.inspection_effect, *rules),
+    )
+
+
 def _card(ref: CardRef, incarnation: str | None = None) -> CardView:
     name = pretty_name(ref.card_id)
     if ref.card_id is None:
@@ -268,35 +301,7 @@ def _card(ref: CardRef, incarnation: str | None = None) -> CardView:
         return _loot_card(ref, name, incarnation, loot)
     monster = MONSTERS.get(ref.card_id)
     if monster is not None:
-        rules = tuple(
-            ability.model_dump_json(exclude_none=True, exclude_unset=True)
-            for ability in monster.abilities
-        )
-        if monster.is_curse:
-            return CardView(
-                ref,
-                name,
-                incarnation,
-                instructions=(
-                    "Curse: on entry, the active player chooses its controller.",
-                    "When its controller dies, put this curse in the monster discard.",
-                    *rules,
-                ),
-            )
-        stats = (
-            f"Base HP {monster.base_hp}, ATK {monster.attack}, evasion {monster.evade}"
-        )
-        coin_reward = coin_reward_text(monster.reward_coin, monster.reward_coin_roll)
-        reward = (
-            f"Reward preview: {coin_reward}, {monster.reward_loot} loot, "
-            f"{monster.reward_treasure} treasure, {int(monster.has_soul)} soul"
-        )
-        return CardView(
-            ref,
-            name,
-            incarnation,
-            instructions=(stats, reward, monster.inspection_effect, *rules),
-        )
+        return _monster_card(ref, name, incarnation, monster)
     treasure = TREASURE_REGISTRY.get(ref.card_id)
     if treasure is None:
         return CardView(ref, name, incarnation)
