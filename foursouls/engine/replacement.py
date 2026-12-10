@@ -583,8 +583,13 @@ class ReplacementPipeline:
             applied_ability_ids=tuple(progress.applied),
         )
 
-    def _matching(self, event: Event, game):
-        game.sync_monster_abilities()
+    def has_registered_replacement(self, event: Event, game: Game) -> bool:
+        """Check registered replacements without applying effects or recording usage."""
+        return next(self._matching(event, game, sync=False), None) is not None
+
+    def _matching(self, event: Event, game, *, sync: bool = True):
+        if sync:
+            game.sync_monster_abilities()
         subscriptions = game.event_dispatcher.subscriptions_for(type(event))
         contexts = game.capture_event_contexts(event)
         state = ConditionEvaluationState(

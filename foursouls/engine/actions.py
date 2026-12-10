@@ -39,7 +39,7 @@ from foursouls.model.commands import (
     PlaceRevealedMonster,
     PlayLoot,
 )
-from foursouls.model.decisions import PendingDecision
+from foursouls.model.decisions import DecisionKind, PendingDecision
 from foursouls.model.refs import PlayerId
 from foursouls.model.target import (
     AnyTarget,
@@ -231,13 +231,24 @@ def _target_key_suffix(target: Optional[AnyTarget]) -> str:
 # ---------------------------------------------------------------------------
 
 
+_PAYMENT_VERBS = {
+    DecisionKind.DESTROY_PAYMENT_ITEM: "pay by destroying",
+    DecisionKind.GIVE_PAYMENT_ITEM: "pay by giving",
+    DecisionKind.ITEM_PAYMENT_RECIPIENT: "give to",
+}
+
+
 def _decision_action(game: Game, cmd: ChooseTarget | DeclineDecision) -> LegalAction:
     decision = game.pending_decision
     assert decision is not None
     if isinstance(cmd, ChooseTarget):
         index = decision.candidates.index(cmd.target)
         key = f"decision:{decision.decision_id}:{index}"
-        verb = "stack next" if isinstance(cmd.target, TriggerOrderTarget) else "choose"
+        verb = (
+            "stack next"
+            if isinstance(cmd.target, TriggerOrderTarget)
+            else _PAYMENT_VERBS.get(decision.kind, "choose")
+        )
         description = f"{decision.owner_id}: {verb}{_target_label(game, cmd.target)}"
         if isinstance(cmd.target, ReplacementOrderTarget):
             description = (
@@ -371,6 +382,10 @@ def _cost_label(cost: dict) -> str:
             return f"Pay {cost['amount']}¢"
         case "remove_source_counters":
             return f"Remove {cost['amount']} {cost['counter']} counter(s)"
+        case "destroy_items":
+            return f"Destroy {cost['amount']} item(s) you control"
+        case "give_items":
+            return f"Give {cost['amount']} item(s) you control"
         case _:
             return "Tap"
 

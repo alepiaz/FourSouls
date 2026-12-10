@@ -4,11 +4,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from foursouls.cards.treasures import TREASURE_REGISTRY, ItemActivation
+from foursouls.cards.treasures import TREASURE_REGISTRY, ItemActivation, TreasureDef
 from foursouls.cards.validation import validate_item_ref
 from foursouls.engine.cost_engine import CostEngine
 from foursouls.engine.events import ItemActivated
 from foursouls.engine.printed_sequence import PreparedInstruction, PrintedSequence
+from foursouls.model.abilities import AbilityContext, ItemCost
 from foursouls.model.commands import ActivateItem
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.refs import CardRef, PlayerId
@@ -25,10 +26,18 @@ from foursouls.model.target import (
     RollTarget,
     StackItemTarget,
 )
+from foursouls.rulesets.common.item_payment import (
+    ItemPayment,
+    advance_item_payment,
+    can_select_items,
+    commit_item_payment,
+    item_cost_counts,
+)
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
     from foursouls.model.game_state import GameState
+    from foursouls.model.player_state import PlayerState
     from foursouls.model.refs import InstanceId
 
 
@@ -173,18 +182,41 @@ def item_activation_commands(
             if item.card_ref.card_id
             else None
         )
-        if definition is None:
+        if definition is not None:
+            yield from _item_commands(game, player, item, definition, rolls)
+
+
+def _scalar_costs(activation: ItemActivation):
+    return tuple(cost for cost in activation.costs if not isinstance(cost, ItemCost))
+
+
+def _item_commands(
+    game: Game,
+    player: PlayerState,
+    item: ItemInPlay,
+    definition: TreasureDef,
+    rolls: tuple[RollView, ...],
+) -> Iterator[ActivateItem]:
+    for activation in definition.activation_options():
+        if not _COSTS.can_pay(player, item, _scalar_costs(activation)):
             continue
-        for activation in definition.activation_options():
-            if _COSTS.can_pay(player, item, activation.costs):
-                for target in _activation_targets(game, activation, rolls):
-                    yield ActivateItem(
-                        item.card_ref.instance_id,
-                        target,
-                        ability_id=activation.ability_id
-                        if definition.activations
-                        else None,
-                    )
+        if not can_select_items(game, player, item_cost_counts(activation.costs)):
+            continue
+        ability_id = activation.ability_id if definition.activations else None
+        for target in _activation_targets(game, activation, rolls):
+            yield ActivateItem(item.card_ref.instance_id, target, ability_id=ability_id)
+
+
+def _commit_payment(
+    game: Game,
+    player: PlayerState,
+    item: ItemInPlay,
+    activation: ItemActivation,
+    payment: ItemPayment | None,
+) -> None:
+    _COSTS.pay(player, item, _scalar_costs(activation))
+    if payment is not None:
+        commit_item_payment(game, payment)
 
 
 def _prepare_activation(
@@ -204,16 +236,27 @@ def _prepare_activation(
     activation = definition.activation(ability_id) if definition is not None else None
     if definition is None or activation is None or game.zones is None:
         return None
-    inner = activation.make_effect(target, game)
-    _COSTS.pay(player, item, activation.costs)
-    return item, definition, activation, inner
+    return player, item, definition, activation
+
+
+def _begin_payment(
+    game: Game,
+    command: ActivateItem,
+    activation: ItemActivation,
+    context: AbilityContext,
+) -> bool:
+    counts = item_cost_counts(activation.costs)
+    if not any(counts):
+        return False
+    advance_item_payment(game, ItemPayment(command, context, *counts))
+    return True
 
 
 def on_activate_item(
     game: Game,
-    instance_id: InstanceId,
-    target: AnyTarget | None,
-    ability_id: str | None = None,
+    command: ActivateItem,
+    *,
+    payment: ItemPayment | None = None,
 ) -> None:
     """Commit an authorized activation and place its captured execution."""
     from foursouls.rulesets.common.effects import (
@@ -223,10 +266,11 @@ def on_activate_item(
     from foursouls.rulesets.common.resources import Destruction
 
     acting_id = game.priority.current()
-    prepared = _prepare_activation(game, instance_id, target, ability_id)
+    instance_id, target = command.instance_id, command.target
+    prepared = _prepare_activation(game, instance_id, target, command.ability_id)
     if prepared is None or game.zones is None:
         return
-    item, defn, activation, inner = prepared
+    player, item, defn, activation = prepared
     card_id = item.card_ref.card_id
 
     source_target = game.register_play_card(
@@ -242,6 +286,10 @@ def on_activate_item(
         ability_id=activation.ability_id,
     )
 
+    if payment is None and _begin_payment(game, command, activation, context):
+        return
+
+    inner = activation.make_effect(target, game)
     if isinstance(inner, PrintedSequence):
         effect = inner
     elif defn.tap_requires_source_destruction and activation.ability_id == "tap":
@@ -280,6 +328,8 @@ def on_activate_item(
             source_entry_id=context.source.zone_entry_id,
             zone_identities=game.zone_identities,
         )
+
+    _commit_payment(game, player, item, activation, payment)
 
     game.push_to_stack(
         controller_id=context.controller_id,

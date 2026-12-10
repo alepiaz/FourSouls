@@ -101,6 +101,7 @@ from foursouls.rulesets.common.effects import (
     EventCardEffect,
     PlayLootEffect,
 )
+from foursouls.rulesets.common.item_payment import ItemPayment, answer_item_payment
 from foursouls.rulesets.common.items import on_activate_item
 from foursouls.rulesets.common.loot import on_play_loot
 from foursouls.rulesets.common.resources import prepare_resource_resolution
@@ -172,6 +173,7 @@ class Game:
         default_factory=list, init=False
     )
     _sequences: list[ResolvingSequence] = field(default_factory=list, init=False)
+    item_payment: ItemPayment | None = field(default=None, init=False)
     inline_replacement: InlineReplacement | None = field(default=None, init=False)
     roll_priority: PlayerId | None = field(default=None, init=False)
     log: EventLog = field(default_factory=EventLog)
@@ -284,6 +286,8 @@ class Game:
     def pending_decision(self) -> PendingDecision | None:
         if self.game_over:
             return None
+        if self.item_payment is not None:
+            return self.item_payment.decision
         if self.inline_replacement is not None:
             return self.inline_replacement.decision
         if self._sequences:
@@ -503,14 +507,8 @@ class Game:
         ):
             raise ValueError("command requires the authorized acting seat")
         if is_response:
-            decision = self.pending_decision
-            if decision is None:
-                raise ValueError(f"Illegal decision response: {command}")
             assert actor is not None
-            if decision.stage is BindingStage.RESOLUTION:
-                self._answer_resolution_decision(decision, command, actor)
-                return self._complete_command()
-            self.ability_engine.answer(command, actor, self)
+            self._answer_decision(command, actor)
             return self._complete_command()
 
         legal = self.legal_commands()
@@ -540,6 +538,23 @@ class Game:
             self._applying_command = False
 
         return self._complete_command()
+
+    def _answer_decision(
+        self, command: ChooseTarget | DeclineDecision, actor: PlayerId
+    ) -> None:
+        decision = self.pending_decision
+        if decision is None:
+            raise ValueError(f"Illegal decision response: {command}")
+        if self.item_payment is not None:
+            self._applying_command = True
+            try:
+                answer_item_payment(self, self.item_payment, command, actor)
+            finally:
+                self._applying_command = False
+        elif decision.stage is BindingStage.RESOLUTION:
+            self._answer_resolution_decision(decision, command, actor)
+        else:
+            self.ability_engine.answer(command, actor, self)
 
     def _answer_resolution_decision(
         self,
@@ -575,7 +590,7 @@ class Game:
             self._applying_command = False
 
     def _complete_command(self) -> StepResult:
-        if self.inline_replacement is None:
+        if self.inline_replacement is None and self.item_payment is None:
             self._advance_after_command()
         self.assert_card_conservation()
         return StepResult(events=tuple(self.log.events))
@@ -850,9 +865,7 @@ class Game:
             on_buy_shop(self, command.slot_index)
 
         elif isinstance(command, ActivateItem):
-            on_activate_item(
-                self, command.instance_id, command.target, command.ability_id
-            )
+            on_activate_item(self, command)
 
         elif isinstance(command, AttackMonsterDeck):
             reveal_deck_attack(self)

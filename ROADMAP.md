@@ -316,7 +316,12 @@ Decoy, Incubus, Chaos and Remote Detonator in one PR, with their needed hand
 operations and voting implemented before the card wiring. The acceptance
 scenarios exercise both Incubus modes, the exact-item exchange, clockwise
 rotation, optional private choices, and ties and destruction through public
-commands. The rest of the R21.6 exit retains its own gate.
+commands. R21.6 verifies the exit across the interaction pack and the shared
+activation path. Compound costs may combine tap, cents, named counters, item
+destruction and transfer to another seat. Payment binds exact controlled
+copies before the activation enters the stack. A rejected payment preserves
+every asset; cancellation after payment preserves the payment. Printed
+card delivery continues under its existing roadmap assignments.
 
 ### Sprint 22 — Curses + rooms
 

@@ -72,7 +72,7 @@ class CostEngine:
             elif source is not None:
                 if isinstance(cost, TapSourceCost):
                     source.tap()
-                else:
+                elif isinstance(cost, RemoveSourceCountersCost):
                     source.counters[cost.counter] -= cost.amount
 
 

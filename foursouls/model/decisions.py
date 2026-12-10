@@ -22,6 +22,9 @@ class DecisionKind(StrEnum):
     TRIGGER_ORDER = "trigger_order"
     REPLACEMENT_ORDER = "replacement_order"
     DEATH_PENALTY = "death_penalty"
+    DESTROY_PAYMENT_ITEM = "destroy_payment_item"
+    GIVE_PAYMENT_ITEM = "give_payment_item"
+    ITEM_PAYMENT_RECIPIENT = "item_payment_recipient"
 
 
 class DecisionOutcome(StrEnum):
