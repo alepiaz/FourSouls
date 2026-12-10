@@ -1,1 +1,0 @@
-"""FourSouls terminal interface."""

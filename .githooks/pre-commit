@@ -1,7 +1,0 @@
-#!/bin/sh
-set -eu
-[ "${FOURSOULS_GIT_CHECKS:-0}" = 1 ] || exit 0
-. "$(dirname "$0")/quality-common"
-
-tree=$(git write-tree)
-check_snapshot "$tree" --lint-only
