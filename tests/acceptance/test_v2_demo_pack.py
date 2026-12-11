@@ -1091,9 +1091,16 @@ def _choose_increase(game, owner, *, stack_id=None):
     return game.step(action.command, actor=owner).events
 
 
-def test_blank_rune_replacements_are_ordered_by_each_recipient(monkeypatch):
+@pytest.mark.parametrize("second_seat", [False, True])
+def test_blank_rune_replacements_are_ordered_by_each_recipient(
+    monkeypatch, second_seat
+):
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
     game, player, opponent = _card_game(GAPER, loot_ids=(BLANK_RUNE,) * 7)
+    if second_seat:
+        complete_turn(game)
+        reach_action(game)
+        player, opponent = opponent, player
     original = game.event_dispatcher.subscriptions_for(MonsterDied)[0].ability
     _subscribe_amount_replacements(game, original, CoinsWouldBeGained)
     card = player.hand[0]

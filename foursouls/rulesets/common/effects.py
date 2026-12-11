@@ -409,6 +409,16 @@ class GrantDeckAttackEffect:
             ctx.turn_flags.optional_deck_attacks += 1
 
 
+def _each_player_order(
+    ctx: GameState, controller_id: PlayerId | None
+) -> list[PlayerId]:
+    """Each starts with the ability controller, or active seat for game effects."""
+    first = ctx.active_player_id if controller_id is None else controller_id
+    order = ctx.turn_order
+    index = order.index(first)
+    return order[index:] + order[:index]
+
+
 @dataclass(slots=True)
 class AllPlayersGainCentsEffect:
     """Each player in turn order gains a fixed number of cents."""
@@ -416,6 +426,7 @@ class AllPlayersGainCentsEffect:
     amount: int
     log: EventLog | None = None
     game: Game | None = None
+    controller_id: PlayerId | None = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
@@ -423,7 +434,7 @@ class AllPlayersGainCentsEffect:
     def resource_effects(self, ctx: GameState):
         return (
             GainCentsEffect(pid, self.amount, self.log, self.game)
-            for pid in ctx.turn_order
+            for pid in _each_player_order(ctx, self.controller_id)
         )
 
     def apply(self, ctx: GameState) -> None:
@@ -455,6 +466,7 @@ class AllPlayersDrawLootEffect:
     log: Optional[EventLog] = field(default=None)
 
     game: Game | None = None
+    controller_id: PlayerId | None = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
@@ -464,7 +476,7 @@ class AllPlayersDrawLootEffect:
             DrawLoot1Effect(
                 pid, self.loot_deck, self.log, self.game, self.count, "loot_rune"
             )
-            for pid in ctx.turn_order
+            for pid in _each_player_order(ctx, self.controller_id)
         )
 
     def apply(self, ctx: GameState) -> None:

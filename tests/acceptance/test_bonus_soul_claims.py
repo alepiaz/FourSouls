@@ -7,16 +7,18 @@ from foursouls.cards.bonus_souls import (
     SOUL_OF_GREED,
     SOUL_OF_GUPPY,
 )
-from foursouls.cards.loot import LOOT_COIN
+from foursouls.cards.characters import ISAAC
+from foursouls.cards.loot import BLANK_RUNE, LOOT_COIN
 from foursouls.cards.monsters import MONSTRO
-from foursouls.engine.events import GameWon, SoulGranted
+from foursouls.engine.events import CardDrawn, CoinsGained, GameWon, SoulGranted
 from foursouls.engine.rng import RNG
-from foursouls.model.commands import PlayLoot
+from foursouls.model.commands import ActivateCharacterAbility, PassPriority, PlayLoot
 from foursouls.model.game_state import GameState
+from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import pass_cycle, reach_action
+from tests.roll_support import complete_turn, pass_cycle, pass_die, reach_action
 
 
 def _setup(cents, ordinary_souls=0):
@@ -293,4 +295,62 @@ def test_decoy_swap_claims_guppy_for_recipient_once(monkeypatch):
     assert {item.card_ref for item in p2.items} == {source}
     assert p1.souls == [bonus[2]] and not p2.souls
     assert sum(isinstance(e, SoulGranted) for e in result.events) == 1
+    game.assert_card_conservation()
+
+
+@pytest.mark.parametrize(
+    "roll,seed,off_turn", [(1, 2, False), (2, 1, False), (1, 2, True)]
+)
+def test_blank_rune_claims_in_controller_order(roll, seed, off_turn):
+    p1 = PlayerState(PlayerId("P1"), 2, 2, cents=24)
+    p2 = PlayerState(PlayerId("P2"), 2, 2, cents=24)
+    rune = CardRef(InstanceId("rune"), BLANK_RUNE)
+    for player in (p1, p2):
+        player.souls.extend(
+            CardRef(InstanceId(f"{player.player_id}-soul-{i}"), MONSTRO)
+            for i in range(3)
+        )
+    if roll == 2:
+        p1.hand.extend(CardRef(InstanceId(f"p1-{i}"), LOOT_COIN) for i in range(8))
+        p2.hand.extend(CardRef(InstanceId(f"p2-{i}"), LOOT_COIN) for i in range(7))
+    p2.hand.append(rune)
+    if off_turn:
+        p2.character = ItemInPlay(CardRef(InstanceId("isaac"), ISAAC), eternal=True)
+    bonus = [
+        CardRef(InstanceId(f"bonus-{i}"), card_id)
+        for i, card_id in enumerate((SOUL_OF_GREED, SOUL_OF_GLUTTONY, SOUL_OF_GUPPY))
+    ]
+    game = setup_game(
+        GameState.from_players([p1, p2], active_player_id=p2.player_id),
+        loot_cards=[CardRef(InstanceId(f"deck-{i}"), LOOT_COIN) for i in range(15)],
+        treasure_cards=[],
+        monster_cards=[],
+        starting_hand_size=0,
+        rng=RNG(42),
+        check_conservation=True,
+        bonus_soul_cards=bonus,
+    )
+    reach_action(game)
+    if off_turn:
+        complete_turn(game)
+        reach_action(game)
+        assert game.state.active_player_id == p1.player_id
+        game.step(PassPriority(), actor=p1.player_id)
+        game.step(ActivateCharacterAbility(), actor=p2.player_id)
+        pass_cycle(game)
+        game.step(PassPriority(), actor=p1.player_id)
+    game.rng = RNG(seed)
+    game.step(PlayLoot(rune), actor=p2.player_id)
+    pass_cycle(game)
+    events = pass_die(game).events
+    reward_type = CoinsGained if roll == 1 else CardDrawn
+    count = 1 if roll == 1 else 2
+    expected = [p2.player_id] * count + [p1.player_id] * count
+    assert [e.player_id for e in events if isinstance(e, reward_type)] == expected
+    soul = bonus[0] if roll == 1 else bonus[1]
+    assert soul in p2.souls and soul not in p1.souls
+    grants = [(e.player_id, e.card_ref) for e in events if isinstance(e, SoulGranted)]
+    assert grants == [(p2.player_id, soul)]
+    assert [e.player_id for e in events if isinstance(e, GameWon)] == [p2.player_id]
+    assert game.game_over
     game.assert_card_conservation()

@@ -449,14 +449,19 @@ class Game:
             if self.pending_decision is not None:
                 return
             if self.stack.empty():
-                self.log.append(completion)
-                self.setup_completion = None
-                enter_start_phase(self)
+                self._finish_setup(completion)
                 return
             self._resolve_stack_item(self.stack.pop())
             if self.game_over:
                 return
         raise RuntimeError("too many automatic setup transitions")
+
+    def _finish_setup(self, completion: GameSetupCompleted) -> None:
+        self.log.append(completion)
+        self.setup_completion = None
+        self.check_soul_victory()
+        if not self.game_over:
+            enter_start_phase(self)
 
     def leave_zone_entry(self, zone_entry_id: str) -> bool:
         """Remove all runtime state tied to one card-zone incarnation."""

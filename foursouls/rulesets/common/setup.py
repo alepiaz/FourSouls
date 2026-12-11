@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import replace
 from typing import Optional, cast
 
 from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY, get_bonus_soul_def
@@ -27,6 +26,7 @@ from foursouls.model.piles import DeckKind
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.bonus_souls import (
     bonus_soul_metrics,
+    claim_bonus_souls,
     claim_bonus_souls_for_seats,
 )
 from foursouls.rulesets.common.combat import place_monster_card
@@ -183,20 +183,12 @@ def _deck_origins(
 
 
 def _validate_initial_bonus_claims(
-    state: GameState,
-    cards: Sequence[CardRef],
-    loot_count: int,
-    starting_hand_size: int,
+    state: GameState, cards: Sequence[CardRef]
 ) -> None:
-    """Reject contested custom starting states before dealing or consuming RNG."""
+    """Only qualification at activation is simultaneous, not the later deal."""
     if not cards:
         return
-    metrics = []
-    for seat in state.turn_order:
-        snapshot = bonus_soul_metrics(state.get_player(seat))
-        drawn = min(loot_count, max(0, starting_hand_size))
-        loot_count -= drawn
-        metrics.append(replace(snapshot, hand_size=snapshot.hand_size + drawn))
+    metrics = [bonus_soul_metrics(state.get_player(seat)) for seat in state.turn_order]
     for ref in cards:
         definition = get_bonus_soul_def(ref.card_id)
         eligible = sum(
@@ -206,6 +198,20 @@ def _validate_initial_bonus_claims(
             raise ValueError("Contested bonus soul in custom starting state")
 
 
+def _deal_starting_loot(game: Game, starting_hand_size: int) -> None:
+    """Deal in seat order, committing each claim before the next recipient."""
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("Setup requires game zones")
+    for seat in game.state.turn_order:
+        player = game.state.get_player(seat)
+        for _ in range(starting_hand_size):
+            if zones.loot_deck.empty():
+                return
+            player.hand.extend(zones.loot_deck.draw(1))
+            claim_bonus_souls(game, seat)
+
+
 def _prepare_setup_manifest(
     state,
     loot_cards,
@@ -213,14 +219,11 @@ def _prepare_setup_manifest(
     monster_cards,
     bonus_soul_cards,
     *,
-    starting_hand_size,
     allow_synthetic_cards,
     check_conservation,
 ):
     validate_bonus_soul_supply(bonus_soul_cards)
-    _validate_initial_bonus_claims(
-        state, bonus_soul_cards, len(loot_cards), starting_hand_size
-    )
+    _validate_initial_bonus_claims(state, bonus_soul_cards)
     if any(
         ref.card_id in BONUS_SOUL_REGISTRY
         for player in state.players.values()
@@ -273,7 +276,6 @@ def setup_game(
         treasure_cards,
         monster_cards,
         bonus_soul_cards,
-        starting_hand_size=starting_hand_size,
         allow_synthetic_cards=allow_synthetic_cards,
         check_conservation=check_conservation,
     )
@@ -284,14 +286,6 @@ def setup_game(
     loot_deck.shuffle(rng)
     treasure_deck.shuffle(rng)
     monster_deck.shuffle(rng)
-
-    # Deal starting loot hands, guarded against short decks
-    for player_id in state.turn_order:
-        player = state.get_player(player_id)
-        for _ in range(starting_hand_size):
-            if loot_deck.empty():
-                break
-            player.hand.extend(loot_deck.draw(1))
 
     # Fill shop slots from treasure deck
     shop_slots: SlotsZone[CardRef] = SlotsZone(size=shop_size)
@@ -326,7 +320,8 @@ def setup_game(
         physical_manifest=manifest if check_conservation else None,
     )
 
-    initial_claims = claim_bonus_souls_for_seats(game, state.turn_order)
+    claim_bonus_souls_for_seats(game, state.turn_order)
+    _deal_starting_loot(game, starting_hand_size)
     for player in state.players.values():
         if player.character is not None:
             player.character.tap()
@@ -341,8 +336,6 @@ def setup_game(
         monster_slot_count=monster_slot_count,
     )
     game.resolve_setup_triggers()
-    if initial_claims:
-        game.check_soul_victory()
 
     game.assert_card_conservation()
     return game
