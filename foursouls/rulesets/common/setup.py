@@ -182,9 +182,7 @@ def _deck_origins(
     return origins
 
 
-def _validate_initial_bonus_claims(
-    state: GameState, cards: Sequence[CardRef]
-) -> None:
+def _validate_initial_bonus_claims(state: GameState, cards: Sequence[CardRef]) -> None:
     """Only qualification at activation is simultaneous, not the later deal."""
     if not cards:
         return
