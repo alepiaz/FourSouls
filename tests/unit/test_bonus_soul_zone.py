@@ -19,9 +19,7 @@ from foursouls.model.refs import CardId, CardRef, InstanceId
 def supply() -> list[CardRef]:
     return [
         CardRef(InstanceId(f"bonus-{i}"), card_id)
-        for i, card_id in enumerate(
-            (SOUL_OF_GREED, SOUL_OF_GLUTTONY, SOUL_OF_GUPPY)
-        )
+        for i, card_id in enumerate((SOUL_OF_GREED, SOUL_OF_GLUTTONY, SOUL_OF_GUPPY))
     ]
 
 
@@ -36,7 +34,9 @@ def supply() -> list[CardRef]:
 def test_printed_definition(card_id, metric, threshold):
     definition = get_bonus_soul_def(card_id)
     assert (definition.metric, definition.threshold, definition.soul_value) == (
-        metric, threshold, 1
+        metric,
+        threshold,
+        1,
     )
     assert len(BONUS_SOUL_REGISTRY) == 3
 

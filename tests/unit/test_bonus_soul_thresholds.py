@@ -18,17 +18,19 @@ from foursouls.model.refs import CardRef, InstanceId, PlayerId
 
 
 def _zone():
-    return BonusSoulZone.from_supply([
-        CardRef(InstanceId(str(i)), card_id)
-        for i, card_id in enumerate((SOUL_OF_GREED, SOUL_OF_GLUTTONY, SOUL_OF_GUPPY))
-    ], RNG(8))
+    card_ids = (SOUL_OF_GREED, SOUL_OF_GLUTTONY, SOUL_OF_GUPPY)
+    cards = [CardRef(InstanceId(str(i)), card_id) for i, card_id in enumerate(card_ids)]
+    return BonusSoulZone.from_supply(cards, RNG(8))
 
 
-@pytest.mark.parametrize("metric,limit,card_id", [
-    ("cents", 25, SOUL_OF_GREED),
-    ("hand_size", 10, SOUL_OF_GLUTTONY),
-    ("guppy_items", 2, SOUL_OF_GUPPY),
-])
+@pytest.mark.parametrize(
+    "metric,limit,card_id",
+    [
+        ("cents", 25, SOUL_OF_GREED),
+        ("hand_size", 10, SOUL_OF_GLUTTONY),
+        ("guppy_items", 2, SOUL_OF_GUPPY),
+    ],
+)
 @pytest.mark.parametrize("offset", [-1, 0, 1])
 def test_exact_threshold(metric, limit, card_id, offset):
     zone = _zone()
@@ -59,7 +61,6 @@ def test_disabled_mode_has_no_claims_even_above_every_threshold():
     assert eligible_bonus_souls(BonusSoulZone(), BonusSoulMetrics(100, 20, 4)) == ()
 
 
-
 def test_atomic_batch_grants_distinct_souls_without_order_bias():
     zone = _zone()
     p1, p2 = PlayerId("P1"), PlayerId("P2")
@@ -77,8 +78,11 @@ def test_contested_soul_fails_before_any_claim_mutation():
     zone = _zone()
     before = zone.active
     with pytest.raises(ValueError, match="requires a ruling"):
-        plan_bonus_soul_claims(zone, [
-            (PlayerId("P1"), BonusSoulMetrics(25, 10, 0)),
-            (PlayerId("P2"), BonusSoulMetrics(25, 0, 0)),
-        ])
+        plan_bonus_soul_claims(
+            zone,
+            [
+                (PlayerId("P1"), BonusSoulMetrics(25, 10, 0)),
+                (PlayerId("P2"), BonusSoulMetrics(25, 0, 0)),
+            ],
+        )
     assert zone.active == before

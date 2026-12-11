@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Optional, Sequence
+from typing import Optional, Sequence, cast
 
-from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
+from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY, get_bonus_soul_def
 from foursouls.cards.characters import get_character_def
 from foursouls.cards.monsters import get_monster_def
 from foursouls.cards.validation import (
+    CardCategory,
     validate_card_id,
     validate_card_ref,
     validate_item_ref,
@@ -47,7 +48,7 @@ def _validate_setup_cards(
         for index, ref in enumerate(refs):
             validate_card_ref(
                 ref,
-                category,
+                cast(CardCategory, category),
                 location=f"{category}_deck[{index}]",
                 allow_synthetic_cards=allow_synthetic_cards,
             )
@@ -196,8 +197,7 @@ def _validate_initial_bonus_claims(
         loot_count -= drawn
         metrics.append(replace(snapshot, hand_size=snapshot.hand_size + drawn))
     for ref in cards:
-        assert ref.card_id is not None
-        definition = BONUS_SOUL_REGISTRY[ref.card_id]
+        definition = get_bonus_soul_def(ref.card_id)
         eligible = sum(
             getattr(m, definition.metric) >= definition.threshold for m in metrics
         )

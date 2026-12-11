@@ -87,8 +87,12 @@ def test_initial_eligible_player_claims_before_start_turn():
     player.cents = 25
     game = setup_game(
         state,
-        loot_cards=[], treasure_cards=[], monster_cards=[], rng=RNG(42),
-        check_conservation=True, bonus_soul_cards=_supply(),
+        loot_cards=[],
+        treasure_cards=[],
+        monster_cards=[],
+        rng=RNG(42),
+        check_conservation=True,
+        bonus_soul_cards=_supply(),
     )
     assert player.souls == [_supply()[0]]
     game.assert_card_conservation()
@@ -103,7 +107,9 @@ def test_contested_initial_claim_rejected_before_dealing():
         setup_game(
             state,
             loot_cards=[CardRef(InstanceId("coin"), LOOT_COIN)],
-            treasure_cards=[], monster_cards=[], rng=rng,
+            treasure_cards=[],
+            monster_cards=[],
+            rng=rng,
             bonus_soul_cards=_supply(),
         )
     assert all(not p.hand and not p.souls for p in state.players.values())

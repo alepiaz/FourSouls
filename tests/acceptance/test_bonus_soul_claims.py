@@ -23,8 +23,7 @@ def _setup(cents, ordinary_souls=0):
     p1 = PlayerState(PlayerId("P1"), 2, 2, cents=cents)
     p2 = PlayerState(PlayerId("P2"), 2, 2)
     p1.souls.extend(
-        CardRef(InstanceId(f"ordinary-{i}"), MONSTRO)
-        for i in range(ordinary_souls)
+        CardRef(InstanceId(f"ordinary-{i}"), MONSTRO) for i in range(ordinary_souls)
     )
     bonus = [
         CardRef(InstanceId(f"bonus-{i}"), card_id)
@@ -73,8 +72,11 @@ def test_start_loot_can_grant_gluttony_and_win_without_stack_resolution():
     game = setup_game(
         GameState.from_players([p1, p2], active_player_id=p1.player_id),
         loot_cards=[CardRef(InstanceId(f"loot-{i}"), LOOT_COIN) for i in range(10)],
-        treasure_cards=[], monster_cards=[], rng=RNG(42),
-        check_conservation=True, bonus_soul_cards=bonus,
+        treasure_cards=[],
+        monster_cards=[],
+        rng=RNG(42),
+        check_conservation=True,
+        bonus_soul_cards=bonus,
     )
     assert len(p1.hand) == 9 and not game.game_over
     events = pass_cycle(game).events
@@ -105,25 +107,36 @@ def test_curse_of_loss_permanently_retires_claimed_bonus_soul():
     game = setup_game(
         GameState.from_players([p1, p2], active_player_id=p1.player_id),
         loot_cards=[CardRef(InstanceId(f"loot-{i}"), LOOT_COIN) for i in range(10)],
-        treasure_cards=[], monster_cards=[], rng=RNG(42),
-        check_conservation=True, bonus_soul_cards=bonus,
+        treasure_cards=[],
+        monster_cards=[],
+        rng=RNG(42),
+        check_conservation=True,
+        bonus_soul_cards=bonus,
     )
     greed = bonus[0]
     assert p1.souls == [greed]
     reach_action(game)
-    game.step(PlayLoot(card_ref=bomb, target=PlayerTarget(p1.player_id)), actor=p1.player_id)
+    game.step(
+        PlayLoot(card_ref=bomb, target=PlayerTarget(p1.player_id)), actor=p1.player_id
+    )
     events = list(pass_cycle(game).events)
     events.extend(pass_cycle(game).events)
     events.extend(pass_death(game))
     if game.pending_decision is not None:
         events.extend(choose_event_order(game, first="curse_discard").events)
     if game.pending_decision is not None:
-        command = next(a.command for a in game.get_legal_actions() if a.command.target.card_ref == greed)
+        command = next(
+            a.command
+            for a in game.get_legal_actions()
+            if a.command.target.card_ref == greed
+        )
         events.extend(game.step(command, actor=game.acting_seat).events)
     events.extend(pass_cycle(game).events)
     events.extend(pass_cycle(game).events)
     events.extend(pass_death(game))
-    assert any(isinstance(e, DestructionCommitted) and e.card_ref == greed for e in events)
+    assert any(
+        isinstance(e, DestructionCommitted) and e.card_ref == greed for e in events
+    )
     assert greed not in p1.souls
     assert game.zones.bonus_souls.retired == (greed,)
     assert greed not in game.zones.monster_discard.cards
@@ -135,7 +148,9 @@ def test_curse_of_loss_permanently_retires_claimed_bonus_soul():
 
 
 @pytest.mark.parametrize("ordinary_souls", [0, 3])
-def test_guppy_grant_on_shop_acquisition_with_tagged_fixture(monkeypatch, ordinary_souls):
+def test_guppy_grant_on_shop_acquisition_with_tagged_fixture(
+    monkeypatch, ordinary_souls
+):
     from dataclasses import replace
 
     from foursouls.cards.treasures import TREASURE_REGISTRY
@@ -154,8 +169,7 @@ def test_guppy_grant_on_shop_acquisition_with_tagged_fixture(monkeypatch, ordina
     p1 = PlayerState(PlayerId("P1"), 2, 2, cents=10)
     p2 = PlayerState(PlayerId("P2"), 2, 2)
     p1.souls.extend(
-        CardRef(InstanceId(f"ordinary-{i}"), MONSTRO)
-        for i in range(ordinary_souls)
+        CardRef(InstanceId(f"ordinary-{i}"), MONSTRO) for i in range(ordinary_souls)
     )
     p1.items.append(ItemInPlay(CardRef(InstanceId("first-item"), first_id)))
     second = CardRef(InstanceId("second-item"), second_id)
@@ -179,9 +193,8 @@ def test_guppy_grant_on_shop_acquisition_with_tagged_fixture(monkeypatch, ordina
     result = game.step(command, actor=game.acting_seat)
     assert bonus[2] in p1.souls
     assert p1.cents == 0
-    assert sum(
-        isinstance(e, SoulGranted) and e.card_ref == bonus[2] for e in result.events
-    ) == 1
+    grants = [e for e in result.events if isinstance(e, SoulGranted)]
+    assert sum(e.card_ref == bonus[2] for e in grants) == 1
     assert game.game_over == (ordinary_souls == 3)
     assert any(isinstance(e, GameWon) for e in result.events) == (ordinary_souls == 3)
     game.assert_card_conservation()
@@ -224,11 +237,8 @@ def test_incubus_claims_gluttony_before_returning_loot():
     assert p1.souls == [bonus[1]]
     assert sum(isinstance(e, SoulGranted) for e in result.events) == 1
     assert game.pending_decision is not None
-    response = next(
-        a.command
-        for a in game.get_legal_actions()
-        if isinstance(a.command, ChooseTarget)
-    )
+    actions = game.get_legal_actions()
+    response = next(a.command for a in actions if isinstance(a.command, ChooseTarget))
     result = game.step(response, actor=game.acting_seat)
     assert len(p1.hand) == 9
     assert p1.souls == [bonus[1]]

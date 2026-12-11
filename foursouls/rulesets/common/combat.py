@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from foursouls.cards.monsters import get_monster_def, is_curse, make_monster_in_play
 from foursouls.cards.treasures import TREASURE_REGISTRY
@@ -730,7 +730,7 @@ def _validate_monster_death_draws(
         for ref in source.candidates(count):
             validate_card_ref(
                 ref,
-                category,
+                cast(CardCategory, category),
                 location=f"{category}_deck monster reward",
                 allow_synthetic_cards=game.allow_synthetic_cards,
             )

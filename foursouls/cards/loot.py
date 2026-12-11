@@ -70,9 +70,7 @@ class _LootEntry(BaseModel):
 
 def _validate_loot_entry(card_id: CardId, entry: _LootEntry) -> None:
     if entry.is_trinket and entry.effect is not None:
-        raise ValueError(
-            f"{card_id}: Trinket item abilities cannot use a loot effect"
-        )
+        raise ValueError(f"{card_id}: Trinket item abilities cannot use a loot effect")
     if entry.is_guppy and not entry.is_trinket:
         raise ValueError(f"{card_id}: only Trinkets can have the Guppy tag")
     if entry.abilities and not entry.is_trinket:

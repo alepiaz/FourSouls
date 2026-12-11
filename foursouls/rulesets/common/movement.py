@@ -48,15 +48,13 @@ class MoveCardEffect:
         if zones is None or target.card_ref is None:
             return False
         resolver = TargetResolver(self.game.zone_identities)
-        if (
-            isinstance(target, SoulTarget)
-            and target.card_ref.card_id in BONUS_SOUL_REGISTRY
-        ):
+        ref = target.card_ref
+        if isinstance(target, SoulTarget) and ref.card_id in BONUS_SOUL_REGISTRY:
             # Bonus souls have no deck; discarding permanently retires them.
             return self.destination in ("discard", "retired") and resolver.is_eligible(
                 target, self.game
             )
-        return zones.can_hold(target.card_ref) and resolver.is_eligible(target, self.game)
+        return zones.can_hold(ref) and resolver.is_eligible(target, self.game)
 
     def apply(self, ctx: GameState) -> None:
         if not self.validate(ctx):
