@@ -464,7 +464,7 @@ Sprint 14.5 was merged after passing CI on Python 3.11 and 3.12. It changes prio
 - ⚠️ `DeckZone` is a generic `List[T]`; no type enforcement inside the zone itself. Correctness relies entirely on calling code sending the right card type to the right deck. A programming mistake would not be caught at runtime. [Easy] — parameterise `DeckZone` on an enum tag (`DeckKind`) and assert on `put_on_top` / `put_on_bottom`.
 
 **"Bonus souls and cards like The Harbingers don't have a deck and can't be put into one."**
-- ❌ Not enforced (bonus souls not implemented). Rule is implicitly respected because those cards are never added to a deck in the current code.
+- R22.3 candidate: registered bonus-soul IDs are rejected at deck ingress and cannot enter the deck-origin holding path. Bonus souls use a separate outside-game supply. The Harbingers remains out of scope.
 
 **"Decks are hidden information. Cards can't be viewed or reordered unless an ability instructs."**
 - ⚠️ Hidden info: `DeckZone.peek()` is a public method with no access control; any code (or agent) can call it freely.
@@ -553,7 +553,7 @@ The rules that depend on this zone:
 - ⚠️ There is no explicit "outside the game" zone object in `GameZones`. Cards that start outside the game (characters, starting items) are created directly into play at setup and never tracked as being outside the game beforehand. This is correct in outcome but means there is no query like "which cards are currently outside the game?".
 
 **"Active bonus souls start outside the game and their abilities are active while there."**
-- ❌ Bonus souls not implemented. The out-of-game ability-while-outside rule cannot be modelled until bonus souls exist.
+- R22.3 candidate: `BonusSoulZone` owns active Base V2 bonus souls outside all decks. Declarative thresholds are evaluated at committed resource and item transitions without a stack entry.
 
 **"If instructed to remove an object from the game, it is moved outside the game."**
 - ❌ No `remove_from_game()` action or out-of-game collection. Some cards (e.g. Dead Cat) have abilities that remove things. Currently there is no valid destination for such a card. [Easy] — add `removed_from_game: list[CardRef]` to `GameZones`; add a `RemoveFromGameEffect`.
@@ -562,7 +562,7 @@ The rules that depend on this zone:
 - ❌ No "under an item" mechanic. [Hard] — requires tracking which cards are parked under which in-play object; those cards are outside the game and lose their abilities until the host object leaves play.
 
 **"Face-down cards outside the game are hidden information."**
-- ❌ No face-down state tracked anywhere. Relevant for destroyed bonus souls (placed face-down and unclaimable). [Easy] — add `face_down: bool` to the out-of-game record; hide from public queries.
+- R22.3 candidate: destroyed bonus souls move to a permanent retired supply. Public observation exposes the retired count, not the face-down identities. General face-down objects remain outside this slice.
 
 ---
 
@@ -589,8 +589,7 @@ The rules that depend on this zone:
 - ❌ Not implemented. [Medium] — see Room Deck note above.
 
 **"If you are playing with bonus souls, shuffle them and pick 3 at random. Place face-up next to the play area."**
-- ❌ Bonus souls entirely absent. No `BonusSoulDef`, no out-of-play zone for them, no condition checking.
-  [Hard] — requires: a new card type with condition callbacks, an out-of-play tracking zone, win-condition checks after every state change (not just monster death), and the "destroyed → face-down, unclaimable" rule.
+- R22.3 candidate: `setup_game(..., bonus_soul_cards=...)` optionally accepts the three distinct Base Game V2 cards, shuffles them with the seeded RNG and exposes them face-up. Disabled mode consumes no bonus-soul RNG. Selection from larger expansion pools remains deferred.
 
 **"Deal a random character card to each player, as well as that character's starting item card."**
 - ⚠️ Characters are assigned in order (player 0 → index 0, etc.) rather than randomly. The starting item eternal is created and placed correctly. [Trivial] — shuffle the character list before assignment in `setup_game()`.
@@ -707,8 +706,7 @@ The rules that depend on this zone:
 ## Card Types — Bonus Souls
 
 **All bonus soul rules.**
-- ❌ Entirely absent. No `BonusSoulDef`, no out-of-play zone, no condition-checking infrastructure, no face-down destroyed state.
-  [Hard] — this is a self-contained subsystem. Requires: a new card type, a set of three face-up out-of-play cards at setup, condition callbacks that fire after every relevant state change, and a one-time-claim flag. Most individual bonus souls will each need their own condition implementation.
+- R22.3 candidate: YAML definitions, optional outside-game supply, exact physical identity, immediate claims, permanent retirement and soul-value integration. Public acceptance covers Greed at 25¢, Gluttony at ten loot cards, winning via start loot or purchase, and Curse of Loss retirement. Guppy acquisition is covered with test-only tags, not printed-card implementations. A genuinely contested simultaneous claim has no confirmed ruling and fails closed; contested custom starting states are rejected before setup mutation. Full R22.4 card certification and R22.6 exit remain open. [Acceptance](tests/acceptance/test_bonus_soul_claims.py).
 
 ---
 
@@ -839,7 +837,7 @@ The rules that depend on this zone:
 - ❌ Not implemented. No `is_ambush` flag, no "place in monster slot and force additional attack" logic. [Hard] — requires covered-in-slot support (see Game Zones section) plus a mechanism to grant an additional forced attack against the newly placed monster.
 
 **Guppy**
-- ⚠️ `TreasureDef.is_guppy: bool` flag exists and is set on the correct cards. However the flag is never read anywhere in the engine — there is no check that counts Guppy items a player controls, no soul-award when the threshold (2) is reached, and no guppy-count used by any ability. [Easy] — add a `count_guppy_items(player) -> int` helper; check it after any item enters or leaves play; award the Guppy soul if count reaches 2 (when playing with bonus souls).
+- R22.3 candidate: the threshold evaluator counts controlled treasures and registered trinkets tagged `is_guppy`. Item acquisition and atomic transfer call the evaluator. Current production YAML does not register Guppy items; acceptance uses temporary fixture tags. Printed Guppy item implementation is not certified.
 
 **Curse**
 - R22.1 implements curse entry, control binding and discard on owner death.

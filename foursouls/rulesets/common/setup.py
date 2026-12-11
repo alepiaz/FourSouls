@@ -1,14 +1,18 @@
 from __future__ import annotations
 
-from typing import Optional, Sequence
+from collections.abc import Sequence
+from typing import Optional, cast
 
+from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY, get_bonus_soul_def
 from foursouls.cards.characters import get_character_def
 from foursouls.cards.monsters import get_monster_def
 from foursouls.cards.validation import (
+    CardCategory,
     validate_card_id,
     validate_card_ref,
     validate_item_ref,
 )
+from foursouls.engine.bonus_souls import BonusSoulZone, validate_bonus_soul_supply
 from foursouls.engine.conservation import PhysicalCardManifest, player_locations
 from foursouls.engine.events import GameSetupCompleted
 from foursouls.engine.game_loop import Game
@@ -20,6 +24,11 @@ from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.piles import DeckKind
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.rulesets.common.bonus_souls import (
+    bonus_soul_metrics,
+    claim_bonus_souls,
+    claim_bonus_souls_for_seats,
+)
 from foursouls.rulesets.common.combat import place_monster_card
 
 
@@ -40,7 +49,7 @@ def _validate_setup_cards(
         for index, ref in enumerate(refs):
             validate_card_ref(
                 ref,
-                category,
+                cast(CardCategory, category),
                 location=f"{category}_deck[{index}]",
                 allow_synthetic_cards=allow_synthetic_cards,
             )
@@ -101,12 +110,15 @@ def _planned_starting_eternals(state: GameState, *, allow_synthetic_cards: bool)
             )
 
 
-def _setup_manifest(state, loot_cards, treasure_cards, monster_cards):
+def _setup_manifest(
+    state, loot_cards, treasure_cards, monster_cards, bonus_soul_cards=()
+):
     locations = list(player_locations(state))
     for name, cards in (
         ("loot_deck", loot_cards),
         ("treasure_deck", treasure_cards),
         ("monster_deck", monster_cards),
+        ("bonus_souls", bonus_soul_cards),
     ):
         locations.extend((f"{name}[{index}]", ref) for index, ref in enumerate(cards))
     locations.extend(
@@ -170,6 +182,65 @@ def _deck_origins(
     return origins
 
 
+def _validate_initial_bonus_claims(state: GameState, cards: Sequence[CardRef]) -> None:
+    """Only qualification at activation is simultaneous, not the later deal."""
+    if not cards:
+        return
+    metrics = [bonus_soul_metrics(state.get_player(seat)) for seat in state.turn_order]
+    for ref in cards:
+        definition = get_bonus_soul_def(ref.card_id)
+        eligible = sum(
+            getattr(m, definition.metric) >= definition.threshold for m in metrics
+        )
+        if eligible > 1:
+            raise ValueError("Contested bonus soul in custom starting state")
+
+
+def _deal_starting_loot(game: Game, starting_hand_size: int) -> None:
+    """Deal in seat order, committing each claim before the next recipient."""
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("Setup requires game zones")
+    for seat in game.state.turn_order:
+        player = game.state.get_player(seat)
+        for _ in range(starting_hand_size):
+            if zones.loot_deck.empty():
+                return
+            player.hand.extend(zones.loot_deck.draw(1))
+            claim_bonus_souls(game, seat)
+
+
+def _prepare_setup_manifest(
+    state,
+    loot_cards,
+    treasure_cards,
+    monster_cards,
+    bonus_soul_cards,
+    *,
+    allow_synthetic_cards,
+    check_conservation,
+):
+    validate_bonus_soul_supply(bonus_soul_cards)
+    _validate_initial_bonus_claims(state, bonus_soul_cards)
+    if any(
+        ref.card_id in BONUS_SOUL_REGISTRY
+        for player in state.players.values()
+        for ref in player.souls
+    ):
+        raise ValueError("Setup cannot start with a claimed bonus soul")
+    if (check_conservation or bonus_soul_cards) and allow_synthetic_cards:
+        raise ValueError("physical conservation requires a real card profile")
+    # With bonus souls, preflight their physical IDs even when boundary checks
+    # are disabled. Keep the existing default path unchanged.
+    return (
+        _setup_manifest(
+            state, loot_cards, treasure_cards, monster_cards, bonus_soul_cards
+        )
+        if check_conservation or bonus_soul_cards
+        else None
+    )
+
+
 def setup_game(
     state: GameState,
     *,
@@ -183,6 +254,7 @@ def setup_game(
     starter_id: Optional[PlayerId] = None,
     allow_synthetic_cards: bool = False,
     check_conservation: bool = False,
+    bonus_soul_cards: Sequence[CardRef] = (),
 ) -> Game:
     """
     Shuffle decks, deal starting hands, fill shop and monster slots.
@@ -196,12 +268,14 @@ def setup_game(
         monster_cards,
         allow_synthetic_cards=allow_synthetic_cards,
     )
-    if check_conservation and allow_synthetic_cards:
-        raise ValueError("physical conservation requires a real card profile")
-    manifest = (
-        _setup_manifest(state, loot_cards, treasure_cards, monster_cards)
-        if check_conservation
-        else None
+    manifest = _prepare_setup_manifest(
+        state,
+        loot_cards,
+        treasure_cards,
+        monster_cards,
+        bonus_soul_cards,
+        allow_synthetic_cards=allow_synthetic_cards,
+        check_conservation=check_conservation,
     )
     loot_deck, loot_discard = _make_deck(loot_cards)
     treasure_deck, treasure_discard = _make_deck(treasure_cards)
@@ -210,14 +284,6 @@ def setup_game(
     loot_deck.shuffle(rng)
     treasure_deck.shuffle(rng)
     monster_deck.shuffle(rng)
-
-    # Deal starting loot hands, guarded against short decks
-    for player_id in state.turn_order:
-        player = state.get_player(player_id)
-        for _ in range(starting_hand_size):
-            if loot_deck.empty():
-                break
-            player.hand.extend(loot_deck.draw(1))
 
     # Fill shop slots from treasure deck
     shop_slots: SlotsZone[CardRef] = SlotsZone(size=shop_size)
@@ -241,6 +307,7 @@ def setup_game(
         shop_slots=shop_slots,
         monster_slots=m_slots,
         origins=_deck_origins(state, loot_cards, treasure_cards, monster_cards),
+        bonus_souls=BonusSoulZone.from_supply(bonus_soul_cards, rng),
     )
 
     game = Game(
@@ -248,9 +315,11 @@ def setup_game(
         zones=zones,
         rng=rng,
         allow_synthetic_cards=allow_synthetic_cards,
-        physical_manifest=manifest,
+        physical_manifest=manifest if check_conservation else None,
     )
 
+    claim_bonus_souls_for_seats(game, state.turn_order)
+    _deal_starting_loot(game, starting_hand_size)
     for player in state.players.values():
         if player.character is not None:
             player.character.tap()

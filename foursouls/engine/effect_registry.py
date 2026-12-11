@@ -369,9 +369,12 @@ class EffectRegistry:
         if game.zones is None:
             raise EffectBuildError("game zones are not initialized")
 
-        def discard_boss_soul(ref):
+        from foursouls.rulesets.common.bonus_souls import retire_removed_bonus_soul
+
+        def discard_soul(ref):
+            if retire_removed_bonus_soul(game, ref):
+                return
             game.retire_play_card(ref, "soul")
-            # Bosses are the only soul source in the current production profile.
             game.zones.monster_discard.add(ref)
 
         operation = DestroySoulEffect(
@@ -379,7 +382,7 @@ class EffectRegistry:
             card_ref=target.card_ref,
             target=target,
             zone_identities=game.zone_identities,
-            on_remove=discard_boss_soul,
+            on_remove=discard_soul,
         )
         return Destruction(game, operation.card_ref, operation, operation.player_id)
 

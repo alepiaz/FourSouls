@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from foursouls.engine.bonus_souls import BonusSoulZone
 from foursouls.engine.deck_draw import DeckDraw
 from foursouls.engine.rng import RNG
 from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
@@ -29,6 +30,7 @@ class GameZones:
     origins: dict[InstanceId, DeckKind] = field(default_factory=dict)
     holding: dict[InstanceId, tuple[DeckKind, CardRef]] = field(default_factory=dict)
     retired: dict[InstanceId, tuple[DeckKind, CardRef]] = field(default_factory=dict)
+    bonus_souls: BonusSoulZone = field(default_factory=BonusSoulZone)
 
     def draw_source(self, kind: DeckKind, rng: RNG) -> DeckDraw:
         deck, discard = self.piles(kind)
@@ -105,8 +107,11 @@ class GameZones:
         )
 
     def can_hold(self, card: CardRef) -> bool:
+        from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
+
         return (
-            card.instance_id not in self.holding
+            card.card_id not in BONUS_SOUL_REGISTRY
+            and card.instance_id not in self.holding
             and card.instance_id not in self.retired
         )
 

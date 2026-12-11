@@ -43,6 +43,7 @@ class LootDef:
     allows_roll_target: bool = False
     inspection_effect: str = ""
     abilities: tuple[AbilityDefinition, ...] = ()
+    is_guppy: bool = False
 
 
 # ── YAML schema (Pydantic) ────────────────────────────────────────────────────
@@ -55,6 +56,7 @@ class _LootEffect(BaseModel):
 
 class _LootEntry(BaseModel):
     is_trinket: bool = False
+    is_guppy: bool = False
     requires_target: bool = False
     allows_monster_target: bool = False
     cancellation_scope: CancellationScope | None = None
@@ -64,6 +66,15 @@ class _LootEntry(BaseModel):
 
 
 # ── Registry loader ───────────────────────────────────────────────────────────
+
+
+def _validate_loot_entry(card_id: CardId, entry: _LootEntry) -> None:
+    if entry.is_trinket and entry.effect is not None:
+        raise ValueError(f"{card_id}: Trinket item abilities cannot use a loot effect")
+    if entry.is_guppy and not entry.is_trinket:
+        raise ValueError(f"{card_id}: only Trinkets can have the Guppy tag")
+    if entry.abilities and not entry.is_trinket:
+        raise ValueError(f"{card_id}: only Trinkets can declare item abilities")
 
 
 def _load_registry(data_path: Path | None = None) -> dict[CardId, LootDef]:
@@ -77,16 +88,12 @@ def _load_registry(data_path: Path | None = None) -> dict[CardId, LootDef]:
     for card_id_str, entry_dict in raw.items():
         card_id = CardId(card_id_str)
         entry = _LootEntry.model_validate(entry_dict or {})
-        if entry.is_trinket and entry.effect is not None:
-            raise ValueError(
-                f"{card_id}: Trinket item abilities cannot use a loot effect"
-            )
-        if entry.abilities and not entry.is_trinket:
-            raise ValueError(f"{card_id}: only Trinkets can declare item abilities")
+        _validate_loot_entry(card_id, entry)
         registry[card_id] = LootDef(
             abilities=entry.abilities,
             card_id=card_id,
             is_trinket=entry.is_trinket,
+            is_guppy=entry.is_guppy,
             requires_target=entry.requires_target,
             allows_monster_target=entry.allows_monster_target,
             cancellation_scope=entry.cancellation_scope,

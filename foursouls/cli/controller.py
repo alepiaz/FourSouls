@@ -80,6 +80,7 @@ def _inspection_sections(
         (f"Monster slot {m.slot + 1}", (m.card, *m.covered)) for m in view.monsters
     )
     sections.append(("Shop", tuple(card for _, card in view.shop)))
+    sections.append(("Bonus souls", view.bonus_souls))
     sections.append(
         (
             "Stack",

@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
 from foursouls.cards.loot import _LOOT_REGISTRY, LootDef, item_abilities
 from foursouls.cards.monsters import _REGISTRY as MONSTERS
 from foursouls.cards.names import pretty_name
@@ -157,6 +158,8 @@ class Observation:
     combat_from_deck: bool
     retired: tuple[CardView, ...] = ()
     item_ballots: tuple[ev.ItemVoteCast, ...] = ()
+    bonus_souls: tuple[CardView, ...] = ()
+    retired_bonus_soul_count: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -296,6 +299,22 @@ def _card(ref: CardRef, incarnation: str | None = None) -> CardView:
     name = pretty_name(ref.card_id)
     if ref.card_id is None:
         return CardView(ref, name, incarnation)
+    bonus = BONUS_SOUL_REGISTRY.get(ref.card_id)
+    if bonus is not None:
+        resource = {
+            "cents": "cents",
+            "hand_size": "loot cards in hand",
+            "guppy_items": "controlled Guppy items",
+        }[bonus.metric]
+        return CardView(
+            ref,
+            name,
+            incarnation,
+            instructions=(
+                f"First player with {bonus.threshold} or more {resource} gains this soul.",
+                f"Soul value: {bonus.soul_value}",
+            ),
+        )
     loot = _LOOT_REGISTRY.get(ref.card_id)
     if loot is not None:
         return _loot_card(ref, name, incarnation, loot)
@@ -536,6 +555,15 @@ def _decision(game: Game, viewer: PlayerId) -> DecisionView | None:
     )
 
 
+def _bonus_soul_views(zones: GameZones | None) -> tuple[tuple[CardView, ...], int]:
+    if zones is None:
+        return (), 0
+    return (
+        tuple(_card(ref) for ref in zones.bonus_souls.active),
+        len(zones.bonus_souls.retired),
+    )
+
+
 def observe(
     game: Game, viewer: PlayerId, *, events: Sequence[ev.Event] | None = None
 ) -> Observation:
@@ -552,6 +580,7 @@ def observe(
         if game.zones is not None
         else ()
     )
+    bonus_souls, retired_bonus_soul_count = _bonus_soul_views(game.zones)
     return Observation(
         viewer,
         game.state.active_player_id,
@@ -584,4 +613,6 @@ def observe(
         game.combat is not None and game.combat.from_deck,
         retired,
         pending_ballots(game),
+        bonus_souls=bonus_souls,
+        retired_bonus_soul_count=retired_bonus_soul_count,
     )
