@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
-from typing import Optional, Sequence, cast
+from typing import Optional, cast
 
 from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY, get_bonus_soul_def
 from foursouls.cards.characters import get_character_def
