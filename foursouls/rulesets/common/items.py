@@ -26,6 +26,7 @@ from foursouls.model.target import (
     RollTarget,
     StackItemTarget,
 )
+from foursouls.rulesets.common.bonus_souls import claim_bonus_souls
 from foursouls.rulesets.common.item_payment import (
     ItemPayment,
     advance_item_payment,
@@ -68,6 +69,7 @@ def fire_on_enters_play(game: Game, player_id: PlayerId, item: ItemInPlay) -> No
         allow_synthetic_cards=game.allow_synthetic_cards,
     )
     game.register_play_card("item", ItemTarget(player_id, item.card_ref))
+    claim_bonus_souls(game, player_id)
     card_id = item.card_ref.card_id
     if card_id is None:
         return

@@ -10,7 +10,7 @@ from typing import Literal
 
 from foursouls.model.refs import CardId, CardRef
 
-CardCategory = Literal["loot", "treasure", "monster", "character"]
+CardCategory = Literal["loot", "treasure", "monster", "character", "bonus_soul"]
 
 
 class InvalidCardDefinition(ValueError):
@@ -26,6 +26,7 @@ def validate_card_id(
 ) -> None:
     # Lazy imports avoid registry-loader dependency cycles. Read the current
     # registries, not cached copies, so validation and lookup cannot diverge.
+    from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
     from foursouls.cards.characters import _REGISTRY as characters
     from foursouls.cards.loot import _LOOT_REGISTRY as loot
     from foursouls.cards.monsters import _REGISTRY as monsters
@@ -36,6 +37,7 @@ def validate_card_id(
         "loot": loot,
         "monster": monsters,
         "treasure": treasures,
+        "bonus_soul": BONUS_SOUL_REGISTRY,
     }
     if card_id in registries[category]:
         return

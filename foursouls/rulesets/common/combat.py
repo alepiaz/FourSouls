@@ -804,7 +804,13 @@ def _grant_monster_rewards(game: Game, frame: MonsterDeathFrame) -> None:
     def commit(amount: int) -> None:
         if amount or (frame.monster.reward_coin <= 0 and frame.reward_roll is None):
             gain_cents(
-                game.state, frame.recipient_id, amount, "monster_kill", game.log.append
+                game.state,
+                frame.recipient_id,
+                amount,
+                "monster_kill",
+                game.log.append,
+                game=game,
+                replacements_applied=True,
             )
         _grant_loot_reward(game, frame)
 
@@ -837,6 +843,8 @@ def _grant_loot_reward(game: Game, frame: MonsterDeathFrame) -> None:
             source,
             attacker.hand.append,
             game.log.append,
+            game=game,
+            replacements_applied=True,
         )
         if drawn.shortfall:
             game.log.append(

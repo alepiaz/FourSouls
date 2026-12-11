@@ -123,6 +123,8 @@ class DrawLoot1Effect:
             self.source,
             ctx.get_player(self.player_id).hand.append,
             self.log.append if self.log is not None else None,
+            game=self.game,
+            replacements_applied=True,
         )
 
     def apply(self, ctx: GameState) -> None:
@@ -164,6 +166,8 @@ class GainCentsEffect:
                 amount,
                 "ability",
                 self.log.append if self.log is not None else None,
+                game=self.game,
+                replacements_applied=True,
             )
 
     def apply(self, ctx: GameState) -> None:
