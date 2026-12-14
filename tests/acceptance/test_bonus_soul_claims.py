@@ -94,11 +94,10 @@ def test_curse_of_loss_permanently_retires_claimed_bonus_soul():
     from foursouls.engine.events import DestructionCommitted
     from foursouls.model.refs import CardId
     from foursouls.model.target import PlayerTarget
-    from foursouls.rulesets.common.resources import gain_cents
     from tests.roll_support import choose_event_order, pass_death
 
     p1 = PlayerState(PlayerId("P1"), 2, 2, cents=25)
-    p2 = PlayerState(PlayerId("P2"), 2, 2)
+    p2 = PlayerState(PlayerId("P2"), 2, 2, cents=24)
     p1.curses.append(CardRef(InstanceId("curse"), CardId("CURSE_OF_LOSS")))
     bomb = CardRef(InstanceId("bomb"), GOLD_BOMB_BANG_BANG)
     p1.hand.append(bomb)
@@ -144,7 +143,19 @@ def test_curse_of_loss_permanently_retires_claimed_bonus_soul():
     assert greed not in game.zones.monster_discard.cards
     assert game.observe(p2.player_id).retired_bonus_soul_count == 1
     assert not game.zones.can_hold(greed)
-    gain_cents(game.state, p2.player_id, 25, "test", game.log.append, game=game)
+    complete_turn(game)
+    reach_action(game)
+    command = PlayLoot(card_ref=p2.hand[0])
+    assert game.acting_seat == p2.player_id
+    assert any(action.command == command for action in game.get_legal_actions())
+    game.step(command, actor=p2.player_id)
+    reclaim_events = pass_cycle(game).events
+    assert p2.cents == 25
+    assert not any(
+        isinstance(event, SoulGranted) and event.card_ref == greed
+        for event in reclaim_events
+    )
+    assert game.zones.bonus_souls.retired == (greed,)
     assert greed not in p2.souls
     game.assert_card_conservation()
 

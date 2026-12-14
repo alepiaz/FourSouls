@@ -333,14 +333,14 @@ discard through the stack. Curse of Loss exercises destruction of the owner's
 chosen soul and discard in either trigger order before the death penalty.
 [Public acceptance](tests/acceptance/test_curse_lifecycle.py).
 
-**R22.3 candidate scope (not complete).** The optional Base Game V2 bonus-soul
+**R22.3 candidate scope at initial verification.** The optional Base Game V2 bonus-soul
 supply, threshold evaluation, permanent retirement and victory boundaries are
 implemented in the local candidate. Greed, Gluttony and Curse of Loss have
 public-command acceptance, including Incubus drawing then returning a loot
 card; Guppy acquisition and Decoy exchanges use test-only tags pending
 printed item support. Contested simultaneous claims remain unresolved. The
-Python 3.11/3.12 matrix, engineering quality and independent review remain
-required before delivery. No R22.4 or R22.6 completion is claimed.
+Python 3.11/3.12 matrix, engineering quality and independent review
+were required before delivery. R22.4 and R22.6 evidence follows below.
 
 R22.1/R22.3–4 deliver curse entry, transfer, owner-bound subscriptions and removal on owner death, then optional outside-game bonus souls, threshold checks, permanent retirement and victory on any grant/transfer. Depends on R20 incarnation/origin, R23 timing and R24 death/soul value. R22.6 exit: Curse of Loss fires at the correct death stage and leaves once; Soul of Greed is claimed at the threshold and cannot be reclaimed after destruction. R22.2/R22.5 room deck/room pack explicitly deferred beyond Base V2. This frees the original room capacity for the three audited bonus souls.
 
@@ -348,6 +348,13 @@ R22.1/R22.3–4 deliver curse entry, transfer, owner-bound subscriptions and rem
 definitions supply their printed Guppy classification for public purchase and
 Decoy exchange acceptance. Their activated abilities remain in R26. See
 [acceptance tests](tests/acceptance/test_bonus_soul_claims.py).
+
+**R22.6 exit verification.** Public-command acceptance covers Curse of Loss
+destroying a soul before the death penalty and entering discard once in either
+death-trigger order. Soul of Greed is claimed at 25¢ and stays retired after
+Curse of Loss destroys it, even when another player reaches 25¢ through loot.
+See the [curse lifecycle](tests/acceptance/test_curse_lifecycle.py) and
+[bonus soul claims](tests/acceptance/test_bonus_soul_claims.py) tests.
 
 ### Sprint 23 — Trigger queue
 
