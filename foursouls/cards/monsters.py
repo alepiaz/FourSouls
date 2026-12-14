@@ -109,16 +109,20 @@ class _MonsterEntry(BaseModel):
 # ── Registry loader ───────────────────────────────────────────────────────────
 
 
-def _load_registry() -> dict[CardId, MonsterDef]:
+def _load_registry(data_path: Path | None = None) -> dict[CardId, MonsterDef]:
     from foursouls.cards.ability_handlers import build_event_effect
 
-    data_path = Path(__file__).parent.parent / "data" / "monsters.yaml"
+    if data_path is None:
+        data_path = Path(__file__).parent.parent / "data" / "monsters.yaml"
     raw: dict = yaml.safe_load(data_path.read_text(encoding="utf-8"))
 
     registry: dict[CardId, MonsterDef] = {}
     for card_id_str, entry_dict in raw.items():
         card_id = CardId(card_id_str)
         entry = _MonsterEntry.model_validate(entry_dict or {})
+        source_zone = "event" if entry.is_event or entry.is_curse else "monster_slot"
+        for ability in entry.abilities:
+            ability.validate_stat_source(card_id, source_zone)
 
         registry[card_id] = MonsterDef(
             card_id=card_id,
@@ -210,8 +214,10 @@ def make_monster_in_play(
         location="monster factory",
         allow_synthetic_cards=allow_synthetic_cards,
     )
+    from foursouls.engine.monster_stats import monster_max_hp
+
     defn = _REGISTRY.get(card_ref.card_id, _DEFAULT)
-    return MonsterInPlay(
+    monster = MonsterInPlay(
         card_ref=card_ref,
         base_hp=defn.base_hp,
         current_hp=defn.base_hp,
@@ -226,3 +232,5 @@ def make_monster_in_play(
         is_event=defn.is_event,
         abilities=defn.abilities,
     )
+    monster.current_hp = monster_max_hp(monster)
+    return monster

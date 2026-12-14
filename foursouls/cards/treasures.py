@@ -227,6 +227,7 @@ class _TreasureEntry(BaseModel):
         if self.tap_effect is not None:
             ids.append("tap")
         for ability in self.abilities:
+            ability.validate_stat_source(card_id, "item")
             if ability.kind not in (AbilityKind.TRIGGERED, AbilityKind.STATIC):
                 raise ValueError(f"unsupported item ability kind on {card_id}")
             ids.append(ability.ability_id)

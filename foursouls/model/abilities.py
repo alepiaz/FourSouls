@@ -19,7 +19,7 @@ from foursouls.engine.events import (
 )
 from foursouls.model.decisions import BindingStage, DecisionResult
 from foursouls.model.piles import DeckKind, PileDestination, PileKind
-from foursouls.model.refs import CardRef, PlayerId
+from foursouls.model.refs import CardId, CardRef, PlayerId
 from foursouls.model.target import AnyTarget
 
 
@@ -383,6 +383,19 @@ class LimitDamageTakenEffect(_StrictDefinition):
     maximum: int = Field(gt=0)
 
 
+class ModifyControllerStatsEffect(_StrictDefinition):
+    type: Literal["modify_controller_stats"] = "modify_controller_stats"
+    attack_delta: int = 0
+    max_hp_delta: int = Field(default=0, ge=0)
+
+
+class ModifyMonsterStatsStaticEffect(_StrictDefinition):
+    type: Literal["modify_monster_stats_static"] = "modify_monster_stats_static"
+    attack_delta: int = 0
+    evade_delta: int = 0
+    max_hp_delta: int = Field(default=0, ge=0)
+
+
 class TransferItemDefinition(_StrictDefinition):
     type: Literal["transfer_item"] = "transfer_item"
     item_target_index: int = Field(default=0, ge=0)
@@ -421,6 +434,8 @@ EffectDefinition = Annotated[
     | LookAtDeckTopPermission
     | ModifyAttackRollEffect
     | LimitDamageTakenEffect
+    | ModifyControllerStatsEffect
+    | ModifyMonsterStatsStaticEffect
     | TransferItemDefinition,
     Field(discriminator="type"),
 ]
@@ -458,6 +473,21 @@ class AbilityDefinition(_StrictDefinition):
         self._validate_rolled_prevention()
         return self
 
+    def validate_stat_source(
+        self, card_id: CardId, source_zone: Literal["item", "monster_slot", "event"]
+    ) -> None:
+        for effect in self.effects:
+            if (
+                isinstance(effect, ModifyControllerStatsEffect)
+                and source_zone != "item"
+            ) or (
+                isinstance(effect, ModifyMonsterStatsStaticEffect)
+                and source_zone != "monster_slot"
+            ):
+                raise ValueError(
+                    f"{card_id}: {self.ability_id} has a stat effect for a different source zone"
+                )
+
     def _validate_sequence_effects(self) -> None:
         if self.kind is not AbilityKind.TRIGGERED and any(
             isinstance(effect, DiscardLootFromHandDefinition) for effect in self.effects
@@ -477,6 +507,8 @@ class AbilityDefinition(_StrictDefinition):
                     LookAtDeckTopPermission,
                     ModifyAttackRollEffect,
                     LimitDamageTakenEffect,
+                    ModifyControllerStatsEffect,
+                    ModifyMonsterStatsStaticEffect,
                 ),
             )
             for effect in self.effects

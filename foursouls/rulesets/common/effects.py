@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
-from foursouls.engine.controlled_effects import damage_cap
+from foursouls.engine.controlled_effects import damage_cap, player_max_hp
 from foursouls.engine.dice import attack_roll_is_live
 from foursouls.engine.events import (
     CardsWouldBeDrawn,
@@ -13,10 +13,12 @@ from foursouls.engine.events import (
     DamageWouldBeDealt,
     PreventionWouldBeGranted,
 )
-from foursouls.engine.zones import DiscardZone
+from foursouls.engine.monster_stats import monster_max_hp
+from foursouls.engine.zones import DiscardZone, SlotsZone
 from foursouls.model.abilities import AbilitySource
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
+from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.stack_metadata import (
     CancellationScope,
@@ -191,7 +193,7 @@ class HealEffect:
 
     def apply(self, ctx: GameState) -> None:
         player = ctx.get_player(self.player_id)
-        player.hp = min(player.max_hp, player.hp + self.amount)
+        player.hp = min(player_max_hp(player), player.hp + self.amount)
 
 
 @dataclass(frozen=True, slots=True)
@@ -638,22 +640,26 @@ class ModifyMonsterGroupStatsEffect:
 
 @dataclass(slots=True)
 class HealMonsterEffect:
-    monster_slots: object
+    monster_slots: SlotsZone[MonsterInPlay]
     slot_index: int
-    monster: object
+    monster: MonsterInPlay | None
     amount: int
     target: MonsterTarget | None = None
 
     def validate(self, ctx: GameState) -> bool:
         # Death-prevention replacements heal from 0 HP while the same source
         # still occupies its slot.
-        return self.monster_slots.get(self.slot_index) is self.monster and (
-            self.target is None or self.target.matches(self.monster)
+        return (
+            self.monster is not None
+            and self.monster_slots.get(self.slot_index) is self.monster
+            and (self.target is None or self.target.matches(self.monster))
         )
 
     def apply(self, ctx: GameState) -> None:
+        if self.monster is None:
+            return
         self.monster.current_hp = min(
-            self.monster.base_hp,
+            monster_max_hp(self.monster),
             self.monster.current_hp + self.amount,
         )
 

@@ -13,7 +13,12 @@ from foursouls.cards.names import pretty_name
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine import events as ev
 from foursouls.engine.actions import _target_label
-from foursouls.engine.controlled_effects import damage_cap
+from foursouls.engine.controlled_effects import damage_cap, player_attack, player_max_hp
+from foursouls.engine.monster_stats import (
+    monster_attack,
+    monster_evasion,
+    monster_max_hp,
+)
 from foursouls.model.abilities import LookAtDeckTopPermission
 from foursouls.model.commands import ActivateItem, Command, PlayLoot
 from foursouls.model.decisions import BindingStage, DecisionKind
@@ -367,9 +372,9 @@ def _player(game: Game, player: PlayerState) -> PlayerView:
     return PlayerView(
         player.player_id,
         player.hp,
-        player.max_hp,
+        player_max_hp(player),
         player.attack,
-        player.attack_bonus,
+        player_attack(player) - player.attack,
         player.cents,
         player.prevent_damage,
         damage_cap(player),
@@ -402,11 +407,11 @@ def _monster(
         slot,
         _card(monster.card_ref, monster.zone_entry_id),
         monster.current_hp,
-        monster.base_hp,
+        monster_max_hp(monster),
         monster.attack,
         monster.evade,
-        monster.attack_bonus,
-        monster.evade_bonus,
+        monster_attack(monster) - monster.attack,
+        monster_evasion(monster) - monster.evade,
         monster.prevent_damage,
         (
             monster.reward_coin,

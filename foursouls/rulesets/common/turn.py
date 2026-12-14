@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from foursouls.engine.controlled_effects import player_max_hp
 from foursouls.engine.events import (
     ActivePlayerChanged,
     CardDiscarded,
@@ -12,6 +13,7 @@ from foursouls.engine.events import (
     TurnEnding,
     TurnStarted,
 )
+from foursouls.engine.monster_stats import monster_max_hp
 from foursouls.engine.replacement import resolve_inline_amount
 from foursouls.model.phase import Phase
 from foursouls.model.stack_metadata import (
@@ -218,7 +220,7 @@ def on_end_turn(game: Game) -> None:
 
     # All players (including dead) heal to full and clear damage shields at end of every turn
     for player in state.players.values():
-        player.hp = player.max_hp
+        player.hp = player_max_hp(player)
         player.prevent_damage = 0
         player.prevent_damage_instances = 0
         player.death_resolved = False
@@ -231,7 +233,7 @@ def on_end_turn(game: Game) -> None:
         for idx in game.zones.monster_slots.filled_indices():
             monster = game.zones.monster_slots.get(idx)
             if monster is not None:
-                monster.current_hp = monster.base_hp
+                monster.current_hp = monster_max_hp(monster)
                 monster.prevent_damage = 0
                 monster.prevent_damage_instances = 0
                 monster.evade_bonus = 0

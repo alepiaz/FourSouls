@@ -47,6 +47,16 @@ Ten Base Game V2 definitions load through the existing monster registry and are 
 
 `attack_roll_outcome` derives the required roll, hit or miss, and effective attack stat from the supplied die value and current combatant stats. Attack resolution uses the same query before stacking damage. The public Magician scenario exercises the switch from miss to hit after changing a pending die. This covers the query needed by R17.3. The viewer projection, broader derived stats, and continuous roll modifiers have separate acceptance criteria.
 
+### R25.1 ordinary characteristics
+
+Controlled items can grant their current controller ATK and maximum HP.
+Controller changes reconcile remaining HP after the atomic transfer. A maximum
+HP decrease removes excess marked damage without emitting a healing event.
+A monster's own static abilities can raise maximum HP or adjust ATK and
+evasion. Combat, healing, recovery and public observation reuse the same
+queries. Temporary bonuses from resolved abilities retain their existing
+incarnation and duration semantics. [Public acceptance](tests/acceptance/test_r25_stats.py).
+
 ### R17.6 integrated CLI exit
 
 The integrated CLI exit is covered across the viewer/CLI, owner-bound decision, R23 cross-window timing, and finalized-roll acceptance tests. Coverage verifies opponent-hand and secret deck-order noninterference, exact offered menu actions, read-only inspection/navigation, direct-command parity, paid off-turn responses, pending dice, stale target rejection, pass-only advancement, private reward projection, and terminal handoff clearing. The full Python 3.11 suite passed with 901 tests and one skip. QG1 passed on Python 3.12. CLI setup and quit smoke passed. GitHub CI remains the publication gate.
@@ -901,7 +911,7 @@ The rules that depend on this zone:
 ## Effects — Continuous Effects
 
 **"Continuous effects change characteristics, either indefinitely or until an endpoint."**
-- ❌ No continuous effect layer exists. The engine has no `ContinuousEffect` class, no list of active continuous effects, and no stat-derivation pass that applies them. Instead, all stat modifications are immediate mutations to model fields (`player.damage_cap`, `monster.evade_bonus`, `monster.attack_bonus`, `player.prevent_damage`).
+- R25.1 derives ordinary stats from the current controlled items and each monster's own static abilities. Temporary stat deltas and prevention retain their existing lifecycle.
 
 **"Effects created by triggered/activated abilities last until the indicated endpoint."**
 - ⚠️ End-of-turn cleanup in `turn.py` resets some temporary fields: `monster.prevent_damage`, `monster.evade_bonus`, `monster.attack_bonus`, `player.prevent_damage` are cleared. This is a hard-coded cleanup sweep rather than endpoint tracking on individual effects.
@@ -911,8 +921,7 @@ The rules that depend on this zone:
   [Complex] — a proper continuous effect layer would: (1) maintain a list of `ContinuousEffect` objects with a source, an affected target, a modified characteristic, and an optional endpoint; (2) replace direct field reads of derived stats with a `query_stat(target, stat)` function that applies all applicable continuous effects; (3) remove expired effects at each endpoint.
 
 **"Static abilities create a continuous effect that lasts while the card is in its appropriate zone."**
-- ❌ Not modelled. The practical consequence is the same as above: if an item with a static ability (e.g., "+1 ATK while in play") is destroyed, the modifier it applied is not removed from `PlayerState.attack`.
-  [Complex] — same fix as above; the continuous effect layer must know which effects are sourced from static abilities and remove them when the source leaves play.
+- A supported static item modifier contributes while the item is controlled. Removing or transferring that item changes the next query. Conditional modifiers and broader target groups remain open.
 
 ---
 
