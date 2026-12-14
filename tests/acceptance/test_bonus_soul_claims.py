@@ -150,24 +150,12 @@ def test_curse_of_loss_permanently_retires_claimed_bonus_soul():
 
 
 @pytest.mark.parametrize("ordinary_souls", [0, 3])
-def test_guppy_grant_on_shop_acquisition_with_tagged_fixture(
-    monkeypatch, ordinary_souls
-):
-    from dataclasses import replace
-
-    from foursouls.cards.treasures import TREASURE_REGISTRY
+def test_guppy_grant_on_shop_acquisition(ordinary_souls):
     from foursouls.model.commands import BuyShop
     from foursouls.model.item_in_play import ItemInPlay
     from foursouls.model.refs import CardId
 
-    # These are test-only tags, not assertions about the printed cards.
-    first_id, second_id = CardId("DRY_BABY"), CardId("MEAT!")
-    for card_id in (first_id, second_id):
-        monkeypatch.setitem(
-            TREASURE_REGISTRY,
-            card_id,
-            replace(TREASURE_REGISTRY[card_id], is_guppy=True),
-        )
+    first_id, second_id = CardId("GUPPYS_HEAD"), CardId("GUPPYS_PAW")
     p1 = PlayerState(PlayerId("P1"), 2, 2, cents=10)
     p2 = PlayerState(PlayerId("P2"), 2, 2)
     p1.souls.extend(
@@ -248,22 +236,15 @@ def test_incubus_claims_gluttony_before_returning_loot():
     game.assert_card_conservation()
 
 
-def test_decoy_swap_claims_guppy_for_recipient_once(monkeypatch):
-    from dataclasses import replace
-
-    from foursouls.cards.treasures import TREASURE_REGISTRY
+def test_decoy_swap_claims_guppy_for_recipient_once():
     from foursouls.model.commands import ActivateItem
     from foursouls.model.refs import CardId
 
-    guppy = CardId("DRY_BABY")
-    monkeypatch.setitem(
-        TREASURE_REGISTRY, guppy, replace(TREASURE_REGISTRY[guppy], is_guppy=True)
-    )
     p1 = PlayerState(PlayerId("P1"), 2, 2)
     p2 = PlayerState(PlayerId("P2"), 2, 2)
     source = CardRef(InstanceId("decoy"), CardId("DECOY"))
-    first = CardRef(InstanceId("first"), guppy)
-    second = CardRef(InstanceId("second"), guppy)
+    first = CardRef(InstanceId("first"), CardId("GUPPYS_HEAD"))
+    second = CardRef(InstanceId("second"), CardId("GUPPYS_PAW"))
     for ref in (source, first):
         p1.gain_treasure(ref)
     p2.gain_treasure(second)
