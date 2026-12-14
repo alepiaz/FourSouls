@@ -52,6 +52,7 @@ def physical_locations(game: Game) -> Iterator[LocatedCard]:
     zones = game.zones
     if zones is not None:
         yield from _inactive_locations(zones)
+        yield from _bonus_soul_locations(zones)
         for name in (
             "loot_deck",
             "loot_discard",
@@ -80,6 +81,15 @@ def physical_locations(game: Game) -> Iterator[LocatedCard]:
         ref = item.metadata.physical_card_ref
         if ref is not None:
             yield f"stack[{item.stack_id}].physical_loot", ref
+
+
+def _bonus_soul_locations(zones) -> Iterator[LocatedCard]:
+    for name, cards in (
+        ("active", zones.bonus_souls.active),
+        ("retired", zones.bonus_souls.retired),
+    ):
+        for index, ref in enumerate(cards):
+            yield f"bonus_souls.{name}[{index}]", ref
 
 
 def _inactive_locations(zones) -> Iterator[LocatedCard]:

@@ -6,6 +6,7 @@ from foursouls.engine.continuation import Complete, Stop, StopReason, WaitForDec
 from foursouls.engine.events import HandObserved
 from foursouls.model.decisions import DecisionResult
 from foursouls.model.target import HandCardTarget, PlayerTarget
+from foursouls.rulesets.common.bonus_souls import claim_bonus_souls_for_seats
 
 if TYPE_CHECKING:
     from foursouls.engine.continuation import ExecutionFrame, InterruptionResult
@@ -30,6 +31,7 @@ def resolve_hand_operation(
         )
         for seat, cards in hands:
             state.get_player(state.next_player_id(seat)).hand[:] = cards
+        claim_bonus_souls_for_seats(game, tuple(state.turn_order))
         return Complete(True)
     if definition.operation == "put_on_deck":
         return _put_on_deck(frame, controller, response, game)
@@ -112,4 +114,5 @@ def _look_and_swap(
         other_hand[other_index],
         own_hand[own_index],
     )
+    claim_bonus_souls_for_seats(game, (controller, other))
     return Complete(True)

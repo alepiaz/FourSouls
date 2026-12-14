@@ -300,6 +300,7 @@ def render_board(view: Observation) -> str:
         lines.append(f"Revealed monster: {view.revealed_monster.name}")
     if view.retired:
         lines.append(f"Outside the game: {_card_row(view, view.retired)}")
+    lines.extend(_bonus_soul_rows(view))
     if view.decision is not None:
         optional = "optional" if view.decision.optional else "required"
         stage = (
@@ -309,6 +310,15 @@ def render_board(view: Observation) -> str:
         )
         lines.append(f"Decision #{view.decision.decision_id} · {optional} · {stage}")
     return "\n".join(lines)
+
+
+def _bonus_soul_rows(view: Observation) -> list[str]:
+    lines: list[str] = []
+    if view.bonus_souls:
+        lines.append(f"Bonus souls: {_card_row(view, view.bonus_souls)}")
+    if view.retired_bonus_soul_count:
+        lines.append(f"Retired bonus souls: {view.retired_bonus_soul_count}")
+    return lines
 
 
 def _stack_rows(view: Observation) -> tuple[str, ...]:

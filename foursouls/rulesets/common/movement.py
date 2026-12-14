@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
 from foursouls.engine.events import ItemGiven
 from foursouls.engine.target_resolver import TargetResolver
 from foursouls.model.piles import PileDestination
@@ -13,6 +14,7 @@ from foursouls.model.target import (
     PlayerTarget,
     SoulTarget,
 )
+from foursouls.rulesets.common.bonus_souls import retire_removed_bonus_soul
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -37,11 +39,22 @@ class MoveCardEffect:
             or not 0 <= target.slot_index < len(self.game.zones.monster_slots)
         ):
             return False
-        return (
-            target.card_ref is not None
-            and self.game.zones.can_hold(target.card_ref)
-            and TargetResolver(self.game.zone_identities).is_eligible(target, self.game)
-        )
+        return self._validate_destination(target)
+
+    def _validate_destination(
+        self, target: ItemTarget | SoulTarget | MonsterTarget
+    ) -> bool:
+        zones = self.game.zones
+        if zones is None or target.card_ref is None:
+            return False
+        resolver = TargetResolver(self.game.zone_identities)
+        ref = target.card_ref
+        if isinstance(target, SoulTarget) and ref.card_id in BONUS_SOUL_REGISTRY:
+            # Bonus souls have no deck; discarding permanently retires them.
+            return self.destination in ("discard", "retired") and resolver.is_eligible(
+                target, self.game
+            )
+        return zones.can_hold(ref) and resolver.is_eligible(target, self.game)
 
     def apply(self, ctx: GameState) -> None:
         if not self.validate(ctx):
@@ -62,6 +75,8 @@ class MoveCardEffect:
             zones.move_held(target.card_ref.instance_id, self.destination, game.rng)
         elif isinstance(target, SoulTarget):
             ctx.get_player(target.player_id).souls.remove(target.card_ref)
+            if retire_removed_bonus_soul(game, target.card_ref):
+                return
             game.retire_play_card(target.card_ref, "soul")
             zones.hold_detached(target.card_ref, "monster")
             zones.move_held(target.card_ref.instance_id, self.destination, game.rng)

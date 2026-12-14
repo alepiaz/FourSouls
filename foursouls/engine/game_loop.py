@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Optional, TypeVar
 
+from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
 from foursouls.cards.loot import item_abilities
 from foursouls.cards.monsters import get_soul_value
 from foursouls.engine.ability_engine import AbilityEngine
@@ -28,7 +29,9 @@ from foursouls.engine.events import (
     Event,
     GameSetupCompleted,
     GameWon,
+    ItemGiven,
     PriorityPassed,
+    SoulGranted,
     StackItemPushed,
     StackItemResolved,
 )
@@ -411,6 +414,15 @@ class Game:
         """Log each event and group their simultaneous triggers together."""
         self.sync_monster_abilities()
         self.log.extend(events)
+        recipients = tuple(
+            event.recipient_id for event in events if isinstance(event, ItemGiven)
+        )
+        if recipients:
+            from foursouls.rulesets.common.bonus_souls import (
+                claim_bonus_souls_for_seats,
+            )
+
+            claim_bonus_souls_for_seats(self, recipients)
         return self.ability_engine.observe(events, self)
 
     def activate_next_trigger(self) -> bool:
@@ -437,14 +449,22 @@ class Game:
             if self.pending_decision is not None:
                 return
             if self.stack.empty():
-                self.log.append(completion)
-                self.setup_completion = None
-                enter_start_phase(self)
+                self._finish_setup(completion)
                 return
             self._resolve_stack_item(self.stack.pop())
             if self.game_over:
                 return
         raise RuntimeError("too many automatic setup transitions")
+
+    def _finish_setup(self, completion: GameSetupCompleted) -> None:
+        self._record_setup_completion(completion)
+        self.check_soul_victory()
+        if not self.game_over:
+            enter_start_phase(self)
+
+    def _record_setup_completion(self, completion: GameSetupCompleted) -> None:
+        self.log.append(completion)
+        self.setup_completion = None
 
     def leave_zone_entry(self, zone_entry_id: str) -> bool:
         """Remove all runtime state tied to one card-zone incarnation."""
@@ -594,9 +614,26 @@ class Game:
 
     def _complete_command(self) -> StepResult:
         if self.inline_replacement is None and self.item_payment is None:
+            self._check_bonus_soul_command_victory()
             self._advance_after_command()
         self.assert_card_conservation()
         return StepResult(events=tuple(self.log.events))
+
+    def _check_bonus_soul_command_victory(self) -> None:
+        """Handle grants outside the stack, e.g. start loot and purchases."""
+        if (
+            self.game_over
+            or self.setup_completion is not None
+            or self._sequences
+            or self.death_frames
+        ):
+            return
+        if any(
+            isinstance(event, SoulGranted)
+            and event.card_ref.card_id in BONUS_SOUL_REGISTRY
+            for event in self.log.events
+        ):
+            self.check_soul_victory()
 
     def _advance_after_command(self) -> None:
         self._retire_removed_children()
@@ -808,11 +845,13 @@ class Game:
             # Stack player deaths first so simultaneous monster deaths resolve first.
             queue_player_deaths(self)
             roll = damage.roll if isinstance(damage, CombatHitDamageEffect) else 0
-            queue_pending_monster_deaths(self, roll, self._finish_resolution_boundary)
+            queue_pending_monster_deaths(
+                self, roll, lambda: self._finish_resolution_boundary(item)
+            )
         else:
-            self._finish_resolution_boundary()
+            self._finish_resolution_boundary(item)
 
-    def _finish_resolution_boundary(self) -> None:
+    def _finish_resolution_boundary(self, item: StackItem) -> None:
         # Event cleanup records only vacancies it actually created.
         # Refill after this resolution/death cleanup, before phase flow.
         service_pending_monster_refills(self)
@@ -820,24 +859,39 @@ class Game:
         # Reopen at the rules boundary, including after cancellation or fizzle.
         self.priority.reset_to(self.roll_priority or self.state.active_player_id)
         self.roll_priority = None
-        self.check_soul_victory()
+        next_item = self.stack.top()
+        # Automatic setup damage still has to resolve when its ability only queued it.
+        if not (
+            self.setup_completion is not None
+            and item.metadata.is_ability
+            and next_item is not None
+            and next_item.stack_id > item.stack_id
+            and next_item.metadata.kind is StackKind.ABILITY_DAMAGE
+            and next_item.metadata.source_ref == item.metadata.source_ref
+        ):
+            self.check_soul_victory()
         if not self.game_over:
             self.activate_next_trigger()
 
     def soul_total(self, player_id: PlayerId) -> int:
         return sum(
-            get_soul_value(soul.card_id)
+            bonus.soul_value
+            if soul.card_id is not None
+            and (bonus := BONUS_SOUL_REGISTRY.get(soul.card_id)) is not None
+            else get_soul_value(soul.card_id)
             for soul in self.state.get_player(player_id).souls
         )
 
     def check_soul_victory(self) -> None:
-        """Adjudicate all eligible seats at one completed resolution boundary."""
+        """Adjudicate all eligible seats after the current resolution."""
         if self.game_over:
             return
 
         for player_id in self.state.turn_order:
             total = self.soul_total(player_id)
             if total >= SOULS_TO_WIN:
+                if self.setup_completion is not None:
+                    self._record_setup_completion(self.setup_completion)
                 self.log.append(GameWon(player_id=player_id, soul_count=total))
                 self.game_over = True
 

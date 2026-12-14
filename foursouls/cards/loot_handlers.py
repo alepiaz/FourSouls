@@ -119,7 +119,7 @@ def _make_cancel_stack_item():
 
 
 def _resolve_inline_loot_effect(
-    cfg: dict, *, loot_deck=None, log=None, game=None, **_
+    cfg: dict, *, controller_id, loot_deck=None, log=None, game=None, **_
 ) -> Effect:
     cfg = dict(cfg)
     effect_type = cfg.pop("type")
@@ -130,11 +130,15 @@ def _resolve_inline_loot_effect(
     )
 
     if effect_type == "all_gain_cents":
-        return AllPlayersGainCentsEffect(log=log, game=game, **cfg)
+        return AllPlayersGainCentsEffect(
+            log=log, game=game, controller_id=controller_id, **cfg
+        )
     if effect_type == "all_draw_loot":
         if loot_deck is None:
             raise ValueError("All-player loot draw requires a draw source")
-        return AllPlayersDrawLootEffect(loot_deck=loot_deck, log=log, game=game, **cfg)
+        return AllPlayersDrawLootEffect(
+            loot_deck=loot_deck, log=log, game=game, controller_id=controller_id, **cfg
+        )
     if effect_type == "all_take_damage":
         return AllPlayersTakeDamageEffect(**cfg)
     raise ValueError(f"Unknown inline loot effect type: {effect_type!r}")
@@ -148,7 +152,11 @@ def _make_roll_branches(branches: dict):
 
         resolved = {
             roll_val: _resolve_inline_loot_effect(
-                branch_cfg, loot_deck=loot_deck, log=log, game=game
+                branch_cfg,
+                controller_id=controller_id,
+                loot_deck=loot_deck,
+                log=log,
+                game=game,
             )
             for roll_val, branch_cfg in branches.items()
         }

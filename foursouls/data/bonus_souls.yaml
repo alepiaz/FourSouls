@@ -1,0 +1,15 @@
+# Base Game V2. Sources: https://foursouls.com/cards/b2-soul_of_greed/
+# https://foursouls.com/cards/b2-soul_of_gluttony/
+# https://foursouls.com/cards/b2-soul_of_guppy/
+SOUL_OF_GREED:
+  metric: cents
+  threshold: 25
+  soul_value: 1
+SOUL_OF_GLUTTONY:
+  metric: hand_size
+  threshold: 10
+  soul_value: 1
+SOUL_OF_GUPPY:
+  metric: guppy_items
+  threshold: 2
+  soul_value: 1

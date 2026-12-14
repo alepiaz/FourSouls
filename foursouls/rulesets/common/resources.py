@@ -24,6 +24,7 @@ from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, PlayerId
 from foursouls.model.target import MonsterTarget, PlayerTarget
+from foursouls.rulesets.common.bonus_souls import claim_bonus_souls
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -38,8 +39,9 @@ def gain_cents(
     publish: Callable[[Event], object] | None,
     *,
     game: Game | None = None,
+    replacements_applied: bool = False,
 ) -> None:
-    if game is not None and amount > 0:
+    if game is not None and amount > 0 and not replacements_applied:
         proposal = CoinsWouldBeGained(player_id, amount, reason)
         amount = game.replacements.apply_coin_gain(proposal, game)
         if amount == 0:
@@ -47,6 +49,8 @@ def gain_cents(
     state.get_player(player_id).cents += amount
     if publish is not None:
         publish(CoinsGained(player_id=player_id, cents=amount, reason=reason))
+    if game is not None and amount > 0:
+        claim_bonus_souls(game, player_id)
 
 
 def lose_cents(game: Game, player_id: PlayerId, amount: int, reason: str) -> int:
@@ -74,8 +78,9 @@ def draw_cards(
     publish: Callable[[Event], object] | None,
     *,
     game: Game | None = None,
+    replacements_applied: bool = False,
 ) -> DrawResult:
-    if game is not None:
+    if game is not None and not replacements_applied:
         count = game.replacements.apply_amount(
             CardsWouldBeDrawn(player_id, count, source), game
         ).amount
@@ -84,6 +89,8 @@ def draw_cards(
         receive(card)
         if publish is not None:
             publish(CardDrawn(player_id=player_id, card_ref=card, source=source))
+        if game is not None:
+            claim_bonus_souls(game, player_id)
     return result
 
 
