@@ -837,7 +837,7 @@ The rules that depend on this zone:
 - ❌ Not implemented. No `is_ambush` flag, no "place in monster slot and force additional attack" logic. [Hard] — requires covered-in-slot support (see Game Zones section) plus a mechanism to grant an additional forced attack against the newly placed monster.
 
 **Guppy**
-- R22.3 candidate: the threshold evaluator counts controlled treasures and registered trinkets tagged `is_guppy`. Item acquisition and atomic transfer call the evaluator. Current production YAML does not register Guppy items; acceptance uses temporary fixture tags. Printed Guppy item implementation is not certified.
+- R22.3 candidate: the threshold evaluator counts controlled treasures and registered trinkets tagged `is_guppy`. Item acquisition and atomic transfer call the evaluator. R22.4 registers the printed Guppy classification for Guppy’s Head and Guppy’s Paw in production YAML. Public-command acceptance covers acquisition and Decoy exchange with those two card IDs, including immediate victory at four souls. Their activated abilities remain in R26.
 
 **Curse**
 - R22.1 implements curse entry, control binding and discard on owner death.

@@ -344,6 +344,11 @@ required before delivery. No R22.4 or R22.6 completion is claimed.
 
 R22.1/R22.3–4 deliver curse entry, transfer, owner-bound subscriptions and removal on owner death, then optional outside-game bonus souls, threshold checks, permanent retirement and victory on any grant/transfer. Depends on R20 incarnation/origin, R23 timing and R24 death/soul value. R22.6 exit: Curse of Loss fires at the correct death stage and leaves once; Soul of Greed is claimed at the threshold and cannot be reclaimed after destruction. R22.2/R22.5 room deck/room pack explicitly deferred beyond Base V2. This frees the original room capacity for the three audited bonus souls.
 
+**R22.4 Soul of Guppy.** The Base Game V2 Guppy’s Head and Guppy’s Paw
+definitions supply their printed Guppy classification for public purchase and
+Decoy exchange acceptance. Their activated abilities remain in R26. See
+[acceptance tests](tests/acceptance/test_bonus_soul_claims.py).
+
 ### Sprint 23 — Trigger queue
 
 **Manual-play acceptance:** See the [follow-up criteria](#manual-cli-follow-up-and-acceptance) for this milestone.

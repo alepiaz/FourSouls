@@ -71,6 +71,17 @@ GODHEAD:
 
 # ── Stub items (effects implemented in future sprints) ───────────────────────
 
+# Base Game V2. Only the Guppy classification is implemented here.
+# https://foursouls.com/cards/b2-guppys_head/
+GUPPYS_HEAD:
+  name: Guppy's Head
+  is_guppy: true
+
+# https://foursouls.com/cards/b2-guppys_paw/
+GUPPYS_PAW:
+  name: Guppy's Paw
+  is_guppy: true
+
 SLEIGHT_OF_HAND:
   name: "Sleight Of Hand"
   eternal: true
