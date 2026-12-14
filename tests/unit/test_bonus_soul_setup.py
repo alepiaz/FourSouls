@@ -8,19 +8,21 @@ from foursouls.cards.bonus_souls import (
     SOUL_OF_GUPPY,
 )
 from foursouls.cards.loot import LOOT_COIN
-from foursouls.cards.monsters import MONSTRO
+from foursouls.cards.monsters import MONSTRO, THE_BLOAT
 from foursouls.cards.validation import InvalidCardDefinition
 from foursouls.engine.conservation import CardConservationError, physical_locations
 from foursouls.engine.events import (
+    DamageDealt,
     GameSetupCompleted,
     GameWon,
+    PlayerDied,
     SoulGranted,
     TurnStarted,
 )
 from foursouls.engine.rng import RNG
 from foursouls.model.game_state import GameState
 from foursouls.model.player_state import PlayerState
-from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
 
 
@@ -153,7 +155,8 @@ def test_initial_qualification_precedes_sequential_deal(
 
 
 @pytest.mark.parametrize("tie", [False, True])
-def test_setup_victory_does_not_open_first_turn(tie):
+@pytest.mark.parametrize("with_setup_trigger", [False, True])
+def test_setup_victory_does_not_open_first_turn(tie, with_setup_trigger):
     state = _state()
     p1, p2 = (state.get_player(seat) for seat in state.turn_order)
     p1.cents = 25
@@ -169,18 +172,73 @@ def test_setup_victory_does_not_open_first_turn(tie):
         state,
         loot_cards=[],
         treasure_cards=[],
-        monster_cards=[],
+        monster_cards=[CardRef(InstanceId("setup-bloat"), THE_BLOAT)]
+        if with_setup_trigger
+        else [],
         rng=RNG(42),
         check_conservation=True,
         bonus_soul_cards=_supply(),
     )
     events = game.log.events
-    assert any(isinstance(event, GameSetupCompleted) for event in events)
-    assert [event.player_id for event in events if isinstance(event, GameWon)] == [
+    lifecycle = [
+        event
+        for event in events
+        if isinstance(event, (DamageDealt, GameSetupCompleted, GameWon, TurnStarted))
+    ]
+    setup_effects = [DamageDealt] if with_setup_trigger else []
+    assert [type(event) for event in lifecycle] == [
+        *setup_effects,
+        GameSetupCompleted,
+        *[GameWon] * len(winners),
+    ]
+    assert [event.player_id for event in lifecycle if isinstance(event, GameWon)] == [
         player.player_id for player in winners
     ]
-    assert not any(isinstance(event, TurnStarted) for event in events)
     assert game.game_over and not game.start_loot_pending
     assert game.setup_completion is None
+    assert not game.get_legal_actions()
+    game.assert_card_conservation()
+
+
+def test_setup_victory_precedes_death_and_curse_triggers():
+    state = _state()
+    player = state.get_player(PlayerId("P2"))
+    player.hand.extend(CardRef(InstanceId(f"hand-{i}"), LOOT_COIN) for i in range(10))
+    player.souls.extend(CardRef(InstanceId(f"soul-{i}"), MONSTRO) for i in range(3))
+    curse = CardRef(InstanceId("setup-curse"), CardId("CURSE_OF_LOSS"))
+    player.curses.append(curse)
+    supply = _supply()
+
+    game = setup_game(
+        state,
+        loot_cards=[],
+        treasure_cards=[],
+        monster_cards=[CardRef(InstanceId("setup-bloat"), THE_BLOAT)],
+        rng=RNG(42),
+        check_conservation=True,
+        bonus_soul_cards=supply,
+    )
+
+    lifecycle = [
+        event
+        for event in game.log.events
+        if isinstance(
+            event, (DamageDealt, PlayerDied, GameSetupCompleted, GameWon, TurnStarted)
+        )
+    ]
+    assert [type(event) for event in lifecycle] == [
+        DamageDealt,
+        GameSetupCompleted,
+        GameWon,
+    ]
+    damage, _, win = lifecycle
+    assert (
+        isinstance(damage, DamageDealt) and damage.target_player_id == player.player_id
+    )
+    assert isinstance(win, GameWon) and win.player_id == player.player_id
+    assert player.hp == 0
+    assert supply[1] in player.souls and curse in player.curses
+    assert game.pending_decision is None
+    assert game.game_over and game.setup_completion is None
     assert not game.get_legal_actions()
     game.assert_card_conservation()

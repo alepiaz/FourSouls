@@ -457,11 +457,14 @@ class Game:
         raise RuntimeError("too many automatic setup transitions")
 
     def _finish_setup(self, completion: GameSetupCompleted) -> None:
-        self.log.append(completion)
-        self.setup_completion = None
+        self._record_setup_completion(completion)
         self.check_soul_victory()
         if not self.game_over:
             enter_start_phase(self)
+
+    def _record_setup_completion(self, completion: GameSetupCompleted) -> None:
+        self.log.append(completion)
+        self.setup_completion = None
 
     def leave_zone_entry(self, zone_entry_id: str) -> bool:
         """Remove all runtime state tied to one card-zone incarnation."""
@@ -618,7 +621,12 @@ class Game:
 
     def _check_bonus_soul_command_victory(self) -> None:
         """Handle grants outside the stack, e.g. start loot and purchases."""
-        if self.game_over or self._sequences or self.death_frames:
+        if (
+            self.game_over
+            or self.setup_completion is not None
+            or self._sequences
+            or self.death_frames
+        ):
             return
         if any(
             isinstance(event, SoulGranted)
@@ -837,11 +845,13 @@ class Game:
             # Stack player deaths first so simultaneous monster deaths resolve first.
             queue_player_deaths(self)
             roll = damage.roll if isinstance(damage, CombatHitDamageEffect) else 0
-            queue_pending_monster_deaths(self, roll, self._finish_resolution_boundary)
+            queue_pending_monster_deaths(
+                self, roll, lambda: self._finish_resolution_boundary(item)
+            )
         else:
-            self._finish_resolution_boundary()
+            self._finish_resolution_boundary(item)
 
-    def _finish_resolution_boundary(self) -> None:
+    def _finish_resolution_boundary(self, item: StackItem) -> None:
         # Event cleanup records only vacancies it actually created.
         # Refill after this resolution/death cleanup, before phase flow.
         service_pending_monster_refills(self)
@@ -849,7 +859,17 @@ class Game:
         # Reopen at the rules boundary, including after cancellation or fizzle.
         self.priority.reset_to(self.roll_priority or self.state.active_player_id)
         self.roll_priority = None
-        self.check_soul_victory()
+        next_item = self.stack.top()
+        # Automatic setup damage still has to resolve when its ability only queued it.
+        if not (
+            self.setup_completion is not None
+            and item.metadata.is_ability
+            and next_item is not None
+            and next_item.stack_id > item.stack_id
+            and next_item.metadata.kind is StackKind.ABILITY_DAMAGE
+            and next_item.metadata.source_ref == item.metadata.source_ref
+        ):
+            self.check_soul_victory()
         if not self.game_over:
             self.activate_next_trigger()
 
@@ -863,13 +883,15 @@ class Game:
         )
 
     def check_soul_victory(self) -> None:
-        """Adjudicate all eligible seats at one completed resolution boundary."""
+        """Adjudicate all eligible seats after the current resolution."""
         if self.game_over:
             return
 
         for player_id in self.state.turn_order:
             total = self.soul_total(player_id)
             if total >= SOULS_TO_WIN:
+                if self.setup_completion is not None:
+                    self._record_setup_completion(self.setup_completion)
                 self.log.append(GameWon(player_id=player_id, soul_count=total))
                 self.game_over = True
 
