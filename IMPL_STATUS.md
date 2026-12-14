@@ -706,7 +706,7 @@ The rules that depend on this zone:
 ## Card Types — Bonus Souls
 
 **All bonus soul rules.**
-- R22.3 candidate: YAML definitions, optional outside-game supply, exact physical identity, immediate claims, permanent retirement and soul-value integration. Public acceptance covers Greed at 25¢, Gluttony at ten loot cards, winning via start loot or purchase, and Curse of Loss retirement. Guppy acquisition is covered with test-only tags, not printed-card implementations. A genuinely contested simultaneous claim has no confirmed ruling and fails closed; contested custom starting states are rejected before setup mutation. Full R22.4 card certification and R22.6 exit remain open. [Acceptance](tests/acceptance/test_bonus_soul_claims.py).
+- R22.3 candidate: YAML definitions, optional outside-game supply, exact physical identity, immediate claims, permanent retirement and soul-value integration. Public acceptance covers Greed at 25¢, Gluttony at ten loot cards, winning via start loot or purchase, and Curse of Loss retirement. The initial R22.3 tests exercised Guppy acquisition with fixture tags. A genuinely contested simultaneous claim has no confirmed ruling and fails closed; contested custom starting states are rejected before setup mutation. See the R22.4 Guppy classification and R22.6 exit evidence below. [Acceptance](tests/acceptance/test_bonus_soul_claims.py).
 
 ---
 
@@ -838,6 +838,8 @@ The rules that depend on this zone:
 
 **Guppy**
 - R22.3 candidate: the threshold evaluator counts controlled treasures and registered trinkets tagged `is_guppy`. Item acquisition and atomic transfer call the evaluator. R22.4 registers the printed Guppy classification for Guppy’s Head and Guppy’s Paw in production YAML. Public-command acceptance covers acquisition and Decoy exchange with those two card IDs, including immediate victory at four souls. Their activated abilities remain in R26.
+
+- R22.6 exit coverage checks that Curse of Loss destroys a soul before the death penalty and leaves play once for either trigger order. After the cursed player loses Soul of Greed, the other player resolves a coin loot at 24¢ and reaches 25¢ without receiving the retired soul. [Curse lifecycle](tests/acceptance/test_curse_lifecycle.py) and [bonus soul acceptance](tests/acceptance/test_bonus_soul_claims.py).
 
 **Curse**
 - R22.1 implements curse entry, control binding and discard on owner death.
