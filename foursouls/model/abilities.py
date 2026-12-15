@@ -473,15 +473,7 @@ EffectDefinition = Annotated[
 def _supports_controller_condition(effect: EffectDefinition) -> bool:
     if isinstance(effect, ModifyControllerStatsEffect):
         return effect.max_hp_delta == 0
-    return isinstance(
-        effect,
-        (
-            ModifyAttackRollEffect,
-            ModifyRollEffect,
-            ModifyControllerLimitsEffect,
-            LimitDamageTakenEffect,
-        ),
-    )
+    return isinstance(effect, ModifyAttackRollEffect)
 
 
 class UsageLimitDefinition(_StrictDefinition):

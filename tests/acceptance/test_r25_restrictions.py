@@ -2,7 +2,9 @@ import pytest
 
 from foursouls.cards import monsters
 from foursouls.cards.treasures import TREASURE_REGISTRY, _load_registry
+from foursouls.engine.controlled_effects import roll_modifier
 from foursouls.engine.rng import RNG
+from foursouls.model.abilities import AbilityDefinition
 from foursouls.model.commands import (
     ActivateItem,
     AttackMonster,
@@ -17,6 +19,7 @@ from foursouls.model.game_state import GameState
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.rolls import RollCategory
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import declare_attack, pass_cycle, reach_action
 
@@ -171,6 +174,12 @@ def test_continuous_condition_follows_current_controller_and_hand(
         - {type: controller_resource_equals, resource: hand_size, value: 0}
       effects:
         - {type: modify_controller_stats, attack_delta: 1}
+    - ability_id: attack_roll_bonus
+      kind: static
+      conditions:
+        - {type: controller_resource_equals, resource: cents, value: 0}
+      effects:
+        - {type: modify_attack_roll, amount: 1}
 """,
         encoding="utf-8",
     )
@@ -196,6 +205,8 @@ def test_continuous_condition_follows_current_controller_and_hand(
     reach_action(game)
     before = game.observe(p1.player_id)
     assert [player.attack_bonus for player in before.players] == [0, 1]
+    assert roll_modifier(p2, RollCategory.ATTACK) == 1
+    assert roll_modifier(p2, RollCategory.NON_ATTACK) == 0
 
     swap = next(
         action.command
@@ -209,6 +220,8 @@ def test_continuous_condition_follows_current_controller_and_hand(
     pass_cycle(game)
     after_swap = game.observe(p1.player_id)
     assert [player.attack_bonus for player in after_swap.players] == [0, 0]
+    assert roll_modifier(p1, RollCategory.ATTACK) == 1
+    assert roll_modifier(p2, RollCategory.ATTACK) == 0
 
     loot = next(
         action.command
@@ -220,4 +233,25 @@ def test_continuous_condition_follows_current_controller_and_hand(
     after_loot = game.observe(p1.player_id)
     assert [player.attack_bonus for player in after_loot.players] == [1, 0]
     assert after_loot == game.observe(p1.player_id)
+    assert roll_modifier(p1, RollCategory.ATTACK) == 0
     game.assert_card_conservation()
+
+
+def test_resource_condition_rejects_conditional_loot_allowance():
+    with pytest.raises(ValueError, match="unsupported continuous condition or effect"):
+        AbilityDefinition.model_validate(
+            {
+                "ability_id": "extra_loot",
+                "kind": "static",
+                "conditions": [
+                    {
+                        "type": "controller_resource_equals",
+                        "resource": "hand_size",
+                        "value": 2,
+                    }
+                ],
+                "effects": [
+                    {"type": "modify_controller_limits", "loot_plays_delta": 1}
+                ],
+            }
+        )
