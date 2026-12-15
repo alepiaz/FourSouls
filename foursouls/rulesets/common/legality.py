@@ -16,6 +16,7 @@ from foursouls.engine.controlled_effects import (
     purchase_limit,
     shop_cost,
 )
+from foursouls.engine.monster_stats import can_attack_monster
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     AttackMonster,
@@ -43,7 +44,9 @@ if TYPE_CHECKING:
 
 
 def _forced_attack_slot(game: Game) -> int | None:
-    flags = game.state.turn_flags
+    state = game.state
+    flags = state.turn_flags
+    attacker = state.get_player(state.active_player_id)
     if game.zones is not None and flags.forced_attack_slot is not None:
         target = game.zones.monster_slots.get(flags.forced_attack_slot)
         if (
@@ -53,8 +56,7 @@ def _forced_attack_slot(game: Game) -> int | None:
                 flags.forced_attack_entry_id is None
                 or target.zone_entry_id == flags.forced_attack_entry_id
             )
-            and not target.is_event
-            and target.is_alive()
+            and can_attack_monster(attacker, target)
         ):
             return flags.forced_attack_slot
     return None
@@ -63,11 +65,12 @@ def _forced_attack_slot(game: Game) -> int | None:
 def _face_up_attack_targets(game: Game) -> list[Command]:
     if game.zones is None:
         return []
+    attacker = game.state.get_player(game.state.active_player_id)
     slots = game.zones.monster_slots
     targets: list[Command] = []
     for index in slots.filled_indices():
         monster = slots.get(index)
-        if monster is not None and not monster.is_event and monster.is_alive():
+        if monster is not None and can_attack_monster(attacker, monster):
             targets.append(AttackMonster(slot_index=index))
     return targets
 
