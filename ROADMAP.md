@@ -404,6 +404,14 @@ Public [acceptance tests](tests/acceptance/test_r25_restrictions.py) exercise a
 loot play that changes eligibility and direct damage to a restricted monster.
 R25.5 retains Stoney and the arena-wide acceptance.
 
+**R25.4 attack-roll occurrence and item characteristics.** Combat counts
+each finalized attack roll once per roller and turn, including misses. First
+and every-N ATK conditions use that count. Continuous conditions can also
+read named counters on the source item. Shared definition-level item
+characteristics supply abilities and the Guppy trait independently of runtime
+counters, charge, and physical identity. Card-specific copy effects remain in
+R26.
+
 ### Sprint 26 — Base Game V2 closure
 
 **Manual-play acceptance:** See the [follow-up criteria](#manual-cli-follow-up-and-acceptance) for this milestone.
@@ -474,7 +482,7 @@ Source review at `main@a8c9aa2`. PR #7 already routes these families; the table 
 |---|---|
 | Which obligation is consumed when several restricted and unrestricted attack grants can satisfy one declaration? What if none is legal? | R23.4 before certifying Portal/Conquest/Ambush. Resolve against declaration rules and test multiple simultaneous grants, optionality, cancel and forced end. |
 | At which damage stage and amount do Dople/Evil Twin/Rage Creep duplicate, and how are linked instances prevented or replaced? | R24 before these cards. Preserve cause/recipient links and test two seats, both neighbor directions and shields without recursive duplication. |
-| Does a canceled first attack roll consume the ordinal for Polydactyly/Curved Horn? How do roll ordinal and continuous modifiers interact? | R15 captures stable roll identity; R25 resolves the ruling before granting either design credit. Rerolling the same die never creates a second identity. |
+| R25.4 ruling. A canceled attack roll does not consume the ordinal. Count finalized attack rolls per roller each turn, including misses. A reroll retains the original roll identity. | R15 captures stable roll identity; R25 resolves the ruling before granting either design credit. Rerolling the same die never creates a second identity. |
 | Per-card ambiguities on optional choices, costs, source movement and alternate destinations | Each audit assessment records the disputed case. The owning capability milestone supplies a ruling or retains it in R26. Add the official citation and a discriminating test; keep unresolved cases out of verified totals. |
 
 The [extended rulebook](https://foursouls.com/rules/extended-rulebook/) governs timing, refills, targets, rolls, damage and zone changes. The [historical proposed R15–25 breakdown](https://github.com/alepiaz/FourSouls/blob/0e668c1a524288e3fdebb24eca03f9471178641c/ROADMAP.md#L196-L487) preserves the original detail. History below is the completed scope at the relevant release, with PR #6 status called out separately.

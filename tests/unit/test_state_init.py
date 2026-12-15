@@ -68,6 +68,7 @@ def test_turn_flags_reset():
     gs.turn_flags.loot_plays_used = 2
     gs.turn_flags.loot_plays_allowed = 3
     gs.turn_flags.attack_used = True
+    assert gs.turn_flags.record_attack_roll(p1.player_id) == 1
     gs.turn_flags.purchase_used = True
     gs.phase = Phase.END
 
@@ -80,3 +81,4 @@ def test_turn_flags_reset():
     assert gs.turn_flags.loot_plays_allowed == 1
     assert gs.turn_flags.attack_used is False
     assert gs.turn_flags.purchase_used is False
+    assert gs.turn_flags.finalized_attack_rolls == {}

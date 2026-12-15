@@ -114,11 +114,27 @@ def _load_registry(data_path: Path | None = None) -> dict[CardId, LootDef]:
 _LOOT_REGISTRY: Dict[CardId, LootDef] = _load_registry()
 
 
-def item_abilities(card_id: CardId) -> tuple[AbilityDefinition, ...]:
+@dataclass(frozen=True, slots=True)
+class ItemCharacteristics:
+    """Definition-level abilities and tags, independent of physical item state."""
+
+    abilities: tuple[AbilityDefinition, ...] = ()
+    is_guppy: bool = False
+
+
+def item_characteristics(card_id: CardId | None) -> ItemCharacteristics:
     from foursouls.cards.treasures import TREASURE_REGISTRY
 
+    if card_id is None:
+        return ItemCharacteristics()
     definition = _LOOT_REGISTRY.get(card_id) or TREASURE_REGISTRY.get(card_id)
-    return definition.abilities if definition is not None else ()
+    if definition is None:
+        return ItemCharacteristics()
+    return ItemCharacteristics(definition.abilities, definition.is_guppy)
+
+
+def item_abilities(card_id: CardId) -> tuple[AbilityDefinition, ...]:
+    return item_characteristics(card_id).abilities
 
 
 def is_trinket(card_id: CardId | None) -> bool:

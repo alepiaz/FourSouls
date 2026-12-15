@@ -80,11 +80,24 @@ class ControllerResourceEqualsCondition(_StrictDefinition):
     value: int = Field(ge=0)
 
 
+class AttackRollOccurrenceCondition(_StrictDefinition):
+    type: Literal["attack_roll_occurrence"] = "attack_roll_occurrence"
+    every: int | None = Field(default=None, gt=0)
+
+
+class SourceCounterAtLeastCondition(_StrictDefinition):
+    type: Literal["source_counter_at_least"] = "source_counter_at_least"
+    counter: str = Field(min_length=1)
+    amount: int = Field(gt=0)
+
+
 ConditionDefinition = Annotated[
     Union[
         AlwaysCondition,
         TriggeringPlayerIsControllerCondition,
         ControllerResourceEqualsCondition,
+        AttackRollOccurrenceCondition,
+        SourceCounterAtLeastCondition,
         RollEqualsCondition,
         RollInCondition,
         PositiveDamageCondition,
@@ -580,13 +593,18 @@ class AbilityDefinition(_StrictDefinition):
         live_conditions = tuple(
             condition
             for condition in self.conditions
-            if isinstance(condition, ControllerResourceEqualsCondition)
+            if isinstance(
+                condition,
+                (
+                    ControllerResourceEqualsCondition,
+                    AttackRollOccurrenceCondition,
+                    SourceCounterAtLeastCondition,
+                ),
+            )
         )
         if self.kind is not AbilityKind.STATIC:
             if live_conditions:
-                raise ValueError(
-                    "controller resource conditions require a static ability"
-                )
+                raise ValueError("continuous conditions require a static ability")
             return
         if not self.conditions:
             return
@@ -594,6 +612,14 @@ class AbilityDefinition(_StrictDefinition):
             _supports_controller_condition(effect) for effect in self.effects
         ):
             raise ValueError("unsupported continuous condition or effect")
+        if any(isinstance(c, AttackRollOccurrenceCondition) for c in live_conditions):
+            if not all(
+                isinstance(effect, ModifyControllerStatsEffect)
+                for effect in self.effects
+            ):
+                raise ValueError(
+                    "attack roll occurrence conditions require an ATK modifier"
+                )
 
     def _validate_rolled_prevention(self) -> None:
         if any(

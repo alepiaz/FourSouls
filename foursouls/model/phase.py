@@ -4,7 +4,7 @@ import enum
 from dataclasses import dataclass, field
 from typing import Dict
 
-from .refs import CardRef
+from .refs import CardRef, PlayerId
 
 
 class Phase(enum.Enum):
@@ -29,6 +29,7 @@ class TurnFlags:
     extra_loot_plays: Dict[str, int] = field(default_factory=dict)
 
     additional_attacks: int = 0
+    finalized_attack_rolls: dict[PlayerId, int] = field(default_factory=dict)
 
     @property
     def attack_used(self) -> bool:
@@ -55,7 +56,13 @@ class TurnFlags:
         else:
             self.attacks_used += 1
 
+    def record_attack_roll(self, roller: PlayerId) -> int:
+        ordinal = self.finalized_attack_rolls.get(roller, 0) + 1
+        self.finalized_attack_rolls[roller] = ordinal
+        return ordinal
+
     def reset(self) -> None:
+        self.finalized_attack_rolls.clear()
         self.additional_attacks = 0
         self.loot_plays_used = 0
         self.loot_plays_allowed = 1
