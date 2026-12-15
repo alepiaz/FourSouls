@@ -430,6 +430,11 @@ class ModifyMonsterStatsStaticEffect(_StrictDefinition):
     max_hp_delta: int = Field(default=0, ge=0)
 
 
+class ModifyArenaEvasionEffect(_StrictDefinition):
+    type: Literal["modify_arena_evasion"] = "modify_arena_evasion"
+    amount: int
+
+
 class RestrictMonsterAttackEffect(_StrictDefinition):
     type: Literal["restrict_monster_attack"] = "restrict_monster_attack"
     minimum_attacker_hand_size: int = Field(default=0, ge=0)
@@ -477,6 +482,7 @@ EffectDefinition = Annotated[
     | LimitDamageTakenEffect
     | ModifyControllerStatsEffect
     | ModifyMonsterStatsStaticEffect
+    | ModifyArenaEvasionEffect
     | RestrictMonsterAttackEffect
     | TransferItemDefinition,
     Field(discriminator="type"),
@@ -546,7 +552,11 @@ class AbilityDefinition(_StrictDefinition):
             ) or (
                 isinstance(
                     effect,
-                    (ModifyMonsterStatsStaticEffect, RestrictMonsterAttackEffect),
+                    (
+                        ModifyArenaEvasionEffect,
+                        ModifyMonsterStatsStaticEffect,
+                        RestrictMonsterAttackEffect,
+                    ),
                 )
                 and source_zone != "monster_slot"
             ):
@@ -578,6 +588,7 @@ class AbilityDefinition(_StrictDefinition):
                     ModifyControllerLimitsEffect,
                     ModifyMonsterStatsStaticEffect,
                     RestrictMonsterAttackEffect,
+                    ModifyArenaEvasionEffect,
                 ),
             )
             for effect in self.effects

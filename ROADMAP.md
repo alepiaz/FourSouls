@@ -412,6 +412,13 @@ characteristics supply abilities and the Guppy trait independently of runtime
 counters, charge, and physical identity. Card-specific copy effects remain in
 R26.
 
+**R25.5 arena modifier provider.** Face-up monster sources contribute live
+evasion modifiers. New occupants receive the current total and covered or
+departed sources cease contributing. Combat, the viewer and diagnostics read
+the same effective evasion, bounded between one and six. Synthetic public
+acceptance scenarios exercise these mechanics. Stoney certification remains
+open.
+
 ### Sprint 26 — Base Game V2 closure
 
 **Manual-play acceptance:** See the [follow-up criteria](#manual-cli-follow-up-and-acceptance) for this milestone.

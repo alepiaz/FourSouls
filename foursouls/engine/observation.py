@@ -15,6 +15,7 @@ from foursouls.engine import events as ev
 from foursouls.engine.actions import _target_label
 from foursouls.engine.controlled_effects import damage_cap, player_attack, player_max_hp
 from foursouls.engine.monster_stats import (
+    arena_evasion_delta,
     monster_attack,
     monster_evasion,
     monster_max_hp,
@@ -401,7 +402,12 @@ def _player(game: Game, player: PlayerState) -> PlayerView:
 
 
 def _monster(
-    game: Game, monster: MonsterInPlay, slot: int, covered: list[MonsterInPlay]
+    game: Game,
+    monster: MonsterInPlay,
+    slot: int,
+    covered: list[MonsterInPlay],
+    *,
+    arena_delta: int,
 ) -> MonsterView:
     return MonsterView(
         slot,
@@ -411,7 +417,7 @@ def _monster(
         monster.attack,
         monster.evade,
         monster_attack(monster) - monster.attack,
-        monster_evasion(monster) - monster.evade,
+        monster_evasion(monster, arena_delta=arena_delta) - monster.evade,
         monster.prevent_damage,
         (
             monster.reward_coin,
@@ -445,8 +451,11 @@ def _zones(
     zones = game.zones
     if zones is None:
         return (), (), ()
+    arena_delta = arena_evasion_delta(zones.monster_slots.slots)
     monsters = tuple(
-        _monster(game, monster, i, zones.monster_slots.covered[i])
+        _monster(
+            game, monster, i, zones.monster_slots.covered[i], arena_delta=arena_delta
+        )
         for i in zones.monster_slots.filled_indices()
         if (monster := zones.monster_slots.get(i)) is not None
     )

@@ -30,6 +30,7 @@ from foursouls.engine.events import (
     TreasureWouldBeAcquired,
 )
 from foursouls.engine.monster_stats import (
+    arena_evasion_delta,
     can_attack_monster,
     monster_attack,
     monster_evasion,
@@ -482,9 +483,10 @@ def attack_roll_outcome(
     roll: int,
     *,
     ordinal: int | None = None,
+    arena_delta: int = 0,
 ) -> AttackRollOutcome:
     """Evaluate the current roll and stats before damage replacement."""
-    required_roll = monster_evasion(defender)
+    required_roll = monster_evasion(defender, arena_delta=arena_delta)
     is_hit = roll >= required_roll
     attack = (
         player_attack(attacker, attack_roll_ordinal=ordinal)
@@ -503,7 +505,13 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
     combat.last_combat_roll = roll
 
     ordinal = game.state.turn_flags.record_attack_roll(combat.attacker_id)
-    outcome = attack_roll_outcome(attacker, monster, roll, ordinal=ordinal)
+    outcome = attack_roll_outcome(
+        attacker,
+        monster,
+        roll,
+        ordinal=ordinal,
+        arena_delta=arena_evasion_delta(game.zones.monster_slots.slots),
+    )
 
     attack_stat = outcome.attack_stat
     if outcome.is_hit:
