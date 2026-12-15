@@ -1,7 +1,7 @@
 import pytest
 
 from foursouls.cards import monsters
-from foursouls.engine.events import CombatRollResult
+from foursouls.engine.events import CombatEntered, CombatRollResult
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
     AttackMonster,
@@ -90,7 +90,12 @@ def test_arena_bonus_disappears_when_source_dies_during_roll(monkeypatch, tmp_pa
     declare_attack(game)
     with pytest.raises(ValueError, match="Illegal command"):
         game.step(AttackMonster(anchor_slot), actor=game.acting_seat)
-    game.step(AttackMonster(1 - anchor_slot), actor=game.acting_seat)
+    (action,) = game.get_legal_actions()
+    assert action.command == AttackMonster(1 - anchor_slot)
+    assert action.metadata["monster_evade"] == 5
+    started = game.step(action.command, actor=game.acting_seat)
+    entered = next(e for e in started.events if isinstance(e, CombatEntered))
+    assert entered.monster_evade == 5
     monkeypatch.setattr(RNG, "roll_d6", lambda _: 3)
     place_die(game)
     command = PlayLoot(bomb, game.monster_target(anchor_slot))

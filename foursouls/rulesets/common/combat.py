@@ -405,7 +405,9 @@ def enter_combat(game: Game, slot_index: int, *, from_deck: bool = False) -> Non
             monster_id=monster.card_ref.card_id,
             monster_name=monster_name,
             monster_hp=monster.current_hp,
-            monster_evade=monster.evade,
+            monster_evade=monster_evasion(
+                monster, arena_delta=arena_evasion_delta(game.zones.monster_slots.slots)
+            ),
         )
     )
     game.priority.reset_to(attacker_id)

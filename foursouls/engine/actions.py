@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional
 from foursouls.cards.names import pretty_name
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine.controlled_effects import shop_cost
+from foursouls.engine.monster_stats import arena_evasion_delta, monster_evasion
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
@@ -469,7 +470,9 @@ def _attack_monster(game: Game, cmd: AttackMonster) -> LegalAction:
                 monster_id = str(monster.card_ref.card_id)
                 monster_name = pretty_name(monster_id)
             monster_hp = monster.current_hp
-            monster_evade = monster.evade
+            monster_evade = monster_evasion(
+                monster, arena_delta=arena_evasion_delta(game.zones.monster_slots.slots)
+            )
     return LegalAction(
         key=f"attack:{cmd.slot_index}",
         kind=cmd.kind,
