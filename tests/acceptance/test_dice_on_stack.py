@@ -442,9 +442,12 @@ def test_r26_magician_sets_the_bound_die_without_rerolling(monkeypatch, category
     game.assert_card_conservation()
 
 
-@pytest.mark.parametrize(("every", "expected"), [(None, 1), (2, 2)])
-def test_attack_occurrence_counts_finalized_misses(
-    monkeypatch, tmp_path, every, expected
+@pytest.mark.parametrize(
+    ("every", "faces", "expected_attack"),
+    [(None, [5], 2), (None, [1, 5], 1), (2, [1, 5], 2)],
+)
+def test_attack_occurrence_counts_finalized_rolls(
+    monkeypatch, tmp_path, every, faces, expected_attack
 ):
     from foursouls.cards.treasures import TREASURE_REGISTRY, _load_registry
 
@@ -465,15 +468,18 @@ def test_attack_occurrence_counts_finalized_misses(
     )
     card_id = CardId("R25_OCCURRENCE")
     monkeypatch.setitem(TREASURE_REGISTRY, card_id, _load_registry(fixture)[card_id])
-    game, _, _ = setup(monkeypatch, [1, 5], a_items=(ref("occurrence", card_id),))
+    game, _, _ = setup(monkeypatch, faces, a_items=(ref("occurrence", card_id),))
     choose_attack(game, AttackMonster(0), actor=A)
     place_die(game)
     assert game.state.turn_flags.finalized_attack_rolls == {}
-    miss = next(event for event in cycle(game) if isinstance(event, CombatRollResult))
-    assert not miss.is_hit
-    cycle(game)
-    place_die(game)
+    if len(faces) == 2:
+        miss = next(
+            event for event in cycle(game) if isinstance(event, CombatRollResult)
+        )
+        assert not miss.is_hit
+        cycle(game)
+        place_die(game)
     hit = next(event for event in cycle(game) if isinstance(event, CombatRollResult))
-    assert hit.is_hit and hit.attack_stat == expected
-    assert game.state.turn_flags.finalized_attack_rolls == {A: 2}
+    assert hit.is_hit and hit.attack_stat == expected_attack
+    assert game.state.turn_flags.finalized_attack_rolls == {A: len(faces)}
     game.assert_card_conservation()

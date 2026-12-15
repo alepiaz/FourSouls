@@ -519,6 +519,7 @@ class AbilityDefinition(_StrictDefinition):
         self._validate_sequence_effects()
         self._validate_static_effects()
         self._validate_live_conditions()
+        self._validate_attack_occurrences()
         self._validate_rolled_prevention()
         return self
 
@@ -612,14 +613,18 @@ class AbilityDefinition(_StrictDefinition):
             _supports_controller_condition(effect) for effect in self.effects
         ):
             raise ValueError("unsupported continuous condition or effect")
-        if any(isinstance(c, AttackRollOccurrenceCondition) for c in live_conditions):
-            if not all(
-                isinstance(effect, ModifyControllerStatsEffect)
-                for effect in self.effects
-            ):
-                raise ValueError(
-                    "attack roll occurrence conditions require an ATK modifier"
-                )
+
+    def _validate_attack_occurrences(self) -> None:
+        if any(
+            isinstance(condition, AttackRollOccurrenceCondition)
+            for condition in self.conditions
+        ) and any(
+            not isinstance(effect, ModifyControllerStatsEffect)
+            for effect in self.effects
+        ):
+            raise ValueError(
+                "attack roll occurrence conditions require an ATK modifier"
+            )
 
     def _validate_rolled_prevention(self) -> None:
         if any(
