@@ -17,31 +17,43 @@ class Phase(enum.Enum):
 class TurnFlags:
     loot_plays_used: int = 0
     loot_plays_allowed: int = 1
-    attack_used: bool = False
+    attacks_used: int = 0
     forced_attack_slot: int | None = None
     forced_attack_card: CardRef | None = None
     forced_attack_entry_id: str | None = None
     forced_deck_attacks: int = 0
     optional_deck_attacks: int = 0
-    purchase_used: bool = False
+    purchases_used: int = 0
     died_this_turn: bool = False
-    # Off-turn extra loot plays granted to non-active players (e.g. opponent taps
-    # their character on your turn).  Keyed by PlayerId (str); cleared each turn.
+    # Ability-granted loot plays by player, cleared each turn.
     extra_loot_plays: Dict[str, int] = field(default_factory=dict)
 
     additional_attacks: int = 0
 
+    @property
+    def attack_used(self) -> bool:
+        return self.attacks_used > 0 and self.additional_attacks == 0
+
+    @attack_used.setter
+    def attack_used(self, used: bool) -> None:
+        self.attacks_used = int(used)
+
+    @property
+    def purchase_used(self) -> bool:
+        return self.purchases_used > 0
+
+    @purchase_used.setter
+    def purchase_used(self, used: bool) -> None:
+        self.purchases_used = int(used)
+
     def grant_attack(self) -> None:
-        if self.attack_used:
-            self.attack_used = False
-        else:
-            self.additional_attacks += 1
+        self.additional_attacks += 1
 
     def spend_attack(self) -> None:
         if self.additional_attacks:
             self.additional_attacks -= 1
         else:
-            self.attack_used = True
+            self.attacks_used += 1
 
     def reset(self) -> None:
         self.additional_attacks = 0

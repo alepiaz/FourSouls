@@ -4,11 +4,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 from foursouls.cards.validation import validate_card_ref
+from foursouls.engine.controlled_effects import shop_cost
 from foursouls.engine.deck_draw import DeckDraw
 from foursouls.engine.events import CoinsSpent, ShopBought, TreasureWouldBeAcquired
 from foursouls.engine.replacement import resolve_inline_amount
 from foursouls.rulesets.common.items import acquire_treasure
-from foursouls.rulesets.common.legality import TREASURE_COST
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -80,7 +80,7 @@ def on_buy_shop(game: Game, slot_index: int) -> None:
     """
     Handle a BuyShop command:
       1. Take the treasure card from the chosen shop slot.
-      2. Deduct TREASURE_COST cents from the active player.
+      2. Deduct the current price from the active player.
       3. Move the card to the active player's treasure area.
       4. Mark purchase as used for this turn.
       5. Refill the emptied slot from treasure draw supply.
@@ -124,20 +124,18 @@ def _commit_purchase(
     source: DeckDraw,
     amount: int,
 ) -> None:
-    game.state.turn_flags.purchase_used = True
+    game.state.turn_flags.purchases_used += 1
     if amount == 0:
         return
 
     if game.zones is None:
         raise RuntimeError("shop purchase requires game zones")
     active = game.state.get_player(active_id)
-    if (
-        game.zones.shop_slots.get(slot_index) != card_ref
-        or active.cents < TREASURE_COST
-    ):
+    cost = shop_cost(active)
+    if game.zones.shop_slots.get(slot_index) != card_ref or active.cents < cost:
         return
     game.zones.shop_slots.clear(slot_index)
-    active.cents -= TREASURE_COST
+    active.cents -= cost
     acquire_treasure(game, active_id, card_ref)
 
     _place_shop_refill(game, slot_index, source)
@@ -147,7 +145,7 @@ def _commit_purchase(
     game.log.append(
         CoinsSpent(
             player_id=active_id,
-            amount=TREASURE_COST,
+            amount=cost,
             reason="shop_buy",
         )
     )
@@ -157,6 +155,6 @@ def _commit_purchase(
             card_ref=card_ref,
             item_name=item_name,
             slot_index=slot_index,
-            cost=TREASURE_COST,
+            cost=cost,
         )
     )

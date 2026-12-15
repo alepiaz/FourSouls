@@ -387,6 +387,12 @@ changes its evasion and damage. R25.2 covers roll modifiers, hand limits,
 turn allowances and shop price. Evolving conditions and restrictions remain in
 R25.3. Stoney and arena-wide behavior remain in the R25.5 exit.
 
+**R25.2 roll, turn and shop queries.** Controller items contribute live roll
+modifiers, hand limits, ordinary turn allowances and shop price. Public
+[acceptance tests](tests/acceptance/test_r25_limits.py) cover entering play
+through purchase, transferring control through Decoy, actions gained and lost
+in the same turn, payment, die finalization and end-phase discard.
+
 ### Sprint 26 — Base Game V2 closure
 
 **Manual-play acceptance:** See the [follow-up criteria](#manual-cli-follow-up-and-acceptance) for this milestone.

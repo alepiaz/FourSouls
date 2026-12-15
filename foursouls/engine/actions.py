@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional
 
 from foursouls.cards.names import pretty_name
 from foursouls.cards.treasures import TREASURE_REGISTRY
+from foursouls.engine.controlled_effects import shop_cost
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
@@ -57,7 +58,6 @@ from foursouls.model.target import (
     StackItemTarget,
     TriggerOrderTarget,
 )
-from foursouls.rulesets.common.legality import TREASURE_COST
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -432,6 +432,7 @@ def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
 
 
 def _buy_shop(game: Game, cmd: BuyShop) -> LegalAction:
+    cost = shop_cost(game.state.get_player(game.state.active_player_id))
     item_id: Optional[str] = None
     if game.zones is not None:
         card_ref = game.zones.shop_slots.get(cmd.slot_index)
@@ -439,9 +440,9 @@ def _buy_shop(game: Game, cmd: BuyShop) -> LegalAction:
             item_id = str(card_ref.card_id)
     item_name = pretty_name(item_id) if item_id else None
     if item_name:
-        description = f"Buy {item_name} ({TREASURE_COST}\u00a2)"
+        description = f"Buy {item_name} ({cost}\u00a2)"
     else:
-        description = f"Buy ? [slot {cmd.slot_index}] ({TREASURE_COST}\u00a2)"
+        description = f"Buy ? [slot {cmd.slot_index}] ({cost}\u00a2)"
     return LegalAction(
         key=f"buy:{cmd.slot_index}",
         kind=cmd.kind,
@@ -450,7 +451,7 @@ def _buy_shop(game: Game, cmd: BuyShop) -> LegalAction:
             "slot_index": cmd.slot_index,
             "item_id": item_id,
             "item_name": item_name,
-            "cost": TREASURE_COST,
+            "cost": cost,
         },
         command=cmd,
     )

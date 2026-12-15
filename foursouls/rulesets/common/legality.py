@@ -8,6 +8,14 @@ from foursouls.cards.loot import (
     cancellation_scope,
     requires_target,
 )
+from foursouls.engine.controlled_effects import (
+    TREASURE_COST as TREASURE_COST,
+)
+from foursouls.engine.controlled_effects import (
+    attack_modifier,
+    purchase_limit,
+    shop_cost,
+)
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     AttackMonster,
@@ -28,12 +36,10 @@ from foursouls.model.target import (
     StackItemTarget,
 )
 from foursouls.rulesets.common.items import item_activation_commands
+from foursouls.rulesets.common.loot import ordinary_loot_play_available
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
-
-# Standard shop cost in cents (base game: one coin = 10 cents)
-TREASURE_COST = 10
 
 
 def _forced_attack_slot(game: Game) -> int | None:
@@ -89,7 +95,7 @@ def attack_targets(game: Game) -> tuple[list[Command], bool]:
         return targets, required
     if forced_slot is not None:
         targets.append(AttackMonster(slot_index=forced_slot))
-    elif not (forced_deck_attack or flags.attack_used):
+    elif not forced_deck_attack and _ordinary_attack_available(game):
         targets.extend(_face_up_attack_targets(game))
 
     if _can_attack_deck(game, deck_available, forced_deck_attack, forced_slot):
@@ -101,8 +107,17 @@ def _can_attack_deck(
     game: Game, available: bool, forced: bool, forced_slot: int | None
 ) -> bool:
     flags = game.state.turn_flags
-    allowance = not flags.attack_used or bool(flags.optional_deck_attacks)
+    allowance = _ordinary_attack_available(game) or bool(flags.optional_deck_attacks)
     return forced or (forced_slot is None and available and allowance)
+
+
+def _ordinary_attack_available(game: Game) -> bool:
+    state = game.state
+    flags = state.turn_flags
+    active = state.get_player(state.active_player_id)
+    return flags.additional_attacks > 0 or flags.attacks_used < 1 + attack_modifier(
+        active
+    )
 
 
 def legal_commands(game: Game) -> List[Command]:
@@ -134,10 +149,11 @@ def legal_commands(game: Game) -> List[Command]:
             cmds.append(EndTurn())
         if targets:
             cmds.append(DeclareAttack())
+        active = state.get_player(state.active_player_id)
         if (
-            not state.turn_flags.purchase_used
+            state.turn_flags.purchases_used < purchase_limit(active)
             and game.zones is not None
-            and state.get_player(state.active_player_id).cents >= TREASURE_COST
+            and active.cents >= shop_cost(active)
         ):
             cmds.extend(BuyShop(idx) for idx in game.zones.shop_slots.filled_indices())
 
@@ -151,7 +167,6 @@ def legal_commands(game: Game) -> List[Command]:
 def _response_commands(game: Game) -> list[Command]:
     state = game.state
     flags = state.turn_flags
-    active = state.get_player(state.active_player_id)
     holder_id = game.priority.current()
     is_active_holder = holder_id == state.active_player_id
     cmds: list[Command] = []
@@ -191,19 +206,11 @@ def _response_commands(game: Game) -> list[Command]:
             )
         return plays
 
-    # Active player's on-turn loot plays.
-    if is_active_holder and flags.loot_plays_used < flags.loot_plays_allowed:
-        for card_ref in active.hand:
+    if flags.extra_loot_plays.get(str(holder_id), 0) > 0 or (
+        is_active_holder and ordinary_loot_play_available(game)
+    ):
+        for card_ref in state.get_player(holder_id).hand:
             cmds.extend(_loot_play_cmds(card_ref))
-
-    # Off-turn loot plays granted to the priority holder (e.g. opponent
-    # tapped their character on this player's turn).
-    if holder_id != state.active_player_id:
-        holder_extra = flags.extra_loot_plays.get(str(holder_id), 0)
-        if holder_extra > 0:
-            holder = state.get_player(holder_id)
-            for card_ref in holder.hand:
-                cmds.extend(_loot_play_cmds(card_ref))
 
     cmds.extend(item_activation_commands(game, rolls))
 

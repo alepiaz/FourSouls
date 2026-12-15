@@ -356,11 +356,11 @@ def enter_combat(game: Game, slot_index: int, *, from_deck: bool = False) -> Non
     Preconditions (caller must have validated via legal_commands):
     - game.zones is not None
     - slot is occupied
-    - attack_used is False
+    - the chosen attack is legal
     - game.combat is None
 
     Post-conditions:
-    - attack_used = True
+    - the relevant attack allowance is consumed
     - game.combat is a fresh CombatState for this attacker/slot
     - CombatEntered event is logged
     - priority resets to the active player
@@ -436,7 +436,10 @@ def resolve_roll(game: Game) -> None:
 def advance_combat(game: Game) -> None:
     if game.attack_declared:
         game.attack_declared = False
-        game.attack_target_pending = True
+        from foursouls.rulesets.common.legality import attack_targets
+
+        targets, _ = attack_targets(game)
+        game.attack_target_pending = bool(targets)
     elif game.combat is not None:
         if attack_roll_is_live(game, game.combat):
             resolve_roll(game)

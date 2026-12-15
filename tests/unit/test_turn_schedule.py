@@ -29,6 +29,7 @@ def test_extra_attacks_accumulate_and_expire_at_turn_end():
     assert flags.attack_used
     ResetAttackEffect().apply(state)
     assert not flags.attack_used
+    assert flags.additional_attacks == 1
     ResetAttackEffect().apply(state)
     flags.reset()
     flags.spend_attack()

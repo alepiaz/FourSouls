@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from foursouls.engine.controlled_effects import player_max_hp
+from foursouls.engine.controlled_effects import hand_limit, player_max_hp
 from foursouls.engine.events import (
     ActivePlayerChanged,
     CardDiscarded,
@@ -203,11 +203,12 @@ def on_end_turn(game: Game) -> None:
     active = state.get_player(old_active_id)
 
     # Preserve physical cards when applying the existing deterministic hand limit.
-    if len(active.hand) > 10:
+    limit = hand_limit(active)
+    if len(active.hand) > limit:
         assert game.zones is not None
-        excess = active.hand[10:]
+        excess = active.hand[limit:]
         game.zones.loot_discard.extend(excess)
-        del active.hand[10:]
+        del active.hand[limit:]
         for ref in excess:
             game.log.append(
                 CardDiscarded(

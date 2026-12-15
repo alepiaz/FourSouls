@@ -188,7 +188,7 @@ def test_active_player_ability_grants_extra_loot():
     g.step(ActivateCharacterAbility())
     g.step(PassPriority())
     g.step(PassPriority())
-    assert g.state.turn_flags.loot_plays_allowed == 2
+    assert g.state.turn_flags.extra_loot_plays["P1"] == 1
 
 
 def test_ability_cannot_be_used_twice_same_turn_by_same_player():
