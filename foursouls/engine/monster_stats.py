@@ -62,7 +62,6 @@ def monster_evasion(monster: MonsterInPlay, *, arena_delta: int = 0) -> int:
     value = (
         monster.evade
         + monster.evade_bonus
-        + arena_delta
         + sum(effect.evade_delta for effect in _modifiers(monster))
     )
-    return value if monster.is_event else max(1, min(6, value))
+    return value if monster.is_event else max(1, min(6, value + arena_delta))
