@@ -410,6 +410,11 @@ class ModifyMonsterStatsStaticEffect(_StrictDefinition):
     max_hp_delta: int = Field(default=0, ge=0)
 
 
+class RestrictMonsterAttackEffect(_StrictDefinition):
+    type: Literal["restrict_monster_attack"] = "restrict_monster_attack"
+    minimum_attacker_hand_size: int = Field(default=0, ge=0)
+
+
 class TransferItemDefinition(_StrictDefinition):
     type: Literal["transfer_item"] = "transfer_item"
     item_target_index: int = Field(default=0, ge=0)
@@ -452,6 +457,7 @@ EffectDefinition = Annotated[
     | LimitDamageTakenEffect
     | ModifyControllerStatsEffect
     | ModifyMonsterStatsStaticEffect
+    | RestrictMonsterAttackEffect
     | TransferItemDefinition,
     Field(discriminator="type"),
 ]
@@ -504,11 +510,14 @@ class AbilityDefinition(_StrictDefinition):
                 )
                 and source_zone != "item"
             ) or (
-                isinstance(effect, ModifyMonsterStatsStaticEffect)
+                isinstance(
+                    effect,
+                    (ModifyMonsterStatsStaticEffect, RestrictMonsterAttackEffect),
+                )
                 and source_zone != "monster_slot"
             ):
                 raise ValueError(
-                    f"{card_id}: {self.ability_id} has a stat effect for a different source zone"
+                    f"{card_id}: {self.ability_id} has a continuous effect for a different source zone"
                 )
 
     def _validate_sequence_effects(self) -> None:
@@ -534,6 +543,7 @@ class AbilityDefinition(_StrictDefinition):
                     ModifyControllerStatsEffect,
                     ModifyControllerLimitsEffect,
                     ModifyMonsterStatsStaticEffect,
+                    RestrictMonsterAttackEffect,
                 ),
             )
             for effect in self.effects

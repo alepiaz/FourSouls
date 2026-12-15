@@ -1,9 +1,29 @@
 """Effective characteristics of a monster in its current incarnation."""
 
 from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
-from foursouls.model.abilities import ModifyMonsterStatsStaticEffect
+from foursouls.model.abilities import (
+    ModifyMonsterStatsStaticEffect,
+    RestrictMonsterAttackEffect,
+)
 from foursouls.model.monster_in_play import MonsterInPlay
+
+if TYPE_CHECKING:
+    from foursouls.model.player_state import PlayerState
+
+
+def can_attack_monster(attacker: "PlayerState", monster: MonsterInPlay) -> bool:
+    return (
+        not monster.is_event
+        and monster.is_alive()
+        and not any(
+            isinstance(effect, RestrictMonsterAttackEffect)
+            and len(attacker.hand) >= effect.minimum_attacker_hand_size
+            for ability in monster.abilities
+            for effect in ability.effects
+        )
+    )
 
 
 def _modifiers(monster: MonsterInPlay) -> Iterator[ModifyMonsterStatsStaticEffect]:

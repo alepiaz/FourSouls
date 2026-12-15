@@ -30,6 +30,7 @@ from foursouls.engine.events import (
     TreasureWouldBeAcquired,
 )
 from foursouls.engine.monster_stats import (
+    can_attack_monster,
     monster_attack,
     monster_evasion,
     monster_max_hp,
@@ -331,7 +332,7 @@ def reveal_deck_attack(game: Game) -> None:
 
 
 def place_revealed_monster(game: Game, slot_index: int) -> None:
-    """Place the already revealed card; events end the attack without combat."""
+    """Place the already revealed card; ineligible cards end the attack without combat."""
     ref = game.pending_deck_attack
     assert ref is not None
     validate_card_ref(
@@ -343,7 +344,8 @@ def place_revealed_monster(game: Game, slot_index: int) -> None:
     game.pending_deck_attack = None
     place_monster_card(game, slot_index, ref, cover=True)
     monster = game.zones.monster_slots.get(slot_index)
-    if not monster.is_event:
+    attacker = game.state.get_player(game.state.active_player_id)
+    if monster is not None and can_attack_monster(attacker, monster):
         enter_combat(game, slot_index, from_deck=True)
     else:
         game.priority.reset_to(game.state.active_player_id)
