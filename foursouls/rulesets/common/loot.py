@@ -4,9 +4,11 @@ from typing import TYPE_CHECKING, Optional
 
 from foursouls.cards.loot import is_trinket, make_loot_effect
 from foursouls.cards.validation import validate_card_ref
+from foursouls.engine.controlled_effects import loot_play_modifier
 from foursouls.engine.events import LootPlayed
 from foursouls.engine.printed_sequence import PrintedSequence
 from foursouls.model.abilities import AbilityContext, AbilitySource
+from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import AnyTarget
@@ -14,6 +16,15 @@ from foursouls.rulesets.common.effects import PlayLootEffect
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
+
+
+def ordinary_loot_play_available(game: Game) -> bool:
+    state = game.state
+    flags = state.turn_flags
+    allowance = flags.loot_plays_allowed
+    if state.phase is not Phase.START and allowance:
+        allowance += loot_play_modifier(state.get_player(state.active_player_id))
+    return flags.loot_plays_used < allowance
 
 
 def on_play_loot(
@@ -52,7 +63,7 @@ def on_play_loot(
     player.hand.remove(card_ref)
 
     flags = game.state.turn_flags
-    if player_id == active_id:
+    if player_id == active_id and ordinary_loot_play_available(game):
         flags.loot_plays_used += 1
     else:
         pid = str(player_id)

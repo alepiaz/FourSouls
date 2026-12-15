@@ -234,7 +234,7 @@ class TestExtraLootIntegration:
         g.step(ActivateCharacterAbility())
         g.step(PassPriority())  # P1
         g.step(PassPriority())  # P2 → GrantExtraLootPlay resolves
-        assert g.state.turn_flags.loot_plays_allowed == 2
+        assert g.state.turn_flags.extra_loot_plays["P1"] == 1
 
         # Play first coin
         g.step(PlayLoot(card_ref=coin1))
@@ -248,7 +248,8 @@ class TestExtraLootIntegration:
         g.step(PassPriority())
         g.step(PassPriority())
         assert p1.cents == 2
-        assert g.state.turn_flags.loot_plays_used == 2
+        assert g.state.turn_flags.loot_plays_used == 1
+        assert g.state.turn_flags.extra_loot_plays["P1"] == 0
 
     def test_third_play_illegal_after_two_uses(self):
         coin1 = _ref("coin-el3", LOOT_COIN)

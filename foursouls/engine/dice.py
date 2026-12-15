@@ -13,7 +13,7 @@ from foursouls.engine.continuation import (
     WaitForChild,
     WaitForDecision,
 )
-from foursouls.engine.controlled_effects import attack_roll_modifier
+from foursouls.engine.controlled_effects import roll_modifier
 from foursouls.engine.events import (
     RollCancelled,
     RollFinalized,
@@ -106,10 +106,8 @@ class DiceSequence(PrintedSequence):
 
 
 def _continuous_roll_value(game: Game, roll: PendingRoll) -> int:
-    if roll.category is not RollCategory.ATTACK:
-        return roll.value
     player = game.state.get_player(roll.roller)
-    return max(1, min(6, roll.value + attack_roll_modifier(player)))
+    return max(1, min(6, roll.value + roll_modifier(player, roll.category)))
 
 
 def place_roll(

@@ -57,6 +57,17 @@ evasion. Combat, healing, recovery and public observation reuse the same
 queries. Temporary bonuses from resolved abilities retain their existing
 incarnation and duration semantics. [Public acceptance](tests/acceptance/test_r25_stats.py).
 
+### R25.2 roll, turn and shop queries
+
+Controlled items can modify finalized rolls, the end-phase hand limit, ordinary
+turn allowances and the shop price. A signed modifier is derived from the
+current controller's items when the rules need the value. Loot play and
+purchase usage persists for the turn. Ordinary attacks and resolved extra
+attack grants use the existing attack allowance paths. The current price
+drives affordability, command metadata and payment. Purchases continue to use
+the engine's immediate shop command. End-phase discard preserves the existing
+deterministic selection. [Public acceptance](tests/acceptance/test_r25_limits.py).
+
 ### R17.6 integrated CLI exit
 
 The integrated CLI exit is covered across the viewer/CLI, owner-bound decision, R23 cross-window timing, and finalized-roll acceptance tests. Coverage verifies opponent-hand and secret deck-order noninterference, exact offered menu actions, read-only inspection/navigation, direct-command parity, paid off-turn responses, pending dice, stale target rejection, pass-only advancement, private reward projection, and terminal handoff clearing. The full Python 3.11 suite passed with 901 tests and one skip. QG1 passed on Python 3.12. CLI setup and quit smoke passed. GitHub CI remains the publication gate.

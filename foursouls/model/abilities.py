@@ -378,6 +378,20 @@ class ModifyAttackRollEffect(_StrictDefinition):
     amount: int
 
 
+class ModifyRollEffect(_StrictDefinition):
+    type: Literal["modify_roll"] = "modify_roll"
+    amount: int
+
+
+class ModifyControllerLimitsEffect(_StrictDefinition):
+    type: Literal["modify_controller_limits"] = "modify_controller_limits"
+    hand_limit_delta: int = 0
+    loot_plays_delta: int = 0
+    attacks_delta: int = 0
+    purchases_delta: int = 0
+    shop_cost_delta: int = 0
+
+
 class LimitDamageTakenEffect(_StrictDefinition):
     type: Literal["limit_damage_taken"] = "limit_damage_taken"
     maximum: int = Field(gt=0)
@@ -433,6 +447,8 @@ EffectDefinition = Annotated[
     | MoveCardEffect
     | LookAtDeckTopPermission
     | ModifyAttackRollEffect
+    | ModifyRollEffect
+    | ModifyControllerLimitsEffect
     | LimitDamageTakenEffect
     | ModifyControllerStatsEffect
     | ModifyMonsterStatsStaticEffect
@@ -478,7 +494,14 @@ class AbilityDefinition(_StrictDefinition):
     ) -> None:
         for effect in self.effects:
             if (
-                isinstance(effect, ModifyControllerStatsEffect)
+                isinstance(
+                    effect,
+                    (
+                        ModifyControllerStatsEffect,
+                        ModifyControllerLimitsEffect,
+                        ModifyRollEffect,
+                    ),
+                )
                 and source_zone != "item"
             ) or (
                 isinstance(effect, ModifyMonsterStatsStaticEffect)
@@ -506,8 +529,10 @@ class AbilityDefinition(_StrictDefinition):
                 (
                     LookAtDeckTopPermission,
                     ModifyAttackRollEffect,
+                    ModifyRollEffect,
                     LimitDamageTakenEffect,
                     ModifyControllerStatsEffect,
+                    ModifyControllerLimitsEffect,
                     ModifyMonsterStatsStaticEffect,
                 ),
             )

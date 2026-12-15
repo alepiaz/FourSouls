@@ -890,12 +890,7 @@ class EventCardEffect:
 
 @dataclass(slots=True)
 class GrantExtraLootPlayEffect:
-    """Grant the controlling player one additional loot play this turn.
-
-    If the controller is the active player the quota goes into the normal
-    turn counter.  If they are an off-turn player it goes into the per-player
-    extra_loot_plays bucket so the active player's quota is unaffected.
-    """
+    """Grant the controlling player one additional loot play this turn."""
 
     player_id: PlayerId
 
@@ -903,13 +898,9 @@ class GrantExtraLootPlayEffect:
         return True  # cost already paid; cannot fizzle
 
     def apply(self, ctx: GameState) -> None:
-        if self.player_id == ctx.active_player_id:
-            ctx.turn_flags.loot_plays_allowed += 1
-        else:
-            pid = str(self.player_id)
-            ctx.turn_flags.extra_loot_plays[pid] = (
-                ctx.turn_flags.extra_loot_plays.get(pid, 0) + 1
-            )
+        pid = str(self.player_id)
+        grants = ctx.turn_flags.extra_loot_plays
+        grants[pid] = grants.get(pid, 0) + 1
 
 
 @dataclass(slots=True)

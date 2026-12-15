@@ -7,15 +7,22 @@ from foursouls.cards.loot import item_abilities
 from foursouls.model.abilities import (
     LimitDamageTakenEffect,
     ModifyAttackRollEffect,
+    ModifyControllerLimitsEffect,
     ModifyControllerStatsEffect,
+    ModifyRollEffect,
 )
 from foursouls.model.player_state import PlayerState
+from foursouls.model.rolls import RollCategory
+
+TREASURE_COST = 10
 
 Effect = TypeVar(
     "Effect",
     LimitDamageTakenEffect,
     ModifyAttackRollEffect,
+    ModifyControllerLimitsEffect,
     ModifyControllerStatsEffect,
+    ModifyRollEffect,
 )
 
 
@@ -32,6 +39,60 @@ def _effects(player: PlayerState, effect_type: type[Effect]) -> Iterator[Effect]
 
 def attack_roll_modifier(player: PlayerState) -> int:
     return sum(effect.amount for effect in _effects(player, ModifyAttackRollEffect))
+
+
+def roll_modifier(player: PlayerState, category: RollCategory) -> int:
+    amount = sum(effect.amount for effect in _effects(player, ModifyRollEffect))
+    if category is RollCategory.ATTACK:
+        amount += attack_roll_modifier(player)
+    return amount
+
+
+def hand_limit(player: PlayerState) -> int:
+    return max(
+        0,
+        10
+        + sum(
+            effect.hand_limit_delta
+            for effect in _effects(player, ModifyControllerLimitsEffect)
+        ),
+    )
+
+
+def loot_play_modifier(player: PlayerState) -> int:
+    return sum(
+        effect.loot_plays_delta
+        for effect in _effects(player, ModifyControllerLimitsEffect)
+    )
+
+
+def attack_modifier(player: PlayerState) -> int:
+    return sum(
+        effect.attacks_delta
+        for effect in _effects(player, ModifyControllerLimitsEffect)
+    )
+
+
+def purchase_limit(player: PlayerState) -> int:
+    return max(
+        0,
+        1
+        + sum(
+            effect.purchases_delta
+            for effect in _effects(player, ModifyControllerLimitsEffect)
+        ),
+    )
+
+
+def shop_cost(player: PlayerState) -> int:
+    return max(
+        0,
+        TREASURE_COST
+        + sum(
+            effect.shop_cost_delta
+            for effect in _effects(player, ModifyControllerLimitsEffect)
+        ),
+    )
 
 
 def player_attack(player: PlayerState) -> int:

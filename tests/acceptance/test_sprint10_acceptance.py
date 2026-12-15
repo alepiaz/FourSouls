@@ -362,7 +362,7 @@ def test_we_need_to_go_deeper_grants_an_additional_attack(attack_used):
     _resolve(g)
 
     assert not g.state.turn_flags.attack_used
-    assert g.state.turn_flags.additional_attacks == int(not attack_used)
+    assert g.state.turn_flags.additional_attacks == 1
 
 
 # ---------------------------------------------------------------------------

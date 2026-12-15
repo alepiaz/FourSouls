@@ -105,7 +105,7 @@ def test_activate_quota_increases_after_resolution():
     g.step(PassPriority())  # P1
     g.step(PassPriority())  # P2 → GrantExtraLootPlay resolves
 
-    assert g.state.turn_flags.loot_plays_allowed == 2
+    assert g.state.turn_flags.extra_loot_plays["P1"] == 1
     assert g.stack.empty()
 
 
@@ -135,9 +135,9 @@ def test_activate_then_extra_loot_play_becomes_legal():
     # Activate character ability to grant +1
     g.step(ActivateCharacterAbility())
     g.step(PassPriority())
-    g.step(PassPriority())  # resolves → loot_plays_allowed == 2
+    g.step(PassPriority())  # resolves the grant
 
-    assert g.state.turn_flags.loot_plays_allowed == 2
+    assert g.state.turn_flags.extra_loot_plays["P1"] == 1
     # If P1 has cards in hand, PlayLoot should be legal again
     if g.state.get_player(PlayerId("P1")).hand:
         assert any(isinstance(c, PlayLoot) for c in legal_commands(g))

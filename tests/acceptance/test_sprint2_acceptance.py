@@ -118,7 +118,7 @@ def test_activate_character_grants_one_additional_loot_play():
     g.step(PassPriority())
     g.step(PassPriority())  # resolves
 
-    assert g.state.turn_flags.loot_plays_allowed == 2
+    assert g.state.turn_flags.extra_loot_plays["P1"] == 1
 
 
 def test_player_can_play_two_loot_after_character_activation():
@@ -142,7 +142,8 @@ def test_player_can_play_two_loot_after_character_activation():
     g.step(PassPriority())
 
     assert p1.cents == 2
-    assert g.state.turn_flags.loot_plays_used == 2
+    assert g.state.turn_flags.loot_plays_used == 1
+    assert g.state.turn_flags.extra_loot_plays["P1"] == 0
 
 
 def test_played_loot_goes_to_discard_after_resolution():
@@ -292,7 +293,7 @@ def test_sprint2_integration_full_flow():
     g.step(ActivateCharacterAbility())
     g.step(PassPriority())
     g.step(PassPriority())
-    assert g.state.turn_flags.loot_plays_allowed == 2
+    assert g.state.turn_flags.extra_loot_plays["P1"] == 1
     assert p1.character.is_tapped
 
     # ── Play second loot ──
@@ -300,7 +301,8 @@ def test_sprint2_integration_full_flow():
     g.step(PassPriority())
     g.step(PassPriority())
     assert p1.cents == 2
-    assert g.state.turn_flags.loot_plays_used == 2
+    assert g.state.turn_flags.loot_plays_used == 1
+    assert g.state.turn_flags.extra_loot_plays["P1"] == 0
 
     # ── End turn ──
     complete_turn(g)
