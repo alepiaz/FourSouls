@@ -4,10 +4,19 @@ from collections.abc import Iterator
 from typing import TypeVar
 
 from foursouls.cards.loot import item_abilities
-from foursouls.model.abilities import LimitDamageTakenEffect, ModifyAttackRollEffect
+from foursouls.model.abilities import (
+    LimitDamageTakenEffect,
+    ModifyAttackRollEffect,
+    ModifyControllerStatsEffect,
+)
 from foursouls.model.player_state import PlayerState
 
-Effect = TypeVar("Effect", LimitDamageTakenEffect, ModifyAttackRollEffect)
+Effect = TypeVar(
+    "Effect",
+    LimitDamageTakenEffect,
+    ModifyAttackRollEffect,
+    ModifyControllerStatsEffect,
+)
 
 
 def _effects(player: PlayerState, effect_type: type[Effect]) -> Iterator[Effect]:
@@ -23,6 +32,32 @@ def _effects(player: PlayerState, effect_type: type[Effect]) -> Iterator[Effect]
 
 def attack_roll_modifier(player: PlayerState) -> int:
     return sum(effect.amount for effect in _effects(player, ModifyAttackRollEffect))
+
+
+def player_attack(player: PlayerState) -> int:
+    return (
+        player.attack
+        + player.attack_bonus
+        + sum(
+            effect.attack_delta
+            for effect in _effects(player, ModifyControllerStatsEffect)
+        )
+    )
+
+
+def player_max_hp(player: PlayerState) -> int:
+    return player.max_hp + sum(
+        effect.max_hp_delta for effect in _effects(player, ModifyControllerStatsEffect)
+    )
+
+
+def reconcile_player_max_hp(player: PlayerState) -> None:
+    """Preserve marked damage when gaining capacity and discard excess on loss."""
+    maximum = player_max_hp(player)
+    previous = player.max_hp + player.applied_max_hp_delta
+    if player.hp > 0:
+        player.hp = min(maximum, player.hp + max(0, maximum - previous))
+    player.applied_max_hp_delta = maximum - player.max_hp
 
 
 def damage_cap(player: PlayerState) -> int:

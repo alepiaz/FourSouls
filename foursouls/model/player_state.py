@@ -28,6 +28,7 @@ class PlayerState:
     prevent_damage_instances: int = 0
     death_resolved: bool = False
     curses: list[CardRef] = field(default_factory=list)
+    applied_max_hp_delta: int = 0
 
     def __post_init__(self) -> None:
         if self.max_hp <= 0:

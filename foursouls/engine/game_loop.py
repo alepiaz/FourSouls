@@ -18,6 +18,7 @@ from foursouls.engine.continuation import (
     WaitForChild,
     WaitForDecision,
 )
+from foursouls.engine.controlled_effects import reconcile_player_max_hp
 from foursouls.engine.dice import DiceSequence, pending_dice
 from foursouls.engine.duration import DurationManager
 from foursouls.engine.event_dispatcher import EventDispatcher
@@ -222,6 +223,7 @@ class Game:
             card_id = target.card_ref.card_id
             if isinstance(target, ItemTarget) and card_id is not None:
                 self._register_item_source(source, target, card_id)
+                reconcile_player_max_hp(self.state.get_player(target.player_id))
         bound = replace(target, zone_entry_id=source.zone_entry_id)
         if self.zone_identities.resolve(source.zone_entry_id) != bound:
             raise ValueError(
@@ -470,9 +472,13 @@ class Game:
         """Remove all runtime state tied to one card-zone incarnation."""
         if not self.zone_identities.is_active(zone_entry_id):
             return False
+        target = self.zone_identities.resolve(zone_entry_id)
         self.event_dispatcher.unsubscribe_zone_entry(zone_entry_id)
         self.durations.expire_zone_entry(zone_entry_id)
-        return self.zone_identities.leave(zone_entry_id)
+        left = self.zone_identities.leave(zone_entry_id)
+        if isinstance(target, ItemTarget):
+            reconcile_player_max_hp(self.state.get_player(target.player_id))
+        return left
 
     def push_to_stack(
         self,

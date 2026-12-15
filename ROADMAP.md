@@ -378,6 +378,15 @@ R24.1 extends selected combat interception to shared, observable amount/recipien
 
 Start R25.1–2 after R20 identity to derive ordinary HP, ATK, evasion, roll modifiers, hand limits, loot/purchase/attack allowances and shop cost from current sources. R25.3 adds evolving conditions, targeting/attack restrictions and private top-card permission. R23.4 owns declaration and obligation consumption/forced-end sequencing; R25.3 supplies live eligibility predicates, not a second allowance system. R25.4 covers counters, first/every-N occurrence and effective characteristics for R26 copies. R25.5 exit: Stoney cannot be attacked but can be damaged, buffs vanish when it leaves; Cursed Gaper's already granted buffs persist on surviving recipients. Repeated queries never accumulate stats. A change of control/hand size refreshes conditions. Depends on R15 only for roll-dependent statics and on R24 only for replacement-dependent behavior. Death’s Head remains an out-of-set probe.
 
+**R25.1 stat queries.** Query controller HP and ATK from controlled items and
+monster HP, ATK and evasion from its own static abilities alongside temporary
+bonuses. Combat, healing, recovery and observation use these values. The
+[test fixture](tests/acceptance/test_r25_stats.py) transfers a stat-granting item
+through Decoy and resolves a miss against a monster whose own static ability
+changes its evasion and damage. R25.2 covers roll modifiers, hand limits,
+turn allowances and shop price. Evolving conditions and restrictions remain in
+R25.3. Stoney and arena-wide behavior remain in the R25.5 exit.
+
 ### Sprint 26 — Base Game V2 closure
 
 **Manual-play acceptance:** See the [follow-up criteria](#manual-cli-follow-up-and-acceptance) for this milestone.

@@ -54,6 +54,7 @@ from foursouls.model.abilities import (
 )
 from foursouls.model.abilities import MoveCardEffect as MoveCardDefinition
 from foursouls.model.effects import Effect
+from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import ItemTarget, MonsterTarget, PlayerTarget, SoulTarget
 from foursouls.rulesets.common.curses import CurseMovement
@@ -494,7 +495,7 @@ def _single_target(
 def _source_monster(
     context: AbilityContext,
     game: "Game",
-) -> tuple[MonsterTarget, object]:
+) -> tuple[MonsterTarget, MonsterInPlay | None]:
     if game.zones is None:
         raise EffectBuildError("game zones are not initialized")
     target = _single_target(context, MonsterTarget)

@@ -75,6 +75,8 @@ def _validate_loot_entry(card_id: CardId, entry: _LootEntry) -> None:
         raise ValueError(f"{card_id}: only Trinkets can have the Guppy tag")
     if entry.abilities and not entry.is_trinket:
         raise ValueError(f"{card_id}: only Trinkets can declare item abilities")
+    for ability in entry.abilities:
+        ability.validate_stat_source(card_id, "item")
 
 
 def _load_registry(data_path: Path | None = None) -> dict[CardId, LootDef]:

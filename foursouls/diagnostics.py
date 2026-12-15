@@ -51,15 +51,21 @@ def _digest(value):
 
 
 def _monster(monster):
+    from foursouls.engine.monster_stats import (
+        monster_attack,
+        monster_evasion,
+        monster_max_hp,
+    )
+
     if monster is None:
         return None
     # No callbacks, memory addresses or mutable registry objects in a digest.
     return {
         "ref": asdict(monster.card_ref),
         "hp": monster.current_hp,
-        "max_hp": monster.base_hp,
-        "evade": monster.evade + monster.evade_bonus,
-        "attack": monster.attack + monster.attack_bonus,
+        "max_hp": monster_max_hp(monster),
+        "evade": monster_evasion(monster),
+        "attack": monster_attack(monster),
         "prevent_damage": monster.prevent_damage,
         "prevent_damage_instances": monster.prevent_damage_instances,
         "event": monster.is_event,
@@ -122,6 +128,8 @@ def _item_payment(game):
 
 def _player_summary(player):
     snapshot = asdict(player)
+    if not snapshot["applied_max_hp_delta"]:
+        del snapshot["applied_max_hp_delta"]
     if not snapshot["curses"]:
         del snapshot["curses"]
     return snapshot

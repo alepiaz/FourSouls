@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, cast
 from foursouls.cards.monsters import get_monster_def, is_curse, make_monster_in_play
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.cards.validation import CardCategory, validate_card_ref
+from foursouls.engine.controlled_effects import player_attack
 from foursouls.engine.dice import DiceSequence, attack_roll_is_live, place_roll
 from foursouls.engine.events import (
     CardsWouldBeDrawn,
@@ -27,6 +28,11 @@ from foursouls.engine.events import (
     RewardDrawShortfall,
     SoulGranted,
     TreasureWouldBeAcquired,
+)
+from foursouls.engine.monster_stats import (
+    monster_attack,
+    monster_evasion,
+    monster_max_hp,
 )
 from foursouls.engine.replacement import MonsterDeathProposal, resolve_inline_amount
 from foursouls.model.abilities import (
@@ -144,7 +150,7 @@ def place_monster_card(
     if cover:
         if previous is not None:
             # Covered objects leave play; transient state does not carry over.
-            previous.current_hp = previous.base_hp
+            previous.current_hp = monster_max_hp(previous)
             previous.prevent_damage = 0
             previous.prevent_damage_instances = 0
             previous.evade_bonus = 0
@@ -469,10 +475,10 @@ def attack_roll_outcome(
     attacker: PlayerState, defender: MonsterInPlay, roll: int
 ) -> AttackRollOutcome:
     """Evaluate the current roll and stats before damage replacement."""
-    required_roll = defender.evade + defender.evade_bonus
+    required_roll = monster_evasion(defender)
     is_hit = roll >= required_roll
-    source = attacker if is_hit else defender
-    return AttackRollOutcome(required_roll, is_hit, source.attack + source.attack_bonus)
+    attack = player_attack(attacker) if is_hit else monster_attack(defender)
+    return AttackRollOutcome(required_roll, is_hit, attack)
 
 
 def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
