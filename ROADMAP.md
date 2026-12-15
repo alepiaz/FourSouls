@@ -415,7 +415,7 @@ R26.
 **R25.5 arena modifier provider.** Face-up monster sources contribute live
 evasion modifiers. New occupants receive the current total and covered or
 departed sources cease contributing. Combat, the viewer and diagnostics read
-the same effective evasion, bounded between one and six. Synthetic public
+the same effective evasion, bounded between one and six for registered monsters. Synthetic public
 acceptance scenarios exercise these mechanics. Stoney certification remains
 open.
 

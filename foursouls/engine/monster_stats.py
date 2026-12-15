@@ -64,4 +64,10 @@ def monster_evasion(monster: MonsterInPlay, *, arena_delta: int = 0) -> int:
         + monster.evade_bonus
         + sum(effect.evade_delta for effect in _modifiers(monster))
     )
-    return value if monster.is_event else max(1, min(6, value + arena_delta))
+    if monster.is_event:
+        return value
+    value += arena_delta
+    # Anonymous scenario monsters may use out-of-range values to force a miss.
+    if monster.card_ref.card_id is None:
+        return value
+    return max(1, min(6, value))
