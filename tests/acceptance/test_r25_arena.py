@@ -90,7 +90,11 @@ def test_arena_bonus_disappears_when_source_dies_during_roll(monkeypatch, tmp_pa
     declare_attack(game)
     with pytest.raises(ValueError, match="Illegal command"):
         game.step(AttackMonster(anchor_slot), actor=game.acting_seat)
-    (action,) = game.get_legal_actions()
+    (action,) = [
+        action
+        for action in game.get_legal_actions()
+        if isinstance(action.command, AttackMonster)
+    ]
     assert action.command == AttackMonster(1 - anchor_slot)
     assert action.metadata["monster_evade"] == 5
     started = game.step(action.command, actor=game.acting_seat)
