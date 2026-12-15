@@ -393,7 +393,10 @@ modifiers, hand limits, ordinary turn allowances and shop price. Public
 through purchase, transferring control through Decoy, actions gained and lost
 in the same turn, payment, die finalization and end-phase discard.
 
-**R25.3 live attack eligibility.** A face-up monster can prohibit attacks
+**R25.3 live conditions and attack eligibility.** Item effects can use the
+current controller's hand size or coin total as a condition, as in
+[Empty Vessel](https://foursouls.com/cards/b2-empty_vessel/).
+A face-up monster can prohibit attacks
 unconditionally or based on the attacker's current hand size. Eligibility is
 recomputed when choosing ordinary or forced face-up targets. A restricted card
 revealed by attacking the deck is placed and the attack ends before combat.

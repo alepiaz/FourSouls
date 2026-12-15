@@ -5,6 +5,8 @@ from typing import TypeVar
 
 from foursouls.cards.loot import item_abilities
 from foursouls.model.abilities import (
+    ConditionDefinition,
+    ControllerResourceEqualsCondition,
     LimitDamageTakenEffect,
     ModifyAttackRollEffect,
     ModifyControllerLimitsEffect,
@@ -30,11 +32,25 @@ def _effects(player: PlayerState, effect_type: type[Effect]) -> Iterator[Effect]
     for item in player.items:
         if item.card_ref.card_id is not None:
             for ability in item_abilities(item.card_ref.card_id):
+                if not all(
+                    _resource_condition_matches(player, condition)
+                    for condition in ability.conditions
+                ):
+                    continue
                 yield from (
                     effect
                     for effect in ability.effects
                     if isinstance(effect, effect_type)
                 )
+
+
+def _resource_condition_matches(
+    player: PlayerState, condition: ConditionDefinition
+) -> bool:
+    if not isinstance(condition, ControllerResourceEqualsCondition):
+        return False
+    current = len(player.hand) if condition.resource == "hand_size" else player.cents
+    return current == condition.value
 
 
 def attack_roll_modifier(player: PlayerState) -> int:

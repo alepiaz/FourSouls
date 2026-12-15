@@ -74,10 +74,17 @@ class TriggeringPlayerIsControllerCondition(_StrictDefinition):
     type: Literal["triggering_player_is_controller"] = "triggering_player_is_controller"
 
 
+class ControllerResourceEqualsCondition(_StrictDefinition):
+    type: Literal["controller_resource_equals"] = "controller_resource_equals"
+    resource: Literal["hand_size", "cents"]
+    value: int = Field(ge=0)
+
+
 ConditionDefinition = Annotated[
     Union[
         AlwaysCondition,
         TriggeringPlayerIsControllerCondition,
+        ControllerResourceEqualsCondition,
         RollEqualsCondition,
         RollInCondition,
         PositiveDamageCondition,
@@ -463,6 +470,20 @@ EffectDefinition = Annotated[
 ]
 
 
+def _supports_controller_condition(effect: EffectDefinition) -> bool:
+    if isinstance(effect, ModifyControllerStatsEffect):
+        return effect.max_hp_delta == 0
+    return isinstance(
+        effect,
+        (
+            ModifyAttackRollEffect,
+            ModifyRollEffect,
+            ModifyControllerLimitsEffect,
+            LimitDamageTakenEffect,
+        ),
+    )
+
+
 class UsageLimitDefinition(_StrictDefinition):
     max_uses: int = Field(gt=0)
     reset: Literal["each_turn", "never"] = "never"
@@ -492,12 +513,19 @@ class AbilityDefinition(_StrictDefinition):
             raise ValueError("only activated abilities can declare costs")
         self._validate_sequence_effects()
         self._validate_static_effects()
+        self._validate_live_conditions()
         self._validate_rolled_prevention()
         return self
 
     def validate_stat_source(
         self, card_id: CardId, source_zone: Literal["item", "monster_slot", "event"]
     ) -> None:
+        if (
+            self.conditions
+            and self.kind is AbilityKind.STATIC
+            and source_zone != "item"
+        ):
+            raise ValueError(f"{card_id}: continuous conditions require an item source")
         for effect in self.effects:
             if (
                 isinstance(
@@ -549,13 +577,31 @@ class AbilityDefinition(_StrictDefinition):
             for effect in self.effects
         ) and (
             self.kind is not AbilityKind.STATIC
-            or self.conditions
             or self.targets
             or self.usage_limit is not None
         ):
             raise ValueError(
-                "continuous effects must be unconditional static abilities"
+                "continuous effects must be static abilities without targets or usage limits"
             )
+
+    def _validate_live_conditions(self) -> None:
+        live_conditions = tuple(
+            condition
+            for condition in self.conditions
+            if isinstance(condition, ControllerResourceEqualsCondition)
+        )
+        if self.kind is not AbilityKind.STATIC:
+            if live_conditions:
+                raise ValueError(
+                    "controller resource conditions require a static ability"
+                )
+            return
+        if not self.conditions:
+            return
+        if live_conditions != self.conditions or not all(
+            _supports_controller_condition(effect) for effect in self.effects
+        ):
+            raise ValueError("unsupported continuous condition or effect")
 
     def _validate_rolled_prevention(self) -> None:
         if any(
