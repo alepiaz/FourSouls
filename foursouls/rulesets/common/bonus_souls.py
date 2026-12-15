@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
+from foursouls.cards.loot import item_characteristics
 from foursouls.engine.bonus_souls import BonusSoulMetrics, plan_bonus_soul_claims
 
 if TYPE_CHECKING:
@@ -15,23 +16,13 @@ if TYPE_CHECKING:
 
 
 def bonus_soul_metrics(player: PlayerState) -> BonusSoulMetrics:
-    from foursouls.cards.loot import _LOOT_REGISTRY
-    from foursouls.cards.treasures import TREASURE_REGISTRY
-
-    def is_guppy(ref: CardRef) -> bool:
-        if ref.card_id is None:
-            return False
-        treasure = TREASURE_REGISTRY.get(ref.card_id)
-        loot = _LOOT_REGISTRY.get(ref.card_id)
-        return bool(
-            (treasure is not None and treasure.is_guppy)
-            or (loot is not None and loot.is_trinket and loot.is_guppy)
-        )
-
     return BonusSoulMetrics(
         cents=player.cents,
         hand_size=len(player.hand),
-        guppy_items=sum(is_guppy(item.card_ref) for item in player.items),
+        guppy_items=sum(
+            item_characteristics(item.card_ref.card_id).is_guppy
+            for item in player.items
+        ),
     )
 
 

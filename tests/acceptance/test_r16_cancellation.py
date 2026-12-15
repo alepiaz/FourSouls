@@ -74,6 +74,13 @@ def paid_card(tmp_path, monkeypatch):
         """
 R16_PAID_TEST:
   name: Paid test
+  abilities:
+    - ability_id: charge_attack
+      kind: static
+      conditions:
+        - {type: source_counter_at_least, counter: charge, amount: 1}
+      effects:
+        - {type: modify_controller_stats, attack_delta: 1}
   activations:
     - ability_id: flip
       costs:
@@ -271,7 +278,11 @@ def test_cost_is_committed_when_item_roll_modifier_is_cancelled(
             )
         )
     assert (player.cents, item.counters["charge"]) == (20, 1)
+    assert game.observe(player.player_id).players[0].attack_bonus == 1
     step(game, modifier)
+    assert game.observe(player.player_id).players[0].attack_bonus == (
+        0 if ability_id == "counter_flip" else 1
+    )
     entry = game.stack.top()
     assert entry.metadata.activation_mode is (
         ActivationMode.TAP if ability_id == "tap_flip" else ActivationMode.PAID

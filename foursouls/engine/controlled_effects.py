@@ -5,6 +5,7 @@ from typing import TypeVar
 
 from foursouls.cards.loot import item_abilities
 from foursouls.model.abilities import (
+    AttackRollOccurrenceCondition,
     ConditionDefinition,
     ControllerResourceEqualsCondition,
     LimitDamageTakenEffect,
@@ -12,7 +13,9 @@ from foursouls.model.abilities import (
     ModifyControllerLimitsEffect,
     ModifyControllerStatsEffect,
     ModifyRollEffect,
+    SourceCounterAtLeastCondition,
 )
+from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.player_state import PlayerState
 from foursouls.model.rolls import RollCategory
 
@@ -28,12 +31,19 @@ Effect = TypeVar(
 )
 
 
-def _effects(player: PlayerState, effect_type: type[Effect]) -> Iterator[Effect]:
+def _effects(
+    player: PlayerState,
+    effect_type: type[Effect],
+    *,
+    attack_roll_ordinal: int | None = None,
+) -> Iterator[Effect]:
     for item in player.items:
         if item.card_ref.card_id is not None:
             for ability in item_abilities(item.card_ref.card_id):
                 if not all(
-                    _resource_condition_matches(player, condition)
+                    _continuous_condition_matches(
+                        player, item, condition, attack_roll_ordinal
+                    )
                     for condition in ability.conditions
                 ):
                     continue
@@ -44,9 +54,20 @@ def _effects(player: PlayerState, effect_type: type[Effect]) -> Iterator[Effect]
                 )
 
 
-def _resource_condition_matches(
-    player: PlayerState, condition: ConditionDefinition
+def _continuous_condition_matches(
+    player: PlayerState,
+    item: ItemInPlay,
+    condition: ConditionDefinition,
+    attack_roll_ordinal: int | None,
 ) -> bool:
+    if isinstance(condition, AttackRollOccurrenceCondition):
+        if attack_roll_ordinal is None:
+            return False
+        if condition.every is None:
+            return attack_roll_ordinal == 1
+        return attack_roll_ordinal % condition.every == 0
+    if isinstance(condition, SourceCounterAtLeastCondition):
+        return item.counters.get(condition.counter, 0) >= condition.amount
     if not isinstance(condition, ControllerResourceEqualsCondition):
         return False
     current = len(player.hand) if condition.resource == "hand_size" else player.cents
@@ -111,13 +132,19 @@ def shop_cost(player: PlayerState) -> int:
     )
 
 
-def player_attack(player: PlayerState) -> int:
+def player_attack(
+    player: PlayerState, *, attack_roll_ordinal: int | None = None
+) -> int:
     return (
         player.attack
         + player.attack_bonus
         + sum(
             effect.attack_delta
-            for effect in _effects(player, ModifyControllerStatsEffect)
+            for effect in _effects(
+                player,
+                ModifyControllerStatsEffect,
+                attack_roll_ordinal=attack_roll_ordinal,
+            )
         )
     )
 

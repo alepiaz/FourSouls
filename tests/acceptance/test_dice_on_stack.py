@@ -204,6 +204,7 @@ def test_attack_reroll_preserves_identity_owner_and_final_only_observer(monkeypa
     assert (result.stack_id, result.roller, result.value) == (original.stack_id, A, 5)
     assert monster.current_hp == 2 and a.hp == 5
     assert observer.uses == 1
+    assert game.state.turn_flags.finalized_attack_rolls == {A: 1}
     assert game.stack.top().context.roller_id == A
     assert not modify_roll(game, original.stack_id, RollOperation.SET, A, 6)
     assert not game.pending_rolls()
@@ -327,6 +328,7 @@ def test_cancelled_source_never_rolls_and_defeated_attack_target_invalidates_die
         roll.stack_id
     ]
     assert not any(isinstance(e, (CombatRollResult, RollFinalized)) for e in events)
+    assert game.state.turn_flags.finalized_attack_rolls == {}
     assert any(
         isinstance(e, EffectFizzled) and e.stack_id == roll.stack_id for e in events
     )
@@ -437,4 +439,47 @@ def test_r26_magician_sets_the_bound_die_without_rerolling(monkeypatch, category
     else:
         assert (a.cents, b.cents) == (6, 6)
         assert game.zones.loot_discard.cards == [magician, rune]
+    game.assert_card_conservation()
+
+
+@pytest.mark.parametrize(
+    ("every", "faces", "expected_attack"),
+    [(None, [5], 2), (None, [1, 5], 1), (2, [1, 5], 2)],
+)
+def test_attack_occurrence_counts_finalized_rolls(
+    monkeypatch, tmp_path, every, faces, expected_attack
+):
+    from foursouls.cards.treasures import TREASURE_REGISTRY, _load_registry
+
+    fixture = tmp_path / "treasures.yaml"
+    interval = "" if every is None else f", every: {every}"
+    fixture.write_text(
+        f"""R25_OCCURRENCE:
+  name: Attack occurrence fixture
+  abilities:
+    - ability_id: occurrence_attack
+      kind: static
+      conditions:
+        - {{type: attack_roll_occurrence{interval}}}
+      effects:
+        - {{type: modify_controller_stats, attack_delta: 1}}
+""",
+        encoding="utf-8",
+    )
+    card_id = CardId("R25_OCCURRENCE")
+    monkeypatch.setitem(TREASURE_REGISTRY, card_id, _load_registry(fixture)[card_id])
+    game, _, _ = setup(monkeypatch, faces, a_items=(ref("occurrence", card_id),))
+    choose_attack(game, AttackMonster(0), actor=A)
+    place_die(game)
+    assert game.state.turn_flags.finalized_attack_rolls == {}
+    if len(faces) == 2:
+        miss = next(
+            event for event in cycle(game) if isinstance(event, CombatRollResult)
+        )
+        assert not miss.is_hit
+        cycle(game)
+        place_die(game)
+    hit = next(event for event in cycle(game) if isinstance(event, CombatRollResult))
+    assert hit.is_hit and hit.attack_stat == expected_attack
+    assert game.state.turn_flags.finalized_attack_rolls == {A: len(faces)}
     game.assert_card_conservation()

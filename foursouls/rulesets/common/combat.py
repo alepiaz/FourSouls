@@ -477,12 +477,20 @@ class AttackRollOutcome:
 
 
 def attack_roll_outcome(
-    attacker: PlayerState, defender: MonsterInPlay, roll: int
+    attacker: PlayerState,
+    defender: MonsterInPlay,
+    roll: int,
+    *,
+    ordinal: int | None = None,
 ) -> AttackRollOutcome:
     """Evaluate the current roll and stats before damage replacement."""
     required_roll = monster_evasion(defender)
     is_hit = roll >= required_roll
-    attack = player_attack(attacker) if is_hit else monster_attack(defender)
+    attack = (
+        player_attack(attacker, attack_roll_ordinal=ordinal)
+        if is_hit
+        else monster_attack(defender)
+    )
     return AttackRollOutcome(required_roll, is_hit, attack)
 
 
@@ -494,7 +502,8 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
     attacker = game.state.get_player(combat.attacker_id)
     combat.last_combat_roll = roll
 
-    outcome = attack_roll_outcome(attacker, monster, roll)
+    ordinal = game.state.turn_flags.record_attack_roll(combat.attacker_id)
+    outcome = attack_roll_outcome(attacker, monster, roll, ordinal=ordinal)
 
     attack_stat = outcome.attack_stat
     if outcome.is_hit:
