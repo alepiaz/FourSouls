@@ -36,6 +36,12 @@ This installs the `foursouls` package in editable mode along with `pytest`.
 python -m pytest
 ```
 
+Run the smoke subset for game setup, turn progression, and the terminal UI.
+
+```bash
+python -m pytest -m smoke
+```
+
 ### Run the fixed demo diagnostics
 
 ```bash

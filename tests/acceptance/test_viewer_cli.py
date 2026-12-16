@@ -306,6 +306,7 @@ def test_stale_menu_target_keeps_its_original_incarnation(monkeypatch):
     game.assert_card_conservation()
 
 
+@pytest.mark.smoke
 def test_terminal_pass_only_boundary_and_private_handoff(monkeypatch, capsys):
     a, b = ref("a-coin", LOOT_COIN), ref("b-rare", DIME)
     game = setup(own=(a,), other=(b,))
