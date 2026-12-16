@@ -13,11 +13,9 @@ import pytest
 
 from foursouls.engine.rng import RNG
 from foursouls.engine.zones import SlotsZone
-from foursouls.model.game_state import GameState
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -30,12 +28,6 @@ def _ref(name: str) -> CardRef:
 
 def _make_cards(prefix: str, n: int) -> list[CardRef]:
     return [CardRef(InstanceId(f"{prefix}-{i}")) for i in range(n)]
-
-
-def _two_player_state() -> GameState:
-    p1 = PlayerState(player_id=PlayerId("P1"), max_hp=2, hp=2)
-    p2 = PlayerState(player_id=PlayerId("P2"), max_hp=2, hp=2)
-    return GameState.from_players([p1, p2], active_player_id=PlayerId("P1"))
 
 
 # ---------------------------------------------------------------------------
@@ -103,9 +95,9 @@ class TestShopSlotPrimitives:
 
 
 class TestShopSetupState:
-    def test_shop_slots_filled_after_setup(self):
+    def test_shop_slots_filled_after_setup(self, make_two_player_state):
         g = setup_game(
-            _two_player_state(),
+            make_two_player_state(),
             loot_cards=_make_cards("loot", 20),
             treasure_cards=_make_cards("treasure", 10),
             monster_cards=_make_cards("monster", 10),
@@ -117,9 +109,9 @@ class TestShopSetupState:
         assert shop.filled_indices() == [0, 1]
         assert shop.empty_indices() == []
 
-    def test_shop_slots_hold_treasure_refs(self):
+    def test_shop_slots_hold_treasure_refs(self, make_two_player_state):
         g = setup_game(
-            _two_player_state(),
+            make_two_player_state(),
             loot_cards=_make_cards("loot", 20),
             treasure_cards=_make_cards("treasure", 10),
             monster_cards=_make_cards("monster", 10),
@@ -133,10 +125,10 @@ class TestShopSetupState:
             assert isinstance(ref, CardRef)
             assert ref.instance_id.startswith("treasure-")
 
-    def test_shop_not_enough_treasures_leaves_slot_empty(self):
+    def test_shop_not_enough_treasures_leaves_slot_empty(self, make_two_player_state):
         """If treasure deck runs out during setup, remaining slots stay empty."""
         g = setup_game(
-            _two_player_state(),
+            make_two_player_state(),
             loot_cards=_make_cards("loot", 20),
             treasure_cards=_make_cards("treasure", 1),  # only 1 card for 3 slots
             monster_cards=_make_cards("monster", 10),
@@ -148,17 +140,23 @@ class TestShopSetupState:
         assert len(shop.filled_indices()) == 1
         assert len(shop.empty_indices()) == 2
 
-    def test_shop_state_is_deterministic_across_same_seed(self):
+    def test_shop_state_is_deterministic_across_same_seed(self, make_two_player_state):
         kwargs = dict(
             loot_cards=_make_cards("loot", 20),
             treasure_cards=_make_cards("treasure", 10),
             monster_cards=_make_cards("monster", 10),
         )
         g1 = setup_game(
-            _two_player_state(), **kwargs, rng=RNG(seed=7), allow_synthetic_cards=True
+            make_two_player_state(),
+            **kwargs,
+            rng=RNG(seed=7),
+            allow_synthetic_cards=True,
         )
         g2 = setup_game(
-            _two_player_state(), **kwargs, rng=RNG(seed=7), allow_synthetic_cards=True
+            make_two_player_state(),
+            **kwargs,
+            rng=RNG(seed=7),
+            allow_synthetic_cards=True,
         )
         for i in range(2):
             assert g1.zones.shop_slots.get(i) == g2.zones.shop_slots.get(i)
