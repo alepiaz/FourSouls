@@ -58,6 +58,13 @@ I valori sono mediane locali. Una prova 3.11 è stata scartata per l'interruzion
 | 5b. Parallelismo isolato | 1c | Provare `pytest-xdist` in un job separato, confrontando suite seriale e pochi worker a parità di runner. Includere il costo di avvio e installazione. | Stessi casi ed esiti. Directory temporanee e artefatti non collidono. Registrare tempi su più esecuzioni. |
 | 5c. Decisione sui job | 5a, 5b | Integrare solo ciò che ha dato un vantaggio misurabile o ha rivelato problemi riproducibili. Mantenere il percorso seriale come riferimento per il confronto e il debug. | Documentare risultati, modalità di riproduzione ed eventuale scelta di lasciare i job sperimentali. Conservare matrice, soglie e diagnostica esistenti. |
 
+### Esito del passo 5c
+
+La suite seriale resta il riferimento su ogni PR e su `main`, con la matrice Python 3.11/3.12, la diagnostica fissa e i controlli di qualità esistenti. Entrambi gli esperimenti restano disponibili con avvio manuale dalla scheda Actions.
+
+- **Experimental pytest order.** I seed pytest `104729` e `130363` hanno prodotto due ordini distinti degli stessi 1.050 casi. Tutte le quattro combinazioni di seed e interprete sono passate senza skip. Ripetendo `104729` in locale si è ottenuto lo stesso ordine su entrambi gli interpreti. Il workflow resta uno strumento per indagare dipendenze dall'ordine. Per riprodurre un ordine in locale, installare `pytest-randomly==4.0.1` in un ambiente di test separato e usare `python -m pytest --randomly-seed=104729 --randomly-dont-reset-seed`, sostituendo il seed se necessario. [Run dell'esperimento](https://github.com/alepiaz/FourSouls/actions/runs/49822764877)
+- **Experimental pytest parallelism.** Tre confronti sullo stesso runner per interprete hanno prodotto gli stessi 1.050 esiti, senza skip. Su Python 3.11 le mediane erano 3,36 s in seriale e 2,83 s con due worker, con 0,56 s di installazione del plugin. Su Python 3.12 erano 3,65 s e 3,13 s, con 0,63 s di installazione. Il risparmio per una singola suite è assorbito dal costo di installazione. Il workflow resta disponibile per rimisurare quando cambia la dimensione della suite. Per riprodurre la coppia in locale, installare `pytest-xdist==3.8.0` in un ambiente di test separato ed eseguire `python -m pytest -n 0` e `python -m pytest -n 2` nello stesso ambiente. [Run del benchmark](https://github.com/alepiaz/FourSouls/actions/runs/49824281519)
+
 ## 6. Packaging e layout src
 
 | Passo | Dipende da | Modifica minima | Criterio di uscita |
