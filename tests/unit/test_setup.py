@@ -1,7 +1,5 @@
 from foursouls.engine.rng import RNG
-from foursouls.model.game_state import GameState
 from foursouls.model.phase import Phase
-from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
 
@@ -10,19 +8,13 @@ def _make_cards(prefix: str, n: int) -> list[CardRef]:
     return [CardRef(InstanceId(f"{prefix}-{i}")) for i in range(n)]
 
 
-def _two_player_state() -> GameState:
-    p1 = PlayerState(player_id=PlayerId("P1"), max_hp=2, hp=2)
-    p2 = PlayerState(player_id=PlayerId("P2"), max_hp=2, hp=2)
-    return GameState.from_players([p1, p2], active_player_id=PlayerId("P1"))
-
-
-def test_setup_deals_starting_hands_deterministic():
+def test_setup_deals_starting_hands_deterministic(make_two_player_state):
     loot = _make_cards("loot", 20)
     treasure = _make_cards("treasure", 10)
     monsters = _make_cards("monster", 10)
 
     g1 = setup_game(
-        _two_player_state(),
+        make_two_player_state(),
         loot_cards=loot,
         treasure_cards=treasure,
         monster_cards=monsters,
@@ -30,7 +22,7 @@ def test_setup_deals_starting_hands_deterministic():
         allow_synthetic_cards=True,
     )
     g2 = setup_game(
-        _two_player_state(),
+        make_two_player_state(),
         loot_cards=loot,
         treasure_cards=treasure,
         monster_cards=monsters,
@@ -50,7 +42,7 @@ def test_setup_deals_starting_hands_deterministic():
 
     # Different seeds must produce different hands
     g3 = setup_game(
-        _two_player_state(),
+        make_two_player_state(),
         loot_cards=loot,
         treasure_cards=treasure,
         monster_cards=monsters,
@@ -63,14 +55,14 @@ def test_setup_deals_starting_hands_deterministic():
     )
 
 
-def test_shop_cards_are_subset_of_treasure_input():
+def test_shop_cards_are_subset_of_treasure_input(make_two_player_state):
     """Every card in the shop must have come from the treasure_cards list."""
     loot = _make_cards("loot", 20)
     treasure = _make_cards("treasure", 10)
     monsters = _make_cards("monster", 10)
 
     g = setup_game(
-        _two_player_state(),
+        make_two_player_state(),
         loot_cards=loot,
         treasure_cards=treasure,
         monster_cards=monsters,
@@ -84,14 +76,14 @@ def test_shop_cards_are_subset_of_treasure_input():
         assert shop.get(i).instance_id in treasure_ids
 
 
-def test_shop_cards_not_in_remaining_treasure_deck():
+def test_shop_cards_not_in_remaining_treasure_deck(make_two_player_state):
     """Cards placed in shop slots must be removed from the treasure deck — no double-counting."""
     loot = _make_cards("loot", 20)
     treasure = _make_cards("treasure", 10)
     monsters = _make_cards("monster", 10)
 
     g = setup_game(
-        _two_player_state(),
+        make_two_player_state(),
         loot_cards=loot,
         treasure_cards=treasure,
         monster_cards=monsters,
@@ -107,14 +99,14 @@ def test_shop_cards_not_in_remaining_treasure_deck():
     )
 
 
-def test_shop_fill_does_not_affect_loot_or_monster_zones():
+def test_shop_fill_does_not_affect_loot_or_monster_zones(make_two_player_state):
     """Shop setup draws only from the treasure deck; loot and monster decks are unaffected by it."""
     loot = _make_cards("loot", 20)
     treasure = _make_cards("treasure", 10)
     monsters = _make_cards("monster", 10)
 
     g = setup_game(
-        _two_player_state(),
+        make_two_player_state(),
         loot_cards=loot,
         treasure_cards=treasure,
         monster_cards=monsters,
@@ -143,7 +135,7 @@ def test_shop_fill_does_not_affect_loot_or_monster_zones():
     assert monster_slot_ids.isdisjoint(treasure_ids)
 
 
-def test_shop_fill_order_is_deterministic():
+def test_shop_fill_order_is_deterministic(make_two_player_state):
     """Same seed produces identical card in each slot — slot 0 is always the same card."""
     loot = _make_cards("loot", 20)
     treasure = _make_cards("treasure", 10)
@@ -151,10 +143,10 @@ def test_shop_fill_order_is_deterministic():
 
     kwargs = dict(loot_cards=loot, treasure_cards=treasure, monster_cards=monsters)
     g1 = setup_game(
-        _two_player_state(), **kwargs, rng=RNG(seed=5), allow_synthetic_cards=True
+        make_two_player_state(), **kwargs, rng=RNG(seed=5), allow_synthetic_cards=True
     )
     g2 = setup_game(
-        _two_player_state(), **kwargs, rng=RNG(seed=5), allow_synthetic_cards=True
+        make_two_player_state(), **kwargs, rng=RNG(seed=5), allow_synthetic_cards=True
     )
 
     for i in range(2):
@@ -162,20 +154,20 @@ def test_shop_fill_order_is_deterministic():
 
     # Different seed must produce a different arrangement (statistically certain with 10 cards)
     g3 = setup_game(
-        _two_player_state(), **kwargs, rng=RNG(seed=99), allow_synthetic_cards=True
+        make_two_player_state(), **kwargs, rng=RNG(seed=99), allow_synthetic_cards=True
     )
     contents1 = [g1.zones.shop_slots.get(i) for i in range(2)]
     contents3 = [g3.zones.shop_slots.get(i) for i in range(2)]
     assert contents1 != contents3
 
 
-def test_setup_fills_shop_and_monsters():
+def test_setup_fills_shop_and_monsters(make_two_player_state):
     loot = _make_cards("loot", 20)
     treasure = _make_cards("treasure", 10)
     monsters = _make_cards("monster", 10)
 
     g = setup_game(
-        _two_player_state(),
+        make_two_player_state(),
         loot_cards=loot,
         treasure_cards=treasure,
         monster_cards=monsters,
