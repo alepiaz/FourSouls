@@ -14,6 +14,7 @@ from foursouls.cards.loot import (
     DIME,
     GOLD_BOMB_BANG_BANG,
     LOOT_COIN,
+    TWO_CENTS,
 )
 from foursouls.cards.monsters import (
     BONY,
@@ -35,6 +36,7 @@ from foursouls.cards.monsters import (
     WIZOOB,
 )
 from foursouls.cards.treasures import DRY_BABY, MAMA_MEGA, THE_D6, YUM_HEART
+from foursouls.cli.menus import build_menu
 from foursouls.engine.conservation import physical_locations
 from foursouls.engine.events import (
     CardDiscarded,
@@ -1823,4 +1825,32 @@ def test_r26_fixed_monster_reward_and_destination(
     assert game.zones.monster_discard.cards == ([] if soul else [ref])
     assert game.zones.monster_slots.get(0).card_ref == refill
     assert game.combat is None and game.stack.empty()
+    game.assert_card_conservation()
+
+
+def test_death_penalty_loot_choice_menu_shows_coin_titles(monkeypatch):
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
+    game, player, _ = _card_game(GAPER, loot_ids=(LOOT_COIN, TWO_CENTS) * 4)
+    player.hp = 1
+    player.cents = 2
+    choose_attack(game, AttackMonster(0))
+    roll_and_pass(game)
+    _pass_round(game)
+    _pass_round(game)
+    assert game.pending_decision is not None
+    view = game.observe(player.player_id)
+    seat = player.player_id
+    choices = {
+        action.command.target.card_ref: action.target_label
+        for action in view.actions
+        if isinstance(action.command, ChooseTarget)
+        and isinstance(action.command.target, HandCardTarget)
+    }
+    assert set(choices) == set(player.hand)
+    expected = {LOOT_COIN: f"A Penny! ({seat})", TWO_CENTS: f"2 Cents! ({seat})"}
+    assert {ref: expected[ref.card_id] for ref in player.hand} == choices
+    labels = [leaf.label for menu in build_menu(view) for leaf in menu.children]
+    assert "LOOT_COIN" not in " ".join(labels) and "TWO_CENTS" not in " ".join(labels)
+    assert any("A Penny!" in label for label in labels)
+    assert any("2 Cents!" in label for label in labels)
     game.assert_card_conservation()

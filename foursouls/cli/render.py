@@ -27,10 +27,12 @@ from foursouls.model.target import (
 
 if TYPE_CHECKING:
     from foursouls.engine.events import (
+        CardDiscarded,
         CardDrawn,
         Event,
         HandObserved,
         ItemVoteCast,
+        LootPlayed,
         PileObserved,
     )
     from foursouls.model.target import AnyTarget
@@ -92,7 +94,7 @@ def render_event(event: "Event") -> str:
         label = e.label or "effect"
         return f"  > [{label}] fizzles ({e.reason})"
     if isinstance(e, LootPlayed):
-        return f"  > {e.player_id} plays {e.card_name}"
+        return f"  > {e.player_id} plays {_event_card_name(e)}"
     if isinstance(e, HiddenDraw):
         return f"  > {e.player_id} " + (
             "gains 1 loot as a reward" if e.loot_reward else "draws a card"
@@ -100,7 +102,7 @@ def render_event(event: "Event") -> str:
     if isinstance(e, CardDrawn):
         return _render_draw(e)
     if isinstance(e, CardDiscarded):
-        return f"  > {e.player_id} discards {e.card_name}"
+        return f"  > {e.player_id} discards {_event_card_name(e)}"
     if isinstance(e, CoinsGained):
         return f"  > {e.player_id} gains {e.cents}c"
     if isinstance(e, CoinsSpent):
@@ -143,6 +145,11 @@ def render_event(event: "Event") -> str:
         return f"  > {e.player_id} reached {e.soul_count} soul value."
 
     return _render_result_event(e)
+
+
+def _event_card_name(event: LootPlayed | CardDiscarded) -> str:
+    # Events keep their recorded payload; presentation names come from the card ID.
+    return pretty_name(event.card_id) if event.card_id else event.card_name
 
 
 def _render_draw(event: CardDrawn) -> str:

@@ -182,6 +182,8 @@ def _card_target_label(
             return (
                 f" → {target.card_ref.card_id} ({target.player_id}, copy {copy_number})"
             )
+    if isinstance(target, HandCardTarget):
+        return f" → {pretty_name(target.card_ref.card_id)} ({target.player_id})"
     return f" → {target.card_ref.card_id} ({target.player_id})"
 
 

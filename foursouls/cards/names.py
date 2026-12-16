@@ -1,5 +1,7 @@
 _CARD_NAMES: dict[str, str] = {
     # Loot
+    "LOOT_COIN": "A Penny!",
+    "TWO_CENTS": "2 Cents!",
     "LOOT_COIN_1": "Loot Coin",
     "LOOT_COIN_2": "2 Loot Coins",
     "LOOT_COIN_3": "3 Loot Coins",
