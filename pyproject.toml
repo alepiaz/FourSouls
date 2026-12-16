@@ -51,7 +51,7 @@ branch = true
 minversion = "8.0"
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-q -ra --strict-markers --strict-config"
+addopts = "-q -ra --strict-markers --strict-config --import-mode=importlib"
 empty_parameter_set_mark = "fail_at_collect"
 
 [tool.setuptools.packages.find]
