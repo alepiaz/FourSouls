@@ -463,15 +463,22 @@ def test_cain_starts_with_sleight_of_hand():
 # ---------------------------------------------------------------------------
 
 
-def test_damage_cap_limits_hit_damage():
+@pytest.mark.parametrize(
+    ("cap", "bomb_id", "expected_damage"),
+    [
+        pytest.param(1, "gbomb", 1, id="capped-at-one"),
+        pytest.param(0, "gbomb2", 3, id="uncapped"),
+    ],
+)
+def test_gold_bomb_respects_damage_cap(cap, bomb_id, expected_damage):
     g = _game_at_action()
     p1 = g.state.get_player(PlayerId("P1"))
-    p1.damage_cap = 1
+    p1.damage_cap = cap
     hp_before = p1.hp
 
     from foursouls.cards.loot import GOLD_BOMB_BANG_BANG
 
-    bomb = _ref("gbomb", GOLD_BOMB_BANG_BANG)
+    bomb = _ref(bomb_id, GOLD_BOMB_BANG_BANG)
     g.state.get_player(PlayerId("P1")).hand.append(bomb)
     from foursouls.model.commands import PlayLoot
 
@@ -479,27 +486,7 @@ def test_damage_cap_limits_hit_damage():
     _resolve(g)
 
     _resolve(g)
-    # Gold Bomb!! deals 3, but cap=1 → only 1 damage taken
-    assert p1.hp == hp_before - 1
-
-
-def test_zero_damage_cap_means_no_cap():
-    g = _game_at_action()
-    p1 = g.state.get_player(PlayerId("P1"))
-    p1.damage_cap = 0  # no cap
-    hp_before = p1.hp
-
-    from foursouls.cards.loot import GOLD_BOMB_BANG_BANG
-
-    bomb = _ref("gbomb2", GOLD_BOMB_BANG_BANG)
-    g.state.get_player(PlayerId("P1")).hand.append(bomb)
-    from foursouls.model.commands import PlayLoot
-
-    g.step(PlayLoot(card_ref=bomb, target=PlayerTarget(PlayerId("P1"))))
-    _resolve(g)
-
-    _resolve(g)
-    assert p1.hp == hp_before - 3
+    assert p1.hp == hp_before - expected_damage
 
 
 def test_dry_baby_bought_sets_damage_cap():
