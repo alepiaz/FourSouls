@@ -500,7 +500,10 @@ def attack_roll_outcome(
 
 def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
     """Consume a finalized attack roll through the existing combat path."""
-    monster = game.zones.monster_slots.get(combat.defender_slot)
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("Combat requires initialized zones")
+    monster = zones.monster_slots.get(combat.defender_slot)
     assert monster is not None, f"Monster slot {combat.defender_slot} is empty"
 
     attacker = game.state.get_player(combat.attacker_id)
@@ -512,7 +515,7 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
         monster,
         roll,
         ordinal=ordinal,
-        arena_delta=arena_evasion_delta(game.zones.monster_slots.slots),
+        arena_delta=arena_evasion_delta(zones.monster_slots.slots),
     )
 
     attack_stat = outcome.attack_stat
