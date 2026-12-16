@@ -202,7 +202,7 @@ def test_play_loot_metadata_card_name():
     g = _game_in_action(hand=[coin])
     a = _actions_by_kind(g)["PLAY_LOOT"][0]
     # card_name is the human-readable display name, not the raw card ID
-    assert a.metadata["card_name"] == "Loot Coin"
+    assert a.metadata["card_name"] == "A Penny!"
 
 
 def test_play_loot_metadata_instance_id():

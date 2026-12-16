@@ -6,7 +6,7 @@ from dataclasses import FrozenInstanceError, asdict
 import pytest
 
 from agents.combat_bot import choose_command
-from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, DIME, LOOT_COIN
+from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, DIME, LOOT_COIN, TWO_CENTS
 from foursouls.cards.monsters import CLOTTY, FLY
 from foursouls.cards.treasures import (
     MAMA_MEGA,
@@ -18,8 +18,14 @@ from foursouls.cards.treasures import (
 from foursouls.cli.app import run
 from foursouls.cli.controller import prompt_action
 from foursouls.cli.menus import build_menu
-from foursouls.cli.render import render_board
-from foursouls.engine.events import CardDrawn, DebugEvent, StackItemCancelled
+from foursouls.cli.render import render_board, render_events
+from foursouls.engine.events import (
+    CardDiscarded,
+    CardDrawn,
+    DebugEvent,
+    LootPlayed,
+    StackItemCancelled,
+)
 from foursouls.engine.observation import HiddenDraw
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import ActivateItem, PassPriority, PlayLoot
@@ -137,7 +143,7 @@ def test_grouped_copies_expand_to_exact_command_and_inspection_is_read_only(
     reach_action(game)
     view = game.observe(A)
     before = snapshot(game)
-    assert "Loot Coin \u00d72" in render_board(view)
+    assert "A Penny! \u00d72" in render_board(view)
     command = choose_in_terminal(
         monkeypatch, view, PlayLoot(second), prefix=("i", "1", "2", "b", "b", "99", "b")
     )
@@ -318,7 +324,7 @@ def test_terminal_pass_only_boundary_and_private_handoff(monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
     run(game)
     output = capsys.readouterr().out
-    assert "You are A" in output and "Your loot: Loot Coin" in output
+    assert "You are A" in output and "Your loot: A Penny!" in output
     assert "A Dime!!" not in output and "b-rare" not in output
     assert "\x1b[3J" in output
     assert snapshot(game) == before
@@ -377,3 +383,39 @@ def test_public_temporary_modifier_and_charged_item_groups(monkeypatch):
     assert modifier.attack_delta == 1
     assert modifier.source == view.monsters[0].card.ref
     assert "ATK +1, evasion +0 until turn 1 ends" in render_board(view)
+
+
+def test_coin_loot_titles_in_menus_inspection_and_event_log():
+    penny, cents = ref("penny", LOOT_COIN), ref("cents", TWO_CENTS)
+    game = setup(own=(penny, cents))
+    reach_action(game)
+    view = game.observe(A)
+    assert [card.name for card in view.hand] == ["A Penny!", "2 Cents!"]
+    assert [card.ref for card in view.hand] == [penny, cents]
+    plays = {
+        action.command: action.description
+        for action in view.actions
+        if isinstance(action.command, PlayLoot)
+    }
+    assert plays == {
+        PlayLoot(penny): "Play A Penny! from hand",
+        PlayLoot(cents): "Play 2 Cents! from hand",
+    }
+    board = render_board(view)
+    assert "A Penny!" in board and "2 Cents!" in board
+    assert "Loot Coin" not in board and "Two Cents" not in board
+
+    played = game.step(PlayLoot(cents), actor=A).events
+    resolved = cycle(game)
+    assert [e.card_id for e in played if isinstance(e, LootPlayed)] == [TWO_CENTS]
+    assert [e.card_id for e in resolved if isinstance(e, CardDiscarded)] == [TWO_CENTS]
+    log = render_events((*played, *resolved))
+    assert "A plays 2 Cents!" in log and "A discards 2 Cents!" in log
+    narrative = [
+        line for line in log.splitlines() if " plays " in line or " discards " in line
+    ]
+    assert narrative == ["  > A plays 2 Cents!", "  > A discards 2 Cents!"]
+    assert game.zones.loot_discard.cards == [cents]
+    assert game.state.get_player(A).hand == [penny]
+    assert game.state.get_player(A).cents == 12
+    game.assert_card_conservation()
