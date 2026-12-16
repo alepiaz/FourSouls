@@ -125,6 +125,12 @@ def test_monster_stats_change_public_combat_damage(monkeypatch, tmp_path):
         (monsters._load_registry, "  base_hp: 2", "modify_controller_stats"),
         (monsters._load_registry, "  is_event: true", "modify_monster_stats_static"),
     ],
+    ids=[
+        "treasure-with-monster-stats",
+        "trinket-with-monster-stats",
+        "monster-with-controller-stats",
+        "event-with-monster-stats",
+    ],
 )
 def test_stat_definition_rejects_the_wrong_source(tmp_path, loader, fields, effect):
     fixture = tmp_path / "invalid.yaml"
