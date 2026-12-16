@@ -6,6 +6,8 @@ D5: event log emitted during EndTurn captures TurnEnded, ActivePlayerChanged,
     PhaseChanged, and StackItemPushed(Loot1) in a single step.
 """
 
+import pytest
+
 from agents.pass_bot import choose_command
 from foursouls.engine.events import (
     ActivePlayerChanged,
@@ -39,6 +41,7 @@ def _new_game():
     )
 
 
+@pytest.mark.smoke
 def test_simulate_three_turns():
     """
     D2 acceptance: drive the game through 3 complete turns using only PASS

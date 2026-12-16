@@ -1,3 +1,5 @@
+import pytest
+
 from foursouls.engine.rng import RNG
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
@@ -161,6 +163,7 @@ def test_shop_fill_order_is_deterministic(make_two_player_state):
     assert contents1 != contents3
 
 
+@pytest.mark.smoke
 def test_setup_fills_shop_and_monsters(make_two_player_state):
     loot = _make_cards("loot", 20)
     treasure = _make_cards("treasure", 10)

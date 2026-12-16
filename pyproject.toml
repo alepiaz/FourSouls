@@ -53,6 +53,7 @@ testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q -ra --strict-markers --strict-config --import-mode=importlib"
 empty_parameter_set_mark = "fail_at_collect"
+markers = ["smoke: quick checks for game setup, turn progression, and the terminal UI"]
 
 [tool.setuptools.packages.find]
 include = ["foursouls*", "agents*"]
