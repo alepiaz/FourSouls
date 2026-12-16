@@ -37,6 +37,19 @@ Ogni passo può essere consegnato da solo se i suoi prerequisiti sono integrati.
 | 4a. Smoke locale | 1a | Registrare `smoke` e applicarlo a pochi test esistenti dei flussi critici. Documentare `python -m pytest -m smoke`. | La raccolta seleziona esattamente il gruppo previsto. Il gruppo passa su 3.11 e 3.12 e resta incluso nella suite completa. |
 | 4b. Smoke come segnale CI | 4a | Misurare il tempo al primo esito. Se il gruppo anticipa un risultato utile, eseguirlo come passo visibile prima della suite completa. | La CI mostra il risultato del sottoinsieme e continua a verificare tutta la suite. Nessun filtro permanente per escludere casi lenti. |
 
+### Esito del passo 4b
+
+Lo smoke resta disponibile in locale. Su `main` al commit `f833466`, il passo che esegue la suite completa ha impiegato 3 s su Python 3.11 e 4 s su Python 3.12 nel [workflow Tests](https://github.com/alepiaz/FourSouls/actions/runs/49723506854).
+
+Il confronto locale su Windows misura il tempo dall'avvio di pytest fino al suo esito, compresa la raccolta. Dopo un riscaldamento per interprete, sono state alternate la suite completa e due invocazioni consecutive, smoke e suite completa. Tutti i test selezionati sono passati.
+
+| Python | Prove valide | Suite completa | Primo esito con smoke | Smoke e suite completa |
+| --- | ---: | ---: | ---: | ---: |
+| 3.11.18 | 4 | 11,21 s | 3,78 s | 11,24 s |
+| 3.12.14 | 5 | 7,64 s | 3,98 s | 11,59 s |
+
+I valori sono mediane locali. Una prova 3.11 è stata scartata per l'interruzione dell'host durante la misura. Lo smoke anticipa l'esito di tre casi in locale e richiede una seconda raccolta per completare tutti i 1.050 casi. Con la suite GitHub già a 3–4 s, le misure non giustificano uno step CI dedicato.
+
 ## 5. Ordine casuale e parallelismo
 
 | Passo | Dipende da | Modifica minima | Criterio di uscita |
