@@ -239,17 +239,6 @@ def test_combat_miss_consumes_shield():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "seed,expected_roll,p1_cents_delta,p2_cents_delta",
-    [
-        # We seed the RNG so roll_d6() gives us predictable values.
-        # We test at least one cents-gain branch and one damage branch.
-    ],
-)
-def test_blank_rune_placeholder(seed, expected_roll, p1_cents_delta, p2_cents_delta):
-    pass  # parametrized stubs; full coverage below
-
-
 def test_blank_rune_roll1_all_players_gain_1_cent():
     blank = _ref("rune-1", BLANK_RUNE)
     g = _game_at_action(extra_loot=[blank])
