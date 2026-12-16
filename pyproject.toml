@@ -48,9 +48,10 @@ source = ["foursouls", "agents"]
 branch = true
 
 [tool.pytest.ini_options]
+minversion = "8.0"
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-q"
+addopts = "-q -ra --strict-markers --strict-config"
 
 [tool.setuptools.packages.find]
 include = ["foursouls*", "agents*"]
