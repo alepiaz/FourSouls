@@ -271,12 +271,15 @@ R17.1–3 put pass-only advancement in the referee, bind legal actions/decisions
 
 **Early viewer/CLI delivery (R17.2–3):** [Implementation and acceptance evidence](IMPL_STATUS.md#r17-early-viewer-and-cli-slice). Supported public windows have seat-bound observations, terminal handoff, hierarchical menus, inspection and exact physical-copy selection. A referee-owned single-step helper passes only when PassPriority is the sole offered command and no decision is pending. R17.1 retains phase and timing completion. R17.6 verifies private-view noninterference and terminal round-trip behavior with the integrated timing providers.
 
-**R17.3 coin names.** Menus, hand inspection, board groups and the loot play
-and discard lines of the event log show **A Penny!** for `LOOT_COIN` and
-**2 Cents!** for `TWO_CENTS`. Internal IDs, physical identities and recorded
-event payloads are unchanged, so seeded traces are unaffected. Internal stack
-labels in the event log remain with the R17.3 presentation follow-up; R26
-retains the catalog-wide title audit.
+**R17.3 coin names.** Action menus, hand-card decision targets such as the
+death-penalty discard, hand inspection, board groups and the loot play and
+discard lines of the event log show **A Penny!** for `LOOT_COIN` and
+**2 Cents!** for `TWO_CENTS`. Internal IDs and physical identities are
+unchanged. Production event producers keep their recorded payloads, so the
+seeded demo traces are unchanged; the printed-sequence hand discard already
+recorded display names. Internal stack labels in the board stack panel and the
+event log remain with the R17.3 presentation follow-up; R26 retains the
+catalog-wide title audit.
 [Acceptance](tests/acceptance/test_viewer_cli.py)
 
 ### Sprint 18 — Statistics pipeline
