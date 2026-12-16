@@ -66,6 +66,12 @@ class EventSourceIsAbilitySourceCondition(_StrictDefinition):
     type: Literal["event_source_is_ability_source"] = "event_source_is_ability_source"
 
 
+class EventSourceIsNotAbilitySourceCondition(_StrictDefinition):
+    type: Literal["event_source_is_not_ability_source"] = (
+        "event_source_is_not_ability_source"
+    )
+
+
 class EventTargetIsAbilitySourceCondition(_StrictDefinition):
     type: Literal["event_target_is_ability_source"] = "event_target_is_ability_source"
 
@@ -103,6 +109,7 @@ ConditionDefinition = Annotated[
         PositiveDamageCondition,
         SourceInZoneCondition,
         EventSourceIsAbilitySourceCondition,
+        EventSourceIsNotAbilitySourceCondition,
         EventTargetIsAbilitySourceCondition,
     ],
     Field(discriminator="type"),
