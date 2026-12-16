@@ -52,6 +52,7 @@ minversion = "8.0"
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q -ra --strict-markers --strict-config"
+empty_parameter_set_mark = "fail_at_collect"
 
 [tool.setuptools.packages.find]
 include = ["foursouls*", "agents*"]
