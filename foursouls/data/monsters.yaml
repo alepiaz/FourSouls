@@ -485,3 +485,30 @@ CURSE_OF_LOSS:
         - {type: chosen_soul}
       effects:
         - {type: destroy_soul}
+
+# Base Game V2: https://foursouls.com/cards/b2-stoney/
+STONEY:
+  base_hp: 3
+  evade: 0
+  attack: 0
+  has_soul: false
+  reward_loot: 1
+  abilities:
+    - ability_id: stoney_arena_evasion
+      kind: static
+      effects:
+        - {type: modify_arena_evasion, amount: 1}
+    - ability_id: stoney_cannot_be_attacked
+      kind: static
+      effects:
+        - {type: restrict_monster_attack}
+    - ability_id: stoney_dies_with_another_monster
+      kind: triggered
+      trigger: {type: event, event_type: MonsterDied}
+      conditions:
+        - {type: source_in_zone, zone: monster_slot}
+        - {type: event_source_is_not_ability_source}
+      targets:
+        - {type: source}
+      effects:
+        - {type: destroy_source}

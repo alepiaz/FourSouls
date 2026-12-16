@@ -50,7 +50,7 @@ def _digest(value):
     return sha256(_json(value).encode()).hexdigest()
 
 
-def _monster(monster):
+def _monster(monster, *, arena_delta=0):
     from foursouls.engine.monster_stats import (
         monster_attack,
         monster_evasion,
@@ -64,7 +64,7 @@ def _monster(monster):
         "ref": asdict(monster.card_ref),
         "hp": monster.current_hp,
         "max_hp": monster_max_hp(monster),
-        "evade": monster_evasion(monster),
+        "evade": monster_evasion(monster, arena_delta=arena_delta),
         "attack": monster_attack(monster),
         "prevent_damage": monster.prevent_damage,
         "prevent_damage_instances": monster.prevent_damage_instances,
@@ -136,7 +136,10 @@ def _player_summary(player):
 
 
 def _summary(game, *, continuation: Continuation | None = None):
+    from foursouls.engine.monster_stats import arena_evasion_delta
+
     zones = game.zones
+    arena_delta = arena_evasion_delta(zones.monster_slots.slots)
     decision = game.pending_decision
     frames = (
         continuation.frames() if continuation is not None else game.execution_frames()
@@ -157,7 +160,9 @@ def _summary(game, *, continuation: Continuation | None = None):
         "players": [
             _player_summary(game.state.get_player(pid)) for pid in game.state.turn_order
         ],
-        "board": [_monster(m) for m in zones.monster_slots.slots],
+        "board": [
+            _monster(m, arena_delta=arena_delta) for m in zones.monster_slots.slots
+        ],
         "covered": [
             [_monster(m) for m in pile] for pile in zones.monster_slots.covered
         ],

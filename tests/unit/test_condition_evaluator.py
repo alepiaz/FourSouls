@@ -213,3 +213,70 @@ def test_context_from_different_instance_is_rejected():
 
     with pytest.raises(ValueError, match="different instance"):
         ConditionEvaluator().matches(ability, context)
+
+
+def test_stoney_death_matches_only_other_monster_instances():
+    stoney = CardId("STONEY")
+    definition = next(
+        ability
+        for ability in get_monster_def(stoney).abilities
+        if ability.ability_id == "stoney_dies_with_another_monster"
+    )
+    source_ref = CardRef(InstanceId("stoney-1"), stoney)
+    source = AbilitySource(
+        card_ref=source_ref,
+        zone="monster_slot",
+        zone_entry_id="stoney-1:entry-1",
+    )
+    ability = AbilityInstance(
+        instance_id="stoney-death",
+        definition=definition,
+        source=source,
+        controller_id=PlayerId("A"),
+    )
+    state = ConditionEvaluationState(
+        active_zone_entry_ids=frozenset({"stoney-1:entry-1"})
+    )
+
+    def died(card_ref):
+        return MonsterDied(
+            attacker_id=PlayerId("A"),
+            slot_index=0,
+            card_ref=card_ref,
+            monster_name=str(card_ref.card_id),
+            had_soul=False,
+        )
+
+    evaluator = ConditionEvaluator()
+    assert not evaluator.matches(ability, _context(ability, died(source_ref)), state)
+    for other in (
+        CardRef(InstanceId("fly-1"), CardId("FLY")),
+        CardRef(InstanceId("stoney-2"), stoney),
+    ):
+        assert evaluator.matches(ability, _context(ability, died(other)), state)
+    # A source that is no longer the active entry does not trigger.
+    other_death = _context(ability, died(CardRef(InstanceId("fly-1"), CardId("FLY"))))
+    assert not evaluator.matches(ability, other_death, ConditionEvaluationState())
+
+
+@pytest.mark.parametrize(
+    "condition",
+    ["event_source_is_ability_source", "event_source_is_not_ability_source"],
+)
+def test_source_conditions_fail_closed_without_an_event_source(condition):
+    evaluator = ConditionEvaluator()
+    no_source = _instance([{"type": condition}], event_type=ItemActivated)
+    assert not evaluator.matches(
+        no_source,
+        _context(no_source, ItemActivated(player_id=PlayerId("A"), source="item:4")),
+    )
+    anonymous = _instance([{"type": condition}], event_type=DamageDealt)
+    damage = DamageDealt(
+        source_player_id=PlayerId("A"),
+        source_monster_slot=None,
+        target_player_id=None,
+        target_monster_slot=0,
+        amount=1,
+        reason="loot_bomb",
+    )
+    assert not evaluator.matches(anonymous, _context(anonymous, damage))

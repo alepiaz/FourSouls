@@ -20,6 +20,7 @@ from foursouls.model.abilities import (
     AlwaysCondition,
     ConditionDefinition,
     EventSourceIsAbilitySourceCondition,
+    EventSourceIsNotAbilitySourceCondition,
     EventTargetIsAbilitySourceCondition,
     PositiveDamageCondition,
     RollEqualsCondition,
@@ -27,6 +28,7 @@ from foursouls.model.abilities import (
     SourceInZoneCondition,
     TriggeringPlayerIsControllerCondition,
 )
+from foursouls.model.refs import CardRef
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,21 +90,22 @@ class ConditionEvaluator:
                 and context.source.zone_entry_id in state.active_zone_entry_ids
             )
 
-        if isinstance(condition, EventSourceIsAbilitySourceCondition):
-            if isinstance(
-                event,
-                (
-                    MonsterDied,
-                    MonsterRewardsGained,
-                    MonsterDeathWouldOccur,
-                    MonsterEnteredActiveSlot,
-                    EventEntered,
-                ),
-            ):
-                return event.card_ref == context.source.card_ref
-            if isinstance(event, (DamageDealt, DamageWouldBeDealt)):
-                return event.source_card_ref == context.source.card_ref
-            return False
+        if isinstance(
+            condition,
+            (
+                EventSourceIsAbilitySourceCondition,
+                EventSourceIsNotAbilitySourceCondition,
+            ),
+        ):
+            # Fail closed: an event without a defined source never matches,
+            # including the negated form.
+            source_ref = self._event_source_ref(event)
+            if source_ref is None:
+                return False
+            is_source = source_ref == context.source.card_ref
+            if isinstance(condition, EventSourceIsAbilitySourceCondition):
+                return is_source
+            return not is_source
 
         if isinstance(condition, EventTargetIsAbilitySourceCondition):
             return (
@@ -119,6 +122,23 @@ class ConditionEvaluator:
             )
 
         raise TypeError(f"Unsupported condition: {type(condition).__name__}")
+
+    @staticmethod
+    def _event_source_ref(event: object) -> CardRef | None:
+        if isinstance(
+            event,
+            (
+                MonsterDied,
+                MonsterRewardsGained,
+                MonsterDeathWouldOccur,
+                MonsterEnteredActiveSlot,
+                EventEntered,
+            ),
+        ):
+            return event.card_ref
+        if isinstance(event, (DamageDealt, DamageWouldBeDealt)):
+            return event.source_card_ref
+        return None
 
     @staticmethod
     def _matches_roll(

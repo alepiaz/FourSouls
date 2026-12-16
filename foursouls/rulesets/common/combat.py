@@ -30,6 +30,7 @@ from foursouls.engine.events import (
     TreasureWouldBeAcquired,
 )
 from foursouls.engine.monster_stats import (
+    arena_evasion_delta,
     can_attack_monster,
     monster_attack,
     monster_evasion,
@@ -404,7 +405,9 @@ def enter_combat(game: Game, slot_index: int, *, from_deck: bool = False) -> Non
             monster_id=monster.card_ref.card_id,
             monster_name=monster_name,
             monster_hp=monster.current_hp,
-            monster_evade=monster.evade,
+            monster_evade=monster_evasion(
+                monster, arena_delta=arena_evasion_delta(game.zones.monster_slots.slots)
+            ),
         )
     )
     game.priority.reset_to(attacker_id)
@@ -482,9 +485,10 @@ def attack_roll_outcome(
     roll: int,
     *,
     ordinal: int | None = None,
+    arena_delta: int = 0,
 ) -> AttackRollOutcome:
     """Evaluate the current roll and stats before damage replacement."""
-    required_roll = monster_evasion(defender)
+    required_roll = monster_evasion(defender, arena_delta=arena_delta)
     is_hit = roll >= required_roll
     attack = (
         player_attack(attacker, attack_roll_ordinal=ordinal)
@@ -496,14 +500,23 @@ def attack_roll_outcome(
 
 def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
     """Consume a finalized attack roll through the existing combat path."""
-    monster = game.zones.monster_slots.get(combat.defender_slot)
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("Combat requires initialized zones")
+    monster = zones.monster_slots.get(combat.defender_slot)
     assert monster is not None, f"Monster slot {combat.defender_slot} is empty"
 
     attacker = game.state.get_player(combat.attacker_id)
     combat.last_combat_roll = roll
 
     ordinal = game.state.turn_flags.record_attack_roll(combat.attacker_id)
-    outcome = attack_roll_outcome(attacker, monster, roll, ordinal=ordinal)
+    outcome = attack_roll_outcome(
+        attacker,
+        monster,
+        roll,
+        ordinal=ordinal,
+        arena_delta=arena_evasion_delta(zones.monster_slots.slots),
+    )
 
     attack_stat = outcome.attack_stat
     if outcome.is_hit:

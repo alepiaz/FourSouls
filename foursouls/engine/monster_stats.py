@@ -1,9 +1,10 @@
 """Effective characteristics of a monster in its current incarnation."""
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from typing import TYPE_CHECKING
 
 from foursouls.model.abilities import (
+    ModifyArenaEvasionEffect,
     ModifyMonsterStatsStaticEffect,
     RestrictMonsterAttackEffect,
 )
@@ -45,9 +46,28 @@ def monster_attack(monster: MonsterInPlay) -> int:
     )
 
 
-def monster_evasion(monster: MonsterInPlay) -> int:
-    return (
+def arena_evasion_delta(slots: Iterable[MonsterInPlay | None]) -> int:
+    """Sum continuous evasion modifiers from the current face-up monsters."""
+    return sum(
+        effect.amount
+        for monster in slots
+        if monster is not None and not monster.is_event
+        for ability in monster.abilities
+        for effect in ability.effects
+        if isinstance(effect, ModifyArenaEvasionEffect)
+    )
+
+
+def monster_evasion(monster: MonsterInPlay, *, arena_delta: int = 0) -> int:
+    value = (
         monster.evade
         + monster.evade_bonus
         + sum(effect.evade_delta for effect in _modifiers(monster))
     )
+    if monster.is_event:
+        return value
+    value += arena_delta
+    # Anonymous scenario monsters may use out-of-range values to force a miss.
+    if monster.card_ref.card_id is None:
+        return value
+    return max(1, min(6, value))

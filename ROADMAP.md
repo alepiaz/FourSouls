@@ -412,6 +412,35 @@ characteristics supply abilities and the Guppy trait independently of runtime
 counters, charge, and physical identity. Card-specific copy effects remain in
 R26.
 
+**R25.5 arena modifier provider.** Face-up monster sources contribute live
+evasion modifiers. New occupants receive the current total and covered or
+departed sources cease contributing. Combat, the viewer and diagnostics read
+the same effective evasion, bounded between one and six for registered monsters. Synthetic public
+acceptance scenarios exercise these mechanics.
+
+**R25.5 Stoney and exit verification.** Base Game V2 Stoney is registered from
+existing mechanics: the arena evasion provider, the unconditional attack
+restriction and a death trigger bound to its current incarnation. A typed
+`event_source_is_not_ability_source` condition separates another monster's
+death from its own and fails closed for events without a source. Public-command
+acceptance verifies that Stoney is never offered as an attack target, that a
+revealed Stoney is placed without combat, and that noncombat damage reduces its
+HP. Its +1 DC reaches every monster including itself and ends when it dies or
+is covered. Another monster's death places a respondable trigger that kills it
+once with one loot reward. A covered Stoney neither contributes nor triggers.
+Two copies stack their bonus and each die once. When Mama Mega kills Stoney and
+another monster together, its trigger fizzles and each monster pays once.
+Repeated queries return the same values without changing stored stats. A
+departing Stoney removes its aura while a granted Cursed Gaper ATK bonus stays
+on its recipient. A combat kill replays with identical events, public view and
+physical locations. When its own trigger kills it, the active player receives
+its loot, as the Base Game V2 audit records. Existing tests cover surviving recipients after Cursed Gaper
+leaves ([roll listeners](tests/acceptance/test_universal_roll_listeners.py))
+and live hand and controller conditions
+([restrictions](tests/acceptance/test_r25_restrictions.py)). Stoney is available
+in custom layouts outside the default demo.
+[Acceptance](tests/acceptance/test_r25_stoney.py)
+
 ### Sprint 26 — Base Game V2 closure
 
 **Manual-play acceptance:** See the [follow-up criteria](#manual-cli-follow-up-and-acceptance) for this milestone.
