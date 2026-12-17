@@ -11,12 +11,14 @@ from foursouls.cards.names import pretty_name as pretty_name
 from foursouls.cli.menus import group_cards
 from foursouls.engine.observation import (
     CardView,
+    CombatPreviewView,
     DecisionView,
     HiddenDraw,
     MonsterView,
     Observation,
     PileView,
     PlayerView,
+    ShieldView,
     StackView,
     coin_reward_text,
 )
@@ -360,6 +362,7 @@ def render_board(view: Observation, *, debug: bool = False) -> str:
         *(f"  {slot + 1}. {card.name}" for slot, card in view.shop),
         "Piles: " + " | ".join(_pile_label(pile) for pile in view.piles),
         *_stack_rows(view, debug),
+        *_combat_preview_rows(view.combat_preview, debug),
         *map(_render_observed_cards, view.item_ballots),
     ]
     if view.revealed_monster is not None:
@@ -403,6 +406,63 @@ def _stack_rows(view: Observation, debug: bool = False) -> tuple[str, ...]:
             for die in view.rolls
         ),
     )
+
+
+def _combat_preview_rows(
+    preview: CombatPreviewView | None, debug: bool = False
+) -> tuple[str, ...]:
+    if preview is None:
+        return ()
+    slot = f", slot {preview.slot}" if debug else ""
+    monster = f"{preview.monster.name} (position {preview.slot + 1}{slot})"
+    rows = [
+        "Combat preview",
+        f"  {preview.attacker} attacks {monster} · hits on {preview.required_roll}+",
+    ]
+    if preview.roll is None or preview.is_hit is None:
+        rows.append("  Waiting for the attack roll")
+        return tuple(rows)
+    rows.append(_preview_outcome_row(preview, debug))
+    if preview.shields:
+        rows.append(
+            "  Shields and replacements: "
+            + "; ".join(map(_shield_text, preview.shields))
+        )
+    return tuple(rows)
+
+
+def _preview_outcome_row(preview: CombatPreviewView, debug: bool) -> str:
+    roll_id = (
+        _roll_id(preview.roll_stack_id, debug)
+        if preview.roll_stack_id is not None
+        else ""
+    )
+    outcome = "hit" if preview.is_hit else "miss"
+    status = "final" if preview.finalized else "provisional"
+    recipient = (
+        preview.monster.name
+        if preview.recipient_player is None
+        else str(preview.recipient_player)
+    )
+    damage = (
+        f"{preview.damage} damage to {recipient} before replacement"
+        if preview.damage
+        else "no damage"
+    )
+    return f"  Attack roll {preview.roll}{roll_id}: {status} {outcome}, {damage}"
+
+
+def _shield_text(shield: ShieldView) -> str:
+    source = shield.source.name if shield.source else ""
+    texts = {
+        "whole_damage_shield": f"prevent the next damage \u00d7{shield.amount}",
+        "prevent": f"{source} prevents this damage",
+        "prevent_on_roll": f"{source} prevents it on a roll of {shield.amount}",
+        "modify": f"{source} {shield.amount:+d} damage",
+        "damage_cap": f"damage cap {shield.amount}",
+        "shield": f"shield {shield.amount}",
+    }
+    return texts.get(shield.kind, shield.kind.replace("_", " "))
 
 
 def stack_entry_name(entry: StackView) -> str:

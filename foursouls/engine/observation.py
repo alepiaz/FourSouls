@@ -141,6 +141,37 @@ class PileView:
 
 
 @dataclass(frozen=True, slots=True)
+class ShieldView:
+    """A public shield, cap or replacement applicable to the expected damage."""
+
+    kind: str
+    amount: int
+    source: CardView | None
+
+
+@dataclass(frozen=True, slots=True)
+class CombatPreviewView:
+    """The live attack projected from the authoritative combat queries.
+
+    ``damage`` is the amount before replacement; ``shields`` lists separately
+    what could prevent or change it. ``roll`` is ``None`` until an attack die
+    is pending; the outcome is provisional until that die is finalized.
+    """
+
+    attacker: PlayerId
+    slot: int
+    monster: CardView
+    required_roll: int
+    roll: int | None
+    roll_stack_id: int | None
+    is_hit: bool | None
+    damage: int
+    shields: tuple[ShieldView, ...]
+    recipient_player: PlayerId | None = None  # None: the attacked monster
+    finalized: bool = False  # the roll is final and its damage is on the stack
+
+
+@dataclass(frozen=True, slots=True)
 class Observation:
     viewer: PlayerId
     active: PlayerId
@@ -166,6 +197,7 @@ class Observation:
     item_ballots: tuple[ev.ItemVoteCast, ...] = ()
     bonus_souls: tuple[CardView, ...] = ()
     retired_bonus_soul_count: int = 0
+    combat_preview: CombatPreviewView | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -578,6 +610,37 @@ def _bonus_soul_views(zones: GameZones | None) -> tuple[tuple[CardView, ...], in
     )
 
 
+def _combat_preview(game: Game, public: frozenset[CardRef]) -> CombatPreviewView | None:
+    from foursouls.rulesets.common.combat_preview import combat_preview
+
+    preview = combat_preview(game)
+    if preview is None:
+        return None
+    # A shield whose source card is not public would reveal hidden information.
+    shields = tuple(
+        ShieldView(
+            shield.kind,
+            shield.amount,
+            _card(shield.source, shield.zone_entry_id) if shield.source else None,
+        )
+        for shield in preview.shields
+        if shield.source is None or shield.source in public
+    )
+    return CombatPreviewView(
+        preview.attacker_id,
+        preview.defender_slot,
+        _card(preview.monster_ref, preview.zone_entry_id),
+        preview.required_roll,
+        preview.roll,
+        preview.roll_stack_id,
+        preview.is_hit,
+        preview.damage,
+        shields,
+        preview.recipient_player,
+        preview.finalized,
+    )
+
+
 def observe(
     game: Game, viewer: PlayerId, *, events: Sequence[ev.Event] | None = None
 ) -> Observation:
@@ -629,4 +692,5 @@ def observe(
         pending_ballots(game),
         bonus_souls=bonus_souls,
         retired_bonus_soul_count=retired_bonus_soul_count,
+        combat_preview=_combat_preview(game, public),
     )

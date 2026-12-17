@@ -74,6 +74,15 @@ def _player_cards(player: PlayerView) -> tuple[CardView, ...]:
     return (*character, *player.items, *player.souls, *player.curses)
 
 
+def _stack_sources(view: Observation) -> tuple[CardView, ...]:
+    """List each physical source card once, even if it sourced several entries."""
+    sources: dict[InstanceId, CardView] = {}
+    for entry in view.stack:
+        if entry.source is not None:
+            sources.setdefault(entry.source.ref.instance_id, entry.source)
+    return tuple(sources.values())
+
+
 def _inspection_sections(
     view: Observation,
 ) -> tuple[tuple[str, tuple[CardView, ...]], ...]:
@@ -84,12 +93,7 @@ def _inspection_sections(
     )
     sections.append(("Shop", tuple(card for _, card in view.shop)))
     sections.append(("Bonus souls", view.bonus_souls))
-    sections.append(
-        (
-            "Stack",
-            tuple(entry.source for entry in view.stack if entry.source is not None),
-        )
-    )
+    sections.append(("Stack", _stack_sources(view)))
     if view.revealed_monster:
         sections.append(("Revealed monster", (view.revealed_monster,)))
     sections.extend((f"{pile.name} discard", pile.discard) for pile in view.piles)
