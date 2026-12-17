@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Optional
 
 from foursouls.engine.controlled_effects import damage_cap, player_max_hp
@@ -10,12 +11,21 @@ from foursouls.engine.events import (
     CardsWouldBeDrawn,
     CoinsWouldBeGained,
     DamageDealt,
+    DamageOutcome,
+    DamageUse,
     DamageWouldBeDealt,
     PreventionWouldBeGranted,
 )
 from foursouls.engine.monster_stats import monster_max_hp
+from foursouls.engine.replacement import DamageReplacementResult
 from foursouls.engine.zones import DiscardZone, SlotsZone
-from foursouls.model.abilities import AbilitySource
+from foursouls.model.abilities import (
+    AbilityInstance,
+    AbilitySource,
+    ModifyEventAmountEffect,
+    PreventDamageOnRollEffect,
+    PreventEventEffect,
+)
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.monster_in_play import MonsterInPlay
@@ -62,13 +72,102 @@ def _commit_player_damage(player: PlayerState, amount: int) -> int:
     return dealt
 
 
-def replace_damage(game: Game | None, proposal: DamageWouldBeDealt) -> int:
+def replace_damage(
+    game: Game | None, proposal: DamageWouldBeDealt
+) -> DamageReplacementResult:
     if proposal.amount <= 0:
-        return 0
+        return DamageReplacementResult(proposal.amount, 0, False, ())
     if game is None:
-        return proposal.amount
+        return DamageReplacementResult(proposal.amount, proposal.amount, False, ())
     game.log.append(proposal)
-    return game.replacements.apply_damage(proposal, game).amount
+    return game.replacements.apply_damage(proposal, game)
+
+
+def replacement_use(ability: AbilityInstance) -> DamageUse | None:
+    """Describe a damage replacement by the shield kind the preview lists."""
+    for effect in ability.definition.effects:
+        if isinstance(effect, PreventEventEffect):
+            kind, amount = "prevent", 0
+        elif isinstance(effect, PreventDamageOnRollEffect):
+            kind, amount = "prevent_on_roll", effect.face
+        elif isinstance(effect, ModifyEventAmountEffect):
+            kind, amount = "modify", effect.delta
+        else:
+            continue
+        return DamageUse(kind, amount, ability.source.card_ref)
+    return None
+
+
+def _replacement_uses(replaced: DamageReplacementResult) -> Iterator[DamageUse]:
+    abilities = {ability.instance_id: ability for ability in replaced.applied_abilities}
+    for key in replaced.applied_ability_ids:
+        ability = abilities.get(key)
+        if ability is None:  # the whole-damage shield has no ability
+            yield DamageUse("whole_damage_shield", 1)
+        elif (use := replacement_use(ability)) is not None:
+            yield use
+
+
+def _commit_uses(
+    recipient: PlayerState | MonsterInPlay,
+    amount: int,
+    dealt: int,
+    before: tuple[int, int],
+) -> Iterator[DamageUse]:
+    """Describe the shields and cap that the commit itself applied."""
+    pool, instances = before
+    if spent := instances - recipient.prevent_damage_instances:
+        yield DamageUse("whole_damage_shield", spent)
+        return
+    absorbed = pool - recipient.prevent_damage
+    if absorbed:
+        yield DamageUse("shield", absorbed)
+    if amount - absorbed > dealt:
+        yield DamageUse("damage_cap", dealt + absorbed)
+
+
+def commit_with_outcome(
+    game: Game | None,
+    proposal: DamageWouldBeDealt,
+    replaced: DamageReplacementResult,
+    recipient: PlayerState | MonsterInPlay,
+    commit: Callable[[int], int],
+    *,
+    target_zone_entry_id: str | None = None,
+    origin_ref: CardRef | None = None,
+) -> int:
+    """Commit replaced damage to ``recipient`` and log its outcome.
+
+    The outcome is appended without dispatch, before ``DamageDealt``.
+    ``origin_ref`` names the source card when the proposal records none.
+    """
+    before = (recipient.prevent_damage, recipient.prevent_damage_instances)
+    dealt = commit(replaced.amount)
+    attempted = replaced.original_amount
+    if game is None or attempted <= 0:
+        return dealt
+    used = (
+        *_replacement_uses(replaced),
+        *_commit_uses(recipient, replaced.amount, dealt, before),
+    )
+    game.log.append(
+        DamageOutcome(
+            source_player_id=proposal.source_player_id,
+            source_monster_slot=proposal.source_monster_slot,
+            target_player_id=proposal.target_player_id,
+            target_monster_slot=proposal.target_monster_slot,
+            reason=proposal.reason,
+            damage_type=proposal.damage_type,
+            attempted=attempted,
+            prevented=max(0, attempted - replaced.amount) + replaced.amount - dealt,
+            committed=dealt,
+            used=used,
+            source_card_ref=proposal.source_card_ref or origin_ref,
+            target_card_ref=proposal.target_card_ref,
+            target_zone_entry_id=target_zone_entry_id,
+        )
+    )
+    return dealt
 
 
 def emit_committed_damage(
@@ -217,6 +316,8 @@ class DealDamageEffect:
     game: Game | None = None
     controller_id: PlayerId | None = None
     source_card_ref: CardRef | None = None
+    # Names the outcome's source when the proposal records none.
+    origin_ref: CardRef | None = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
@@ -238,9 +339,16 @@ class DealDamageEffect:
         )
 
     def commit_damage(
-        self, ctx: GameState, proposal: DamageWouldBeDealt, amount: int
+        self,
+        ctx: GameState,
+        proposal: DamageWouldBeDealt,
+        replaced: DamageReplacementResult,
     ) -> None:
-        dealt = _commit_player_damage(ctx.get_player(self.player_id), amount)
+        player = ctx.get_player(self.player_id)
+        commit = partial(_commit_player_damage, player)
+        dealt = commit_with_outcome(
+            self.game, proposal, replaced, player, commit, origin_ref=self.origin_ref
+        )
         emit_committed_damage(self.game, proposal, dealt)
 
 
@@ -282,11 +390,21 @@ class DealDamageToMonsterEffect:
         )
 
     def commit_damage(
-        self, ctx: GameState, proposal: DamageWouldBeDealt, amount: int
+        self,
+        ctx: GameState,
+        proposal: DamageWouldBeDealt,
+        replaced: DamageReplacementResult,
     ) -> None:
         if self.validate(ctx):
             monster = self.monster_slots.get(self.slot_index)  # type: ignore[union-attr]
-            damage = monster.take_damage(amount)
+            damage = commit_with_outcome(
+                self.game,
+                proposal,
+                replaced,
+                monster,
+                monster.take_damage,
+                target_zone_entry_id=monster.zone_entry_id,
+            )
             emit_committed_damage(
                 self.game, proposal, damage, target_zone_entry_id=monster.zone_entry_id
             )
@@ -494,6 +612,8 @@ class CombatMissDamageEffect:
     combat: CombatState
     amount: int
     roll: int
+    # The evasion the finalized roll was compared with.
+    required_roll: int | None = None
     damage_dealt: int = field(default=0, init=False)
 
     @property
@@ -520,11 +640,15 @@ class CombatMissDamageEffect:
         )
 
     def commit_damage(
-        self, ctx: GameState, proposal: DamageWouldBeDealt, amount: int
+        self,
+        ctx: GameState,
+        proposal: DamageWouldBeDealt,
+        replaced: DamageReplacementResult,
     ) -> None:
-        del proposal
-        self.damage_dealt = _commit_player_damage(
-            ctx.get_player(self.attacker_id), amount
+        player = ctx.get_player(self.attacker_id)
+        commit = partial(_commit_player_damage, player)
+        self.damage_dealt = commit_with_outcome(
+            self.game, proposal, replaced, player, commit
         )
 
 

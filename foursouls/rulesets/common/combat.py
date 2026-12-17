@@ -36,7 +36,11 @@ from foursouls.engine.monster_stats import (
     monster_evasion,
     monster_max_hp,
 )
-from foursouls.engine.replacement import MonsterDeathProposal, resolve_inline_amount
+from foursouls.engine.replacement import (
+    DamageReplacementResult,
+    MonsterDeathProposal,
+    resolve_inline_amount,
+)
 from foursouls.model.abilities import (
     AbilityContext,
     AbilityInstance,
@@ -54,6 +58,7 @@ from foursouls.rulesets.common.effects import (
     CombatMissDamageEffect,
     DestroyItemEffect,
     EventCardEffect,
+    commit_with_outcome,
     emit_committed_damage,
     replace_damage,
 )
@@ -524,7 +529,9 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
             game.push_to_stack(
                 controller_id=combat.attacker_id,
                 metadata=StackMetadata(StackKind.COMBAT_DAMAGE, StackSourceKind.RULES),
-                effect=CombatHitDamageEffect(game, combat, attack_stat, roll),
+                effect=CombatHitDamageEffect(
+                    game, combat, attack_stat, roll, outcome.required_roll
+                ),
                 label="CombatHitDamage",
             )
     else:
@@ -542,6 +549,7 @@ def apply_combat_roll(game: Game, combat: CombatState, roll: int) -> None:
                     combat=combat,
                     amount=attack_stat,
                     roll=roll,
+                    required_roll=outcome.required_roll,
                 ),
                 label="CombatMissDamage",
             )
@@ -567,6 +575,8 @@ class CombatHitDamageEffect:
     combat: CombatState
     amount: int
     roll: int
+    # The evasion the finalized roll was compared with.
+    required_roll: int | None = None
 
     def validate(self, ctx: GameState) -> bool:
         return ctx is self.game.state and attack_roll_is_live(self.game, self.combat)
@@ -588,7 +598,10 @@ class CombatHitDamageEffect:
         )
 
     def commit_damage(
-        self, ctx: GameState, proposal: DamageWouldBeDealt, amount: int
+        self,
+        ctx: GameState,
+        proposal: DamageWouldBeDealt,
+        replaced: DamageReplacementResult,
     ) -> None:
         if not self.validate(ctx):
             return
@@ -596,7 +609,14 @@ class CombatHitDamageEffect:
         monster = zones.monster_slots.get(self.combat.defender_slot) if zones else None
         if monster is None:
             raise RuntimeError("Validated hit damage is missing its defender")
-        dealt = monster.take_damage(amount)
+        dealt = commit_with_outcome(
+            self.game,
+            proposal,
+            replaced,
+            monster,
+            monster.take_damage,
+            target_zone_entry_id=monster.zone_entry_id,
+        )
         emit_committed_damage(
             self.game, proposal, dealt, target_zone_entry_id=monster.zone_entry_id
         )

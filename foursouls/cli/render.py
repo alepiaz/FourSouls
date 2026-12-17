@@ -33,12 +33,14 @@ if TYPE_CHECKING:
     from foursouls.engine.events import (
         CardDiscarded,
         CardDrawn,
+        DamageOutcome,
         Event,
         HandObserved,
         ItemVoteCast,
         LootPlayed,
         PileObserved,
     )
+    from foursouls.model.refs import CardRef
     from foursouls.model.rolls import RollView
     from foursouls.model.target import AnyTarget
 
@@ -207,6 +209,7 @@ def _render_draw(event: CardDrawn) -> str:
 
 def _render_result_event(event: Event, debug: bool = False) -> str:
     from foursouls.engine.events import (
+        DamageOutcome,
         HandObserved,
         ItemVoteCast,
         MonsterDied,
@@ -217,6 +220,8 @@ def _render_result_event(event: Event, debug: bool = False) -> str:
 
     if isinstance(event, MonsterDied):
         return f"  > {display_name(event.monster_name)} dies"
+    if isinstance(event, DamageOutcome):
+        return _render_damage_outcome(event, debug)
     if isinstance(event, (HandObserved, ItemVoteCast, PileObserved)):
         return _render_observed_cards(event)
     if isinstance(event, RewardDrawShortfall):
@@ -224,6 +229,53 @@ def _render_result_event(event: Event, debug: bool = False) -> str:
     if isinstance(event, StackItemCancelled):
         return f"  > [{_entry(event.stack_id, event.label, debug)}] was cancelled"
     return f"  > {event.name}"
+
+
+def _render_damage_outcome(event: DamageOutcome, debug: bool) -> str:
+    """Name source and target from the payload, so a departed target keeps its name."""
+    values = (
+        f"{event.attempted} attempted, {event.prevented} prevented,"
+        f" {event.committed} dealt"
+    )
+    used = "; ".join(
+        _shield_phrase(use.kind, use.amount, pretty_name(_card_id(use.source)))
+        for use in event.used
+    )
+    return (
+        f"  > Damage from {_damage_source(event, debug)}"
+        f" to {_damage_target(event, debug)}: {values}" + (f" ({used})" if used else "")
+    )
+
+
+def _card_id(ref: CardRef | None) -> str | None:
+    return ref.card_id if ref is not None else None
+
+
+def _damage_source(event: DamageOutcome, debug: bool) -> str:
+    ref = event.source_card_ref
+    name = pretty_name(ref.card_id) if ref is not None and ref.card_id else None
+    if event.source_monster_slot is not None:
+        return _board_place(name or "A monster", event.source_monster_slot, ref, debug)
+    if event.source_player_id is not None:
+        player = str(event.source_player_id)
+        return f"{player}'s {name}" if name else player
+    return name or "an effect"
+
+
+def _damage_target(event: DamageOutcome, debug: bool) -> str:
+    if event.target_player_id is not None:
+        return str(event.target_player_id)
+    ref = event.target_card_ref
+    name = pretty_name(ref.card_id) if ref is not None and ref.card_id else "A monster"
+    if event.target_monster_slot is None:
+        return name
+    return _board_place(name, event.target_monster_slot, ref, debug)
+
+
+def _board_place(name: str, slot: int, ref: CardRef | None, debug: bool) -> str:
+    """Name a monster by its 1-based board position; debug adds slot and copy."""
+    extra = f", slot {slot}" + (f", copy {ref.instance_id}" if ref else "")
+    return f"{name} (position {slot + 1}{extra if debug else ''})"
 
 
 def _render_observed_cards(event: HandObserved | ItemVoteCast | PileObserved) -> str:
@@ -454,15 +506,20 @@ def _preview_outcome_row(preview: CombatPreviewView, debug: bool) -> str:
 
 def _shield_text(shield: ShieldView) -> str:
     source = shield.source.name if shield.source else ""
+    return _shield_phrase(shield.kind, shield.amount, source)
+
+
+def _shield_phrase(kind: str, amount: int, source: str) -> str:
+    """Describe a preview shield, or its use in a damage outcome."""
     texts = {
-        "whole_damage_shield": f"prevent the next damage \u00d7{shield.amount}",
+        "whole_damage_shield": f"prevent the next damage \u00d7{amount}",
         "prevent": f"{source} prevents this damage",
-        "prevent_on_roll": f"{source} prevents it on a roll of {shield.amount}",
-        "modify": f"{source} {shield.amount:+d} damage",
-        "damage_cap": f"damage cap {shield.amount}",
-        "shield": f"shield {shield.amount}",
+        "prevent_on_roll": f"{source} prevents it on a roll of {amount}",
+        "modify": f"{source} {amount:+d} damage",
+        "damage_cap": f"damage cap {amount}",
+        "shield": f"shield {amount}",
     }
-    return texts.get(shield.kind, shield.kind.replace("_", " "))
+    return texts.get(kind, kind.replace("_", " "))
 
 
 def stack_entry_name(entry: StackView) -> str:

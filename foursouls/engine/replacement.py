@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Generic, Protocol, TypeVar, runtime_checkable
 
 from foursouls.engine.condition_evaluator import (
@@ -107,6 +107,7 @@ class DamageReplacementResult:
     amount: int
     prevented: bool
     applied_ability_ids: tuple[str, ...]
+    applied_abilities: tuple[AbilityInstance, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,7 +121,10 @@ class ReplaceableDamage(Effect, Protocol):
     def damage_proposal(self) -> DamageWouldBeDealt: ...
 
     def commit_damage(
-        self, ctx: GameState, proposal: DamageWouldBeDealt, amount: int
+        self,
+        ctx: GameState,
+        proposal: DamageWouldBeDealt,
+        replaced: DamageReplacementResult,
     ) -> None: ...
 
 
@@ -149,6 +153,20 @@ class AmountReplacementProgress(Generic[ProposalT]):
     applied: list[str]
     prevented: bool = False
     pending_prevention: tuple[AbilityInstance, int] | None = None
+    applied_abilities: list[AbilityInstance] = field(default_factory=list)
+    original_amount: int = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.original_amount = self.current.amount
+
+    def result(self) -> DamageReplacementResult:
+        return DamageReplacementResult(
+            original_amount=self.original_amount,
+            amount=self.current.amount,
+            prevented=self.prevented,
+            applied_ability_ids=tuple(self.applied),
+            applied_abilities=tuple(self.applied_abilities),
+        )
 
     def candidates(self, game: Game) -> dict[str, ReplacementCandidate]:
         if self.current.amount <= 0 or self.prevented or not self.remaining:
@@ -220,6 +238,7 @@ class AmountReplacementProgress(Generic[ProposalT]):
             self.current = replace(self.current, amount=0)
             self.prevented = True
             self.applied.append(ability.instance_id)
+            self.applied_abilities.append(ability)
             ability.record_use(game.state.turn_number)
         elif (
             isinstance(self.current, DamageWouldBeDealt)
@@ -262,6 +281,7 @@ class AmountReplacementProgress(Generic[ProposalT]):
         self.current = replace(self.current, amount=amount)
         if changed:
             self.applied.append(ability.instance_id)
+            self.applied_abilities.append(ability)
         return None
 
     def apply_default_order(self, game: Game) -> None:
@@ -290,9 +310,7 @@ class DamageReplacementSequence(PrintedSequence):
             )
             if wait is not None:
                 return wait
-            self.damage.commit_damage(
-                game.state, progress.current, progress.current.amount
-            )
+            self.damage.commit_damage(game.state, progress.current, progress.result())
             return Complete(True)
 
         return PrintedSequence.advance(
@@ -582,12 +600,7 @@ class ReplacementPipeline:
             else self.begin_amount(event, game)
         )
         progress.apply_default_order(game)
-        return DamageReplacementResult(
-            original_amount=event.amount,
-            amount=progress.current.amount,
-            prevented=progress.prevented,
-            applied_ability_ids=tuple(progress.applied),
-        )
+        return progress.result()
 
     def has_registered_replacement(self, event: Event, game: Game) -> bool:
         """Check registered replacements without applying effects or recording usage."""

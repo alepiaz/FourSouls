@@ -426,6 +426,46 @@ class DamageDealt(Event):
     target_zone_entry_id: str | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class DamageUse:
+    """A shield, cap or replacement that changed one damage instance.
+
+    ``kind`` uses the combat preview's shield kinds. ``amount`` is the
+    instances consumed (``whole_damage_shield``), the die face
+    (``prevent_on_roll``), the delta (``modify``), the cap (``damage_cap``) or
+    the prevention absorbed from the pool (``shield``).
+    """
+
+    kind: str
+    amount: int = 0
+    source: CardRef | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DamageOutcome(Event):
+    """Log-only record of one damage instance after replacement and commit.
+
+    It is appended without dispatch, so it never triggers abilities.
+    ``prevented`` counts reductions by replacements, shields and caps;
+    ``committed`` is the damage actually dealt. A replacement that increases
+    the damage is listed in ``used``.
+    """
+
+    source_player_id: PlayerId | None
+    source_monster_slot: int | None
+    target_player_id: PlayerId | None
+    target_monster_slot: int | None
+    reason: str
+    damage_type: str
+    attempted: int
+    prevented: int
+    committed: int
+    used: tuple[DamageUse, ...] = ()
+    source_card_ref: CardRef | None = None
+    target_card_ref: CardRef | None = None
+    target_zone_entry_id: str | None = None
+
+
 # ---------------------------------------------------------------------------
 # Events (monster-deck event cards)
 # ---------------------------------------------------------------------------

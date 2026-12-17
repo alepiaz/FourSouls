@@ -238,6 +238,7 @@ _PUBLIC_EVENTS = (
     ev.EventEntered,
     ev.CombatRollResult,
     ev.DamageDealt,
+    ev.DamageOutcome,
     ev.MonsterDied,
     ev.MonsterRewardsGained,
     ev.PlayerDied,
