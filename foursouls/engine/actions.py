@@ -154,11 +154,12 @@ def _target_label(game: Game, target: DecisionTarget | None) -> str:
     if isinstance(target, (ItemTarget, SoulTarget, HandCardTarget, ItemVoteTarget)):
         return _card_target_label(game, target)
     if isinstance(target, MonsterTarget):
-        monster_name = f"monster in position {target.slot_index + 1}"
+        position = f"position {target.slot_index + 1}"
+        monster_name = f"monster in {position}"
         if game.zones is not None:
             m = game.zones.monster_slots.get(target.slot_index)
             if m is not None and m.card_ref.card_id is not None:
-                monster_name = pretty_name(str(m.card_ref.card_id))
+                monster_name = f"{pretty_name(str(m.card_ref.card_id))} ({position})"
         return f" \u2192 {monster_name}"
     return ""
 

@@ -119,7 +119,7 @@ def render_event(
     if isinstance(e, CoinsSpent):
         return f"  > {e.player_id} spends {e.amount}c"
     if isinstance(e, ShopBought):
-        return f"  > {e.player_id} buys {e.item_name} ({e.cost}c)"
+        return f"  > {e.player_id} buys {pretty_name(e.card_ref.card_id)} ({e.cost}c)"
     if isinstance(e, (ItemActivated, CharacterActivated)):
         if e.source == "character:tap_ability":
             return f"  > {e.player_id} taps character (+1 loot play queued)"
@@ -160,8 +160,9 @@ def render_event(
         if e.target_monster_slot is not None:
             ref = e.target_card_ref
             name = pretty_name(ref.card_id) if ref is not None else "A monster"
-            slot = f" [slot {e.target_monster_slot}]" if debug else ""
-            return f"  > {name}{slot} takes {e.amount} damage"
+            slot = f", slot {e.target_monster_slot}" if debug else ""
+            where = f" (position {e.target_monster_slot + 1}{slot})"
+            return f"  > {name}{where} takes {e.amount} damage"
         return f"  > {e.amount} damage dealt"
     if isinstance(e, SoulGranted):
         return f"  > {e.player_id} claims a soul!"

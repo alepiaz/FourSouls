@@ -19,6 +19,7 @@ from foursouls.cards.treasures import (
 from foursouls.cli.app import run
 from foursouls.cli.controller import prompt_action
 from foursouls.cli.menus import build_menu
+from foursouls.cards.names import _STACK_LABELS
 from foursouls.cli.render import render_board, render_events
 from foursouls.engine.events import (
     CardDiscarded,
@@ -365,6 +366,12 @@ def test_monster_target_on_stack_shows_position_and_slot_only_in_debug():
     heart = ref("yum", YUM_HEART)
     game = setup(items=((A, heart),), monsters=(ref("fly", FLY),))
     reach_action(game)
+    offered = {
+        action.command: action.target_label for action in game.observe(A).actions
+    }
+    assert offered[ActivateItem(heart.instance_id, game.monster_target(0))] == (
+        "Fly (position 1)"
+    )
     game.step(ActivateItem(heart.instance_id, game.monster_target(0)), actor=A)
     view = game.observe(A)
     board = render_board(view).splitlines()
@@ -523,8 +530,11 @@ def test_damage_lines_name_the_monster_and_hide_slot_outside_debug():
     event = DamageDealt(
         A, None, None, 0, 1, "combat_hit", target_card_ref=ref("fly", FLY)
     )
-    assert render_events((event,)) == "  > Fly takes 1 damage"
-    assert render_events((event,), debug=True) == "  > Fly [slot 0] takes 1 damage"
+    assert render_events((event,)) == "  > Fly (position 1) takes 1 damage"
+    assert (
+        render_events((event,), debug=True)
+        == "  > Fly (position 1, slot 0) takes 1 damage"
+    )
 
 
 def test_debug_flag_only_changes_presentation(monkeypatch):
@@ -557,7 +567,9 @@ INTERNAL = re.compile(
     r"\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b"  # snake-case card IDs
     r"|\b(?:loot|monster|treasure|char|eternal|soul|bonus|curse)-\d+\b"
     r"|\(slot \d|\[slot \d|\bslot 0\b"  # 0-based slot indices
-    r"|#\d|PlayLoot|Roll:|Ability:|:\d\b|Physical copy"
+    r"|#\d|PlayLoot|Roll:|Ability:|:\d\b|Physical copy|Stack entry"
+    # Internal CamelCase stack labels such as CombatHitDamage or Recharge.
+    r"|\b(?:" + "|".join(sorted(_STACK_LABELS, key=len, reverse=True)) + r")\b"
 )
 
 
@@ -587,20 +599,48 @@ def _inspections(view):
 
 
 def test_identifier_scan_rejects_physical_ids_card_ids_and_zero_based_slots():
-    for leak in ("copy loot-6", "Fly (slot 0)", "[slot 0]", "FLY dies", "CAIN"):
+    leaks = (
+        "copy loot-6",
+        "Fly (slot 0)",
+        "[slot 0]",
+        "FLY dies",
+        "CAIN",
+        "P1 buys DRY_BABY (10c)",
+        "P1 buys MEAT! (10c)",
+        "  CombatHitDamage · A [combat damage]",
+        "  > [MonsterDeath] resolves",
+        "[Recharge]",
+        "GrantExtraLootPlay",
+        "Stack entry 3 was cancelled",
+    )
+    for leak in leaks:
         assert RAW_IDENTIFIER.search(leak), leak
-    for public in ("Fly (position 1)", "Place Fly in monster slot 1", "Cain", "HP 2/3"):
-        assert not RAW_IDENTIFIER.search(public), public
+    public = (
+        "Fly (position 1)",
+        "Place Fly in monster slot 1",
+        "Cain",
+        "HP 2/3",
+        "  combat hit damage · A [combat damage]",
+        "P1 buys Meat! (10c)",
+    )
+    for text in public:
+        assert not RAW_IDENTIFIER.search(text), text
 
 
-@pytest.mark.parametrize("seed", [0, 1])
-def test_seeded_demo_presentation_shows_no_internal_identifiers(seed):
+@pytest.mark.parametrize(
+    ("policy", "seed"), [("combat", 0), ("combat", 1), ("economy", 0)]
+)
+def test_seeded_demo_presentation_shows_no_internal_identifiers(policy, seed):
+    from agents import economy_bot
     from foursouls.cli.app import build_demo_game
-    from foursouls.engine.events import StackItemPushed
+    from foursouls.engine.events import ShopBought, StackItemPushed
 
+    choose = choose_command if policy == "combat" else economy_bot.choose_command
     game = build_demo_game(seed=seed, check_conservation=False)
-    events, labels = list(game.log.events), set()
-    while not game.game_over and len(game.log.events) < 20_000:
+    events, labels, bought = list(game.log.events), set(), False
+    for _ in range(4000):  # the diagnostics command cap
+        if game.game_over or (policy == "economy" and bought):
+            break
         actor = game.acting_seat
         view = game.observe(actor, events=events)
         text = "\n".join(
@@ -612,8 +652,14 @@ def test_seeded_demo_presentation_shows_no_internal_identifiers(seed):
             )
         )
         assert not RAW_IDENTIFIER.findall(text), RAW_IDENTIFIER.findall(text)
-        events = list(game.step(choose_command(view), actor=actor).events)
+        events = list(game.step(choose(view), actor=actor).events)
         labels.update(e.label for e in events if isinstance(e, StackItemPushed))
-    # The panel and log above covered monster events and triggered abilities.
-    assert any(label.startswith("Ability:") for label in labels)
-    assert any(label == label.upper() and "_" in label for label in labels)
+        bought = bought or any(isinstance(e, ShopBought) for e in view.events)
+    # The scan covered internal CamelCase labels such as CombatHitDamage.
+    assert labels & set(_STACK_LABELS)
+    if policy == "economy":
+        assert bought  # purchase lines were rendered and scanned
+    else:
+        # Monster events and triggered abilities were rendered and scanned.
+        assert any(label.startswith("Ability:") for label in labels)
+        assert any(label == label.upper() and "_" in label for label in labels)
