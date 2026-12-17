@@ -322,14 +322,13 @@ def _build_action(game: Game, cmd: Command) -> LegalAction:
             command=cmd,
         )
     if isinstance(cmd, PlaceRevealedMonster):
-        card_id = str(game.pending_deck_attack.card_id or "unknown")
-        name = pretty_name(card_id)
+        name = str(game.pending_deck_attack.card_id or "unknown")
         return LegalAction(
             key=f"place_revealed:{cmd.slot_index}",
             kind=cmd.kind,
-            description=f"Place {name} in monster slot {cmd.slot_index + 1}",
+            description=f"Place {pretty_name(name)} in monster slot {cmd.slot_index + 1}",
             command=cmd,
-            metadata={"slot_index": cmd.slot_index, "card_id": card_id},
+            metadata={"slot_index": cmd.slot_index, "card_id": name},
         )
     if isinstance(cmd, AttackMonster):
         return _attack_monster(game, cmd)

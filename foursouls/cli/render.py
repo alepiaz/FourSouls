@@ -6,8 +6,8 @@ import json
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from foursouls.cards.names import pretty_name as pretty_name
 from foursouls.cards.names import display_name, stack_label_name
+from foursouls.cards.names import pretty_name as pretty_name
 from foursouls.cli.menus import group_cards
 from foursouls.engine.observation import (
     CardView,
