@@ -422,27 +422,34 @@ def _combat_preview_rows(
     if preview.roll is None or preview.is_hit is None:
         rows.append("  Waiting for the attack roll")
         return tuple(rows)
-    roll_id = (
-        _roll_id(preview.roll_stack_id, debug)
-        if preview.roll_stack_id is not None
-        else ""
-    )
-    outcome = "hit" if preview.is_hit else "miss"
-    recipient = preview.monster.name if preview.is_hit else str(preview.attacker)
-    damage = (
-        f"{preview.damage} damage to {recipient} before prevention"
-        if preview.damage
-        else "no damage"
-    )
-    rows.append(
-        f"  Attack roll {preview.roll}{roll_id}: provisional {outcome}, {damage}"
-    )
+    rows.append(_preview_outcome_row(preview, debug))
     if preview.shields:
         rows.append(
             "  Shields and replacements: "
             + "; ".join(map(_shield_text, preview.shields))
         )
     return tuple(rows)
+
+
+def _preview_outcome_row(preview: CombatPreviewView, debug: bool) -> str:
+    roll_id = (
+        _roll_id(preview.roll_stack_id, debug)
+        if preview.roll_stack_id is not None
+        else ""
+    )
+    outcome = "hit" if preview.is_hit else "miss"
+    status = "final" if preview.finalized else "provisional"
+    recipient = (
+        preview.monster.name
+        if preview.recipient_player is None
+        else str(preview.recipient_player)
+    )
+    damage = (
+        f"{preview.damage} damage to {recipient} before replacement"
+        if preview.damage
+        else "no damage"
+    )
+    return f"  Attack roll {preview.roll}{roll_id}: {status} {outcome}, {damage}"
 
 
 def _shield_text(shield: ShieldView) -> str:

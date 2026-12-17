@@ -167,6 +167,8 @@ class CombatPreviewView:
     is_hit: bool | None
     damage: int
     shields: tuple[ShieldView, ...]
+    recipient_player: PlayerId | None = None  # None: the attacked monster
+    finalized: bool = False  # the roll is final and its damage is on the stack
 
 
 @dataclass(frozen=True, slots=True)
@@ -634,6 +636,8 @@ def _combat_preview(game: Game, public: frozenset[CardRef]) -> CombatPreviewView
         preview.is_hit,
         preview.damage,
         shields,
+        preview.recipient_player,
+        preview.finalized,
     )
 
 

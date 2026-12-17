@@ -303,7 +303,9 @@ slice.
 
 **R17.3 combat preview.** During an attack the board shows the attacker, the
 monster's position and the required roll. With a pending attack die it also
-shows a provisional hit or miss and the expected damage and recipient. The
+shows a provisional hit or miss and the expected damage and recipient. Once
+the roll is final, the stacked damage is shown as final. The preview ends when
+the attack is no longer live, such as when the monster dies. The
 engine projects these from `attack_roll_outcome` and the damage proposal that
 resolution would stack. Acceptance covers a die that is rerolled or set, a
 live evasion change and the attack roll occurrence. The expected damage is the amount

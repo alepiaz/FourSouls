@@ -12,6 +12,7 @@ from foursouls.cards.monsters import CARRION_QUEEN, CLOTTY, HORF, THE_DUKE_OF_FL
 from foursouls.cards.treasures import THE_D6
 from foursouls.cli.app import build_demo_game
 from foursouls.cli.render import render_board
+from foursouls.engine.dice import attack_roll_is_live
 from foursouls.engine.events import CombatRollResult
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
@@ -24,6 +25,7 @@ from foursouls.model.commands import (
 from foursouls.model.game_state import GameState
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import RollTarget
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import choose_attack, place_die, reach_action
@@ -121,7 +123,7 @@ def test_preview_follows_a_pending_die_from_miss_to_hit(monkeypatch):
         1,
     )
     assert preview_lines(game.observe(B))[1] == (
-        "Attack roll 2: provisional miss, 1 damage to A before prevention"
+        "Attack roll 2: provisional miss, 1 damage to A before replacement"
     )
 
     game.step(PlayLoot(magician, RollTarget(die.stack_id)), actor=A)
@@ -131,7 +133,7 @@ def test_preview_follows_a_pending_die_from_miss_to_hit(monkeypatch):
     hit = game.observe(A).combat_preview
     assert (hit.roll, hit.is_hit, hit.damage) == (6, True, 1)
     assert preview_lines(game.observe(A))[1] == (
-        "Attack roll 6: provisional hit, 1 damage to Clotty before prevention"
+        "Attack roll 6: provisional hit, 1 damage to Clotty before replacement"
     )
 
     result = next(e for e in cycle(game) if isinstance(e, CombatRollResult))
@@ -282,9 +284,36 @@ def test_miss_preview_lists_the_attacker_shield(monkeypatch):
     game.state.get_player(A).damage_cap = 1
     lines = preview_lines(game.observe(B))
     assert (
-        lines[1] == "Attack roll 1: provisional miss, 1 damage to A before prevention"
+        lines[1] == "Attack roll 1: provisional miss, 1 damage to A before replacement"
     )
     assert lines[2] == "Shields and replacements: damage cap 1; shield 2"
+
+
+def test_finalized_damage_is_shown_until_the_killed_monster_ends_the_preview(
+    monkeypatch,
+):
+    game = setup(monkeypatch, [6], monster=HORF)
+    choose_attack(game, AttackMonster(0), actor=A)
+    place_die(game)
+    result = next(e for e in cycle(game) if isinstance(e, CombatRollResult))
+    assert result.is_hit
+    assert game.stack.top().metadata.kind is StackKind.COMBAT_DAMAGE
+    final = game.observe(B).combat_preview
+    assert (final.roll, final.is_hit, final.damage, final.finalized) == (
+        6,
+        True,
+        1,
+        True,
+    )
+    assert (final.roll_stack_id, final.recipient_player) == (None, None)
+    assert preview_lines(game.observe(B))[1] == (
+        "Attack roll 6: final hit, 1 damage to Horf before replacement"
+    )
+    cycle(game)  # the hit kills Horf; its death waits on the stack
+    assert game.zones.monster_slots.get(0).current_hp == 0
+    view = game.observe(A)
+    assert view.combat_preview is None
+    assert "Combat preview" not in render_board(view)
 
 
 @pytest.mark.parametrize("seed", [0, 1])
@@ -296,8 +325,10 @@ def test_seeded_previews_match_the_finalized_combat_result(seed):
             break
         actor = game.acting_seat
         view = game.observe(actor)
-        events = game.step(choose_command(view), actor=actor).events
         preview = view.combat_preview
+        # A preview is shown only while the attack can still roll or deal damage.
+        assert preview is None or attack_roll_is_live(game, game.combat)
+        events = game.step(choose_command(view), actor=actor).events
         for event in events:
             if (
                 isinstance(event, CombatRollResult)
