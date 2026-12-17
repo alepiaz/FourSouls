@@ -98,8 +98,33 @@ def _card_option(label: str, actions: tuple[ActionView, ...]) -> MenuOption:
     return MenuOption(label, choice.children, choice.action)
 
 
+def copy_numbers(view: Observation) -> dict[InstanceId, int]:
+    """Number same-design copies within each visible zone.
+
+    Menus, inspection and item target labels share this numbering, so a copy
+    keeps one number whatever its charge, counters or offered actions.
+    """
+    zones = (
+        view.hand,
+        *(zone for player in view.players for zone in (player.items, player.souls)),
+        *(player.curses for player in view.players),
+    )
+    numbers: dict[InstanceId, int] = {}
+    for zone in zones:
+        designs = Counter(card.ref.card_id for card in zone)
+        seen: Counter = Counter()
+        for card in zone:
+            if designs[card.ref.card_id] > 1:
+                seen[card.ref.card_id] += 1
+                numbers[card.ref.instance_id] = seen[card.ref.card_id]
+    return numbers
+
+
 def _copy_menu(
-    cards: tuple[CardView, ...], actions: tuple[ActionView, ...], debug: bool = False
+    cards: tuple[CardView, ...],
+    actions: tuple[ActionView, ...],
+    debug: bool = False,
+    numbers: dict[InstanceId, int] | None = None,
 ) -> MenuOption:
     choices = {
         card.ref.instance_id: tuple(
@@ -114,7 +139,8 @@ def _copy_menu(
         f"{cards[0].name} \u00d7{len(cards)}",
         tuple(
             _card_option(
-                f"copy {index}" + (f" [{card.ref.instance_id}]" if debug else ""),
+                f"copy {(numbers or {}).get(card.ref.instance_id, index)}"
+                + (f" [{card.ref.instance_id}]" if debug else ""),
                 choices[card.ref.instance_id],
             )
             for index, card in enumerate(cards, 1)
@@ -167,9 +193,10 @@ def _cards_menu(
     )
     matching = tuple(card for card in cards if card.ref.instance_id in sources)
     matched_ids = {card.ref.instance_id for card in matching}
+    numbers = copy_numbers(view)
     return (
         *(
-            _copy_menu(group, actions, debug)
+            _copy_menu(group, actions, debug, numbers)
             for group in group_cards(actions, matching)
         ),
         *(_leaf(action) for action in actions if action.source_id not in matched_ids),

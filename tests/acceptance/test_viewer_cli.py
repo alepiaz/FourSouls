@@ -663,3 +663,52 @@ def test_seeded_demo_presentation_shows_no_internal_identifiers(policy, seed):
         # Monster events and triggered abilities were rendered and scanned.
         assert any(label.startswith("Ability:") for label in labels)
         assert any(label == label.upper() and "_" in label for label in labels)
+
+
+def test_copy_numbers_agree_across_menu_inspection_and_target_labels():
+    from foursouls.cli.controller import _card_choices
+    from foursouls.cli.menus import copy_numbers
+    from foursouls.engine.actions import _target_label
+    from foursouls.model.target import ItemTarget
+
+    hearts = tuple(ref(f"yum-{n}", YUM_HEART) for n in (1, 2, 3))
+    game = setup(
+        items=tuple((A, heart) for heart in hearts), monsters=(ref("fly", FLY),)
+    )
+    reach_action(game)
+    game.state.get_player(A).items[0].tap()
+    view = game.observe(A)
+    numbers = copy_numbers(view)
+    assert [numbers[h.instance_id] for h in hearts] == [1, 2, 3]
+
+    items = next(o for o in build_menu(view) if o.label == "Activate an item")
+    (group,) = items.children
+    assert group.label == "Yum Heart \u00d72"
+    for option in group.children:
+        sources = {action.source_id for _, action in leaves(option.children)}
+        (source,) = sources
+        assert option.label.startswith(f"copy {numbers[source]} ")
+        heart = next(h for h in hearts if h.instance_id == source)
+        assert _target_label(game, ItemTarget(A, heart)).endswith(
+            f"(A, copy {numbers[source]})"
+        )
+    assert [o.label.split(" ")[1] for o in group.children] == ["2", "3"]
+    (player,) = (p for p in view.players if p.seat == A)
+    assert _card_choices(player.items, False, numbers) == (
+        "Yum Heart (copy 1)",
+        "Yum Heart (copy 2)",
+        "Yum Heart (copy 3)",
+    )
+
+
+@pytest.mark.parametrize("debug", [False, True])
+def test_run_forwards_debug_presentation_to_the_game_loop(monkeypatch, capsys, debug):
+    game = setup(own=(ref("coin", LOOT_COIN),), monsters=(ref("fly", FLY),))
+    reach_action(game)
+    answers = iter(("", "q"))
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    run(game, debug=debug)
+    output = capsys.readouterr().out
+    assert ("Pass priority [pass]" in output) is debug
+    assert ("Physical copy" in output) is False
+    assert "Quit. Goodbye." in output

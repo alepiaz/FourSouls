@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from foursouls.cli.menus import build_menu
+from foursouls.cli.menus import build_menu, copy_numbers
 from foursouls.cli.render import (
     current_card_state,
     render_board,
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
         Observation,
         PlayerView,
     )
-    from foursouls.model.refs import PlayerId
+    from foursouls.model.refs import InstanceId, PlayerId
     from foursouls.model.rolls import RollView
 
 
@@ -96,11 +96,16 @@ def _inspection_sections(
     return tuple((name, cards) for name, cards in sections if cards)
 
 
-def _card_choices(cards: tuple[CardView, ...], debug: bool) -> tuple[str, ...]:
+def _card_choices(
+    cards: tuple[CardView, ...], debug: bool, numbers: dict[InstanceId, int]
+) -> tuple[str, ...]:
     labels = []
     for card in cards:
         same = [other for other in cards if other.name == card.name]
-        copy = f" (copy {same.index(card) + 1})" if len(same) > 1 else ""
+        # Zone numbering matches menus and target labels; other sections,
+        # such as covered monsters, number within the section.
+        number = numbers.get(card.ref.instance_id, same.index(card) + 1)
+        copy = f" (copy {number})" if len(same) > 1 else ""
         internal = f" [{card.ref.instance_id}]" if debug else ""
         labels.append(f"{card.name}{copy}{internal}")
     return tuple(labels)
@@ -115,7 +120,7 @@ def _inspect(view: Observation, debug: bool = False) -> bool:
         name, cards = sections[section]
         while True:
             print(name)
-            selected = _select(_card_choices(cards, debug), ("b",))
+            selected = _select(_card_choices(cards, debug, copy_numbers(view)), ("b",))
             if selected == "q":
                 return False
             if isinstance(selected, str):
