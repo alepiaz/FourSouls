@@ -287,6 +287,10 @@ VIEWER_PAID_CANCEL:
     assert "Pay 2¢: Cancel stack item" in choice.label
     assert choice.action.command == command and not choice.children
     log += game.step(choose_in_terminal(monkeypatch, view, command), actor=B).events
+    cancelling = game.observe(A)
+    rows = render_board(cancelling).splitlines()
+    assert "  Paid cancel fixture · B [activated ability] → The D6" in rows
+    assert f"→ The D6 [#{activation.stack_id}]" in render_board(cancelling, debug=True)
     events = cycle(game)
     narrative = render_events((*log, *events))
     assert "  > [The D6] pushed to stack" in narrative
@@ -355,6 +359,17 @@ VIEWER_TWO_MODES:
         assert labels == {"Tap: Reroll the die.", "Pay 2¢: Set the die to 6."}
     command = ActivateItem(item.instance_id, target, ability_id="set_face")
     assert choose_in_terminal(monkeypatch, view, command, prefix=("b",)) == command
+
+
+def test_monster_target_on_stack_shows_position_and_slot_only_in_debug():
+    heart = ref("yum", YUM_HEART)
+    game = setup(items=((A, heart),), monsters=(ref("fly", FLY),))
+    reach_action(game)
+    game.step(ActivateItem(heart.instance_id, game.monster_target(0)), actor=A)
+    view = game.observe(A)
+    board = render_board(view).splitlines()
+    assert "  Yum Heart · A [activated ability] → Fly (position 1)" in board
+    assert "→ Fly (position 1, slot 0)" in render_board(view, debug=True)
 
 
 def test_stale_menu_target_keeps_its_original_incarnation(monkeypatch):
@@ -522,9 +537,60 @@ def test_debug_flag_only_changes_presentation(monkeypatch):
     assert calls == [{"debug": False}, {"debug": True}]
 
 
-RAW_IDENTIFIER = re.compile(
-    r"\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|#\d|PlayLoot|Roll:|Ability:|:\d\b|Physical copy"
+def _registered_card_ids():
+    from pathlib import Path
+
+    import yaml
+
+    from foursouls.cards.characters import CAIN, EVE, ISAAC, MAGDALENE
+
+    data = Path(__file__).resolve().parents[2] / "foursouls" / "data"
+    ids = {str(card) for card in (CAIN, EVE, ISAAC, MAGDALENE)}
+    for path in sorted(data.glob("*.yaml")):
+        ids.update(yaml.safe_load(path.read_text(encoding="utf-8")))
+    return frozenset(ids)
+
+
+CARD_IDS = _registered_card_ids()
+CARD_ID_TOKEN = re.compile(r"(?<![\w!'.])[A-Z0-9][A-Z0-9_!'.]*")
+INTERNAL = re.compile(
+    r"\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b"  # snake-case card IDs
+    r"|\b(?:loot|monster|treasure|char|eternal|soul|bonus|curse)-\d+\b"
+    r"|\(slot \d|\[slot \d|\bslot 0\b"  # 0-based slot indices
+    r"|#\d|PlayLoot|Roll:|Ability:|:\d\b|Physical copy"
 )
+
+
+class _Scanner:
+    """Find internal identifiers, including any registered card ID."""
+
+    def findall(self, text):
+        cards = [t for t in CARD_ID_TOKEN.findall(text) if t.rstrip(".") in CARD_IDS]
+        return INTERNAL.findall(text) + cards
+
+    def search(self, text):
+        return bool(self.findall(text))
+
+
+RAW_IDENTIFIER = _Scanner()
+
+
+def _inspections(view):
+    from foursouls.cli.controller import _inspection_sections
+    from foursouls.cli.render import current_card_state, render_inspection
+
+    return (
+        render_inspection(card, current_card_state(view, card))
+        for _, cards in _inspection_sections(view)
+        for card in cards
+    )
+
+
+def test_identifier_scan_rejects_physical_ids_card_ids_and_zero_based_slots():
+    for leak in ("copy loot-6", "Fly (slot 0)", "[slot 0]", "FLY dies", "CAIN"):
+        assert RAW_IDENTIFIER.search(leak), leak
+    for public in ("Fly (position 1)", "Place Fly in monster slot 1", "Cain", "HP 2/3"):
+        assert not RAW_IDENTIFIER.search(public), public
 
 
 @pytest.mark.parametrize("seed", [0, 1])
@@ -542,6 +608,7 @@ def test_seeded_demo_presentation_shows_no_internal_identifiers(seed):
                 render_board(view),
                 render_events(view.events, pending=view.rolls),
                 *menu_labels(build_menu(view)),
+                *_inspections(view),
             )
         )
         assert not RAW_IDENTIFIER.findall(text), RAW_IDENTIFIER.findall(text)
