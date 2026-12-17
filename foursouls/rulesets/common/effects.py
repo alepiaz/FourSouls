@@ -120,10 +120,10 @@ def _commit_uses(
         yield DamageUse("whole_damage_shield", spent)
         return
     absorbed = pool - recipient.prevent_damage
+    if amount - absorbed > dealt:  # the cap applies before the pool
+        yield DamageUse("damage_cap", dealt + absorbed)
     if absorbed:
         yield DamageUse("shield", absorbed)
-    if amount - absorbed > dealt:
-        yield DamageUse("damage_cap", dealt + absorbed)
 
 
 def commit_with_outcome(
@@ -135,6 +135,7 @@ def commit_with_outcome(
     *,
     target_zone_entry_id: str | None = None,
     origin_ref: CardRef | None = None,
+    source_zone: str | None = None,
 ) -> int:
     """Commit replaced damage to ``recipient`` and log its outcome.
 
@@ -165,6 +166,7 @@ def commit_with_outcome(
             source_card_ref=proposal.source_card_ref or origin_ref,
             target_card_ref=proposal.target_card_ref,
             target_zone_entry_id=target_zone_entry_id,
+            source_zone=source_zone,
         )
     )
     return dealt
@@ -318,6 +320,9 @@ class DealDamageEffect:
     source_card_ref: CardRef | None = None
     # Names the outcome's source when the proposal records none.
     origin_ref: CardRef | None = None
+    # The source card's zone, so a monster's ability is not shown as the
+    # controller's card.
+    source_zone: str | None = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
@@ -347,7 +352,13 @@ class DealDamageEffect:
         player = ctx.get_player(self.player_id)
         commit = partial(_commit_player_damage, player)
         dealt = commit_with_outcome(
-            self.game, proposal, replaced, player, commit, origin_ref=self.origin_ref
+            self.game,
+            proposal,
+            replaced,
+            player,
+            commit,
+            origin_ref=self.origin_ref,
+            source_zone=self.source_zone,
         )
         emit_committed_damage(self.game, proposal, dealt)
 

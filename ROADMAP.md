@@ -326,7 +326,8 @@ consumed whole damage shield, a prevention pool, Carrion Queen's prevention or
 Horf's extra damage. The event is not dispatched, so it triggers nothing. The
 event log renders the three values separately and names source and target
 from the payload, so a target that has left play keeps its name and 1-based
-board position. Debug adds the slot and physical copy ID from the same seat
+board position. A monster's ability is named after the monster, and damage a
+replacement adds is shown as added. Debug adds the slot and physical copy ID from the same seat
 observation. On seeds 0–19 winners, command counts and final digests are
 unchanged; every trace changes only by the added outcome events. Mama Mega's
 area damage and the all-players damage loot effect bypass the pipeline and

@@ -233,9 +233,11 @@ def _render_result_event(event: Event, debug: bool = False) -> str:
 
 def _render_damage_outcome(event: DamageOutcome, debug: bool) -> str:
     """Name source and target from the payload, so a departed target keeps its name."""
+    added = event.committed + event.prevented - event.attempted
     values = (
-        f"{event.attempted} attempted, {event.prevented} prevented,"
-        f" {event.committed} dealt"
+        f"{event.attempted} attempted, "
+        + (f"{added} added, " if added > 0 else "")
+        + f"{event.prevented} prevented, {event.committed} dealt"
     )
     used = "; ".join(
         _shield_phrase(use.kind, use.amount, pretty_name(_card_id(use.source)))
@@ -256,10 +258,11 @@ def _damage_source(event: DamageOutcome, debug: bool) -> str:
     name = pretty_name(ref.card_id) if ref is not None and ref.card_id else None
     if event.source_monster_slot is not None:
         return _board_place(name or "A monster", event.source_monster_slot, ref, debug)
-    if event.source_player_id is not None:
-        player = str(event.source_player_id)
-        return f"{player}'s {name}" if name else player
-    return name or "an effect"
+    if event.source_player_id is None or (name and event.source_zone == "monster_slot"):
+        # A monster's ability belongs to the monster, not its controller.
+        return name or "an effect"
+    player = str(event.source_player_id)
+    return f"{player}'s {name}" if name else player
 
 
 def _damage_target(event: DamageOutcome, debug: bool) -> str:

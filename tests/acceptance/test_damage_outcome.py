@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import pytest
+
 from foursouls.cards.loot import BOMB_BANG, LOOT_COIN, SOUL_HEART, TWO_CENTS
-from foursouls.cards.monsters import HEADLESS_HORSEMAN
-from foursouls.cards.treasures import YUM_HEART
+from foursouls.cards.monsters import (
+    CARRION_QUEEN,
+    HEADLESS_HORSEMAN,
+    HORF,
+    THE_DUKE_OF_FLIES,
+)
+from foursouls.cards.treasures import DRY_BABY, YUM_HEART
 from foursouls.cli.render import render_events
 from foursouls.engine.event_dispatcher import _ABILITY_EVENT_TYPES
 from foursouls.engine.events import DamageDealt, DamageOutcome, DamageUse
@@ -158,3 +165,71 @@ def test_event_damage_names_its_origin_without_changing_damage_dealt(monkeypatch
     assert outcome_lines(game.observe(A, events=events)) == [
         "  > Damage from Cursed Chest to B: 1 attempted, 0 prevented, 1 dealt"
     ]
+
+
+def test_monster_ability_damage_is_not_shown_as_the_active_players_card():
+    from foursouls.cards.monsters import THE_BLOAT
+    from foursouls.rulesets.common.combat import place_monster_card
+    from tests.acceptance.test_sprint13_5_integration import (
+        _game,
+        _ref,
+        _resolve_all,
+    )
+
+    game = _game(seed=73, player_names=("A", "B", "C"))
+    place_monster_card(game, 0, _ref("bloat", THE_BLOAT))  # damages another player
+    events = list(game.log.events) + list(_resolve_all(game))
+    (outcome,) = (e for e in events if isinstance(e, DamageOutcome))
+    assert (outcome.source_player_id, outcome.source_zone) == (A, "monster_slot")
+    for seat in game.state.turn_order:
+        (line,) = outcome_lines(game.observe(seat, events=events))
+        assert line.startswith("  > Damage from The Bloat to "), line
+
+
+@pytest.mark.parametrize(
+    ("monster", "faces", "items", "expected"),
+    [
+        # A replacement adds damage: the increase is shown, not hidden.
+        (
+            HORF,
+            [2],
+            (),
+            "Horf (position 1) to A: 1 attempted, 1 added, 0 prevented,"
+            " 2 dealt (Horf +1 damage)",
+        ),
+        (
+            THE_DUKE_OF_FLIES,
+            [6, 1],
+            (),
+            "A to The Duke Of Flies (position 1):"
+            " 1 attempted, 1 prevented, 0 dealt (The Duke Of Flies prevents it on a roll of 1)",
+        ),
+        (
+            CARRION_QUEEN,
+            [4],
+            (),
+            "A to Carrion Queen (position 1): 1 attempted,"
+            " 1 prevented, 0 dealt (Carrion Queen prevents this damage)",
+        ),
+        (
+            HEADLESS_HORSEMAN,
+            [1],
+            (DRY_BABY,),
+            "Headless Horseman (position 1) to A:"
+            " 2 attempted, 1 prevented, 1 dealt (damage cap 1)",
+        ),
+    ],
+)
+def test_outcome_lists_replacements_and_caps_used(
+    monkeypatch, monster, faces, items, expected
+):
+    game = combat_setup(
+        monkeypatch,
+        faces,
+        monster=monster,
+        items=tuple(ref(f"item-{n}", card) for n, card in enumerate(items)),
+    )
+    attack(game)
+    events = settle(game, cycles=6)
+    (line,) = outcome_lines(game.observe(B, events=events))
+    assert line == "  > Damage from " + expected

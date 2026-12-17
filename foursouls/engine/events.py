@@ -464,6 +464,8 @@ class DamageOutcome(Event):
     source_card_ref: CardRef | None = None
     target_card_ref: CardRef | None = None
     target_zone_entry_id: str | None = None
+    # The zone of an ability's source card, such as ``monster_slot``.
+    source_zone: str | None = None
 
 
 # ---------------------------------------------------------------------------
