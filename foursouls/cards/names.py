@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 
 _CARD_NAMES: dict[str, str] = {
@@ -54,8 +55,17 @@ def _words(identifier: str) -> str:
 
 
 def _ability_label(ability_id: str, source_name: str | None) -> str:
-    ability = _words(ability_id)
+    # Triggered entries append the effect index, as in "Ability:<id>:0".
+    ability = _words(ability_id.split(":", 1)[0])
     return f"{source_name}: {ability}" if source_name else ability
+
+
+_CARD_ID = re.compile(r"[A-Z0-9][A-Z0-9_!'.]*")
+
+
+def display_name(text: str) -> str:
+    """Return a card's display name for a raw card ID; keep other text."""
+    return pretty_name(text) if _CARD_ID.fullmatch(text) else text
 
 
 _PREFIXED_LABELS: dict[str, Callable[[str, str | None], str]] = {
@@ -69,7 +79,8 @@ def stack_label_name(label: str | None, source_name: str | None = None) -> str:
     """Readable name for an internal stack entry label.
 
     Labels stay unchanged in events and on the stack; only presentation maps
-    them. Unknown labels, such as card names, pass through unchanged.
+    them. Monster events are labelled with their card ID, optionally followed
+    by ": <ability_id>"; other labels, such as item names, pass through.
     """
     if not label:
         return source_name or "effect"
@@ -79,7 +90,6 @@ def stack_label_name(label: str | None, source_name: str | None = None) -> str:
     handler = _PREFIXED_LABELS.get(prefix) if separator else None
     if handler is not None:
         return handler(rest, source_name)
-    # Monster event abilities are labelled "<card name>: <ability_id>".
     if separator and rest.startswith(" "):
-        return f"{prefix}: {_words(rest)}"
-    return label
+        return f"{display_name(prefix)}: {_words(rest)}"
+    return display_name(label)

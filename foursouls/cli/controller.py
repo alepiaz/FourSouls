@@ -22,14 +22,17 @@ if TYPE_CHECKING:
         PlayerView,
     )
     from foursouls.model.refs import PlayerId
+    from foursouls.model.rolls import RollView
 
 
 def display_board(view: Observation, *, debug: bool = False) -> None:
     print(render_board(view, debug=debug))
 
 
-def display_events(events: Sequence[Event], *, debug: bool = False) -> None:
-    text = render_events(events, debug=debug)
+def display_events(
+    events: Sequence[Event], *, debug: bool = False, pending: Sequence[RollView] = ()
+) -> None:
+    text = render_events(events, debug=debug, pending=pending)
     if text:
         print(text)
 

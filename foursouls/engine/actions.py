@@ -182,6 +182,19 @@ def _card_target_label(
 def _order_name(game: Game, target: TriggerOrderTarget | ReplacementOrderTarget) -> str:
     if isinstance(target, ReplacementOrderTarget):
         return _replacement_name(game, target)
+    name = _trigger_name(game, target)
+    decision = game.pending_decision
+    same = [
+        other
+        for other in (decision.candidates if decision is not None else ())
+        if isinstance(other, TriggerOrderTarget) and _trigger_name(game, other) == name
+    ]
+    if len(same) < 2 or target not in same:
+        return name
+    return f"{name} ({same.index(target) + 1} of {len(same)})"
+
+
+def _trigger_name(game: Game, target: TriggerOrderTarget) -> str:
     pending = game.ability_engine.trigger_queue.get(target)
     ability = (pending.context.ability_id or "ability").replace("_", " ")
     return f"{pretty_name(pending.context.source.card_ref.card_id)}: {ability}"
@@ -309,13 +322,14 @@ def _build_action(game: Game, cmd: Command) -> LegalAction:
             command=cmd,
         )
     if isinstance(cmd, PlaceRevealedMonster):
-        name = str(game.pending_deck_attack.card_id or "unknown")
+        card_id = str(game.pending_deck_attack.card_id or "unknown")
+        name = pretty_name(card_id)
         return LegalAction(
             key=f"place_revealed:{cmd.slot_index}",
             kind=cmd.kind,
             description=f"Place {name} in monster slot {cmd.slot_index + 1}",
             command=cmd,
-            metadata={"slot_index": cmd.slot_index, "card_id": name},
+            metadata={"slot_index": cmd.slot_index, "card_id": card_id},
         )
     if isinstance(cmd, AttackMonster):
         return _attack_monster(game, cmd)

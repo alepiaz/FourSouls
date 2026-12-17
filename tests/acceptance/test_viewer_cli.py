@@ -1,6 +1,7 @@
 """R17 viewer contract through the public referee and terminal input."""
 
 import json
+import re
 from dataclasses import FrozenInstanceError, asdict
 
 import pytest
@@ -242,6 +243,15 @@ VIEWER_PAID_CANCEL:
     (die,) = game.pending_rolls()
     labels = [action.target_label for action in game.observe(A).actions]
     assert "A's non-attack roll (4)" in labels
+    from foursouls.engine.events import RollModified
+    from foursouls.model.rolls import RollOperation
+
+    later = (RollModified(die.stack_id, B, RollOperation.REROLL, 4, 2),)
+    assert render_events(later) == "B changed a roll from 4 to 2 (reroll)."
+    assert (
+        render_events(later, pending=game.observe(A).rolls)
+        == "B changed A's non-attack roll from 4 to 2 (reroll)."
+    )
     log = list(
         game.step(
             ActivateItem(d6.instance_id, RollTarget(die.stack_id)), actor=A
@@ -510,3 +520,33 @@ def test_debug_flag_only_changes_presentation(monkeypatch):
     app.main([])
     app.main(["--debug"])
     assert calls == [{"debug": False}, {"debug": True}]
+
+
+RAW_IDENTIFIER = re.compile(
+    r"\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|#\d|PlayLoot|Roll:|Ability:|:\d\b|Physical copy"
+)
+
+
+@pytest.mark.parametrize("seed", [0, 1])
+def test_seeded_demo_presentation_shows_no_internal_identifiers(seed):
+    from foursouls.cli.app import build_demo_game
+    from foursouls.engine.events import StackItemPushed
+
+    game = build_demo_game(seed=seed, check_conservation=False)
+    events, labels = list(game.log.events), set()
+    while not game.game_over and len(game.log.events) < 20_000:
+        actor = game.acting_seat
+        view = game.observe(actor, events=events)
+        text = "\n".join(
+            (
+                render_board(view),
+                render_events(view.events, pending=view.rolls),
+                *menu_labels(build_menu(view)),
+            )
+        )
+        assert not RAW_IDENTIFIER.findall(text), RAW_IDENTIFIER.findall(text)
+        events = list(game.step(choose_command(view), actor=actor).events)
+        labels.update(e.label for e in events if isinstance(e, StackItemPushed))
+    # The panel and log above covered monster events and triggered abilities.
+    assert any(label.startswith("Ability:") for label in labels)
+    assert any(label == label.upper() and "_" in label for label in labels)

@@ -284,10 +284,12 @@ retains the catalog-wide title audit.
 
 **R17.3 presentation labels.** The board stack panel and the event log name
 stack entries from their source card or a readable kind, such as
-**2 Cents!**, *non-attack roll* or *combat hit damage*. Item, soul, stack and
-roll targets use card names, owners, copy numbers and roll owners instead of
-card IDs, stack IDs or slot indices. Monsters keep their 1-based board
-position. `python -m foursouls.cli --debug` adds stack, roll and decision IDs,
+**2 Cents!**, *non-attack roll*, *combat hit damage* or **Cursed Chest**.
+Combat, death and revealed-monster lines use card names. Item, soul, stack,
+roll, trigger-order and replacement-order targets use card names, owners, copy
+numbers and roll owners instead of card IDs, stack IDs, ability instance IDs or
+slot indices. Monsters keep their 1-based board position. A seeded demo scan
+checks that board, log and menus show none of these identifiers. `python -m foursouls.cli --debug` adds stack, roll and decision IDs,
 internal labels, slot indices, physical copy IDs and exact command keys. It
 renders the same seat-bound observation, so debug output is identical for
 states that differ only in hidden information. Stack labels and event payloads

@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from foursouls.cards.names import pretty_name as pretty_name
-from foursouls.cards.names import stack_label_name
+from foursouls.cards.names import display_name, stack_label_name
 from foursouls.cli.menus import group_cards
 from foursouls.engine.observation import (
     CardView,
@@ -37,6 +37,7 @@ if TYPE_CHECKING:
         LootPlayed,
         PileObserved,
     )
+    from foursouls.model.rolls import RollView
     from foursouls.model.target import AnyTarget
 
 
@@ -127,7 +128,7 @@ def render_event(
         return f"  > {e.player_id} declares an attack"
     if isinstance(e, CombatEntered):
         return (
-            f"  > Combat: {e.attacker_id} vs {e.monster_name}"
+            f"  > Combat: {e.attacker_id} vs {display_name(e.monster_name)}"
             f" (HP {e.monster_hp}, evade {e.monster_evade})"
         )
     if isinstance(e, RollPlaced):
@@ -165,7 +166,7 @@ def render_event(
     if isinstance(e, SoulGranted):
         return f"  > {e.player_id} claims a soul!"
     if isinstance(e, PlayerDied):
-        return f"  > {e.player_id} is killed by {e.monster_name}!"
+        return f"  > {e.player_id} is killed by {display_name(e.monster_name)}!"
     if isinstance(e, GameWon):
         return f"  > {e.player_id} reached {e.soul_count} soul value."
 
@@ -212,7 +213,7 @@ def _render_result_event(event: Event, debug: bool = False) -> str:
     )
 
     if isinstance(event, MonsterDied):
-        return f"  > {event.monster_name} dies"
+        return f"  > {display_name(event.monster_name)} dies"
     if isinstance(event, (HandObserved, ItemVoteCast, PileObserved)):
         return _render_observed_cards(event)
     if isinstance(event, RewardDrawShortfall):
@@ -243,11 +244,22 @@ def _render_observed_cards(event: HandObserved | ItemVoteCast | PileObserved) ->
     return f"  > {label} {event.deck} {event.pile}: {names}"
 
 
-def render_events(events: Sequence[Event], *, debug: bool = False) -> str:
-    """Format a sequence of events as a multi-line narrative."""
+def render_events(
+    events: Sequence[Event],
+    *,
+    debug: bool = False,
+    pending: Sequence[RollView] = (),
+) -> str:
+    """Format a sequence of events as a multi-line narrative.
+
+    ``pending`` names dice placed before this narrative, such as the
+    observation's current rolls.
+    """
     from foursouls.engine.events import RollPlaced
 
-    rolls: RollNames = {}
+    rolls: RollNames = {
+        die.stack_id: _roll_name(die.roller, die.category.value) for die in pending
+    }
     lines = []
     for event in events:
         lines.append(render_event(event, debug=debug, rolls=rolls))

@@ -249,6 +249,7 @@ def _play(game: Game, debug: bool = False) -> None:
         display_events(
             tuple(event for event in view.events if event not in view.item_ballots),
             debug=debug,
+            pending=view.rolls,
         )
         chosen = prompt_action(view, debug=debug)
         if chosen is None:
