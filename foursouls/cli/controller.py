@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from foursouls.cli.menus import build_menu
+from foursouls.cli.menus import build_menu, copy_numbers
 from foursouls.cli.render import (
     current_card_state,
     render_board,
@@ -21,15 +21,18 @@ if TYPE_CHECKING:
         Observation,
         PlayerView,
     )
-    from foursouls.model.refs import PlayerId
+    from foursouls.model.refs import InstanceId, PlayerId
+    from foursouls.model.rolls import RollView
 
 
-def display_board(view: Observation) -> None:
-    print(render_board(view))
+def display_board(view: Observation, *, debug: bool = False) -> None:
+    print(render_board(view, debug=debug))
 
 
-def display_events(events: Sequence[Event]) -> None:
-    text = render_events(events)
+def display_events(
+    events: Sequence[Event], *, debug: bool = False, pending: Sequence[RollView] = ()
+) -> None:
+    text = render_events(events, debug=debug, pending=pending)
     if text:
         print(text)
 
@@ -93,7 +96,22 @@ def _inspection_sections(
     return tuple((name, cards) for name, cards in sections if cards)
 
 
-def _inspect(view: Observation) -> bool:
+def _card_choices(
+    cards: tuple[CardView, ...], debug: bool, numbers: dict[InstanceId, int]
+) -> tuple[str, ...]:
+    labels = []
+    for card in cards:
+        same = [other for other in cards if other.name == card.name]
+        # Zone numbering matches menus and target labels; other sections,
+        # such as covered monsters, number within the section.
+        number = numbers.get(card.ref.instance_id, same.index(card) + 1)
+        copy = f" (copy {number})" if len(same) > 1 else ""
+        internal = f" [{card.ref.instance_id}]" if debug else ""
+        labels.append(f"{card.name}{copy}{internal}")
+    return tuple(labels)
+
+
+def _inspect(view: Observation, debug: bool = False) -> bool:
     sections = _inspection_sections(view)
     while True:
         section = _select(tuple(name for name, _ in sections), ("b",))
@@ -102,20 +120,18 @@ def _inspect(view: Observation) -> bool:
         name, cards = sections[section]
         while True:
             print(name)
-            selected = _select(
-                tuple(f"{card.name} [{card.ref.instance_id}]" for card in cards), ("b",)
-            )
+            selected = _select(_card_choices(cards, debug, copy_numbers(view)), ("b",))
             if selected == "q":
                 return False
             if isinstance(selected, str):
                 break
             card = cards[selected]
-            print(render_inspection(card, current_card_state(view, card)))
+            print(render_inspection(card, current_card_state(view, card), debug=debug))
 
 
-def prompt_action(view: Observation) -> ActionView | None:
+def prompt_action(view: Observation, *, debug: bool = False) -> ActionView | None:
     """Navigate a stable view until an offered command is chosen or the user quits."""
-    path = [build_menu(view)]
+    path = [build_menu(view, debug=debug)]
     while True:
         menu = path[-1]
         selected = _select(tuple(option.label for option in menu), ("b", "i", "q"))
@@ -125,7 +141,7 @@ def prompt_action(view: Observation) -> ActionView | None:
             if len(path) > 1:
                 path.pop()
         elif selected == "i":
-            if not _inspect(view):
+            if not _inspect(view, debug):
                 return None
         elif isinstance(selected, int):
             option = menu[selected]

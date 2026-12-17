@@ -98,8 +98,33 @@ def _card_option(label: str, actions: tuple[ActionView, ...]) -> MenuOption:
     return MenuOption(label, choice.children, choice.action)
 
 
+def copy_numbers(view: Observation) -> dict[InstanceId, int]:
+    """Number same-design copies within each visible zone.
+
+    Menus, inspection and item target labels share this numbering, so a copy
+    keeps one number whatever its charge, counters or offered actions.
+    """
+    zones = (
+        view.hand,
+        *(zone for player in view.players for zone in (player.items, player.souls)),
+        *(player.curses for player in view.players),
+    )
+    numbers: dict[InstanceId, int] = {}
+    for zone in zones:
+        designs = Counter(card.ref.card_id for card in zone)
+        seen: Counter = Counter()
+        for card in zone:
+            if designs[card.ref.card_id] > 1:
+                seen[card.ref.card_id] += 1
+                numbers[card.ref.instance_id] = seen[card.ref.card_id]
+    return numbers
+
+
 def _copy_menu(
-    cards: tuple[CardView, ...], actions: tuple[ActionView, ...]
+    cards: tuple[CardView, ...],
+    actions: tuple[ActionView, ...],
+    debug: bool = False,
+    numbers: dict[InstanceId, int] | None = None,
 ) -> MenuOption:
     choices = {
         card.ref.instance_id: tuple(
@@ -113,30 +138,43 @@ def _copy_menu(
     return MenuOption(
         f"{cards[0].name} \u00d7{len(cards)}",
         tuple(
-            _card_option(str(card.ref.instance_id), choices[card.ref.instance_id])
-            for card in cards
+            _card_option(
+                f"copy {(numbers or {}).get(card.ref.instance_id, index)}"
+                + (f" [{card.ref.instance_id}]" if debug else ""),
+                choices[card.ref.instance_id],
+            )
+            for index, card in enumerate(cards, 1)
         ),
     )
 
 
-def build_menu(view: Observation) -> tuple[MenuOption, ...]:
+def build_menu(view: Observation, *, debug: bool = False) -> tuple[MenuOption, ...]:
     categories: dict[str, list[ActionView]] = {}
     for action in view.actions:
         key = action.command.kind
         categories.setdefault(_CATEGORIES.get(key, key), []).append(action)
-    return tuple(
-        _category(view, label, tuple(entries)) for label, entries in categories.items()
+    menu = tuple(
+        _category(view, label, tuple(entries), debug)
+        for label, entries in categories.items()
     )
+    return tuple(map(_debug_option, menu)) if debug else menu
+
+
+def _debug_option(option: MenuOption) -> MenuOption:
+    """Append the exact offered command key, only in debug presentation."""
+    if option.action is not None:
+        return MenuOption(f"{option.label} [{option.action.key}]", action=option.action)
+    return MenuOption(option.label, tuple(map(_debug_option, option.children)))
 
 
 def _category(
-    view: Observation, label: str, actions: tuple[ActionView, ...]
+    view: Observation, label: str, actions: tuple[ActionView, ...], debug: bool = False
 ) -> MenuOption:
     sources = {action.source_id for action in actions}
     children = (
         tuple(map(_leaf, actions))
         if sources == {None}
-        else _cards_menu(view, actions, sources)
+        else _cards_menu(view, actions, sources, debug)
     )
     if sources == {None} and len(children) == 1 and children[0].action is not None:
         return children[0]
@@ -144,7 +182,10 @@ def _category(
 
 
 def _cards_menu(
-    view: Observation, actions: tuple[ActionView, ...], sources: set[InstanceId | None]
+    view: Observation,
+    actions: tuple[ActionView, ...],
+    sources: set[InstanceId | None],
+    debug: bool = False,
 ) -> tuple[MenuOption, ...]:
     cards = (
         *view.hand,
@@ -152,7 +193,11 @@ def _cards_menu(
     )
     matching = tuple(card for card in cards if card.ref.instance_id in sources)
     matched_ids = {card.ref.instance_id for card in matching}
+    numbers = copy_numbers(view)
     return (
-        *(_copy_menu(group, actions) for group in group_cards(actions, matching)),
+        *(
+            _copy_menu(group, actions, debug, numbers)
+            for group in group_cards(actions, matching)
+        ),
         *(_leaf(action) for action in actions if action.source_id not in matched_ids),
     )

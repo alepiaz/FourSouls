@@ -544,6 +544,22 @@ def test_item_payment_commits_exact_distinct_cards_and_survives_cancellation(pai
         other.card_ref,
         gift.card_ref,
     }
+    from foursouls.cards.names import pretty_name
+
+    labels = [
+        action.target_label
+        for action in game.observe(player.player_id).actions
+        if isinstance(action.command, ChooseTarget)
+    ]
+    names = {pretty_name(option.card_ref.card_id) for option in first.candidates}
+    assert len(labels) == 3
+    assert all(label.split(" (")[0] in names for label in labels)
+    assert all(f"({player.player_id}" in label for label in labels)
+    assert not any(
+        str(option.card_ref.instance_id) in label
+        for option in first.candidates
+        for label in labels
+    )
     source_target = next(
         option for option in first.candidates if option.card_ref == source.card_ref
     )

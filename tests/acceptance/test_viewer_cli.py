@@ -1,6 +1,7 @@
 """R17 viewer contract through the public referee and terminal input."""
 
 import json
+import re
 from dataclasses import FrozenInstanceError, asdict
 
 import pytest
@@ -8,6 +9,7 @@ import pytest
 from agents.combat_bot import choose_command
 from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, DIME, LOOT_COIN, TWO_CENTS
 from foursouls.cards.monsters import CLOTTY, FLY
+from foursouls.cards.names import _STACK_LABELS
 from foursouls.cards.treasures import (
     MAMA_MEGA,
     THE_D6,
@@ -78,8 +80,14 @@ def leaves(options, prefix=()):
         yield from leaves(option.children, path)
 
 
-def choose_in_terminal(monkeypatch, view, command, *, prefix=()):
-    menu = build_menu(view)
+def menu_labels(options):
+    for option in options:
+        yield option.label
+        yield from menu_labels(option.children)
+
+
+def choose_in_terminal(monkeypatch, view, command, *, prefix=(), debug=False):
+    menu = build_menu(view, debug=debug)
     offered = list(leaves(menu))
     assert {entry.command for _, entry in offered} == {
         entry.command for entry in view.actions
@@ -90,7 +98,7 @@ def choose_in_terminal(monkeypatch, view, command, *, prefix=()):
     )
     answers = iter((*prefix, *path))
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
-    assert prompt_action(view) is action
+    assert prompt_action(view, debug=debug) is action
     return action.command
 
 
@@ -133,6 +141,17 @@ def test_opponent_hand_and_deck_order_do_not_change_view_or_policy():
         game.assert_card_conservation()
     assert views[0] == views[1]
     assert choose_command(views[0]) == choose_command(views[1])
+    debug = [
+        (
+            render_board(view, debug=True),
+            render_events(view.events, debug=True),
+            tuple(menu_labels(build_menu(view, debug=True))),
+        )
+        for view in views
+    ]
+    assert debug[0] == debug[1]
+    assert debug[0][2] != tuple(menu_labels(build_menu(views[0])))
+    assert "b-private" not in str(debug[0]) and "deck-secret" not in str(debug[0])
 
 
 def test_grouped_copies_expand_to_exact_command_and_inspection_is_read_only(
@@ -148,8 +167,20 @@ def test_grouped_copies_expand_to_exact_command_and_inspection_is_read_only(
         monkeypatch, view, PlayLoot(second), prefix=("i", "1", "2", "b", "b", "99", "b")
     )
     output = capsys.readouterr().out
-    assert "Physical copy coin-2" in output
+    assert "A Penny! (copy 2)" in output and "copy 2" in output
+    assert "coin-2" not in output and "Physical copy" not in output
     assert "gain cents" in output
+    assert snapshot(game) == before
+    debug = choose_in_terminal(
+        monkeypatch,
+        view,
+        PlayLoot(second),
+        prefix=("i", "1", "2", "b", "b", "99", "b"),
+        debug=True,
+    )
+    output = capsys.readouterr().out
+    assert debug == command
+    assert "Physical copy coin-2" in output and "copy 2 [coin-2]" in output
     assert snapshot(game) == before
     direct = setup(own=(first, second), monsters=(ref("fly", FLY),))
     reach_action(direct)
@@ -211,10 +242,36 @@ VIEWER_PAID_CANCEL:
     game.step(PlayLoot(rune), actor=A)
     cycle(game)
     (die,) = game.pending_rolls()
-    game.step(ActivateItem(d6.instance_id, RollTarget(die.stack_id)), actor=A)
+    labels = [action.target_label for action in game.observe(A).actions]
+    assert "A's non-attack roll (4)" in labels
+    from foursouls.engine.events import RollModified
+    from foursouls.model.rolls import RollOperation
+
+    later = (RollModified(die.stack_id, B, RollOperation.REROLL, 4, 2),)
+    assert render_events(later) == "B changed a roll from 4 to 2 (reroll)."
+    assert (
+        render_events(later, pending=game.observe(A).rolls)
+        == "B changed A's non-attack roll from 4 to 2 (reroll)."
+    )
+    log = list(
+        game.step(
+            ActivateItem(d6.instance_id, RollTarget(die.stack_id)), actor=A
+        ).events
+    )
     activation = game.stack.top()
     game.step(PassPriority(), actor=A)
     view = game.observe(B)
+    assert [action.target_label for action in view.actions] == ["", "The D6 (A)"]
+    board, debug = render_board(view), render_board(view, debug=True)
+    rows = board.splitlines()
+    assert "  The D6 · A [activated ability] → A's non-attack roll" in rows
+    assert "  non-attack roll · A [die roll]" in rows
+    assert "  Blank Rune · A [loot play] · resolving" in rows
+    assert "  A's non-attack roll: 4" in rows
+    assert "#" not in board and "PlayLoot:" not in board and "Roll:" not in board
+    assert f"  #{activation.stack_id} The D6 · A" in debug
+    assert f"Blank Rune (PlayLoot:{BLANK_RUNE})" in debug
+    assert f"[roll #{die.stack_id}]" in debug and f"Roll #{die.stack_id} · " in debug
     assert (view.active, view.priority, view.acting) == (A, B, B)
     assert view.rolls == (die,)
     assert view.stack[-1].source.ref == d6
@@ -230,8 +287,18 @@ VIEWER_PAID_CANCEL:
     (choice,) = category.children
     assert "Pay 2¢: Cancel stack item" in choice.label
     assert choice.action.command == command and not choice.children
-    game.step(choose_in_terminal(monkeypatch, view, command), actor=B)
+    log += game.step(choose_in_terminal(monkeypatch, view, command), actor=B).events
+    cancelling = game.observe(A)
+    rows = render_board(cancelling).splitlines()
+    assert "  Paid cancel fixture · B [activated ability] → The D6" in rows
+    assert f"→ The D6 [#{activation.stack_id}]" in render_board(cancelling, debug=True)
     events = cycle(game)
+    narrative = render_events((*log, *events))
+    assert "  > [The D6] pushed to stack" in narrative
+    assert "  > [The D6] was cancelled" in narrative
+    assert "#" not in narrative and "Stack entry" not in narrative
+    debug_log = render_events((*log, *events), debug=True)
+    assert f"  > [#{activation.stack_id} The D6] was cancelled" in debug_log
     assert any(
         isinstance(event, StackItemCancelled) and event.stack_id == activation.stack_id
         for event in events
@@ -293,6 +360,23 @@ VIEWER_TWO_MODES:
         assert labels == {"Tap: Reroll the die.", "Pay 2¢: Set the die to 6."}
     command = ActivateItem(item.instance_id, target, ability_id="set_face")
     assert choose_in_terminal(monkeypatch, view, command, prefix=("b",)) == command
+
+
+def test_monster_target_on_stack_shows_position_and_slot_only_in_debug():
+    heart = ref("yum", YUM_HEART)
+    game = setup(items=((A, heart),), monsters=(ref("fly", FLY),))
+    reach_action(game)
+    offered = {
+        action.command: action.target_label for action in game.observe(A).actions
+    }
+    assert offered[ActivateItem(heart.instance_id, game.monster_target(0))] == (
+        "Fly (position 1)"
+    )
+    game.step(ActivateItem(heart.instance_id, game.monster_target(0)), actor=A)
+    view = game.observe(A)
+    board = render_board(view).splitlines()
+    assert "  Yum Heart · A [activated ability] → Fly (position 1)" in board
+    assert "→ Fly (position 1, slot 0)" in render_board(view, debug=True)
 
 
 def test_stale_menu_target_keeps_its_original_incarnation(monkeypatch):
@@ -406,11 +490,15 @@ def test_coin_loot_titles_in_menus_inspection_and_event_log():
     assert "Loot Coin" not in board and "Two Cents" not in board
 
     played = game.step(PlayLoot(cents), actor=A).events
+    stacked = render_board(game.observe(A))
+    assert "  2 Cents! · A [loot play]" in stacked and "PlayLoot" not in stacked
     resolved = cycle(game)
     assert [e.card_id for e in played if isinstance(e, LootPlayed)] == [TWO_CENTS]
     assert [e.card_id for e in resolved if isinstance(e, CardDiscarded)] == [TWO_CENTS]
     log = render_events((*played, *resolved))
     assert "A plays 2 Cents!" in log and "A discards 2 Cents!" in log
+    assert "  > [2 Cents!] pushed to stack" in log and "  > [2 Cents!] resolves" in log
+    assert "PlayLoot" not in log and TWO_CENTS not in log
     narrative = [
         line for line in log.splitlines() if " plays " in line or " discards " in line
     ]
@@ -419,3 +507,208 @@ def test_coin_loot_titles_in_menus_inspection_and_event_log():
     assert game.state.get_player(A).hand == [penny]
     assert game.state.get_player(A).cents == 12
     game.assert_card_conservation()
+
+
+def test_item_and_soul_target_labels_use_card_names():
+    from foursouls.engine.actions import _target_label
+    from foursouls.model.target import ItemTarget, SoulTarget
+
+    first, second, heart = (
+        ref("d6-1", THE_D6),
+        ref("d6-2", THE_D6),
+        ref("yum", YUM_HEART),
+    )
+    game = setup(items=((A, first), (A, second), (B, heart)))
+    assert _target_label(game, ItemTarget(A, second)) == " → The D6 (A, copy 2)"
+    assert _target_label(game, ItemTarget(B, heart)) == " → Yum Heart (B)"
+    assert _target_label(game, SoulTarget(B, ref("soul", FLY))) == " → Fly (B)"
+
+
+def test_damage_lines_name_the_monster_and_hide_slot_outside_debug():
+    from foursouls.engine.events import DamageDealt
+
+    event = DamageDealt(
+        A, None, None, 0, 1, "combat_hit", target_card_ref=ref("fly", FLY)
+    )
+    assert render_events((event,)) == "  > Fly (position 1) takes 1 damage"
+    assert (
+        render_events((event,), debug=True)
+        == "  > Fly (position 1, slot 0) takes 1 damage"
+    )
+
+
+def test_debug_flag_only_changes_presentation(monkeypatch):
+    from foursouls.cli import app
+
+    calls = []
+    monkeypatch.setattr(app, "run", lambda **kwargs: calls.append(kwargs))
+    app.main([])
+    app.main(["--debug"])
+    assert calls == [{"debug": False}, {"debug": True}]
+
+
+def _registered_card_ids():
+    from pathlib import Path
+
+    import yaml
+
+    from foursouls.cards.characters import CAIN, EVE, ISAAC, MAGDALENE
+
+    data = Path(__file__).resolve().parents[2] / "foursouls" / "data"
+    ids = {str(card) for card in (CAIN, EVE, ISAAC, MAGDALENE)}
+    for path in sorted(data.glob("*.yaml")):
+        ids.update(yaml.safe_load(path.read_text(encoding="utf-8")))
+    return frozenset(ids)
+
+
+CARD_IDS = _registered_card_ids()
+CARD_ID_TOKEN = re.compile(r"(?<![\w!'.])[A-Z0-9][A-Z0-9_!'.]*")
+INTERNAL = re.compile(
+    r"\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b"  # snake-case card IDs
+    r"|\b(?:loot|monster|treasure|char|eternal|soul|bonus|curse)-\d+\b"
+    r"|\(slot \d|\[slot \d|\bslot 0\b"  # 0-based slot indices
+    r"|#\d|PlayLoot|Roll:|Ability:|:\d\b|Physical copy|Stack entry"
+    # Internal CamelCase stack labels such as CombatHitDamage or Recharge.
+    r"|\b(?:" + "|".join(sorted(_STACK_LABELS, key=len, reverse=True)) + r")\b"
+)
+
+
+class _Scanner:
+    """Find internal identifiers, including any registered card ID."""
+
+    def findall(self, text):
+        cards = [t for t in CARD_ID_TOKEN.findall(text) if t.rstrip(".") in CARD_IDS]
+        return INTERNAL.findall(text) + cards
+
+    def search(self, text):
+        return bool(self.findall(text))
+
+
+RAW_IDENTIFIER = _Scanner()
+
+
+def _inspections(view):
+    from foursouls.cli.controller import _inspection_sections
+    from foursouls.cli.render import current_card_state, render_inspection
+
+    return (
+        render_inspection(card, current_card_state(view, card))
+        for _, cards in _inspection_sections(view)
+        for card in cards
+    )
+
+
+def test_identifier_scan_rejects_physical_ids_card_ids_and_zero_based_slots():
+    leaks = (
+        "copy loot-6",
+        "Fly (slot 0)",
+        "[slot 0]",
+        "FLY dies",
+        "CAIN",
+        "P1 buys DRY_BABY (10c)",
+        "P1 buys MEAT! (10c)",
+        "  CombatHitDamage · A [combat damage]",
+        "  > [MonsterDeath] resolves",
+        "[Recharge]",
+        "GrantExtraLootPlay",
+        "Stack entry 3 was cancelled",
+    )
+    for leak in leaks:
+        assert RAW_IDENTIFIER.search(leak), leak
+    public = (
+        "Fly (position 1)",
+        "Place Fly in monster slot 1",
+        "Cain",
+        "HP 2/3",
+        "  combat hit damage · A [combat damage]",
+        "P1 buys Meat! (10c)",
+    )
+    for text in public:
+        assert not RAW_IDENTIFIER.search(text), text
+
+
+@pytest.mark.parametrize(
+    ("policy", "seed"), [("combat", 0), ("combat", 1), ("economy", 0)]
+)
+def test_seeded_demo_presentation_shows_no_internal_identifiers(policy, seed):
+    from agents import economy_bot
+    from foursouls.cli.app import build_demo_game
+    from foursouls.engine.events import ShopBought, StackItemPushed
+
+    choose = choose_command if policy == "combat" else economy_bot.choose_command
+    game = build_demo_game(seed=seed, check_conservation=False)
+    events, labels, bought = list(game.log.events), set(), False
+    for _ in range(4000):  # the diagnostics command cap
+        if game.game_over or (policy == "economy" and bought):
+            break
+        actor = game.acting_seat
+        view = game.observe(actor, events=events)
+        text = "\n".join(
+            (
+                render_board(view),
+                render_events(view.events, pending=view.rolls),
+                *menu_labels(build_menu(view)),
+                *_inspections(view),
+            )
+        )
+        assert not RAW_IDENTIFIER.findall(text), RAW_IDENTIFIER.findall(text)
+        events = list(game.step(choose(view), actor=actor).events)
+        labels.update(e.label for e in events if isinstance(e, StackItemPushed))
+        bought = bought or any(isinstance(e, ShopBought) for e in view.events)
+    # The scan covered internal CamelCase labels such as CombatHitDamage.
+    assert labels & set(_STACK_LABELS)
+    if policy == "economy":
+        assert bought  # purchase lines were rendered and scanned
+    else:
+        # Monster events and triggered abilities were rendered and scanned.
+        assert any(label.startswith("Ability:") for label in labels)
+        assert any(label == label.upper() and "_" in label for label in labels)
+
+
+def test_copy_numbers_agree_across_menu_inspection_and_target_labels():
+    from foursouls.cli.controller import _card_choices
+    from foursouls.cli.menus import copy_numbers
+    from foursouls.engine.actions import _target_label
+    from foursouls.model.target import ItemTarget
+
+    hearts = tuple(ref(f"yum-{n}", YUM_HEART) for n in (1, 2, 3))
+    game = setup(
+        items=tuple((A, heart) for heart in hearts), monsters=(ref("fly", FLY),)
+    )
+    reach_action(game)
+    game.state.get_player(A).items[0].tap()
+    view = game.observe(A)
+    numbers = copy_numbers(view)
+    assert [numbers[h.instance_id] for h in hearts] == [1, 2, 3]
+
+    items = next(o for o in build_menu(view) if o.label == "Activate an item")
+    (group,) = items.children
+    assert group.label == "Yum Heart \u00d72"
+    for option in group.children:
+        sources = {action.source_id for _, action in leaves(option.children)}
+        (source,) = sources
+        assert option.label.startswith(f"copy {numbers[source]} ")
+        heart = next(h for h in hearts if h.instance_id == source)
+        assert _target_label(game, ItemTarget(A, heart)).endswith(
+            f"(A, copy {numbers[source]})"
+        )
+    assert [o.label.split(" ")[1] for o in group.children] == ["2", "3"]
+    (player,) = (p for p in view.players if p.seat == A)
+    assert _card_choices(player.items, False, numbers) == (
+        "Yum Heart (copy 1)",
+        "Yum Heart (copy 2)",
+        "Yum Heart (copy 3)",
+    )
+
+
+@pytest.mark.parametrize("debug", [False, True])
+def test_run_forwards_debug_presentation_to_the_game_loop(monkeypatch, capsys, debug):
+    game = setup(own=(ref("coin", LOOT_COIN),), monsters=(ref("fly", FLY),))
+    reach_action(game)
+    answers = iter(("", "q"))
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    run(game, debug=debug)
+    output = capsys.readouterr().out
+    assert ("Pass priority [pass]" in output) is debug
+    assert ("Physical copy" in output) is False
+    assert "Quit. Goodbye." in output
