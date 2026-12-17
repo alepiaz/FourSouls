@@ -521,6 +521,12 @@ class ReplacementPipeline:
     def apply_damage(self, event: DamageWouldBeDealt, game) -> DamageReplacementResult:
         return self.apply_amount(event, game)
 
+    def applicable_damage_replacements(
+        self, event: DamageWouldBeDealt, game: Game
+    ) -> tuple[AbilityInstance, ...]:
+        """List replacement abilities matching a proposal without changing state."""
+        return tuple(ability for ability, _ in self._matching(event, game, sync=False))
+
     def begin_damage(
         self, event: DamageWouldBeDealt, game: Game
     ) -> AmountReplacementProgress[DamageWouldBeDealt]:

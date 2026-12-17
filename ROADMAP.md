@@ -297,9 +297,23 @@ economy policies.
 internal labels, slot indices, physical copy IDs and exact command keys. It
 renders the same seat-bound observation, so debug output is identical for
 states that differ only in hidden information. Stack labels and event payloads
-are unchanged. The combat preview, active shields and modifiers, and damage
-outcomes remain in the next R17.3 presentation slices.
+are unchanged. The damage outcome remains in the last R17.3 presentation
+slice.
 [Acceptance](tests/acceptance/test_viewer_cli.py)
+
+**R17.3 combat preview.** During an attack the board shows the attacker, the
+monster's position and the required roll. With a pending attack die it also
+shows a provisional hit or miss and the expected damage and recipient. The
+engine projects these from `attack_roll_outcome` and the damage proposal that
+resolution would stack, so the preview changes when a die is rerolled, added
+to or set, or when a live modifier changes. The expected damage is the amount
+before replacement. The public shields, damage cap and matching replacement
+abilities of the recipient are listed separately. Debug adds slot and roll IDs
+to the same seat observation. Inspection lists each stack source once.
+Observing changes no state, so seeded traces are unchanged. Attempted,
+prevented and committed damage remain in the damage outcome slice. The preview
+does not yet show when a listed shield expires or is consumed.
+[Acceptance](tests/acceptance/test_combat_preview.py)
 
 ### Sprint 18 — Statistics pipeline
 

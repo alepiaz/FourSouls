@@ -638,6 +638,7 @@ def test_seeded_demo_presentation_shows_no_internal_identifiers(policy, seed):
     choose = choose_command if policy == "combat" else economy_bot.choose_command
     game = build_demo_game(seed=seed, check_conservation=False)
     events, labels, bought = list(game.log.events), set(), False
+    previews = set()
     for _ in range(4000):  # the diagnostics command cap
         if game.game_over or (policy == "economy" and bought):
             break
@@ -652,6 +653,11 @@ def test_seeded_demo_presentation_shows_no_internal_identifiers(policy, seed):
             )
         )
         assert not RAW_IDENTIFIER.findall(text), RAW_IDENTIFIER.findall(text)
+        previews.update(
+            row
+            for row in ("Combat preview", "Waiting for the attack roll", "provisional")
+            if row in text
+        )
         events = list(game.step(choose(view), actor=actor).events)
         labels.update(e.label for e in events if isinstance(e, StackItemPushed))
         bought = bought or any(isinstance(e, ShopBought) for e in view.events)
@@ -663,6 +669,33 @@ def test_seeded_demo_presentation_shows_no_internal_identifiers(policy, seed):
         # Monster events and triggered abilities were rendered and scanned.
         assert any(label.startswith("Ability:") for label in labels)
         assert any(label == label.upper() and "_" in label for label in labels)
+        # Combat preview rows, before and after the die, were rendered and scanned.
+        assert previews == {
+            "Combat preview",
+            "Waiting for the attack roll",
+            "provisional",
+        }
+
+
+def test_stack_inspection_lists_a_shared_source_once():
+    from foursouls.cli.app import build_demo_game
+    from foursouls.cli.controller import _card_choices, _inspection_sections
+    from foursouls.cli.menus import copy_numbers
+
+    # Seed 0 under the combat policy: two entries share one source at step 952.
+    game = build_demo_game(seed=0, check_conservation=False)
+    for _ in range(952):
+        game.step(
+            choose_command(game.observe(game.acting_seat)), actor=game.acting_seat
+        )
+    view = game.observe(PlayerId("P2"))
+    sources = [entry.source.ref for entry in view.stack if entry.source is not None]
+    assert len(sources) > len(set(sources))
+    (stack,) = (cards for name, cards in _inspection_sections(view) if name == "Stack")
+    assert [card.ref for card in stack] == list(dict.fromkeys(sources))
+    choices = _card_choices(stack, False, copy_numbers(view))
+    assert len(choices) == len(set(choices))
+    assert not any("(copy" in choice for choice in choices)
 
 
 def test_copy_numbers_agree_across_menu_inspection_and_target_labels():

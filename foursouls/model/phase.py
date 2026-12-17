@@ -56,6 +56,10 @@ class TurnFlags:
         else:
             self.attacks_used += 1
 
+    def next_attack_roll_ordinal(self, roller: PlayerId) -> int:
+        """Return the ordinal the roller's next finalized attack roll will get."""
+        return self.finalized_attack_rolls.get(roller, 0) + 1
+
     def record_attack_roll(self, roller: PlayerId) -> int:
         ordinal = self.finalized_attack_rolls.get(roller, 0) + 1
         self.finalized_attack_rolls[roller] = ordinal
