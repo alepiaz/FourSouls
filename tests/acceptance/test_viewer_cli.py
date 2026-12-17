@@ -9,6 +9,7 @@ import pytest
 from agents.combat_bot import choose_command
 from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, DIME, LOOT_COIN, TWO_CENTS
 from foursouls.cards.monsters import CLOTTY, FLY
+from foursouls.cards.names import _STACK_LABELS
 from foursouls.cards.treasures import (
     MAMA_MEGA,
     THE_D6,
@@ -19,7 +20,6 @@ from foursouls.cards.treasures import (
 from foursouls.cli.app import run
 from foursouls.cli.controller import prompt_action
 from foursouls.cli.menus import build_menu
-from foursouls.cards.names import _STACK_LABELS
 from foursouls.cli.render import render_board, render_events
 from foursouls.engine.events import (
     CardDiscarded,
