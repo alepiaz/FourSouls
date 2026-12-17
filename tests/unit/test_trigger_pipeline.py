@@ -292,6 +292,16 @@ def test_affected_player_orders_damage_replacements(
     assert isinstance(selected, ReplacementOrderTarget)
     choice = ChooseTarget(decision.decision_id, selected)
     assert choice in game.legal_commands(actor=b)
+    labels = {
+        action.command.target: action.target_label
+        for action in game.observe(b).actions
+        if isinstance(action.command, ChooseTarget)
+    }
+    expected = ["Fly: order 0", "Fly: order 1"] + (
+        ["prevent next damage instance"] if shield else []
+    )
+    assert sorted(labels.values()) == sorted(expected)
+    assert not any(a.instance_id in str(labels.values()) for a in abilities)
     assert target.hp == hp
     with pytest.raises(ValueError):
         game.step(choice, actor=a)

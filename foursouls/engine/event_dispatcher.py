@@ -201,6 +201,18 @@ class EventDispatcher:
             if entry.zone_entry_id == zone_entry_id
         }
 
+    def ability_instance(self, instance_id: str) -> AbilityInstance | None:
+        """Return the subscribed ability with this runtime identity, if any."""
+        return next(
+            (
+                entry.ability
+                for subscriptions in self._subscriptions.values()
+                for entry in subscriptions
+                if entry.ability.instance_id == instance_id
+            ),
+            None,
+        )
+
     def dispatch(
         self,
         event: Event,

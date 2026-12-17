@@ -92,7 +92,7 @@ Source review at `c6c1cbb` confirms the defects below. A [local two-seat probe](
 | **P0 · R24.2/4/5 Yum Heart, R23.4 recharge** | YAML currently implements a one-point shield. Base Game V2 prevents the next entire damage instance that turn for a chosen player or monster. The retired V1 text prevents one damage and has different timing. Through setup and offered commands, use Isaac and Maggy (internal ID MAGDALENE), with Four Souls+ V2 Headless Horseman at 3 HP, evasion 3 and ATK 2. Isaac rolls 4. Maggy responds off-turn with Yum Heart targeting the Horseman's current incarnation. Assert tap cost, priority starting at Maggy, ability above roll, and then separately respondable hit damage. Repeat with activation directly above pending damage. Unshielded controls end the damage window at 2 HP for Isaac's ordinary 1 ATK and 1 HP for a 2 ATK fixture. In both protected cases the Horseman stays at 3 HP, the shield is consumed once, and its death replacement does not fire. Test the next hit, an unrelated target, unused turn expiry, stale target on activation resolution, and cover/reveal or slot replacement after the shield is granted. Retain the resolved shield on the same beneficiary for its stated duration if the source leaves play. Verify Maggy's recharge trigger on her own end phase. [V2 Yum Heart](https://foursouls.com/cards/b2-yum_heart/) · [Retired Yum Heart](https://foursouls.com/cards/b-yum_heart/) · [Four Souls+ V2 Headless Horseman](https://foursouls.com/cards/fsp2-headless_horseman/) |
 | **P1 · R17.2 menus and ability choices** | Collapse single-option navigation after explicit selection of a card. Execute its sole exact offered action or continue to required target selection. Preserve distinct copies, modes, costs, targets, decline, back and inspect where meaningful. Replace internal tap labels with readable costs and effects from the shared action metadata and card definitions. Verify tap and paid options, single/multiple targets, stale commands and equivalence to direct commands. |
 | **P1 · R17.3 presentation, R25 effective queries** | Project attacker, target, effective die, required result, provisional hit/miss and expected damage from authoritative combat queries. Refresh after reroll/add/set and live modifier changes. R25 owns derived stats, roll and eligibility queries. R23 duration and R24 damage providers own temporary effect lifetime and consumption. Show active public shields/modifiers and their expiry or consumption. Render attempted, prevented and committed damage distinctly using public source/target names, including after a target leaves play. Keep internal IDs and slot indices in debug presentation and apply the same viewer privacy boundary in debug. Test a preview that changes before resolution, a fully prevented hit, and a partial prevention with positive commitment. |
-| **P1 · R17.3 names, R26 catalog** | Correct visible names for `LOOT_COIN` and `TWO_CENTS` to **A Penny!** and **2 Cents!**. Keep existing internal IDs and physical identities. The R17.3 presentation follow-up owns showing the corrected names in menus, inspection and event logs; R26 audits canonical titles, punctuation and edition mappings for all implemented definitions, including mixed-demo printings as a separate scope from Base Game V2 certification. These name checks are outside the verified R17.6 exit criteria. [A Penny!](https://foursouls.com/cards/b2-a_penny/) · [2 Cents!](https://foursouls.com/cards/b2-two_cents/) |
+| **P1 · R17.3 names, R26 catalog** | Correct visible names for `LOOT_COIN` and `TWO_CENTS` to **A Penny!** and **2 Cents!**. Keep existing internal IDs and physical identities. Delivered: menus, hand-card targets, inspection, board groups, the stack panel and the event log show the corrected names ([R17.3 coin names](#sprint-17--priority-auto-advance)); R26 audits canonical titles, punctuation and edition mappings for all implemented definitions, including mixed-demo printings as a separate scope from Base Game V2 certification. These name checks are outside the verified R17.6 exit criteria. [A Penny!](https://foursouls.com/cards/b2-a_penny/) · [2 Cents!](https://foursouls.com/cards/b2-two_cents/) |
 | **P2 · R17.1 optional passing** | Investigate opt-in, revocable response preferences after the priority audit. Default to explicit passing where responses exist. Any preference submits only the currently offered PassPriority for the entitled seat and preserves the offered action set. Re-evaluate at each new window and stop for mandatory choices. Test opt-out, off-turn responses, changed stack/roll state and exact command replay. Keep the existing sole-pass helper as the baseline for mandatory advancement. |
 
 **Delivery order.** Correct setup, priority and combat scheduling in R23.4/R17.1 first. Integrate R24.2 and the required R24.4 prevention/ordering slice before certifying the Yum Heart scenario. Finish lethal staging in R24.3 and close cross-window coverage in R23.6/R24.5. R25 base queries can proceed alongside engine corrections. Names, menus and ability labels can proceed in parallel using the shipped viewer. Combat and effect feedback consume R24/R25 projections as they land. R17.6 has verified the integrated CLI; optional passing remains a separate investigation. R26 catalog closure and R27 graphical integration consume the same rules and observations as CLI, AI and simulation.
@@ -276,10 +276,23 @@ death-penalty discard, hand inspection, board groups and the loot play and
 discard lines of the event log show **A Penny!** for `LOOT_COIN` and
 **2 Cents!** for `TWO_CENTS`. Internal IDs and physical identities are
 unchanged. Production event producers keep their recorded payloads, so the
-seeded demo traces are unchanged; the printed-sequence hand discard already
-recorded display names. Internal stack labels in the board stack panel and the
-event log remain with the R17.3 presentation follow-up; R26 retains the
-catalog-wide title audit.
+seeded demo traces are unchanged. The hand discard in printed sequences records
+display names in its payload, although no production card uses it yet. R26
+retains the catalog-wide title audit.
+[Viewer acceptance](tests/acceptance/test_viewer_cli.py) ·
+[Death-penalty targets](tests/acceptance/test_v2_demo_pack.py)
+
+**R17.3 presentation labels.** The board stack panel and the event log name
+stack entries from their source card or a readable kind, such as
+**2 Cents!**, *non-attack roll* or *combat hit damage*. Item, soul, stack and
+roll targets use card names, owners, copy numbers and roll owners instead of
+card IDs, stack IDs or slot indices. Monsters keep their 1-based board
+position. `python -m foursouls.cli --debug` adds stack, roll and decision IDs,
+internal labels, slot indices, physical copy IDs and exact command keys. It
+renders the same seat-bound observation, so debug output is identical for
+states that differ only in hidden information. Stack labels and event payloads
+are unchanged. The combat preview, active shields and modifiers, and damage
+outcomes remain in the next R17.3 presentation slices.
 [Acceptance](tests/acceptance/test_viewer_cli.py)
 
 ### Sprint 18 — Statistics pipeline

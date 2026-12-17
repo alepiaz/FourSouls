@@ -78,8 +78,14 @@ def leaves(options, prefix=()):
         yield from leaves(option.children, path)
 
 
-def choose_in_terminal(monkeypatch, view, command, *, prefix=()):
-    menu = build_menu(view)
+def menu_labels(options):
+    for option in options:
+        yield option.label
+        yield from menu_labels(option.children)
+
+
+def choose_in_terminal(monkeypatch, view, command, *, prefix=(), debug=False):
+    menu = build_menu(view, debug=debug)
     offered = list(leaves(menu))
     assert {entry.command for _, entry in offered} == {
         entry.command for entry in view.actions
@@ -90,7 +96,7 @@ def choose_in_terminal(monkeypatch, view, command, *, prefix=()):
     )
     answers = iter((*prefix, *path))
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
-    assert prompt_action(view) is action
+    assert prompt_action(view, debug=debug) is action
     return action.command
 
 
@@ -133,6 +139,17 @@ def test_opponent_hand_and_deck_order_do_not_change_view_or_policy():
         game.assert_card_conservation()
     assert views[0] == views[1]
     assert choose_command(views[0]) == choose_command(views[1])
+    debug = [
+        (
+            render_board(view, debug=True),
+            render_events(view.events, debug=True),
+            tuple(menu_labels(build_menu(view, debug=True))),
+        )
+        for view in views
+    ]
+    assert debug[0] == debug[1]
+    assert debug[0][2] != tuple(menu_labels(build_menu(views[0])))
+    assert "b-private" not in str(debug[0]) and "deck-secret" not in str(debug[0])
 
 
 def test_grouped_copies_expand_to_exact_command_and_inspection_is_read_only(
@@ -148,8 +165,20 @@ def test_grouped_copies_expand_to_exact_command_and_inspection_is_read_only(
         monkeypatch, view, PlayLoot(second), prefix=("i", "1", "2", "b", "b", "99", "b")
     )
     output = capsys.readouterr().out
-    assert "Physical copy coin-2" in output
+    assert "A Penny! (copy 2)" in output and "copy 2" in output
+    assert "coin-2" not in output and "Physical copy" not in output
     assert "gain cents" in output
+    assert snapshot(game) == before
+    debug = choose_in_terminal(
+        monkeypatch,
+        view,
+        PlayLoot(second),
+        prefix=("i", "1", "2", "b", "b", "99", "b"),
+        debug=True,
+    )
+    output = capsys.readouterr().out
+    assert debug == command
+    assert "Physical copy coin-2" in output and "copy 2 [coin-2]" in output
     assert snapshot(game) == before
     direct = setup(own=(first, second), monsters=(ref("fly", FLY),))
     reach_action(direct)
@@ -211,10 +240,27 @@ VIEWER_PAID_CANCEL:
     game.step(PlayLoot(rune), actor=A)
     cycle(game)
     (die,) = game.pending_rolls()
-    game.step(ActivateItem(d6.instance_id, RollTarget(die.stack_id)), actor=A)
+    labels = [action.target_label for action in game.observe(A).actions]
+    assert "A's non-attack roll (4)" in labels
+    log = list(
+        game.step(
+            ActivateItem(d6.instance_id, RollTarget(die.stack_id)), actor=A
+        ).events
+    )
     activation = game.stack.top()
     game.step(PassPriority(), actor=A)
     view = game.observe(B)
+    assert [action.target_label for action in view.actions] == ["", "The D6 (A)"]
+    board, debug = render_board(view), render_board(view, debug=True)
+    rows = board.splitlines()
+    assert "  The D6 · A [activated ability] → A's non-attack roll" in rows
+    assert "  non-attack roll · A [die roll]" in rows
+    assert "  Blank Rune · A [loot play] · resolving" in rows
+    assert "  A's non-attack roll: 4" in rows
+    assert "#" not in board and "PlayLoot:" not in board and "Roll:" not in board
+    assert f"  #{activation.stack_id} The D6 · A" in debug
+    assert f"Blank Rune (PlayLoot:{BLANK_RUNE})" in debug
+    assert f"[roll #{die.stack_id}]" in debug and f"Roll #{die.stack_id} · " in debug
     assert (view.active, view.priority, view.acting) == (A, B, B)
     assert view.rolls == (die,)
     assert view.stack[-1].source.ref == d6
@@ -230,8 +276,14 @@ VIEWER_PAID_CANCEL:
     (choice,) = category.children
     assert "Pay 2¢: Cancel stack item" in choice.label
     assert choice.action.command == command and not choice.children
-    game.step(choose_in_terminal(monkeypatch, view, command), actor=B)
+    log += game.step(choose_in_terminal(monkeypatch, view, command), actor=B).events
     events = cycle(game)
+    narrative = render_events((*log, *events))
+    assert "  > [The D6] pushed to stack" in narrative
+    assert "  > [The D6] was cancelled" in narrative
+    assert "#" not in narrative and "Stack entry" not in narrative
+    debug_log = render_events((*log, *events), debug=True)
+    assert f"  > [#{activation.stack_id} The D6] was cancelled" in debug_log
     assert any(
         isinstance(event, StackItemCancelled) and event.stack_id == activation.stack_id
         for event in events
@@ -406,11 +458,15 @@ def test_coin_loot_titles_in_menus_inspection_and_event_log():
     assert "Loot Coin" not in board and "Two Cents" not in board
 
     played = game.step(PlayLoot(cents), actor=A).events
+    stacked = render_board(game.observe(A))
+    assert "  2 Cents! · A [loot play]" in stacked and "PlayLoot" not in stacked
     resolved = cycle(game)
     assert [e.card_id for e in played if isinstance(e, LootPlayed)] == [TWO_CENTS]
     assert [e.card_id for e in resolved if isinstance(e, CardDiscarded)] == [TWO_CENTS]
     log = render_events((*played, *resolved))
     assert "A plays 2 Cents!" in log and "A discards 2 Cents!" in log
+    assert "  > [2 Cents!] pushed to stack" in log and "  > [2 Cents!] resolves" in log
+    assert "PlayLoot" not in log and TWO_CENTS not in log
     narrative = [
         line for line in log.splitlines() if " plays " in line or " discards " in line
     ]
@@ -419,3 +475,38 @@ def test_coin_loot_titles_in_menus_inspection_and_event_log():
     assert game.state.get_player(A).hand == [penny]
     assert game.state.get_player(A).cents == 12
     game.assert_card_conservation()
+
+
+def test_item_and_soul_target_labels_use_card_names():
+    from foursouls.engine.actions import _target_label
+    from foursouls.model.target import ItemTarget, SoulTarget
+
+    first, second, heart = (
+        ref("d6-1", THE_D6),
+        ref("d6-2", THE_D6),
+        ref("yum", YUM_HEART),
+    )
+    game = setup(items=((A, first), (A, second), (B, heart)))
+    assert _target_label(game, ItemTarget(A, second)) == " → The D6 (A, copy 2)"
+    assert _target_label(game, ItemTarget(B, heart)) == " → Yum Heart (B)"
+    assert _target_label(game, SoulTarget(B, ref("soul", FLY))) == " → Fly (B)"
+
+
+def test_damage_lines_name_the_monster_and_hide_slot_outside_debug():
+    from foursouls.engine.events import DamageDealt
+
+    event = DamageDealt(
+        A, None, None, 0, 1, "combat_hit", target_card_ref=ref("fly", FLY)
+    )
+    assert render_events((event,)) == "  > Fly takes 1 damage"
+    assert render_events((event,), debug=True) == "  > Fly [slot 0] takes 1 damage"
+
+
+def test_debug_flag_only_changes_presentation(monkeypatch):
+    from foursouls.cli import app
+
+    calls = []
+    monkeypatch.setattr(app, "run", lambda **kwargs: calls.append(kwargs))
+    app.main([])
+    app.main(["--debug"])
+    assert calls == [{"debug": False}, {"debug": True}]

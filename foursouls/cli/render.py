@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from foursouls.cards.names import pretty_name as pretty_name
+from foursouls.cards.names import stack_label_name
 from foursouls.cli.menus import group_cards
 from foursouls.engine.observation import (
     CardView,
@@ -38,8 +39,17 @@ if TYPE_CHECKING:
     from foursouls.model.target import AnyTarget
 
 
-def render_event(event: "Event") -> str:
-    """Format one engine event as a short narrative line."""
+RollNames = dict[int, str]
+
+
+def render_event(
+    event: "Event", *, debug: bool = False, rolls: RollNames | None = None
+) -> str:
+    """Format one engine event as a short narrative line.
+
+    Internal identifiers appear only with ``debug``. ``rolls`` names pending
+    dice seen earlier in the same narrative.
+    """
     from foursouls.engine.events import (
         AllPlayersPassed,
         AttackDeclared,
@@ -71,6 +81,7 @@ def render_event(event: "Event") -> str:
     )
 
     e = event
+    rolls = {} if rolls is None else rolls
 
     if isinstance(e, TurnStarted):
         return f"  > Turn {e.turn_number} begins for {e.player_id}"
@@ -83,16 +94,14 @@ def render_event(event: "Event") -> str:
     if isinstance(e, AllPlayersPassed):
         return "  > All players passed"
     if isinstance(e, StackItemPushed):
-        label = e.label or "effect"
-        return f"  > [{label}] pushed to stack"
+        return f"  > [{_entry(e.stack_id, e.label, debug)}] pushed to stack"
     if isinstance(e, StackItemResolved):
-        label = e.label or "effect"
-        if label == "GrantExtraLootPlay":
+        if e.label == "GrantExtraLootPlay" and not debug:
             return "  > +1 loot play granted"
-        return f"  > [{label}] resolves"
+        return f"  > [{_entry(e.stack_id, e.label, debug)}] resolves"
     if isinstance(e, EffectFizzled):
-        label = e.label or "effect"
-        return f"  > [{label}] fizzles ({e.reason})"
+        reason = e.reason.replace("_", " ")
+        return f"  > [{_entry(e.stack_id, e.label, debug)}] fizzles ({reason})"
     if isinstance(e, LootPlayed):
         return f"  > {e.player_id} plays {_event_card_name(e)}"
     if isinstance(e, HiddenDraw):
@@ -121,13 +130,25 @@ def render_event(event: "Event") -> str:
             f" (HP {e.monster_hp}, evade {e.monster_evade})"
         )
     if isinstance(e, RollPlaced):
-        return f"{e.roller} rolled {e.value} (pending roll #{e.stack_id})."
+        kind = e.category.value.replace("_", "-")
+        return (
+            f"{e.roller} rolled {e.value} ({kind} roll){_roll_id(e.stack_id, debug)}."
+        )
     if isinstance(e, RollModified):
-        return f"{e.actor} changed roll #{e.stack_id} from {e.before} to {e.value} ({e.operation.value})."
+        name = rolls.get(e.stack_id, "a roll")
+        operation = e.operation.value.replace("_", " ")
+        return (
+            f"{e.actor} changed {name} from {e.before} to {e.value}"
+            f" ({operation}){_roll_id(e.stack_id, debug)}."
+        )
     if isinstance(e, RollFinalized):
-        return f"{e.roller}'s roll #{e.stack_id} resolved to {e.value}."
+        name = _roll_name(e.roller, e.category.value)
+        return f"{name[0].upper()}{name[1:]} resolved to {e.value}{_roll_id(e.stack_id, debug)}."
     if isinstance(e, RollCancelled):
-        return f"Roll #{e.stack_id} was cancelled."
+        name = rolls.get(e.stack_id, "a roll")
+        return (
+            f"{name[0].upper()}{name[1:]} was cancelled{_roll_id(e.stack_id, debug)}."
+        )
     if isinstance(e, CombatRollResult):
         result = "HIT!" if e.is_hit else "miss"
         return f"  > Rolled {e.roll} vs evade {e.evade} -- {result}"
@@ -135,7 +156,10 @@ def render_event(event: "Event") -> str:
         if e.target_player_id:
             return f"  > {e.target_player_id} takes {e.amount} damage"
         if e.target_monster_slot is not None:
-            return f"  > Monster (slot {e.target_monster_slot}) takes {e.amount} damage"
+            ref = e.target_card_ref
+            name = pretty_name(ref.card_id) if ref is not None else "A monster"
+            slot = f" [slot {e.target_monster_slot}]" if debug else ""
+            return f"  > {name}{slot} takes {e.amount} damage"
         return f"  > {e.amount} damage dealt"
     if isinstance(e, SoulGranted):
         return f"  > {e.player_id} claims a soul!"
@@ -144,7 +168,22 @@ def render_event(event: "Event") -> str:
     if isinstance(e, GameWon):
         return f"  > {e.player_id} reached {e.soul_count} soul value."
 
-    return _render_result_event(e)
+    return _render_result_event(e, debug)
+
+
+def _entry(stack_id: int, label: str, debug: bool) -> str:
+    name = stack_label_name(label)
+    if not debug:
+        return name
+    return f"#{stack_id} {name}" + (f" ({label})" if label and label != name else "")
+
+
+def _roll_name(roller: object, category: str) -> str:
+    return f"{roller}'s {category.replace('_', '-')} roll"
+
+
+def _roll_id(stack_id: int, debug: bool) -> str:
+    return f" [roll #{stack_id}]" if debug else ""
 
 
 def _event_card_name(event: LootPlayed | CardDiscarded) -> str:
@@ -161,7 +200,7 @@ def _render_draw(event: CardDrawn) -> str:
     return f"  > {event.player_id} draws {name}"
 
 
-def _render_result_event(event: Event) -> str:
+def _render_result_event(event: Event, debug: bool = False) -> str:
     from foursouls.engine.events import (
         HandObserved,
         ItemVoteCast,
@@ -178,7 +217,7 @@ def _render_result_event(event: Event) -> str:
     if isinstance(event, RewardDrawShortfall):
         return f"  > {event.player_id} drew {event.drawn} of {event.requested} from {event.deck}"
     if isinstance(event, StackItemCancelled):
-        return f"  > Stack entry #{event.stack_id} was cancelled"
+        return f"  > [{_entry(event.stack_id, event.label, debug)}] was cancelled"
     return f"  > {event.name}"
 
 
@@ -203,11 +242,17 @@ def _render_observed_cards(event: HandObserved | ItemVoteCast | PileObserved) ->
     return f"  > {label} {event.deck} {event.pile}: {names}"
 
 
-def render_events(events: "Sequence[Event]") -> str:
+def render_events(events: "Sequence[Event]", *, debug: bool = False) -> str:
     """Format a sequence of events as a multi-line narrative."""
-    if not events:
-        return ""
-    return "\n".join(render_event(e) for e in events)
+    from foursouls.engine.events import RollPlaced
+
+    rolls: RollNames = {}
+    lines = []
+    for event in events:
+        lines.append(render_event(event, debug=debug, rolls=rolls))
+        if isinstance(event, RollPlaced):
+            rolls[event.stack_id] = _roll_name(event.roller, event.category.value)
+    return "\n".join(lines)
 
 
 # ─── Full board ───────────────────────────────────────────────────────────────
@@ -289,7 +334,7 @@ def _pile_label(pile: PileView) -> str:
     return label + (f" — top: {pile.private_top.name}" if pile.private_top else "")
 
 
-def render_board(view: Observation) -> str:
+def render_board(view: Observation, *, debug: bool = False) -> str:
     lines = [
         f"Turn {view.turn} · {view.phase.value} · Active {view.active}",
         f"You are {view.viewer} · Priority {view.priority} · Acting {view.acting}",
@@ -300,7 +345,7 @@ def render_board(view: Observation) -> str:
         "Shop",
         *(f"  {slot + 1}. {card.name}" for slot, card in view.shop),
         "Piles: " + " | ".join(_pile_label(pile) for pile in view.piles),
-        *_stack_rows(view),
+        *_stack_rows(view, debug),
         *map(_render_observed_cards, view.item_ballots),
     ]
     if view.revealed_monster is not None:
@@ -315,7 +360,8 @@ def render_board(view: Observation) -> str:
             if view.decision.kind.value == "trigger_order"
             else view.decision.stage.value
         )
-        lines.append(f"Decision #{view.decision.decision_id} · {optional} · {stage}")
+        number = f" #{view.decision.decision_id}" if debug else ""
+        lines.append(f"Decision{number} · {optional} · {stage}")
     return "\n".join(lines)
 
 
@@ -328,43 +374,58 @@ def _bonus_soul_rows(view: Observation) -> list[str]:
     return lines
 
 
-def _stack_rows(view: Observation) -> tuple[str, ...]:
+def _stack_rows(view: Observation, debug: bool = False) -> tuple[str, ...]:
     return (
         "Stack (top first)",
-        *(_stack_label(entry) for entry in reversed(view.stack)),
+        *(_stack_label(view, entry, debug) for entry in reversed(view.stack)),
         *(
-            f"  Roll #{die.stack_id} · {die.roller} · {die.category.value} · {die.value}"
+            (f"  Roll #{die.stack_id} · " if debug else "  ")
+            + f"{_roll_name(die.roller, die.category.value)}: {die.value}"
             + (f" (initially {die.initial_value})" if die.changes else "")
             for die in view.rolls
         ),
     )
 
 
-def _stack_label(entry: StackView) -> str:
+def stack_entry_name(entry: StackView) -> str:
+    return stack_label_name(entry.label, entry.source.name if entry.source else None)
+
+
+def _stack_label(view: Observation, entry: StackView, debug: bool = False) -> str:
     resolving = " · resolving" if entry.resolving else ""
-    targets = ", ".join(map(_stack_target, entry.targets))
+    targets = ", ".join(_stack_target(view, target, debug) for target in entry.targets)
     target_text = f" → {targets}" if targets else ""
+    kind = entry.kind.value.replace("_", " ")
+    identity = f"#{entry.stack_id} " if debug else ""
+    name = stack_entry_name(entry)
+    internal = f" ({entry.label})" if debug and entry.label != name else ""
     return (
-        f"  #{entry.stack_id} {entry.label} · {entry.controller} [{entry.kind.value}]"
+        f"  {identity}{name}{internal} · {entry.controller} [{kind}]"
         f"{resolving}{target_text}"
     )
 
 
-def _stack_target(target: AnyTarget) -> str:
+def _stack_target(view: Observation, target: AnyTarget, debug: bool = False) -> str:
     if isinstance(target, PlayerTarget):
         return str(target.player_id)
     if isinstance(target, MonsterTarget):
-        return f"{pretty_name(target.card_ref.card_id) if target.card_ref else 'monster'} (slot {target.slot_index + 1})"
+        name = pretty_name(target.card_ref.card_id) if target.card_ref else "monster"
+        slot = f", slot {target.slot_index}" if debug else ""
+        return f"{name} (position {target.slot_index + 1}{slot})"
     if isinstance(target, RollTarget):
-        return f"roll #{target.stack_id}"
+        die = next((die for die in view.rolls if die.stack_id == target.stack_id), None)
+        name = _roll_name(die.roller, die.category.value) if die else "a roll"
+        return name + _roll_id(target.stack_id, debug)
     if isinstance(target, StackItemTarget):
-        return f"stack #{target.stack_id}"
+        entry = next((e for e in view.stack if e.stack_id == target.stack_id), None)
+        name = stack_entry_name(entry) if entry else "a stack entry"
+        return name + (f" [#{target.stack_id}]" if debug else "")
     return f"{pretty_name(target.card_ref.card_id)} ({target.player_id})"
 
 
-def render_inspection(card: CardView, current: str = "") -> str:
-    identity = f"Physical copy {card.ref.instance_id}"
-    if card.zone_entry_id:
+def render_inspection(card: CardView, current: str = "", *, debug: bool = False) -> str:
+    identity = f"Physical copy {card.ref.instance_id}" if debug else ""
+    if debug and card.zone_entry_id:
         identity += f" · {card.zone_entry_id}"
     rules = (_instruction_text(line) for line in card.instructions if line)
     text = (f"{card.name}{card_status(card)}", identity, current, *rules)

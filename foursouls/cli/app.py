@@ -4,6 +4,7 @@ FourSouls CLI — game factory and interactive main loop.
 Usage
 -----
     python -m foursouls.cli            # interactive setup
+    python -m foursouls.cli --debug    # also show internal IDs and slot indices
     python -m foursouls.cli.app        # same
 
 Programmatic usage::
@@ -15,6 +16,8 @@ Programmatic usage::
 
 from __future__ import annotations
 
+import argparse
+from collections.abc import Sequence
 from typing import List, Optional
 
 from foursouls.cards.characters import CAIN, EVE, ISAAC, MAGDALENE, get_character_def
@@ -200,12 +203,13 @@ def build_demo_game(
 # ─── Main game loop ───────────────────────────────────────────────────────────
 
 
-def run(game: Optional[Game] = None) -> None:
+def run(game: Optional[Game] = None, *, debug: bool = False) -> None:
     """
     Run the interactive CLI game loop.
 
     If *game* is None the user is prompted for setup and a demo game
-    is constructed via :func:`build_demo_game`.
+    is constructed via :func:`build_demo_game`. ``debug`` adds internal
+    identifiers to the same seat-bound presentation.
     """
     if game is None:
         _WIDTH = 72
@@ -224,10 +228,10 @@ def run(game: Optional[Game] = None) -> None:
 
         game = build_demo_game(player_ids, seed=seed)
 
-    _play(game)
+    _play(game, debug)
 
 
-def _play(game: Game) -> None:
+def _play(game: Game, debug: bool = False) -> None:
     seated = None
     events = list(game.log.events)
     while not game.game_over:
@@ -241,26 +245,29 @@ def _play(game: Game) -> None:
             break
         seated = actor
         view = game.observe(actor, events=events)
-        display_board(view)
+        display_board(view, debug=debug)
         display_events(
-            tuple(event for event in view.events if event not in view.item_ballots)
+            tuple(event for event in view.events if event not in view.item_ballots),
+            debug=debug,
         )
-        chosen = prompt_action(view)
+        chosen = prompt_action(view, debug=debug)
         if chosen is None:
             break
         events = list(game.step(chosen.command, actor=actor).events)
 
-    _finish(game, seated, events)
+    _finish(game, seated, events, debug)
 
 
-def _finish(game: Game, seated: PlayerId | None, events: list[Event]) -> None:
+def _finish(
+    game: Game, seated: PlayerId | None, events: list[Event], debug: bool = False
+) -> None:
     clear_private_view()
     if not game.game_over:
         print("Quit. Goodbye.")
         return
     view = game.observe(seated or game.acting_seat, events=events)
     if seated is not None:
-        display_events(view.events)
+        display_events(view.events, debug=debug)
     winners = [
         str(event.player_id) for event in view.events if isinstance(event, GameWon)
     ]
@@ -275,10 +282,17 @@ def _finish(game: Game, seated: PlayerId | None, events: list[Event]) -> None:
 # ─── Entry point ──────────────────────────────────────────────────────────────
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> None:
     """Console-script entry point."""
+    parser = argparse.ArgumentParser(prog="python -m foursouls.cli")
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="show internal IDs and slot indices from the same seat view",
+    )
+    args = parser.parse_args(argv)
     try:
-        run()
+        run(debug=args.debug)
     except KeyboardInterrupt:
         print("\nInterrupted. Goodbye.")
 

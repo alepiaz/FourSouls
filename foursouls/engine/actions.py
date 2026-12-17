@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Dict, List, Optional
 
-from foursouls.cards.names import pretty_name
+from foursouls.cards.names import pretty_name, stack_label_name
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine.controlled_effects import shop_cost
 from foursouls.engine.monster_stats import arena_evasion_delta, monster_evasion
@@ -62,6 +62,7 @@ from foursouls.model.target import (
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
+    from foursouls.engine.stack import StackItem
 
 
 # ---------------------------------------------------------------------------
@@ -143,10 +144,10 @@ def _target_label(game: Game, target: DecisionTarget | None) -> str:
     if isinstance(target, TriggerOrderTarget):
         pending = game.ability_engine.trigger_queue.get(target)
         source = pending.context.source
-        return (
-            f" → {pretty_name(source.card_ref.card_id)} "
-            f"({pending.context.ability_id}, {source.zone_entry_id})"
-        )
+        ability = (pending.context.ability_id or "ability").replace("_", " ")
+        return f" → {pretty_name(source.card_ref.card_id)}: {ability}"
+    if isinstance(target, ReplacementOrderTarget):
+        return f" → {_replacement_name(game, target)}"
     if isinstance(target, PileCardTarget):
         return (
             f" → {pretty_name(target.card_ref.card_id)} (position {target.offset + 1})"
@@ -158,7 +159,7 @@ def _target_label(game: Game, target: DecisionTarget | None) -> str:
     if isinstance(target, (ItemTarget, SoulTarget, HandCardTarget, ItemVoteTarget)):
         return _card_target_label(game, target)
     if isinstance(target, MonsterTarget):
-        monster_name = "slot " + str(target.slot_index)
+        monster_name = f"monster in position {target.slot_index + 1}"
         if game.zones is not None:
             m = game.zones.monster_slots.get(target.slot_index)
             if m is not None and m.card_ref.card_id is not None:
@@ -179,23 +180,40 @@ def _card_target_label(
     if isinstance(target, ItemTarget):
         copy_number = game.state.item_copy_number(target.player_id, target.card_ref)
         if copy_number is not None:
-            return (
-                f" → {target.card_ref.card_id} ({target.player_id}, copy {copy_number})"
-            )
-    if isinstance(target, HandCardTarget):
-        return f" → {pretty_name(target.card_ref.card_id)} ({target.player_id})"
-    return f" → {target.card_ref.card_id} ({target.player_id})"
+            return f" → {pretty_name(target.card_ref.card_id)} ({target.player_id}, copy {copy_number})"
+    return f" → {pretty_name(target.card_ref.card_id)} ({target.player_id})"
+
+
+def _replacement_name(game: Game, target: ReplacementOrderTarget) -> str:
+    ability = game.event_dispatcher.ability_instance(target.ability_instance_id)
+    if ability is None:
+        # The built-in whole-instance shield is keyed by its readable rule text.
+        return target.ability_instance_id
+    words = ability.definition.ability_id.replace("_", " ")
+    return f"{pretty_name(ability.source.card_ref.card_id)}: {words}"
+
+
+def _stack_entry_name(item: StackItem) -> str:
+    source = item.metadata.source_ref
+    return stack_label_name(
+        item.label, pretty_name(source.card_id) if source is not None else None
+    )
 
 
 def _stack_target_label(game: Game, target: StackItemTarget) -> str:
-    item = next(
-        (entry for entry in game.stack.items() if entry.stack_id == target.stack_id),
-        None,
-    )
-    if item is not None:
-        ability = f" / {item.metadata.ability_id}" if item.metadata.ability_id else ""
-        return f" -> #{item.stack_id} {item.label}{ability} ({item.controller_id})"
-    return f" -> #{target.stack_id}"
+    entries = tuple(reversed(game.stack.items()))
+    item = next((entry for entry in entries if entry.stack_id == target.stack_id), None)
+    if item is None:
+        return " → stack entry"
+    name = _stack_entry_name(item)
+    same = [
+        entry
+        for entry in entries
+        if entry.controller_id == item.controller_id
+        and _stack_entry_name(entry) == name
+    ]
+    where = f", {entries.index(item) + 1} from top" if len(same) > 1 else ""
+    return f" → {name} ({item.controller_id}{where})"
 
 
 def _roll_target_label(game: Game, target: RollTarget) -> str:
@@ -203,11 +221,14 @@ def _roll_target_label(game: Game, target: RollTarget) -> str:
         (die for die in game.pending_rolls() if die.stack_id == target.stack_id),
         None,
     )
+    if roll is None:
+        return (
+            f" {target.value} for the roll" if target.value is not None else " → roll"
+        )
+    name = f"{roll.roller}'s {roll.category.value.replace('_', '-')} roll"
     if target.value is not None:
-        return f" {target.value} for roll #{target.stack_id}"
-    if roll is not None:
-        return f" → {roll.roller}'s {roll.category.value.replace('_', '-')} roll #{roll.stack_id} ({roll.value})"
-    return f" → roll #{target.stack_id}"
+        return f" {target.value} for {name}"
+    return f" → {name} ({roll.value})"
 
 
 def _target_key_suffix(target: Optional[AnyTarget]) -> str:
@@ -254,9 +275,8 @@ def _decision_action(game: Game, cmd: ChooseTarget | DeclineDecision) -> LegalAc
         )
         description = f"{decision.owner_id}: {verb}{_target_label(game, cmd.target)}"
         if isinstance(cmd.target, ReplacementOrderTarget):
-            description = (
-                f"{decision.owner_id}: apply {cmd.target.ability_instance_id} next"
-            )
+            name = _replacement_name(game, cmd.target)
+            description = f"{decision.owner_id}: apply {name} next"
     else:
         key = f"decision:{decision.decision_id}:decline"
         description = f"{decision.owner_id}: decline"
