@@ -305,8 +305,8 @@ slice.
 monster's position and the required roll. With a pending attack die it also
 shows a provisional hit or miss and the expected damage and recipient. The
 engine projects these from `attack_roll_outcome` and the damage proposal that
-resolution would stack, so the preview changes when a die is rerolled, added
-to or set, or when a live modifier changes. The expected damage is the amount
+resolution would stack. Acceptance covers a die that is rerolled or set, a
+live evasion change and the attack roll occurrence. The expected damage is the amount
 before replacement. The public shields, damage cap and matching replacement
 abilities of the recipient are listed separately. Debug adds slot and roll IDs
 to the same seat observation. Inspection lists each stack source once.

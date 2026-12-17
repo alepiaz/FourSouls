@@ -9,11 +9,18 @@ import pytest
 from agents.combat_bot import choose_command
 from foursouls.cards.loot import LOOT_COIN, TWO_CENTS
 from foursouls.cards.monsters import CARRION_QUEEN, CLOTTY, HORF, THE_DUKE_OF_FLIES
+from foursouls.cards.treasures import THE_D6
 from foursouls.cli.app import build_demo_game
 from foursouls.cli.render import render_board
 from foursouls.engine.events import CombatRollResult
 from foursouls.engine.rng import RNG
-from foursouls.model.commands import AttackMonster, ChooseTarget, PassPriority, PlayLoot
+from foursouls.model.commands import (
+    ActivateItem,
+    AttackMonster,
+    ChooseTarget,
+    PassPriority,
+    PlayLoot,
+)
 from foursouls.model.game_state import GameState
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
@@ -28,12 +35,16 @@ def ref(name, card):
     return CardRef(InstanceId(name), card)
 
 
-def setup(monkeypatch, faces, *, monster=CLOTTY, loot=(), other=(), items=()):
+def setup(
+    monkeypatch, faces, *, monster=CLOTTY, loot=(), other=(), items=(), b_items=()
+):
     a, b = PlayerState(A, 5, 5), PlayerState(B, 5, 5)
     a.hand.extend(loot)
     b.hand.extend(other)
     for item in items:
         a.gain_treasure(item)
+    for item in b_items:
+        b.gain_treasure(item)
     game = setup_game(
         GameState.from_players([a, b]),
         loot_cards=[ref(f"coin-{n}", LOOT_COIN) for n in range(10)],
@@ -126,6 +137,38 @@ def test_preview_follows_a_pending_die_from_miss_to_hit(monkeypatch):
     result = next(e for e in cycle(game) if isinstance(e, CombatRollResult))
     assert (result.roll, result.is_hit, result.attack_stat) == (6, True, hit.damage)
     game.assert_card_conservation()
+
+
+def test_preview_refreshes_after_an_opponent_rerolls_the_die(monkeypatch):
+    d6 = ref("d6", THE_D6)
+    game = setup(monkeypatch, [1, 5], b_items=(d6,))
+    choose_attack(game, AttackMonster(0), actor=A)
+    place_die(game)
+    (die,) = game.pending_rolls()
+    assert game.observe(B).combat_preview.is_hit is False
+    game.step(PassPriority(), actor=A)
+    game.step(ActivateItem(d6.instance_id, RollTarget(die.stack_id)), actor=B)
+    cycle(game)
+    (rerolled,) = game.pending_rolls()
+    assert (rerolled.stack_id, rerolled.value) == (die.stack_id, 5)
+    preview = game.observe(A).combat_preview
+    assert (preview.roll, preview.is_hit, preview.damage) == (5, True, 1)
+    result = next(e for e in cycle(game) if isinstance(e, CombatRollResult))
+    assert (result.roll, result.is_hit, result.attack_stat) == (5, True, 1)
+
+
+def test_preview_follows_a_live_evasion_change_on_the_same_die(monkeypatch):
+    game = setup(monkeypatch, [3])
+    choose_attack(game, AttackMonster(0), actor=A)
+    place_die(game)
+    hit = game.observe(A).combat_preview
+    assert (hit.required_roll, hit.roll, hit.is_hit) == (3, 3, True)
+    game.zones.monster_slots.get(0).evade_bonus = 1  # an evasion modifier lands
+    miss = game.observe(A).combat_preview
+    assert (miss.required_roll, miss.is_hit, miss.damage) == (4, False, 1)
+    assert preview_lines(game.observe(A))[0].endswith("hits on 4+")
+    result = next(e for e in cycle(game) if isinstance(e, CombatRollResult))
+    assert (result.evade, result.is_hit) == (4, False)
 
 
 @pytest.mark.parametrize(("faces", "expected_attack"), [([5], 2), ([1, 5], 1)])
