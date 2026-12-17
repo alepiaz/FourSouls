@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 _CARD_NAMES: dict[str, str] = {
     # Loot
     "LOOT_COIN": "A Penny!",
@@ -51,6 +53,18 @@ def _words(identifier: str) -> str:
     return identifier.replace("_", " ").strip()
 
 
+def _ability_label(ability_id: str, source_name: str | None) -> str:
+    ability = _words(ability_id)
+    return f"{source_name}: {ability}" if source_name else ability
+
+
+_PREFIXED_LABELS: dict[str, Callable[[str, str | None], str]] = {
+    "PlayLoot": lambda card_id, _: pretty_name(card_id),
+    "Roll": lambda category, _: f"{category.replace('_', '-')} roll",
+    "Ability": _ability_label,
+}
+
+
 def stack_label_name(label: str | None, source_name: str | None = None) -> str:
     """Readable name for an internal stack entry label.
 
@@ -62,13 +76,10 @@ def stack_label_name(label: str | None, source_name: str | None = None) -> str:
     if label in _STACK_LABELS:
         return _STACK_LABELS[label]
     prefix, separator, rest = label.partition(":")
-    if separator and prefix == "PlayLoot":
-        return pretty_name(rest)
-    if separator and prefix == "Roll":
-        return f"{rest.replace('_', '-')} roll"
-    if separator and prefix == "Ability":
-        ability = _words(rest)
-        return f"{source_name}: {ability}" if source_name else ability
+    handler = _PREFIXED_LABELS.get(prefix) if separator else None
+    if handler is not None:
+        return handler(rest, source_name)
+    # Monster event abilities are labelled "<card name>: <ability_id>".
     if separator and rest.startswith(" "):
         return f"{prefix}: {_words(rest)}"
     return label

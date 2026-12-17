@@ -141,13 +141,8 @@ def _target_label(game: Game, target: DecisionTarget | None) -> str:
         return ""
     if isinstance(target, PlayerTarget):
         return f" \u2192 {target.player_id}"
-    if isinstance(target, TriggerOrderTarget):
-        pending = game.ability_engine.trigger_queue.get(target)
-        source = pending.context.source
-        ability = (pending.context.ability_id or "ability").replace("_", " ")
-        return f" → {pretty_name(source.card_ref.card_id)}: {ability}"
-    if isinstance(target, ReplacementOrderTarget):
-        return f" → {_replacement_name(game, target)}"
+    if isinstance(target, (TriggerOrderTarget, ReplacementOrderTarget)):
+        return f" → {_order_name(game, target)}"
     if isinstance(target, PileCardTarget):
         return (
             f" → {pretty_name(target.card_ref.card_id)} (position {target.offset + 1})"
@@ -182,6 +177,14 @@ def _card_target_label(
         if copy_number is not None:
             return f" → {pretty_name(target.card_ref.card_id)} ({target.player_id}, copy {copy_number})"
     return f" → {pretty_name(target.card_ref.card_id)} ({target.player_id})"
+
+
+def _order_name(game: Game, target: TriggerOrderTarget | ReplacementOrderTarget) -> str:
+    if isinstance(target, ReplacementOrderTarget):
+        return _replacement_name(game, target)
+    pending = game.ability_engine.trigger_queue.get(target)
+    ability = (pending.context.ability_id or "ability").replace("_", " ")
+    return f"{pretty_name(pending.context.source.card_ref.card_id)}: {ability}"
 
 
 def _replacement_name(game: Game, target: ReplacementOrderTarget) -> str:

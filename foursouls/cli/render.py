@@ -11,6 +11,7 @@ from foursouls.cards.names import stack_label_name
 from foursouls.cli.menus import group_cards
 from foursouls.engine.observation import (
     CardView,
+    DecisionView,
     HiddenDraw,
     MonsterView,
     Observation,
@@ -43,7 +44,7 @@ RollNames = dict[int, str]
 
 
 def render_event(
-    event: "Event", *, debug: bool = False, rolls: RollNames | None = None
+    event: Event, *, debug: bool = False, rolls: RollNames | None = None
 ) -> str:
     """Format one engine event as a short narrative line.
 
@@ -242,7 +243,7 @@ def _render_observed_cards(event: HandObserved | ItemVoteCast | PileObserved) ->
     return f"  > {label} {event.deck} {event.pile}: {names}"
 
 
-def render_events(events: "Sequence[Event]", *, debug: bool = False) -> str:
+def render_events(events: Sequence[Event], *, debug: bool = False) -> str:
     """Format a sequence of events as a multi-line narrative."""
     from foursouls.engine.events import RollPlaced
 
@@ -354,15 +355,19 @@ def render_board(view: Observation, *, debug: bool = False) -> str:
         lines.append(f"Outside the game: {_card_row(view, view.retired)}")
     lines.extend(_bonus_soul_rows(view))
     if view.decision is not None:
-        optional = "optional" if view.decision.optional else "required"
-        stage = (
-            "choose which trigger to stack next"
-            if view.decision.kind.value == "trigger_order"
-            else view.decision.stage.value
-        )
-        number = f" #{view.decision.decision_id}" if debug else ""
-        lines.append(f"Decision{number} · {optional} · {stage}")
+        lines.append(_decision_row(view.decision, debug))
     return "\n".join(lines)
+
+
+def _decision_row(decision: DecisionView, debug: bool) -> str:
+    optional = "optional" if decision.optional else "required"
+    stage = (
+        "choose which trigger to stack next"
+        if decision.kind.value == "trigger_order"
+        else decision.stage.value
+    )
+    number = f" #{decision.decision_id}" if debug else ""
+    return f"Decision{number} · {optional} · {stage}"
 
 
 def _bonus_soul_rows(view: Observation) -> list[str]:
@@ -412,15 +417,21 @@ def _stack_target(view: Observation, target: AnyTarget, debug: bool = False) -> 
         name = pretty_name(target.card_ref.card_id) if target.card_ref else "monster"
         slot = f", slot {target.slot_index}" if debug else ""
         return f"{name} (position {target.slot_index + 1}{slot})"
+    if isinstance(target, (RollTarget, StackItemTarget)):
+        return _pending_target(view, target, debug)
+    return f"{pretty_name(target.card_ref.card_id)} ({target.player_id})"
+
+
+def _pending_target(
+    view: Observation, target: RollTarget | StackItemTarget, debug: bool
+) -> str:
     if isinstance(target, RollTarget):
         die = next((die for die in view.rolls if die.stack_id == target.stack_id), None)
         name = _roll_name(die.roller, die.category.value) if die else "a roll"
         return name + _roll_id(target.stack_id, debug)
-    if isinstance(target, StackItemTarget):
-        entry = next((e for e in view.stack if e.stack_id == target.stack_id), None)
-        name = stack_entry_name(entry) if entry else "a stack entry"
-        return name + (f" [#{target.stack_id}]" if debug else "")
-    return f"{pretty_name(target.card_ref.card_id)} ({target.player_id})"
+    entry = next((e for e in view.stack if e.stack_id == target.stack_id), None)
+    name = stack_entry_name(entry) if entry else "a stack entry"
+    return name + (f" [#{target.stack_id}]" if debug else "")
 
 
 def render_inspection(card: CardView, current: str = "", *, debug: bool = False) -> str:

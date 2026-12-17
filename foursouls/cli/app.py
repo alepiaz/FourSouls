@@ -203,7 +203,7 @@ def build_demo_game(
 # ─── Main game loop ───────────────────────────────────────────────────────────
 
 
-def run(game: Optional[Game] = None, *, debug: bool = False) -> None:
+def run(game: Game | None = None, *, debug: bool = False) -> None:
     """
     Run the interactive CLI game loop.
 
