@@ -55,7 +55,7 @@ class CombatPreview:
     attacker_id: PlayerId
     defender_slot: int
     monster_ref: CardRef
-    zone_entry_id: str
+    zone_entry_id: str | None
     required_roll: int
     roll: int | None = None
     roll_stack_id: int | None = None
