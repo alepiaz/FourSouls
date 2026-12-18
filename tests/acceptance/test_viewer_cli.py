@@ -612,6 +612,7 @@ def test_identifier_scan_rejects_physical_ids_card_ids_and_zero_based_slots():
         "[Recharge]",
         "GrantExtraLootPlay",
         "Stack entry 3 was cancelled",
+        "  > Damage from A to Fly (position 1, slot 0, copy monster-3)",
     )
     for leak in leaks:
         assert RAW_IDENTIFIER.search(leak), leak
@@ -622,9 +623,21 @@ def test_identifier_scan_rejects_physical_ids_card_ids_and_zero_based_slots():
         "HP 2/3",
         "  combat hit damage · A [combat damage]",
         "P1 buys Meat! (10c)",
+        "  > Damage from Horf (position 1) to A: 1 attempted, 0 prevented, 2 dealt",
     )
     for text in public:
         assert not RAW_IDENTIFIER.search(text), text
+
+
+SCANNED_ROWS = (
+    "Combat preview",
+    "Waiting for the attack roll",
+    "provisional",
+    ": final ",
+    "  > Damage from ",
+    " attempted, ",
+    " prevented, ",
+)
 
 
 @pytest.mark.parametrize(
@@ -653,11 +666,7 @@ def test_seeded_demo_presentation_shows_no_internal_identifiers(policy, seed):
             )
         )
         assert not RAW_IDENTIFIER.findall(text), RAW_IDENTIFIER.findall(text)
-        previews.update(
-            row
-            for row in ("Combat preview", "Waiting for the attack roll", "provisional")
-            if row in text
-        )
+        previews.update(row for row in SCANNED_ROWS if row in text)
         events = list(game.step(choose(view), actor=actor).events)
         labels.update(e.label for e in events if isinstance(e, StackItemPushed))
         bought = bought or any(isinstance(e, ShopBought) for e in view.events)
@@ -669,12 +678,9 @@ def test_seeded_demo_presentation_shows_no_internal_identifiers(policy, seed):
         # Monster events and triggered abilities were rendered and scanned.
         assert any(label.startswith("Ability:") for label in labels)
         assert any(label == label.upper() and "_" in label for label in labels)
-        # Combat preview rows, before and after the die, were rendered and scanned.
-        assert previews == {
-            "Combat preview",
-            "Waiting for the attack roll",
-            "provisional",
-        }
+        # Preview rows before, during and after the die, and damage outcomes
+        # with all three values, were rendered and scanned.
+        assert previews == set(SCANNED_ROWS)
 
 
 def test_stack_inspection_lists_a_shared_source_once():

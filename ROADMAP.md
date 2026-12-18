@@ -297,8 +297,7 @@ economy policies.
 internal labels, slot indices, physical copy IDs and exact command keys. It
 renders the same seat-bound observation, so debug output is identical for
 states that differ only in hidden information. Stack labels and event payloads
-are unchanged. The damage outcome remains in the last R17.3 presentation
-slice.
+are unchanged. The damage outcome is described below.
 [Acceptance](tests/acceptance/test_viewer_cli.py)
 
 **R17.3 combat preview.** During an attack the board shows the attacker, the
@@ -312,10 +311,28 @@ live evasion change and the attack roll occurrence. The expected damage is the a
 before replacement. The public shields, damage cap and matching replacement
 abilities of the recipient are listed separately. Debug adds slot and roll IDs
 to the same seat observation. Inspection lists each stack source once.
-Observing changes no state, so seeded traces are unchanged. Attempted,
-prevented and committed damage remain in the damage outcome slice. The preview
-does not yet show when a listed shield expires or is consumed.
+Observing changes no state, so seeded traces are unchanged. A final row keeps
+the evasion its roll was compared with. Acceptance also covers a final miss
+and a final row while its rolled replacement resolves. The live evasion case
+uses the Headless Horseman's death replacement, because no production card
+changes evasion while an attack die is pending.
 [Acceptance](tests/acceptance/test_combat_preview.py)
+
+**R17.3 damage outcome.** Each combat hit, combat miss and ability damage
+instance that reaches its commit through the replacement pipeline appends a
+public `DamageOutcome` to the log. It records the attempted, prevented and
+committed amounts and the shields, caps and replacements used, such as a
+consumed whole damage shield, a prevention pool, Carrion Queen's prevention or
+Horf's extra damage. The event is not dispatched, so it triggers nothing. The
+event log renders the three values separately and names source and target
+from the payload, so a target that has left play keeps its name and 1-based
+board position. A monster's ability is named after the monster, and damage a
+replacement adds is shown as added. Debug adds the slot and physical copy ID from the same seat
+observation. On seeds 0–19 winners, command counts and final digests are
+unchanged; every trace changes only by the added outcome events. Mama Mega's
+area damage and the all-players damage loot effect bypass the pipeline and
+record no outcome. The preview does not show when a listed shield expires.
+[Acceptance](tests/acceptance/test_damage_outcome.py)
 
 ### Sprint 18 — Statistics pipeline
 

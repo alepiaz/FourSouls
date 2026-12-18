@@ -13,11 +13,6 @@ from typing import TYPE_CHECKING
 from foursouls.engine.controlled_effects import damage_cap
 from foursouls.engine.dice import attack_roll_is_live
 from foursouls.engine.monster_stats import arena_evasion_delta, monster_evasion
-from foursouls.model.abilities import (
-    ModifyEventAmountEffect,
-    PreventDamageOnRollEffect,
-    PreventEventEffect,
-)
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, PlayerId
 from foursouls.model.rolls import RollCategory, RollView
@@ -25,7 +20,7 @@ from foursouls.rulesets.common.combat import (
     CombatHitDamageEffect,
     attack_roll_outcome,
 )
-from foursouls.rulesets.common.effects import CombatMissDamageEffect
+from foursouls.rulesets.common.effects import CombatMissDamageEffect, replacement_use
 
 if TYPE_CHECKING:
     from foursouls.engine.events import DamageWouldBeDealt
@@ -87,6 +82,9 @@ def combat_preview(game: Game) -> CombatPreview | None:
     )
     damage = _stacked_damage(game, combat)
     if damage is not None:
+        if damage.required_roll is not None:
+            # A final roll keeps the evasion it was compared with.
+            preview = replace(preview, required_roll=damage.required_roll)
         return _with_damage(game, monster, preview, damage, finalized=True)
     die = _attack_die(game, combat)
     if die is None:
@@ -193,15 +191,7 @@ def damage_shields(
 
 
 def _replacement_shield(ability: AbilityInstance) -> DamageShield | None:
-    source = ability.source
-    for effect in ability.definition.effects:
-        if isinstance(effect, PreventEventEffect):
-            kind, amount = "prevent", 0
-        elif isinstance(effect, PreventDamageOnRollEffect):
-            kind, amount = "prevent_on_roll", effect.face
-        elif isinstance(effect, ModifyEventAmountEffect):
-            kind, amount = "modify", effect.delta
-        else:
-            continue
-        return DamageShield(kind, amount, source.card_ref, source.zone_entry_id)
-    return None
+    use = replacement_use(ability)
+    if use is None:
+        return None
+    return DamageShield(use.kind, use.amount, use.source, ability.source.zone_entry_id)

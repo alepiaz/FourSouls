@@ -8,7 +8,13 @@ import pytest
 
 from agents.combat_bot import choose_command
 from foursouls.cards.loot import LOOT_COIN, TWO_CENTS
-from foursouls.cards.monsters import CARRION_QUEEN, CLOTTY, HORF, THE_DUKE_OF_FLIES
+from foursouls.cards.monsters import (
+    CARRION_QUEEN,
+    CLOTTY,
+    HEADLESS_HORSEMAN,
+    HORF,
+    THE_DUKE_OF_FLIES,
+)
 from foursouls.cards.treasures import THE_D6
 from foursouls.cli.app import build_demo_game
 from foursouls.cli.render import render_board
@@ -25,6 +31,7 @@ from foursouls.model.commands import (
 from foursouls.model.game_state import GameState
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
+from foursouls.model.rolls import RollCategory
 from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import RollTarget
 from foursouls.rulesets.common.setup import setup_game
@@ -159,18 +166,69 @@ def test_preview_refreshes_after_an_opponent_rerolls_the_die(monkeypatch):
     assert (result.roll, result.is_hit, result.attack_stat) == (5, True, 1)
 
 
-def test_preview_follows_a_live_evasion_change_on_the_same_die(monkeypatch):
+def test_preview_follows_a_live_evasion_change_from_a_card(monkeypatch):
+    # No production card changes evasion while an attack die is pending. The
+    # Headless Horseman's death replacement raises it during the same attack.
+    game = setup(monkeypatch, [6, 3], monster=HEADLESS_HORSEMAN)
+    game.state.get_player(A).attack = 3  # lethal for the Horseman's 3 HP
+    choose_attack(game, AttackMonster(0), actor=A)
+    place_die(game)
+    assert game.observe(A).combat_preview.required_roll == 3
+    cycle(game)  # the hit is final
+    cycle(game)  # the lethal hit resolves; the replacement adds 1 evasion
+    assert game.zones.monster_slots.get(0).current_hp == 2
+    assert preview_lines(game.observe(A))[0].endswith("hits on 4+")
+    place_die(game)
+    miss = game.observe(A).combat_preview
+    assert (miss.required_roll, miss.roll, miss.is_hit) == (4, 3, False)
+    result = next(e for e in cycle(game) if isinstance(e, CombatRollResult))
+    assert (result.evade, result.is_hit) == (4, False)
+
+
+def test_final_row_keeps_the_evasion_its_roll_was_compared_with(monkeypatch):
     game = setup(monkeypatch, [3])
     choose_attack(game, AttackMonster(0), actor=A)
     place_die(game)
-    hit = game.observe(A).combat_preview
-    assert (hit.required_roll, hit.roll, hit.is_hit) == (3, 3, True)
-    game.zones.monster_slots.get(0).evade_bonus = 1  # an evasion modifier lands
-    miss = game.observe(A).combat_preview
-    assert (miss.required_roll, miss.is_hit, miss.damage) == (4, False, 1)
-    assert preview_lines(game.observe(A))[0].endswith("hits on 4+")
     result = next(e for e in cycle(game) if isinstance(e, CombatRollResult))
-    assert (result.evade, result.is_hit) == (4, False)
+    assert (result.evade, result.is_hit) == (3, True)
+    # A later evasion change cannot undo the final hit waiting on the stack.
+    game.zones.monster_slots.get(0).evade_bonus = 1
+    final = game.observe(A).combat_preview
+    assert (final.required_roll, final.is_hit, final.finalized) == (3, True, True)
+    assert preview_lines(game.observe(A))[:2] == [
+        "A attacks Clotty (position 1) · hits on 3+",
+        "Attack roll 3: final hit, 1 damage to Clotty before replacement",
+    ]
+
+
+def test_final_miss_lists_the_monster_replacement(monkeypatch):
+    game = setup(monkeypatch, [2], monster=HORF)
+    choose_attack(game, AttackMonster(0), actor=A)
+    place_die(game)
+    result = next(e for e in cycle(game) if isinstance(e, CombatRollResult))
+    assert not result.is_hit
+    final = game.observe(B).combat_preview
+    assert (final.is_hit, final.finalized, final.recipient_player) == (False, True, A)
+    assert preview_lines(game.observe(B))[1:] == [
+        "Attack roll 2: final miss, 1 damage to A before replacement",
+        "Shields and replacements: Horf +1 damage",
+    ]
+
+
+def test_final_row_stays_while_its_rolled_replacement_resolves(monkeypatch):
+    game = setup(monkeypatch, [6, 1], monster=THE_DUKE_OF_FLIES)
+    choose_attack(game, AttackMonster(0), actor=A)
+    place_die(game)
+    cycle(game)  # the hit is final
+    cycle(game)  # the damage starts resolving and rolls for the Duke's prevention
+    (prevention,) = game.pending_rolls()
+    assert prevention.category is RollCategory.NON_ATTACK
+    resolving = game.observe(A).combat_preview
+    assert (resolving.roll, resolving.is_hit, resolving.finalized) == (6, True, True)
+    assert preview_lines(game.observe(A))[1:] == [
+        "Attack roll 6: final hit, 1 damage to The Duke Of Flies before replacement",
+        "Shields and replacements: The Duke Of Flies prevents it on a roll of 1",
+    ]
 
 
 @pytest.mark.parametrize(("faces", "expected_attack"), [([5], 2), ([1, 5], 1)])

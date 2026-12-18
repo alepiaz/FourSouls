@@ -217,6 +217,7 @@ class EffectRegistry:
             game=game,
             controller_id=context.controller_id,
             source_card_ref=context.source.card_ref,
+            source_zone=context.source.zone,
         )
         source = context.source
         source_kind = (

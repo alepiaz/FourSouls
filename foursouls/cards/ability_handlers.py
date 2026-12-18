@@ -32,7 +32,9 @@ def _resolve_inline_effect(cfg: dict, game: Game, origin: StackMetadata) -> Effe
                 origin.source_ref,
                 zone_entry_id=origin.zone_entry_id,
             ),
-            DealDamageEffect(player_id=active_id, game=game, **cfg),
+            DealDamageEffect(
+                player_id=active_id, game=game, origin_ref=origin.source_ref, **cfg
+            ),
         )
     if effect_type == "gain_cents":
         return GainCentsEffect(player_id=active_id, log=game.log, game=game, **cfg)
