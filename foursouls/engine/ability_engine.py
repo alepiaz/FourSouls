@@ -510,9 +510,7 @@ class AbilityEngine:
             label = f"{event.card_name}: {context.ability_id}"
         metadata = StackMetadata(
             kind,
-            StackSourceKind.MONSTER
-            if context.source.zone in ("monster_slot", "curse")
-            else StackSourceKind(context.source.zone),
+            StackSourceKind.for_zone(context.source.zone),
             context.source.card_ref,
             zone_entry_id=context.source.zone_entry_id,
             ability_id=context.ability_id,

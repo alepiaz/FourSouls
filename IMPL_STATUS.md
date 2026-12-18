@@ -277,6 +277,51 @@ permission independently of the real Cain’s Eye turn-start trigger.
 [Official card](https://foursouls.com/cards/b2-cains_eye/) ·
 [Public acceptance](tests/acceptance/test_r20_trinket_entry.py)
 
+### R22 curse pack
+
+Curse of Amnesia and Curse of Pain are declarative Base Game V2 curses in the
+monster registry. They use the R22.1 lifecycle: the active player gives the
+revealed curse to a player, its printed ability listens under that
+controller, and the curse goes to the monster discard when the controller
+dies.
+
+- Curse of Amnesia triggers at the end of its controller's turn, before the
+  hand limit applies and before the turn ends. The controller privately
+  chooses and discards one loot card, then a second. With one card left it
+  discards that card; with none it resolves without a choice.
+- Curse of Pain triggers at the start of its controller's turn, after
+  recharge and before the loot draw. It deals 1 damage to its controller
+  through the respondable ability damage entry. If that damage is lethal, the
+  controller dies, the curse leaves once and the turn ends.
+- Neither curse triggers on another player's turn.
+
+One engine correction: a damage instruction from a curse under a controller
+failed because the curse zone had no stack source kind. The trigger entry
+already treated curses as monster-deck sources. `StackSourceKind.for_zone`
+now gives that one mapping to the trigger, damage and die entries. No new
+primitive was added.
+
+The same scenarios complete the Curse of Loss evidence. Another seat and a
+stale decision cannot choose the dying controller's soul, and the rejection
+leaves state and RNG unchanged. With no souls, the death destroys nothing
+and the curse still leaves once.
+
+For each card, the scenarios cover entry to either player, with another seat
+and a stale decision rejected. They check a single physical location,
+subscriptions registered once and removed at the owner's death, a transfer
+through `CurseMovement`, policy-driven replay and card conservation. No Base
+Game V2 card in this pack transfers a curse through a public command. The
+CLI shows each curse by name and its 1-based slot position. Debug adds card
+IDs and decision keys. The default demo is unchanged.
+
+Discarding two cards is modeled as two successive private choices. The
+second choice is made after the first card has left the hand. The extended
+rulebook could not be read again (HTTP 429). Start and end timing follow the
+existing R23.4 windows. Curse of Greed needs a declarative coin-loss effect,
+and Curse of the Blind needs a continuous effect from a curse; both remain
+open. The official Curse of the Tower page lists it as a Passive Treasure
+card. [Public acceptance](tests/acceptance/test_r22_curse_pack.py)
+
 ### R20 Trinket pack
 
 Golden Horseshoe, Purple Heart, Curved Horn and Bloody Penny are declarative
@@ -741,6 +786,9 @@ The rules that depend on this zone:
   monster remains. With an exhausted deck, the existing event-only recycle guard
   also applies to discarded curses. The default demo profile omits this card.
   [Public acceptance](tests/acceptance/test_curse_lifecycle.py).
+- The R22 curse pack registers Curse of Amnesia and Curse of Pain on the same
+  lifecycle. The default demo profile omits them.
+  [R22 curse pack](#r22-curse-pack).
 
 ---
 

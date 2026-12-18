@@ -124,11 +124,7 @@ def place_roll(
     if combat is not None:
         metadata = StackMetadata(StackKind.DIE_ROLL, StackSourceKind.RULES)
     else:
-        source_kind = (
-            StackSourceKind.MONSTER
-            if source.zone == "monster_slot"
-            else StackSourceKind(source.zone)
-        )
+        source_kind = StackSourceKind.for_zone(source.zone)
         metadata = StackMetadata(
             StackKind.DIE_ROLL,
             source_kind,
