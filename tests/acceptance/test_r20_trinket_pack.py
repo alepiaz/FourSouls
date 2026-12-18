@@ -29,6 +29,7 @@ from foursouls.engine.events import (
     PileObserved,
     PlayerDied,
     StackItemCancelled,
+    TurnStarted,
 )
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
@@ -150,8 +151,8 @@ def _rejected(game, command, actor):
 def _subscribed(game, card):
     return [
         entry.ability.definition.ability_id
-        for subscriptions in game.event_dispatcher._subscriptions.values()
-        for entry in subscriptions
+        for event_type in (TurnStarted, PlayerDied)
+        for entry in game.event_dispatcher.subscriptions_for(event_type)
         if entry.ability.source.card_ref == card
     ]
 
@@ -266,12 +267,13 @@ def test_trinket_resolves_into_play_or_is_cancelled_to_loot(card, cancelled):
 
 @pytest.mark.parametrize("card", PACK)
 def test_other_seat_and_invalid_target_cannot_play_the_trinket(card):
-    trinket = _ref("trinket", card)
+    # A physical ID shaped like the dealt cards', so the scan can catch a leak.
+    trinket = _ref("loot-90", card)
     game = _game(hand=(trinket,))
     text = _presentation(game, A)
     assert NAMES[card] in text
     assert not RAW_IDENTIFIER.findall(text), RAW_IDENTIFIER.findall(text)
-    assert "trinket" in _presentation(game, A, debug=True)
+    assert "loot-90" in _presentation(game, A, debug=True)
     _rejected(game, PlayLoot(trinket), B)
     _rejected(game, PlayLoot(trinket, PlayerTarget(B)), A)
     assert trinket in game.state.get_player(A).hand
