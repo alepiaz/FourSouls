@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from foursouls.engine.events import (
     CardWouldBeDestroyed,
@@ -30,10 +31,29 @@ from foursouls.model.abilities import (
 )
 from foursouls.model.refs import CardRef
 
+if TYPE_CHECKING:
+    from foursouls.engine.game_loop import Game
+
 
 @dataclass(frozen=True, slots=True)
 class ConditionEvaluationState:
     active_zone_entry_ids: frozenset[str] = frozenset()
+    # The zone entry of each monster slot's occupant, by slot index.
+    monster_slot_entries: tuple[str | None, ...] = ()
+
+    @classmethod
+    def of(cls, game: Game) -> ConditionEvaluationState:
+        entries: tuple[str | None, ...] = ()
+        if game.zones is not None:
+            slots = game.zones.monster_slots
+            entries = tuple(
+                None if monster is None else monster.zone_entry_id
+                for monster in map(slots.get, range(len(slots)))
+            )
+        return cls(
+            active_zone_entry_ids=game.zone_identities.active_zone_entry_ids,
+            monster_slot_entries=entries,
+        )
 
 
 _EMPTY_EVALUATION_STATE = ConditionEvaluationState()
@@ -108,6 +128,8 @@ class ConditionEvaluator:
             return not is_source
 
         if isinstance(condition, EventTargetIsAbilitySourceCondition):
+            if isinstance(event, CombatRollResult):
+                return self._attacks_source(event, context, state)
             return (
                 isinstance(
                     event,
@@ -122,6 +144,20 @@ class ConditionEvaluator:
             )
 
         raise TypeError(f"Unsupported condition: {type(condition).__name__}")
+
+    @staticmethod
+    def _attacks_source(
+        event: CombatRollResult,
+        context: AbilityContext,
+        state: ConditionEvaluationState,
+    ) -> bool:
+        """Whether the attack roll was made against this ability's incarnation."""
+        entries = state.monster_slot_entries
+        return (
+            context.source.zone == "monster_slot"
+            and 0 <= event.defender_slot < len(entries)
+            and entries[event.defender_slot] == context.source.zone_entry_id
+        )
 
     @staticmethod
     def _event_source_ref(event: object) -> CardRef | None:

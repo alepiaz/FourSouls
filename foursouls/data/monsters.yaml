@@ -544,3 +544,92 @@ STONEY:
         - {type: source}
       effects:
         - {type: destroy_source}
+
+# ── R26 combat, death and rewards: roll triggers ─────────────────────────────
+# The extended rulebook defines the attacking player of an ability on an
+# attacked monster as the player attacking that monster, so the attack-roll
+# triggers below read only attacks on their own incarnation.
+
+# Base Game V2: https://foursouls.com/cards/b2-cursed_horf/
+# Curse Effect: "Each time a player rolls a 2, they take 2 damage."
+CURSED_HORF:
+  base_hp: 1
+  evade: 4
+  attack: 1
+  reward_coin: 3
+  abilities:
+    - ability_id: cursed_horf_roll_damage
+      kind: triggered
+      trigger: {type: event, event_type: RollFinalized}
+      conditions:
+        - {type: source_in_zone, zone: monster_slot}
+        - {type: roll_equals, value: 2}
+      targets:
+        - {type: triggering_player}
+      effects:
+        - {type: deal_damage, amount: 2}
+
+# Base Game V2: https://foursouls.com/cards/b2-chub/
+# "Each time the attacking player rolls an attack roll of 1, this heals 2 HP."
+CHUB:
+  base_hp: 4
+  evade: 3
+  attack: 1
+  has_soul: true
+  is_boss: true
+  reward_coin: 7
+  abilities:
+    - ability_id: chub_attack_roll_heal
+      kind: triggered
+      trigger: {type: event, event_type: CombatRollResult}
+      conditions:
+        - {type: source_in_zone, zone: monster_slot}
+        - {type: event_target_is_ability_source}
+        - {type: roll_equals, value: 1}
+      targets:
+        - {type: source}
+      effects:
+        - {type: heal_source, amount: 2}
+
+# Base Game V2: https://foursouls.com/cards/b2-daddy_long_legs/
+# "Each time the attacking player rolls an attack roll of 1, each monster
+# gains +1 DC till end of turn."
+DADDY_LONG_LEGS:
+  base_hp: 4
+  evade: 4
+  attack: 1
+  has_soul: true
+  is_boss: true
+  reward_coin: 7
+  abilities:
+    - ability_id: daddy_long_legs_attack_roll_evasion
+      kind: triggered
+      trigger: {type: event, event_type: CombatRollResult}
+      conditions:
+        - {type: source_in_zone, zone: monster_slot}
+        - {type: event_target_is_ability_source}
+        - {type: roll_equals, value: 1}
+      targets:
+        - {type: all_monsters, stage: resolution}
+      effects:
+        - {type: modify_monster_group_stats, evade_delta: 1}
+
+# Base Game V2: https://foursouls.com/cards/b2-swarm_of_flies/
+# "Each time the attacking player rolls an attack roll of 5, they take 1 damage."
+SWARM_OF_FLIES:
+  base_hp: 5
+  evade: 2
+  attack: 1
+  reward_coin: 5
+  abilities:
+    - ability_id: swarm_of_flies_attack_roll_damage
+      kind: triggered
+      trigger: {type: event, event_type: CombatRollResult}
+      conditions:
+        - {type: source_in_zone, zone: monster_slot}
+        - {type: event_target_is_ability_source}
+        - {type: roll_equals, value: 5}
+      targets:
+        - {type: triggering_player}
+      effects:
+        - {type: deal_damage, amount: 1}

@@ -611,9 +611,7 @@ class ReplacementPipeline:
             game.sync_monster_abilities()
         subscriptions = game.event_dispatcher.subscriptions_for(type(event))
         contexts = game.capture_event_contexts(event)
-        state = ConditionEvaluationState(
-            active_zone_entry_ids=game.zone_identities.active_zone_entry_ids
-        )
+        state = ConditionEvaluationState.of(game)
 
         for subscription, context in zip(
             subscriptions,
