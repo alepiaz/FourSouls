@@ -14,6 +14,10 @@ _CARD_NAMES: dict[str, str] = {
     "BLANK_RUNE": "Blank Rune",
     "DIME": "A Dime!!",
     "CAINS_EYE": "Cain's Eye",
+    "GOLDEN_HORSESHOE": "Golden Horseshoe",
+    "PURPLE_HEART": "Purple Heart",
+    "CURVED_HORN": "Curved Horn",
+    "BLOODY_PENNY": "Bloody Penny",
     "I_THE_MAGICIAN": "I. The Magician",
     # Event cards
     "CURSED_CHEST": "Cursed Chest",
