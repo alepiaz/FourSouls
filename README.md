@@ -20,7 +20,7 @@ This project is not just a playable clone. It is a **rules-driven simulation env
 
 ### Requirements
 
-- Python 3.11 or 3.12 (both tested in GitHub Actions)
+- Python 3.12 (tested in GitHub Actions)
 
 ### Install
 
