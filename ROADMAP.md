@@ -259,6 +259,14 @@ R15 merged in PR #17 at `9954c47`. The engineering checkpoint precedes further g
 
 The engineering checkpoint merged in PR #18 at `79e5d21`; its executable quality gates apply to subsequent releases. See [CODE_QUALITY.md](CODE_QUALITY.md) for measured baseline, ratchets, commands and tracked debt; latest main quality CI is linked in the status snapshot above.
 
+**Mutation review out of date.** On main at `2c1ee3d`, 7 of the 26 targets in `scripts/mutation_review.py` no longer match their source text exactly once, so the script stops with "Refresh the … mutation". Six targets find no match after earlier refactors:
+- `reverse_hit`, `wrong_reward` and `lose_dead_monster` in `combat.py`;
+- `expose_private_pile` in `observation.py`;
+- `collapse_physical_copies` in `menus.py`;
+- `skip_live_target_check` in `ability_engine.py`.
+
+The seventh target, `bind_group_at_placement`, became ambiguous in [PR #86](https://github.com/alepiaz/FourSouls/pull/86), which added a second `{type: all_monsters, stage: resolution}` to `monsters.yaml`. Refreshing the targets belongs to the security and test-quality slice above. Until then, mutation evidence for new candidates is unavailable.
+
 ### Sprint 16 — Cancel / response stack interaction
 
 Pull R16.1 stack-kind metadata ahead of R15 and implement it in parallel with R20.1 identity. R16.2 consumes the early R23.2 continuation contract; the R23.2 integration slice follows it. Use the shared execution contracts above. Expose tap/paid item IDs and explicit costs here for The Bone, Battery Bum and No!; compound payments wait for R21. R16.3 wires No!, R16.4 filters Butter Bean targets, R16.5–6 remain optional. R16.7 exit: cancel a paid item ability without refunding it, reject a roll as a Butter Bean target, discard one canceled physical loot and zero synthetic copies. Metadata has no dependency on decisions; sequence/cancellation integration requires early R23 decisions for mode/target choice.
@@ -336,6 +344,15 @@ area damage and the all-players damage loot effect bypass the pipeline and
 record no outcome. The preview does not show when a listed shield expires.
 [Acceptance](tests/acceptance/test_damage_outcome.py)
 
+**R17.3 open review items.** These nits from the R17.3 reviews remain open. None changes gameplay or seeded traces.
+- `DamageOutcome.used` lists shields, caps and replacements without filtering them by the public set. This is latent while every such source is public.
+- Hand-card and soul target labels carry no copy number, so interchangeable copies produce duplicate menu leaves ([actions.py](foursouls/engine/actions.py)).
+- The labels section above says the scan checks 0-based slot indices, but the scanner only matches `(slot N`, `[slot N`, `slot 0` and `#N`. Narrow the wording or extend the scan.
+- The public-scan sample in the [viewer acceptance](tests/acceptance/test_viewer_cli.py) predates the "added" damage format.
+- Debug adds no physical copy ID for sources that are no longer on the board ([render.py](foursouls/cli/render.py)).
+- The combat preview does not show when a listed shield expires.
+- Mama Mega's area damage (`aoe_damage`) and the all-players damage loot effect (`all_take_damage`) bypass the damage pipeline and record no outcome. Routing them through it is also a prerequisite for the R26 each-player damage designs below.
+
 ### Sprint 18 — Statistics pipeline
 
 R18.1–3 ship a bounded headless runner and streaming aggregation with revision, profile/deck hash, seed derivation, policies and configuration, cap policy, winner set/turns, structured termination reasons (win/tie, command/turn cap, referee no-progress, illegal command/error; distinguish observed reason from diagnosis) and optional event trace. Begin with a supported demo profile and reuse the Demo Pack panel, independent of complete card coverage. Derive independent per-game RNG streams deterministically from a master seed and game index (not execution order or worker ID); keep policy RNG separate from referee RNG if policies need randomness. Record command actor, stable command/decision IDs and choices, seeds and revision; R15.8 proves local roll replay, R18.6 proves full replay with canonical state/events and first divergence. Do not retain every game/log in memory in summary mode.
@@ -364,6 +381,19 @@ deck-top permission is pulled forward from R25.3 with maintainer approval.
 R25.3 retains the remaining continuous conditions and restrictions.
 
 **R20 Trinket pack certified.** On 18 December 2026 the maintainer certified the Base Game V2 Cain's Eye, Golden Horseshoe, Purple Heart, Curved Horn and Bloody Penny on the evidence of [PR #82](https://github.com/alepiaz/FourSouls/pull/82) and its [public acceptance](tests/acceptance/test_r20_trinket_pack.py). Broken Ankh, Counterfeit Penny, Guppy's Hairball, Lost Soul and Swallowed Penny remain open and need new primitives.
+
+**R20 open items.** Each remaining Trinket waits for a capability:
+- Broken Ankh: a player would-die event, rolled death prevention, and cancelling everything not yet resolved.
+- Counterfeit Penny: the triggering player on `CoinsWouldBeGained`.
+- Guppy's Hairball: a damage-to-controller condition and a rolled partial prevention of 1. The Guppy tag path is untested for Trinkets.
+- Lost Soul: turning an item into a soul, and a soul destination for a loot-origin card. Victory already counts its value of 1.
+- Swallowed Penny: an ability-level gain-cents effect and the damage-to-controller condition.
+
+Two review nits from [PR #82](https://github.com/alepiaz/FourSouls/pull/82) are open:
+- A look at an empty deck with a non-empty discard is untested, and the recycle-on-look interpretation in [pile operations](foursouls/engine/pile_operations.py) is unstated.
+- The rejection snapshot in the [Trinket acceptance](tests/acceptance/test_r20_trinket_pack.py) omits the shop and monster slots.
+
+The bottom move of Cain's Eye emits no public event.
 
 Card-specific incomplete effects and exact costs require their own rules before certification. R20.3 integrates pile abilities including We Need to Go Deeper! after R23 attack grants. R20.4–5 optional; R20.6 exit: short pile reorders preserve exact identities, buried cards have no active subscriptions, a previously covered ref becomes a fresh incarnation, a destroyed trinket goes to loot discard. Private “look”/continuous permission and public “reveal” have distinct views.
 
@@ -426,6 +456,17 @@ death-trigger order. Soul of Greed is claimed at 25¢ and stays retired after
 Curse of Loss destroys it, even when another player reaches 25¢ through loot.
 See the [curse lifecycle](tests/acceptance/test_curse_lifecycle.py) and
 [bonus soul claims](tests/acceptance/test_bonus_soul_claims.py) tests.
+
+**R22 curse pack.** [PR #85](https://github.com/alepiaz/FourSouls/pull/85) delivers the Base Game V2 Curse of Amnesia and Curse of Pain and adds certification evidence for Curse of Loss, using `StackSourceKind.for_zone`. Certification of the three curses awaits maintainer confirmation. Open in R22:
+- Curse of Greed needs a declarative `lose_cents` effect.
+- Curse of the Blind needs a continuous aura whose source is a curse.
+- Soul of Gluttony, Soul of Greed and Soul of Guppy still need certification.
+
+Review nits from PR #85:
+- The transfer test checks the rebound subscriptions but not that the curse then fires on the new controller's turn.
+- The Amnesia opponent-view check uses a uniform hand, so a leaked card name would go undetected.
+
+Not yet reachable through public commands: a Pain trigger whose source leaves while it is on the stack, two copies of one curse, and a control change between trigger and resolution.
 
 ### Sprint 23 — Trigger queue
 
@@ -523,6 +564,40 @@ in custom layouts outside the default demo.
 Deliver remaining audited items, loot, monsters, characters, curses and events in small packs as their capability families pass. Include copying an ability vs copying a loot/physical item, delayed/conditional effects, setup exceptions (Eden, Cain), vote and deck-search rulings, Guppy tags, optional bonus souls and catalog validation. Revisit original short entries as well as later detailed rows. R26 owns every residual test and card-specific edge case in [the 370-row routing index](EFFECT_INVENTORY.md#audit-row-routing), even if an earlier feature has shipped.
 
 **Exit:** each of the 287 distinct designs has a matching edition-specific definition, normal setup/entry, every required ability and a reproducible normal-play test. Verify the 20 provisional representative IDs and reconcile 53 extra copies to reach 340 exact physical entries, filtering by player count/options. Reject missing, duplicate or unknown manifest IDs. Run mixed-deck seeded matches with conservation, winner rules, replay and cap diagnostics. Publish verified numerator, remaining open rulings and exact profile. Full V2 release requires closure of all blocking rulings; expansions and rooms stay outside it.
+
+**R26 roll-trigger monster pack.** [PR #86](https://github.com/alepiaz/FourSouls/pull/86) registers the Base Game V2 Cursed Horf, Chub, Daddy Long Legs and Swarm of Flies outside the default demo. It extends `event_target_is_ability_source` to `CombatRollResult`, so "the attacking player" means the player attacking that monster. Certification awaits maintainer confirmation. [Implementation](IMPL_STATUS.md#r26-roll-trigger-monster-pack) · [Effect inventory](EFFECT_INVENTORY.md#r26-roll-trigger-monster-pack)
+- Declared deviation: "they take N damage" uses the monster as the damage source, while the rulebook makes the game the source. No current card reads that source. A game-sourced damage primitive is needed before one does.
+- Bony (Four Souls+ V2) still triggers on attack rolls against any monster. Under the same glossary rule it should trigger only on attacks against Bony.
+- The CLI shows "Swarm Of Flies", following the official page heading, while the printed card reads "Swarm of Flies". This belongs to the R26 title audit.
+- Covering a pack monster and the resulting new incarnation are tested at unit level only.
+
+**R26 Combattimento, morte e ricompense: remaining designs.** The other 59 designs of this destination were checked against their official Base Game V2 pages on 18 December 2026. None is registered on main.
+
+Ten need no new primitive, subject to these checks:
+- Satan: whether "living player" excludes dead players.
+- Mulliboom: the damage source and controller.
+- Dank Globin.
+- Hanger and Mulligan: the refill order.
+- Troll Bombs.
+- Dark Chest.
+- Suicide King.
+- Razor Blade: whether the target reaches the printed sequence.
+- Scolex: whether `source_card_ref` is set on miss damage.
+
+The rest wait for the capabilities below. A design appears under each capability it needs.
+
+| Missing capability | Designs |
+|---|---|
+| Damage target is the ability source on `DamageDealt` | Dark One, War, Lust (with a combat-damage condition), The Haunt (with a per-turn count), Gluttony |
+| Each-player, non-active-player and left-player selectors through the damage pipeline | The Bloat, Mega Troll Bomb, Wrath (with a roll after death), XVI The Tower, Gluttony, Greed |
+| `deal_damage` to a monster | Mr. Boom, Golden Razor Blade, II The High Priestess (variable damage), Bob's Brain (passive roll trigger), Pestilence (divided damage) |
+| Declarative gain and lose cents | Keeper Head, Cursed Keeper Head, Holy Keeper Head, Holy Dip, Greed, Greedling, Greed's Gullet, The Midas Touch, X Wheel of Fortune |
+| Mandatory additional attack against any target | Conquest, Envy, Portal |
+| Killer attribution | Black Bony (with a rolled loot X reward), Sloth (with discarding the whole hand) |
+| Cancel everything not yet resolved | Mom's Hand, Cursed Mom's Hand |
+| Item recharge | Psy Horf, The Habit |
+| Damage-to-controller condition | Fanny Pack, The Habit, Cambion Conception (with variable counters and gaining a treasure) |
+| Other single capabilities | Pride (the attacked slot; `AttackDeclared` payload must stay unchanged), Holy Squirt (loot to the roller), XIV Temperance (modal loot), XIII Death (loot kill effect), Pills 3 (temporary player stats), Gurdy Jr (activator is the attacker), Mom's Razor (optional trigger), Mom's Eye (optional hand look), Mom's Bra (limit one instance to 1), Dark Bum (passive roll branches), Dark Chest 2 (multi-card inline loot), Secret Room (discard and treasure branches), Rag Man (roll after rewards and return to the deck), Chaos Card (modal target and "if you do"), Pandora's Box (item becomes a soul) |
 
 
 ### Sprint 27 — Player vs AI interactive graphical client
