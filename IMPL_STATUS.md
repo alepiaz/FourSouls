@@ -52,6 +52,24 @@ The extended rulebook defines the attacking player of an ability on an attacked 
 
 Declared deviation: the rulebook names the game as the source of "they take damage". Cursed Horf and Swarm of Flies record the card as the source, as Cursed Psy Horf and Curse of Pain already do. No current rule reads that source. Public commands verify each card's stats and rewards, its trigger and non-trigger faces, wrong-seat and wrong-window rejections with unchanged state and RNG, and a single physical location. Each card registers one listener on entry and removes it at death. Coins go to the attacker, the soul of a boss goes to the attacker's soul area, and other monsters go to the monster discard. Policy-driven games replay identically and conserve every card. The CLI shows each name and its 1-based slot. Debug adds the attack command keys. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_r26_combat_death_pack.py)
 
+### R26 death-trigger monster pack
+
+Five Base Game V2 monsters load from the monster registry with one printed triggered ability each. They use existing triggers, selectors, conditions and effects. No primitive, event payload, label or command shape changes.
+
+- Mulliboom (HP 1, DC 2, ATK 4; 6 cents) listens to its own `MonsterDied`. The active player, as controller, chooses a player and deals 3 respondable ability damage. The damage source player is the active player and the source card is Mulliboom.
+- Dank Globin (HP 2, DC 4, ATK 2; 2 loot) listens to its own `MonsterDied`. The active player chooses a player, who then picks and discards up to two loot cards in two printed steps. An empty hand skips the step.
+- Hanger (HP 2, DC 4, ATK 2; 7 cents) listens to its own `MonsterDied` and appends one shop slot. This is the first declarative use of `expand_slots`.
+- Mulligan (HP 1, DC 3, ATK 1; 3 cents) does the same for one monster slot.
+- Scolex (boss; HP 3, DC 5, ATK 1; 1 soul, 1 treasure) listens to `DamageDealt` while in a monster slot. When the damage source is Scolex and the amount is positive, the damaged player discards a loot card of their choice.
+
+Declared interpretations:
+- A dead seat stays a legal target of "a player". The text does not say "living", and the engine offers every seat. The maintainer confirmed this.
+- The forced player chooses the discarded cards. The rulebook treats a discard as an action done to loot cards in your hand.
+- The rulebook says an added slot is treated like any other and must be refilled when empty. It does not order that refill against the dying monster's slot. The engine fills the new slot when the trigger resolves, before the rewards, and the dying monster's slot after the rewards, once its death frame closes. With an empty monster deck and discard, the new slot stays vacant and the dying slot recycles the Mulligan itself. The new shop slot fills from the treasure deck at the same point, and stays vacant when the deck is empty.
+- No condition names the damage type. Scolex only ever sources combat damage, so all damage it deals to a player is combat damage. Its own miss damage already carries the card as `source_card_ref`.
+
+The new shop slot is purchasable and the new monster slot attackable through public legal actions, and both show in observations and the CLI with 1-based positions. Public commands verify exact amounts, recipients and destinations, trigger order against rewards and refills, rejection of a wrong actor, a stale decision and an unoffered target with unchanged state and RNG, a single physical location, one listener removed exactly once at death, and replay with conservation. The CLI shows each public name and 1-based slot. Debug adds the attack command keys. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_r26_combat_death_pack_b.py)
+
 ### R26 fixed-reward monster pack
 
 Ten Base Game V2 definitions load through the existing monster registry and are available through normal setup with an explicit monster deck. Public commands verify printed stats, hit thresholds, Cod Worm's zero damage on a miss, once-only coins, loot and treasure, exclusive soul or discard destinations and refill. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_v2_demo_pack.py)
