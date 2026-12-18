@@ -361,6 +361,8 @@ move of the exact top loot card to the bottom before the loot step. The private
 deck-top permission is pulled forward from R25.3 with maintainer approval.
 R25.3 retains the remaining continuous conditions and restrictions.
 
+**R20 Trinket pack certified.** On 18 December 2026 the maintainer certified the Base Game V2 Cain's Eye, Golden Horseshoe, Purple Heart, Curved Horn and Bloody Penny on the evidence of [PR #82](https://github.com/alepiaz/FourSouls/pull/82) and its [public acceptance](tests/acceptance/test_r20_trinket_pack.py). Broken Ankh, Counterfeit Penny, Guppy's Hairball, Lost Soul and Swallowed Penny remain open and need new primitives.
+
 Card-specific incomplete effects and exact costs require their own rules before certification. R20.3 integrates pile abilities including We Need to Go Deeper! after R23 attack grants. R20.4–5 optional; R20.6 exit: short pile reorders preserve exact identities, buried cards have no active subscriptions, a previously covered ref becomes a fresh incarnation, a destroyed trinket goes to loot discard. Private “look”/continuous permission and public “reveal” have distinct views.
 
 ### Sprint 21 — Player interaction
