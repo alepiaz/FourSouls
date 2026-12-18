@@ -24,6 +24,16 @@ class StackSourceKind(StrEnum):
     MONSTER = "monster"
     RULES = "rules"
 
+    @classmethod
+    def for_zone(cls, zone: str) -> "StackSourceKind":
+        """Return the source kind for an ability source zone.
+
+        Curses are monster-deck cards, both in a slot and under a controller.
+        """
+        if zone in ("monster_slot", "curse"):
+            return cls.MONSTER
+        return cls(zone)
+
 
 class ActivationMode(StrEnum):
     TAP = "tap"

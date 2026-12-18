@@ -472,6 +472,7 @@ TRITE:
   reward_loot: 2
 
 # Base Game V2 https://foursouls.com/cards/b2-curse_of_loss/
+# "When you die, destroy a soul you control."
 CURSE_OF_LOSS:
   is_curse: true
   abilities:
@@ -485,6 +486,37 @@ CURSE_OF_LOSS:
         - {type: chosen_soul}
       effects:
         - {type: destroy_soul}
+
+# Base Game V2: https://foursouls.com/cards/b2-curse_of_amnesia/
+# "At the end of your turn, discard 2 loot cards."
+CURSE_OF_AMNESIA:
+  is_curse: true
+  abilities:
+    - ability_id: curse_of_amnesia_discard_loot
+      kind: triggered
+      trigger: {type: event, event_type: TurnEnding}
+      conditions:
+        - {type: triggering_player_is_controller}
+      targets:
+        - {type: controller}
+      effects:
+        - {type: discard_loot_from_hand}
+        - {type: discard_loot_from_hand}
+
+# Base Game V2: https://foursouls.com/cards/b2-curse_of_pain/
+# "At the start of your turn, take 1 damage."
+CURSE_OF_PAIN:
+  is_curse: true
+  abilities:
+    - ability_id: curse_of_pain_damage
+      kind: triggered
+      trigger: {type: event, event_type: TurnStarted}
+      conditions:
+        - {type: triggering_player_is_controller}
+      targets:
+        - {type: controller}
+      effects:
+        - {type: deal_damage, amount: 1}
 
 # Base Game V2: https://foursouls.com/cards/b2-stoney/
 STONEY:

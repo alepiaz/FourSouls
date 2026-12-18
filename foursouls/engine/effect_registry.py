@@ -220,11 +220,7 @@ class EffectRegistry:
             source_zone=context.source.zone,
         )
         source = context.source
-        source_kind = (
-            StackSourceKind.MONSTER
-            if source.zone == "monster_slot"
-            else StackSourceKind(source.zone)
-        )
+        source_kind = StackSourceKind.for_zone(source.zone)
         return QueueAbilityDamageEffect(
             game,
             context.controller_id,

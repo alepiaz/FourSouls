@@ -137,3 +137,22 @@ def test_typed_matching_uses_metadata_and_preserves_stack_order():
 def test_invalid_stack_metadata_is_rejected(kind, source_kind, kwargs):
     with pytest.raises((TypeError, ValueError)):
         StackMetadata(kind, source_kind, **kwargs)
+
+
+@pytest.mark.parametrize(
+    ("zone", "expected"),
+    [
+        ("monster_slot", StackSourceKind.MONSTER),
+        ("curse", StackSourceKind.MONSTER),
+        ("item", StackSourceKind.ITEM),
+        ("character", StackSourceKind.CHARACTER),
+        ("loot", StackSourceKind.LOOT),
+    ],
+)
+def test_ability_source_zone_maps_to_one_stack_source_kind(zone, expected):
+    assert StackSourceKind.for_zone(zone) is expected
+
+
+def test_unknown_ability_source_zone_is_rejected():
+    with pytest.raises(ValueError):
+        StackSourceKind.for_zone("discard")
