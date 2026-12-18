@@ -102,3 +102,63 @@ CAINS_EYE:
           deck: loot
           count: 1
           optional: true
+
+# Base Game V2: https://foursouls.com/cards/b2-golden_horseshoe/
+# "At the start of your turn, look at the top card of the treasure deck.
+# You may put it on the bottom."
+GOLDEN_HORSESHOE:
+  is_trinket: true
+  abilities:
+    - ability_id: golden_horseshoe_start
+      kind: triggered
+      trigger: {event_type: TurnStarted}
+      conditions:
+        - type: triggering_player_is_controller
+      effects:
+        - type: pile_operation
+          operation: look_and_bottom
+          deck: treasure
+          count: 1
+          optional: true
+
+# Base Game V2: https://foursouls.com/cards/b2-purple_heart/
+# "At the start of your turn, look at the top card of the monster deck.
+# You may put it on the bottom."
+PURPLE_HEART:
+  is_trinket: true
+  abilities:
+    - ability_id: purple_heart_start
+      kind: triggered
+      trigger: {event_type: TurnStarted}
+      conditions:
+        - type: triggering_player_is_controller
+      effects:
+        - type: pile_operation
+          operation: look_and_bottom
+          deck: monster
+          count: 1
+          optional: true
+
+# Base Game V2: https://foursouls.com/cards/b2-curved_horn/
+# Printed: "You have +1 ATK for your first attack roll each turn."
+# The card page words it "Gain +1 ATK ..."; both raise ATK, not the die.
+CURVED_HORN:
+  is_trinket: true
+  abilities:
+    - ability_id: curved_horn_first_attack
+      kind: static
+      conditions:
+        - {type: attack_roll_occurrence}
+      effects:
+        - {type: modify_controller_stats, attack_delta: 1}
+
+# Base Game V2: https://foursouls.com/cards/b2-bloody_penny/
+# "Each time a player dies, before paying penalties, loot 1."
+BLOODY_PENNY:
+  is_trinket: true
+  abilities:
+    - ability_id: bloody_penny_loot
+      kind: triggered
+      trigger: {event_type: PlayerDied}
+      effects:
+        - {type: draw_controller_loot}

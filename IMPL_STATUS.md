@@ -277,6 +277,43 @@ permission independently of the real Cain’s Eye turn-start trigger.
 [Official card](https://foursouls.com/cards/b2-cains_eye/) ·
 [Public acceptance](tests/acceptance/test_r20_trinket_entry.py)
 
+### R20 Trinket pack
+
+Golden Horseshoe, Purple Heart, Curved Horn and Bloody Penny are declarative
+Base Game V2 Trinkets in the loot registry. They reuse delivered providers:
+R20.2 entry, R20.6 look and optional bottom, R25.2 first-attack-roll ATK and
+the R24.3 pre-penalty death window. No engine primitive was added.
+
+- Golden Horseshoe and Purple Heart use the Cain’s Eye turn-start ability on
+  the treasure and monster decks. The ability goes on the stack before the
+  loot step. Only the controller sees the top card and the choice. An empty
+  deck completes the ability without a choice and without recycling.
+- Simultaneous turn-start Trinkets are ordered by their controller.
+- Curved Horn adds 1 ATK to its controller’s first finalized attack roll each
+  turn. A miss uses that first roll.
+- Bloody Penny loots 1 for its controller when any player dies, before that
+  player pays penalties. This includes the controller’s own death, where the
+  penalty can then destroy it.
+
+Each card resolves from a public `PlayLoot` command, or goes to the loot
+discard when Butter Bean! cancels it. Death-penalty destruction returns it to
+the loot discard and removes its subscriptions. Another seat cannot play it,
+and an invalid target leaves the state and RNG unchanged. Policy-driven games
+replay identically with card conservation. The same scenarios cover Cain’s
+Eye. The CLI shows public names and 1-based positions. Debug adds decision
+and command keys. The default demo is unchanged.
+
+The printed Curved Horn says “You have +1 ATK”; its card page says
+“Gain +1 ATK”. Both modify ATK, not the die. Two copies, control changes
+between trigger and resolution, extra turns and off-turn attacks are not
+covered by these scenarios.
+
+[Golden Horseshoe](https://foursouls.com/cards/b2-golden_horseshoe/) ·
+[Purple Heart](https://foursouls.com/cards/b2-purple_heart/) ·
+[Curved Horn](https://foursouls.com/cards/b2-curved_horn/) ·
+[Bloody Penny](https://foursouls.com/cards/b2-bloody_penny/) ·
+[Public acceptance](tests/acceptance/test_r20_trinket_pack.py)
+
 ### R20.3 We Need to Go Deeper!
 
 The Base Game V2 event uses two independently ordered and cancelable entry
