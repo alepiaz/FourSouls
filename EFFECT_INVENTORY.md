@@ -99,6 +99,10 @@ I. The Magician is registered as Base Game V2 loot. Public commands verify an at
 
 Cod Worm, Conjoined Fatty, Fat Bat, Fatty, Gurdy, Leech, Little Horn, Pooter, Squirt and Trite are registered with no active or triggered abilities. Public combat acceptance covers their printed stat lines, fixed rewards and physical destinations. The default demo deck does not include these ten cards. This verifies the pack's supported combat path. R26 still owns the set-wide manifest and combined certification. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_v2_demo_pack.py)
 
+## R26 roll-trigger monster pack
+
+Cursed Horf, Chub, Daddy Long Legs and Swarm of Flies are registered as Base Game V2 monsters. Each has one printed triggered ability built from existing declarative parts. Cursed Horf listens to every final roll. Chub, Daddy Long Legs and Swarm of Flies listen only to final attack rolls against themselves, through `event_target_is_ability_source` extended to `CombatRollResult`. [Public acceptance](tests/acceptance/test_r26_combat_death_pack.py) covers printed stats and rewards, each trigger and its non-trigger faces, no trigger on an attack on another monster, an off-turn roller for Cursed Horf, wrong-seat and wrong-window commands, death with the exact reward and destination, listener removal, replay and conservation. The default demo deck does not include these four cards. R26 still owns the set-wide manifest and combined certification. [Implementation](IMPL_STATUS.md#r26-roll-trigger-monster-pack)
+
 ## Audit row routing
 
 Reconciliation check at `a8c9aa2`: programmatically parsed 370 audit table rows (lines 24–393 inclusive), 287 distinct representative IDs and the union of all 14 capability-family ranges. Every audit line is present, with zero missing or out-of-range indices. The row routing and family ownership remain unchanged. This checks index completeness, not proof that every card is correct or implemented.

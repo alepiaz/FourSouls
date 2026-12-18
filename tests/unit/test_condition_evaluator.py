@@ -280,3 +280,52 @@ def test_source_conditions_fail_closed_without_an_event_source(condition):
         reason="loot_bomb",
     )
     assert not evaluator.matches(anonymous, _context(anonymous, damage))
+
+
+def _attack_roll(slot):
+    return CombatRollResult(
+        attacker_id=PlayerId("A"), defender_slot=slot, roll=1, evade=3, is_hit=False
+    )
+
+
+@pytest.mark.parametrize(
+    "entries,slot,expected",
+    [
+        (("source-1:entry-2", "other:entry-1"), 0, True),
+        (("source-1:entry-2", "other:entry-1"), 1, False),
+        # A later incarnation of the same card in the attacked slot.
+        (("source-1:entry-3",), 0, False),
+        ((None,), 0, False),
+        ((), 0, False),
+        (("source-1:entry-2",), 1, False),
+    ],
+)
+def test_attack_roll_targets_the_source_only_in_its_own_slot(entries, slot, expected):
+    ability = _instance([{"type": "event_target_is_ability_source"}])
+    state = ConditionEvaluationState(monster_slot_entries=entries)
+
+    assert (
+        ConditionEvaluator().matches(
+            ability, _context(ability, _attack_roll(slot)), state
+        )
+        is expected
+    )
+
+
+def test_attack_roll_target_needs_a_monster_slot_source():
+    ability = _instance([{"type": "event_target_is_ability_source"}])
+    item = AbilityInstance(
+        instance_id=ability.instance_id,
+        definition=ability.definition,
+        source=AbilitySource(
+            card_ref=ability.source.card_ref,
+            zone="item",
+            zone_entry_id=ability.source.zone_entry_id,
+        ),
+        controller_id=ability.controller_id,
+    )
+    state = ConditionEvaluationState(monster_slot_entries=("source-1:entry-2",))
+
+    assert not ConditionEvaluator().matches(
+        item, _context(item, _attack_roll(0)), state
+    )

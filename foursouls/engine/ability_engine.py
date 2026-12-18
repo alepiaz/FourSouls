@@ -173,9 +173,7 @@ class AbilityEngine:
         groups: dict[PlayerId | None, list[tuple[AbilityInstance, AbilityContext]]] = {}
         enqueued = []
 
-        condition_state = ConditionEvaluationState(
-            active_zone_entry_ids=game.zone_identities.active_zone_entry_ids
-        )
+        condition_state = ConditionEvaluationState.of(game)
         for ability, context in self._captured_abilities(events, game):
             # Replacement abilities are resolved synchronously by the
             # replacement pipeline before the event reaches the normal queue.
