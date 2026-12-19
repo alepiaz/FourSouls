@@ -15,10 +15,11 @@ Declared interpretations: a dead seat stays a legal target of "a player" (the
 text does not say "living"); the forced player picks the loot cards they
 discard; the rulebook treats an added slot like any other, refills an empty
 slot the next time a player would gain priority, and refills a slot emptied by
-a monster's death only after that death and its triggers, so the new slot is
-refilled when the trigger resolves, before the rewards, and the dying monster's
-slot after the rewards; Scolex only ever sources combat damage, so all damage
-it deals to a player is combat damage.
+a monster's death only after that death and its triggers. The engine keeps that
+order: the dying monster's slot after the rewards. Recorded limitation: the new
+slot is refilled at the trigger's resolution boundary, before the rewards and
+with no priority window in between. Scolex only ever sources combat damage, so
+all damage it deals to a player is combat damage.
 """
 
 from dataclasses import asdict
@@ -518,6 +519,44 @@ def test_off_turn_kill_leaves_the_choice_and_damage_with_the_active_player(
     assert game.state.get_player(B).cents == 0
     assert len(_pushed(events, PRINTED[card])) == 1
     _assert_exit(game, pack)
+
+
+@pytest.mark.parametrize("card", [MULLIBOOM, GLOBIN, HANGER, MULLIGAN])
+def test_death_trigger_ignores_the_death_of_another_monster(monkeypatch, card):
+    game, pack, slot = _game(monkeypatch, card, [6, 6], refills=3)
+    sizes = (game.zones.monster_slots.size, game.zones.shop_slots.size)
+    # A kills Clotty in the other slot; the pack card stays and does not fire.
+    events = _kill(game, 1 - slot)
+    assert any(isinstance(e, MonsterDied) for e in events)
+    assert not _pushed(events, PRINTED[card])
+    assert game.pending_decision is None
+    assert (game.zones.monster_slots.size, game.zones.shop_slots.size) == sizes
+    assert game.zones.monster_slots.get(slot).card_ref == pack
+    assert _subscriptions(game, pack) == [(PRINTED[card], A)]
+    assert game.state.get_player(A).cents == 4  # Clotty's own reward only
+    game.assert_card_conservation()
+
+
+def test_kill_on_a_later_turn_makes_that_turns_active_player_the_controller(
+    monkeypatch,
+):
+    """Mulliboom entered on A's turn; B kills it on B's turn and controls it."""
+    game, boom, slot = _game(monkeypatch, MULLIBOOM, [3])
+    complete_turn(game)
+    reach_action(game)
+    assert game.acting_seat == B
+    owners = []
+
+    def answer(game, decision):
+        owners.append(decision.owner_id)
+        return _choose(A)(game, decision)
+
+    events = _kill(game, slot, answer)
+    assert owners == [B]
+    assert _damage(events, player=A) == [(3, "ability", boom, B)]
+    assert game.state.get_player(A).hp == 7
+    assert (game.state.get_player(A).cents, game.state.get_player(B).cents) == (0, 6)
+    _assert_exit(game, boom)
 
 
 # ── Dank Globin ──────────────────────────────────────────────────────────────
