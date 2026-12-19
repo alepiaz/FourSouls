@@ -13,11 +13,12 @@ Printed card text (Base Game V2, official card pages):
 
 Declared interpretations: a dead seat stays a legal target of "a player" (the
 text does not say "living"); the forced player picks the loot cards they
-discard; the rulebook treats an added slot like any other and does not order
-its refill against the dying monster's slot, so the engine keeps its own order:
-the new slot is refilled when the trigger resolves, before the rewards, and the
-dying monster's slot after the rewards, once its death frame closes; Scolex only ever sources combat
-damage, so all damage it deals to a player is combat damage.
+discard; the rulebook treats an added slot like any other, refills an empty
+slot the next time a player would gain priority, and refills a slot emptied by
+a monster's death only after that death and its triggers, so the new slot is
+refilled when the trigger resolves, before the rewards, and the dying monster's
+slot after the rewards; Scolex only ever sources combat damage, so all damage
+it deals to a player is combat damage.
 """
 
 from dataclasses import asdict
@@ -50,12 +51,13 @@ from foursouls.model.commands import (
     DeclareAttack,
     EndTurn,
     PassPriority,
+    PlayLoot,
 )
 from foursouls.model.game_state import GameState
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.stack_metadata import StackKind
-from foursouls.model.target import HandCardTarget, PlayerTarget
+from foursouls.model.target import HandCardTarget, MonsterTarget, PlayerTarget
 from foursouls.rulesets.common.setup import setup_game
 from tests.acceptance.test_viewer_cli import RAW_IDENTIFIER, menu_labels
 from tests.roll_support import (
@@ -458,6 +460,66 @@ def test_mulliboom_offers_every_seat_including_dead_ones(monkeypatch):
     assert decision.owner_id == A
 
 
+# ── Off-turn kill: the active player still controls the death trigger ────────
+
+
+@pytest.mark.parametrize("card", [MULLIBOOM, GLOBIN])
+def test_off_turn_kill_leaves_the_choice_and_damage_with_the_active_player(
+    monkeypatch, card
+):
+    """B kills the card with Bomb! on A's turn; "the active player" is still A."""
+    bomb = _ref("bomb", BOMB_BANG)
+    game, pack, slot = _game(
+        monkeypatch, card, [], b_hand=(bomb, *_loot("coin", "rune"))
+    )
+    # One Bomb! kills the card; Dank Globin starts damaged to its last HP.
+    game.zones.monster_slots.get(slot).current_hp = 1
+    game.state.turn_flags.extra_loot_plays[str(B)] = 1
+    assert game.acting_seat == A
+    game.step(PassPriority(), actor=A)
+    (play,) = [
+        c
+        for c in game.legal_commands(actor=B)
+        if isinstance(c, PlayLoot)
+        and c.card_ref == bomb
+        and isinstance(c.target, MonsterTarget)
+        and c.target.card_ref == pack
+    ]
+    events = list(game.step(play, actor=B).events)
+    owners = []
+
+    def answer(game, decision):
+        owners.append(decision.owner_id)
+        return _choose(B)(game, decision)
+
+    events += _settle(game, answer)
+    assert any(isinstance(e, MonsterDied) for e in events)
+    # The active player A makes the printed choice, not the killer B.
+    assert owners[0] == A
+    if card == MULLIBOOM:
+        assert owners == [A]
+        assert _damage(events, player=B) == [(3, "ability", pack, A)]
+        assert game.state.get_player(A).cents == 6
+    else:
+        # B, the forced player, then picks both discarded cards.
+        assert owners == [A, B, B]
+        # The played Bomb! is discarded too; the forced discards are the hand.
+        discards = [
+            e for e in events if isinstance(e, CardDiscarded) and e.card_id != BOMB_BANG
+        ]
+        # B takes the first offered card each time.
+        assert [(e.player_id, e.card_id) for e in discards] == [
+            (B, LOOT_COIN),
+            (B, BLANK_RUNE),
+        ]
+        assert game.state.get_player(B).hand == []
+        # A, the active player, takes the two loot reward.
+        assert len(game.state.get_player(A).hand) == 1 + 2
+    assert game.state.get_player(B).cents == 0
+    assert len(_pushed(events, PRINTED[card])) == 1
+    _assert_exit(game, pack)
+
+
 # ── Dank Globin ──────────────────────────────────────────────────────────────
 
 
@@ -513,8 +575,8 @@ def test_dank_globin_may_force_its_own_controller_before_the_loot_reward(
 ):
     hand = _loot("coin", "rune")
     game, globin, slot = _game(monkeypatch, GLOBIN, [4, 4], a_hand=hand)
-    _strip_hand_after_start = len(game.state.get_player(A).hand)
-    assert _strip_hand_after_start == 3  # two given plus the turn-start draw
+    hand_after_start = len(game.state.get_player(A).hand)
+    assert hand_after_start == 3  # two given plus the turn-start draw
     events = _kill(game, slot, _choose(A))
     discards = [e for e in events if isinstance(e, CardDiscarded)]
     assert [e.player_id for e in discards] == [A, A]
@@ -696,7 +758,7 @@ def test_scolex_deals_damage_with_an_empty_hand_and_no_discard(monkeypatch):
     game.assert_card_conservation()
 
 
-def test_scolex_ignores_damage_from_another_monster_and_to_other_players(
+def test_scolex_ignores_combat_damage_from_another_monster(
     monkeypatch,
 ):
     game, scolex, slot = _game(monkeypatch, SCOLEX, [1], other=CLOTTY)
