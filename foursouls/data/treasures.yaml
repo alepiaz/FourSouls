@@ -176,3 +176,98 @@ RAZOR_BLADE:
       effect:
         type: printed_sequence
         instructions: [{type: deal_damage, amount: 1}]
+
+# Base Game V2: https://foursouls.com/cards/b2-breakfast/
+# Printed: "+1 HP". A permanent maximum-HP increase while the item is held.
+BREAKFAST:
+  name: "Breakfast"
+  abilities:
+    - ability_id: breakfast_max_hp
+      kind: static
+      effects:
+        - {type: modify_controller_stats, max_hp_delta: 1}
+
+# Base Game V2: https://foursouls.com/cards/b2-dinner/
+# Printed: "+1 HP".
+DINNER:
+  name: "Dinner"
+  abilities:
+    - ability_id: dinner_max_hp
+      kind: static
+      effects:
+        - {type: modify_controller_stats, max_hp_delta: 1}
+
+# Base Game V2: https://foursouls.com/cards/b2-synthoil/
+# Printed: "You have +1 to attack rolls." Raises the die result, not ATK.
+SYNTHOIL:
+  name: "Synthoil"
+  abilities:
+    - ability_id: synthoil_attack_roll
+      kind: static
+      effects:
+        - {type: modify_attack_roll, amount: 1}
+
+# Base Game V2: https://foursouls.com/cards/b2-steamy_sale/
+# Printed: "Shop items you purchase cost 5¢ less." Applies to shop purchases
+# only; the engine has no top-of-treasure-deck purchase command. Cost floors
+# at 0, so two copies make shop items free.
+"STEAMY_SALE!":
+  name: "Steamy Sale!"
+  abilities:
+    - ability_id: steamy_sale_shop_cost
+      kind: static
+      effects:
+        - {type: modify_controller_limits, shop_cost_delta: -5}
+
+# Base Game V2: https://foursouls.com/cards/b2-empty_vessel/
+# Printed: "When you have 0 loot cards in your hand, you have +1 ATK. While
+# you have 0¢, you have +1 to your attack rolls." Two live conditions.
+EMPTY_VESSEL:
+  name: "Empty Vessel"
+  abilities:
+    - ability_id: empty_vessel_empty_hand
+      kind: static
+      conditions:
+        - {type: controller_resource_equals, resource: hand_size, value: 0}
+      effects:
+        - {type: modify_controller_stats, attack_delta: 1}
+    - ability_id: empty_vessel_no_cents
+      kind: static
+      conditions:
+        - {type: controller_resource_equals, resource: cents, value: 0}
+      effects:
+        - {type: modify_attack_roll, amount: 1}
+
+# Base Game V2: https://foursouls.com/cards/b2-champion_belt/
+# Printed: "You have +1 ATK for your first attack roll each turn. You may
+# attack an additional time on your turn."
+CHAMPION_BELT:
+  name: "Champion Belt"
+  abilities:
+    - ability_id: champion_belt_first_attack
+      kind: static
+      conditions:
+        - {type: attack_roll_occurrence}
+      effects:
+        - {type: modify_controller_stats, attack_delta: 1}
+    - ability_id: champion_belt_extra_attack
+      kind: static
+      effects:
+        - {type: modify_controller_limits, attacks_delta: 1}
+
+# Base Game V2: https://foursouls.com/cards/b2-polydactyly/
+# Printed: "You may play an additional loot card on your turn. You have +1 ATK
+# for your first attack roll each turn."
+POLYDACTYLY:
+  name: "Polydactyly"
+  abilities:
+    - ability_id: polydactyly_extra_loot
+      kind: static
+      effects:
+        - {type: modify_controller_limits, loot_plays_delta: 1}
+    - ability_id: polydactyly_first_attack
+      kind: static
+      conditions:
+        - {type: attack_roll_occurrence}
+      effects:
+        - {type: modify_controller_stats, attack_delta: 1}

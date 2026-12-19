@@ -577,6 +577,8 @@ Deliver remaining audited items, loot, monsters, characters, curses and events i
 
 **R26 no-primitive pack C.** [PR #92](https://github.com/alepiaz/FourSouls/pull/92) registers Troll Bombs, Dark Chest (the first printing, `b2-dark_chest`), Suicide King and Razor Blade as Base Game V2 cards outside the default demo, with no new primitive, event payload, command shape or engine change. The two events use the existing event machinery, the two treasures the existing triggered-ability and item-activation paths. Declared: an event's "you" is the active player; dead seats stay legal targets of "a player"; Suicide King's "loot 3" is three printed loot instructions in one ability, equivalent to one loot-3 action because no current replacement tells them apart; "take N damage" on an event uses the card (Dark Chest's inline branch damage events carry no source; its damage outcome names the card) rather than the game as the source, the same deviation as pack A. Limitation: Razor Blade is a 3+ player card and the engine has no player-count setup filter, so a custom two-player layout does not remove it. On 19 December 2026 the maintainer certified the four cards for Base Game V2. [Implementation](IMPL_STATUS.md#r26-no-primitive-pack-c) · [Effect inventory](EFFECT_INVENTORY.md#r26-no-primitive-pack-c)
 
+**R26 ready designs pack A.** Pending PR, not yet certified. Registers Breakfast, Dinner, Synthoil, Steamy Sale!, Empty Vessel, Champion Belt and Polydactyly as Base Game V2 passive treasures outside the default demo, with no new primitive, schema field, event payload, command shape or engine change, by maintainer decision of 19 December 2026. All seven use existing statics read by the R25 continuous queries. Declared: "+1 HP" is +1 maximum HP, also raising current HP by 1 on gain and removing one marked damage on loss if there is any, neither counted as healing; "first attack roll each turn" counts every attack roll that turn, including a miss; the extra attack and loot play apply only on the controller's turn; Steamy Sale! floors the price at 0, so two copies make shop items free. Limitation: the engine has no purchase of the top treasure deck card, so Steamy Sale!'s shop-only discount cannot yet be tested against it. [Implementation](IMPL_STATUS.md#r26-ready-designs-pack-a) · [Effect inventory](EFFECT_INVENTORY.md#r26-ready-designs-pack-a)
+
 **R26 Combattimento, morte e ricompense: remaining designs.** The other 50 designs of this destination were checked against their official Base Game V2 pages on 18 December 2026. None is registered on main.
 
 The four that needed no new primitive (Troll Bombs, Dark Chest, Suicide King and Razor Blade) are pack C above.
@@ -615,6 +617,16 @@ The schema appears to support these 28 designs, subject to the checks in bracket
 - Roll control: Spoon Bender, Mini Mush (whether `control_roll add` accepts negative values).
 - End-of-turn trigger with a hand condition: The Polaroid.
 - Loot plays and attacks with a first-attack-roll bonus: Champion Belt, Polydactyly (whether the +1 ATK applies to that roll only).
+
+Corrected readiness of these 28 designs, checked against the production code on 19 December 2026: 20 are eligible with no new primitive and 7 need a primitive or a ruling. Monster Manual is excluded as a 3+ player card. The seven that are not ready:
+- Chest (`b2-chest_2`): needs the inline `draw_loot` count, which builds a one-card draw.
+- Pay To Play and Contract From Below: `transfer_item` needs a destination of the controller.
+- Mom's Dead Hand: needs `chosen_item` over other players' items.
+- The Polaroid: needs a hand-size condition on triggered abilities.
+- There's Options: needs an own-turn condition on `look_at_deck_top`.
+- Ambush!: needs a ruling on "2 more" or "2 total" deck attacks.
+
+Pack A registers seven of the 20 eligible designs: Breakfast, Dinner, Synthoil, Steamy Sale!, Empty Vessel, Champion Belt and Polydactyly. The other 13 are Hopper, Pin, Shop Upgrade!, XL Floor!, Famine, Chest (coins), Spoon Bender, Mini Mush, The Compass, The Map, The Blue Map, I Can See Forever! and Sack Head (with a declared deviation).
 
 The others wait for the capabilities below. A design appears under each capability it needs. The last column counts the combat designs above that need the same capability.
 

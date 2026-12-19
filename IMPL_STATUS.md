@@ -94,6 +94,28 @@ Deviations and limitations:
 
 Public commands verify each card's registration and absence from the demo, exact amounts, recipients and destinations (each Dark Chest face on either active seat, Troll Bombs hitting only the active player, a lethal event or blade damage running the death steps), Suicide King looting before the penalty and on another player's turn but not for another player's death, the blade's legal targets, tapping, recharge and destruction, rejection of a wrong actor, an invalid target, a repeat activation and off-turn commands with unchanged state and RNG, listeners registered once and removed, single physical locations, and replay with conservation. The CLI shows each public name and 1-based slot; debug adds command keys. [Definitions](foursouls/data/monsters.yaml) · [Treasures](foursouls/data/treasures.yaml) · [Acceptance](tests/acceptance/test_r26_combat_death_pack_c.py)
 
+### R26 ready designs pack A
+
+Seven Base Game V2 passive treasures load from the existing treasure registry with no new primitive, schema field, event payload, command shape or engine change. They stay outside the default demo. Each is a set of static abilities read live by the R25 continuous queries, so none registers an event subscription.
+
+- Breakfast and Dinner: "+1 HP". A static `modify_controller_stats` with `max_hp_delta: 1`.
+- Synthoil: "You have +1 to attack rolls." A static `modify_attack_roll` of 1. It raises the die result, capped at 6, not ATK.
+- Steamy Sale!: "Shop items you purchase cost 5 cents less." A static `modify_controller_limits` with `shop_cost_delta: -5`.
+- Empty Vessel: two statics with live `controller_resource_equals` conditions. `hand_size` 0 adds +1 ATK. `cents` 0 adds +1 to attack rolls.
+- Champion Belt: a static `modify_controller_limits` with `attacks_delta: 1`, and the Curved Horn pair of `attack_roll_occurrence` and `modify_controller_stats` `attack_delta: 1`.
+- Polydactyly: a static `modify_controller_limits` with `loot_plays_delta: 1`, and the same first-attack-roll ATK pair.
+
+Declared interpretations:
+- "+1 HP" is +1 maximum HP while the item is held. Gaining it adds an undamaged heart, so current HP also rises by 1 (6/6 from 5/5, or 4/6 from 3/5, so marked damage stays); no healing event is emitted. Losing it by transfer lowers the maximum and, if the holder has marked damage, removes one damage, as the rulebook's heart-container rule describes; the change is not healing (6/6 becomes 5/5 with nothing removed, and 4/6 becomes 4/5). Breakfast and Dinner stack.
+- "First attack roll each turn" counts the controller's finalized attack rolls across every attack that turn, as Curved Horn does. A miss uses the first roll, a second roll of the same combat and a second attack get no bonus, and the count resets each turn. Because the engine adds this as ATK, a miss shows the monster's ATK.
+- The extra attack and extra loot play apply only while the controller is the active player. Losing the item after the first attack removes the second attack.
+- Steamy Sale!: the price floor is 0, so two or more copies make shop items free and never pay the player. The discount belongs to the controller only and applies from the controller's next purchase, so buying the card itself pays full price.
+- Empty Vessel's two conditions are evaluated live for the current controller, so playing the last loot card, spending the last cent or a transfer turns each bonus on or off at once.
+
+Limitation: a purchase may also be the top card of the treasure deck (rulebook, "Purchasing"), but the engine offers no such command, so Steamy Sale!'s shop-only discount cannot be tested against it. Add the exclusion when that purchase exists.
+
+Public commands verify registration with printed names, the exact hp and max hp, roll and ATK amounts, shop prices of 5 and the 0 floor with two and three copies, the allowance of exactly two attacks or two loot plays and the rejected third, the resets next turn, Empty Vessel toggling each bonus with the hand and the purse, rejection of a wrong actor, an absent slot, a third attack or loot play, an unaffordable purchase and activation of a passive card with unchanged state and RNG, a single physical location with one active binding that follows the controller and leaves with the item, replay with conservation, and the CLI showing each public name and 1-based shop slot with command keys only in debug. [Treasures](foursouls/data/treasures.yaml) · [Acceptance](tests/acceptance/test_r26_ready_designs_pack_a.py)
+
 ### R26 fixed-reward monster pack
 
 Ten Base Game V2 definitions load through the existing monster registry and are available through normal setup with an explicit monster deck. Public commands verify printed stats, hit thresholds, Cod Worm's zero damage on a miss, once-only coins, loot and treasure, exclusive soul or discard destinations and refill. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_v2_demo_pack.py)
