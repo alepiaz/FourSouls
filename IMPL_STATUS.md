@@ -106,7 +106,7 @@ Seven Base Game V2 passive treasures load from the existing treasure registry wi
 - Polydactyly: a static `modify_controller_limits` with `loot_plays_delta: 1`, and the same first-attack-roll ATK pair.
 
 Declared interpretations:
-- "+1 HP" is +1 maximum HP while the item is held. Gaining it also heals 1 (6/6 from 5/5, or 4/6 from 3/5, so marked damage stays). Losing it by transfer lowers the maximum and removes one marked damage, as the rulebook's heart-container rule describes (6/6 becomes 5/5, and 4/6 becomes 4/5). Breakfast and Dinner stack.
+- "+1 HP" is +1 maximum HP while the item is held. Gaining it adds an undamaged heart, so current HP also rises by 1 (6/6 from 5/5, or 4/6 from 3/5, so marked damage stays); no healing event is emitted. Losing it by transfer lowers the maximum and, if the holder has marked damage, removes one damage, as the rulebook's heart-container rule describes; the change is not healing (6/6 becomes 5/5 with nothing removed, and 4/6 becomes 4/5). Breakfast and Dinner stack.
 - "First attack roll each turn" counts the controller's finalized attack rolls across every attack that turn, as Curved Horn does. A miss uses the first roll, a second roll of the same combat and a second attack get no bonus, and the count resets each turn. Because the engine adds this as ATK, a miss shows the monster's ATK.
 - The extra attack and extra loot play apply only while the controller is the active player. Losing the item after the first attack removes the second attack.
 - Steamy Sale!: the price floor is 0, so two or more copies make shop items free and never pay the player. The discount belongs to the controller only and applies from the controller's next purchase, so buying the card itself pays full price.

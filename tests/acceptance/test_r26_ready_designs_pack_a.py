@@ -13,8 +13,8 @@ Printed card text (Base Game V2, official card pages):
   ATK for your first attack roll each turn."
 
 Declared interpretations: "+1 HP" is +1 maximum HP while the item is held, which
-also heals 1 when gained and removes the lowest marked damage when lost (the
-rulebook's heart-container rule); "first attack roll each turn" counts the
+also raises current HP by 1 when gained and removes one marked damage, if any,
+when lost (the rulebook's heart-container rule; neither is healing); "first attack roll each turn" counts the
 controller's finalized attack rolls across every attack that turn, so a miss
 uses the first roll; the extra attack and extra loot play apply only on the
 controller's own turn; Steamy Sale's price floor is 0, so two or more copies
@@ -620,9 +620,8 @@ def test_empty_vessel_follows_the_current_controller(monkeypatch):
     # B holds cents, so only the hand condition could apply to B.
     assert roll_modifier(game.state.get_player(B), RollCategory.ATTACK) == 0
     assert [t.player_id for t in _bindings(game, item)] == [B]
-    assert _view(game, B).attack_bonus == (
-        1 if not game.state.get_player(B).hand else 0
-    )
+    assert game.state.get_player(B).hand == []
+    assert _view(game, B).attack_bonus == 1
     game.assert_card_conservation()
 
 
