@@ -294,21 +294,9 @@ def refill_vacant_monster_slot(game: Game, slot_index: int) -> bool:
 
 
 def service_pending_monster_refills(game: Game) -> None:
-    """Service only recorded vacancies once at a completed stack boundary.
-
-    A vacancy recorded while a monster death is in progress belongs to the
-    innermost such death and waits for its final step ("Refill monster slots,
-    if applicable"), after its rewards and its soul or discard move;
-    `_finish_monster_death` services it.
-    """
-    if any(isinstance(frame, MonsterDeathFrame) for frame in game.death_frames):
-        return
-    _refill_recorded(game, game.pending_monster_refills)
-
-
-def _refill_recorded(game: Game, recorded: set[int] | frozenset[int]) -> None:
-    due = sorted(recorded)
-    game.pending_monster_refills.difference_update(due)
+    """Service only recorded vacancies once at a completed stack boundary."""
+    due = sorted(game.pending_monster_refills)
+    game.pending_monster_refills.clear()
     for slot_index in due:
         refill_vacant_monster_slot(game, slot_index)
 
@@ -730,9 +718,6 @@ class MonsterDeathFrame:
     reward_multiplier: int = 1
     reward_source: AbilitySource | None = None
     reward_roll: PendingRoll | None = None
-    # Vacancies already recorded when this death began belong to an outer death
-    # or to the resolution boundary, not to this death's refill step.
-    prior_refills: frozenset[int] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -850,7 +835,6 @@ def _begin_monster_death(
                 == dead_monster.zone_entry_id
             ),
             reward_source=reward_source,
-            prior_refills=frozenset(game.pending_monster_refills),
         )
     )
     game.emit(
@@ -1027,14 +1011,6 @@ def _finish_monster_death(game: Game, frame: MonsterDeathFrame) -> None:
             activate_monster_in_slot(game, slot_index, uncovered)
         else:
             refill_vacant_monster_slot(game, slot_index)
-    # Final death step: vacancies recorded during this death refill now. With
-    # no monster death left open, every recorded vacancy is due.
-    if any(
-        isinstance(open_frame, MonsterDeathFrame) for open_frame in game.death_frames
-    ):
-        _refill_recorded(game, game.pending_monster_refills - frame.prior_refills)
-    else:
-        service_pending_monster_refills(game)
 
 
 def advance_death_frames(game: Game) -> None:

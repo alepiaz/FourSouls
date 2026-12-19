@@ -13,10 +13,11 @@ Printed card text (Base Game V2, official card pages):
 
 Declared interpretations: a dead seat stays a legal target of "a player" (the
 text does not say "living"); the forced player picks the loot cards they
-discard; the rulebook treats an added slot like any other and its Monster
-Death steps end with "Refill monster slots, if applicable", so Mulligan's new
-slot and its own slot refill after the rewards; Scolex only ever sources combat
-damage, so all damage it deals to a player is combat damage.
+discard; the rulebook's Refilling Slots rule is followed literally, so an
+added slot, empty for no monster's death, refills at the next priority, before
+the rewards, while the dying monster's slot refills after them; Scolex only
+ever sources combat damage, so all damage it deals to a player is combat
+damage.
 """
 
 from dataclasses import asdict
@@ -709,7 +710,7 @@ def test_hanger_with_no_treasure_supply_leaves_the_new_slot_vacant(monkeypatch):
 # ── Mulligan ─────────────────────────────────────────────────────────────────
 
 
-def test_mulligan_expands_monsters_and_refills_both_slots_after_the_rewards(
+def test_mulligan_fills_its_new_slot_before_the_rewards_and_its_own_slot_after(
     monkeypatch,
 ):
     game, mulligan, slot = _game(monkeypatch, MULLIGAN, [3], refills=3)
@@ -717,16 +718,22 @@ def test_mulligan_expands_monsters_and_refills_both_slots_after_the_rewards(
     events = _kill(game, slot)
     assert len(_pushed(events, PRINTED[MULLIGAN])) == 1
     assert game.zones.monster_slots.size == 3
-    entered = [e for e in events if isinstance(e, MonsterEnteredActiveSlot)]
-    # Final death step: the dying monster's slot, then the new slot, both after
-    # the rewards ("Refill monster slots, if applicable").
-    assert [(e.slot_index, e.card_ref) for e in entered] == [
-        (0, _ref("monster-4", FLY)),
-        (2, _ref("monster-3", FLY)),
+    entered = [
+        (i, e.slot_index, e.card_ref)
+        for i, e in enumerate(events)
+        if isinstance(e, MonsterEnteredActiveSlot)
+    ]
+    # The new slot is empty for no monster's death, so it refills at the next
+    # priority, once the trigger resolves. The dying slot waits for the death's
+    # final step, after the rewards.
+    assert [(s, c) for _, s, c in entered] == [
+        (2, _ref("monster-4", FLY)),
+        (0, _ref("monster-3", FLY)),
     ]
     kinds = [type(e) for e in events]
+    assert entered[0][0] < kinds.index(CoinsGained)
     assert kinds.index(CoinsGained) < kinds.index(MonsterRewardsGained)
-    assert kinds.index(MonsterRewardsGained) < kinds.index(MonsterEnteredActiveSlot)
+    assert kinds.index(MonsterRewardsGained) < entered[1][0]
     assert all(game.zones.monster_slots.get(i) is not None for i in range(3))
     assert not game.pending_monster_refills
     assert game.state.get_player(A).cents == 3
@@ -741,13 +748,13 @@ def test_mulligan_expands_monsters_and_refills_both_slots_after_the_rewards(
     _assert_exit(game, mulligan)
 
 
-def test_an_event_drawn_into_mulligans_new_slot_resolves_after_the_rewards(
+def test_an_event_drawn_into_mulligans_new_slot_resolves_before_the_rewards(
     monkeypatch,
 ):
-    """Cursed Chest fills the new slot only after A has Mulligan's 3 cents."""
-    # Slot 0 refills first with the top Fly, then Cursed Chest fills slot 2.
+    """Cursed Chest fills the new slot and kills A before Mulligan's 3 cents."""
+    # Cursed Chest is the top card, so it fills slot 2 once the trigger resolves.
     game, mulligan, slot = _game(
-        monkeypatch, MULLIGAN, [3, 1], deck=[FLY, CURSED_CHEST, FLY]
+        monkeypatch, MULLIGAN, [3, 1], deck=[FLY, FLY, CURSED_CHEST]
     )
     game.state.get_player(A).hp = 1
     events = _kill(game, slot)
@@ -758,24 +765,34 @@ def test_an_event_drawn_into_mulligans_new_slot_resolves_after_the_rewards(
         for i, e in enumerate(events)
         if isinstance(e, DamageDealt) and e.target_player_id == A and e.amount == 1
     ]
-    # Rewards, then slot 0, then the event enters slot 2 and rolls for damage.
-    assert kinds.index(MonsterRewardsGained) < kinds.index(MonsterEnteredActiveSlot)
+    (a_died,) = [
+        i
+        for i, e in enumerate(events)
+        if isinstance(e, PlayerDied) and e.player_id == A
+    ]
     (entered,) = [e for e in events if isinstance(e, EventEntered)]
-    assert entered.slot_index == 2
-    assert kinds.index(MonsterEnteredActiveSlot) < kinds.index(EventEntered)
-    assert kinds.index(CoinsGained) < chest_hit
-    assert any(isinstance(e, PlayerDied) and e.player_id == A for e in events)
-    # A gains 3 cents first, so the death penalty takes 1 of them.
-    assert game.state.get_player(A).cents == 3 - 1
-    # The event left play; refilling slot 2 may recycle the monster discard.
-    (where,) = _locations(game, _ref("monster-3", CURSED_CHEST))
+    assert (entered.slot_index, entered.card_ref) == (
+        2,
+        _ref("monster-4", CURSED_CHEST),
+    )
+    # The event enters and resolves, and A dies, before the death moves on to
+    # the rewards; the dying slot refills last.
+    assert kinds.index(EventEntered) < chest_hit < a_died < kinds.index(CoinsGained)
+    refills = [
+        i for i, e in enumerate(events) if isinstance(e, MonsterEnteredActiveSlot)
+    ]
+    assert kinds.index(MonsterRewardsGained) < refills[-1]
+    # The death penalty finds no cents; the active player then gains 3.
+    assert game.state.get_player(A).cents == 3
+    (where,) = _locations(game, _ref("monster-4", CURSED_CHEST))
     assert not where.startswith("monster_slots")
-    assert game.zones.monster_slots.get(2) is not None
+    assert game.zones.monster_slots.get(2).card_ref == _ref("monster-3", FLY)
+    assert game.zones.monster_slots.get(0).card_ref == _ref("monster-2", FLY)
     assert not game.pending_monster_refills
     _assert_exit(game, mulligan)
 
 
-def test_mulligan_dying_inside_another_death_refills_at_its_own_final_step(
+def test_mulligan_dying_inside_another_death_fills_its_new_slot_at_once(
     monkeypatch,
 ):
     """Bomb! kills Mulligan while Mulliboom's death trigger waits on the stack."""
@@ -818,15 +835,17 @@ def test_mulligan_dying_inside_another_death_refills_at_its_own_final_step(
         for i, e in enumerate(events)
         if isinstance(e, DamageDealt) and e.target_player_id == B and e.amount == 3
     ]
-    # Mulligan's own death ends with both of its refills, top card first.
+    # The new slot fills once Mulligan's trigger resolves; each dying slot
+    # fills at the end of its own death.
     assert [(s, c) for _, s, c in entered] == [
-        (1, _ref("monster-4", FLY)),
-        (2, _ref("monster-3", FLY)),
+        (2, _ref("monster-4", FLY)),
+        (1, _ref("monster-3", FLY)),
         (0, _ref("monster-2", FLY)),
     ]
     assert [c for _, c in rewards] == [mulligan, boom]
-    # Both of Mulligan's refills precede Mulliboom's damage and rewards.
-    assert entered[1][0] < boom_hit < rewards[1][0] < entered[2][0]
+    # Mulligan's death completes before Mulliboom's damage and rewards.
+    assert entered[0][0] < rewards[0][0] < entered[1][0] < boom_hit
+    assert boom_hit < rewards[1][0] < entered[2][0]
     assert game.state.get_player(A).cents == 3 + 6
     assert not game.death_frames and not game.pending_monster_refills
     _assert_exit(game, boom)
@@ -837,8 +856,8 @@ def test_mulligan_with_no_monster_cards_left_leaves_the_new_slot_vacant(monkeypa
     game, mulligan, slot = _game(monkeypatch, MULLIGAN, [3], refills=0)
     events = _kill(game, slot)
     assert game.zones.monster_slots.size == 3
-    # The dying slot recycles the Mulligan from the discard first; the new slot
-    # then finds no supply.
+    # The new slot finds no supply while Mulligan still holds its slot; after
+    # the rewards the dying slot recycles the Mulligan from the discard.
     assert game.zones.monster_slots.get(2) is None
     entered = [e for e in events if isinstance(e, MonsterEnteredActiveSlot)]
     assert [(e.slot_index, e.card_ref) for e in entered] == [(0, mulligan)]
