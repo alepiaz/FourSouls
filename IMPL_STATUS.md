@@ -73,6 +73,27 @@ Declared interpretations:
 
 When filled, the new shop slot is purchasable and the new monster slot attackable through public legal actions, and both show in observations and the CLI with 1-based positions. Like any vacant slot, a vacant added slot is not listed on the board. Public commands verify exact amounts, recipients and destinations, trigger order against rewards and refills, an event drawn into Mulligan's new slot resolving before the rewards, a Mulligan dying inside another monster's death completing before the outer death's damage and rewards, rejection of a wrong actor, a stale decision and an unoffered target with unchanged state and RNG, a single physical location, one listener registered on entry and absent after death, an off-turn kill by another player and a kill on a later turn that leave the choice, the damage source and the rewards with that turn's active player, no trigger on another monster's death, and replay with conservation. The CLI shows each public name and 1-based slot. Debug adds the attack command keys. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_r26_combat_death_pack_b.py)
 
+### R26 no-primitive pack C
+
+Four Base Game V2 cards load from the existing registries with no new primitive, event payload, label, command shape or engine change. They stay outside the default demo.
+
+- Troll Bombs (Bad Event Card, monster deck): "Take 2 damage!" An event ability triggered on its own `EventEntered`, targeting the active player with `deal_damage` 2 through the shared damage pipeline (prevention, `DamageDealt`, death). The event is discarded once its ability resolves and its slot refills.
+- Dark Chest, first printing (Good Event Card, monster deck): "Roll- 1-2: Loot 1. 3-4: Gain 3 cents. 5-6: Take 2 damage." An `event_effect` `roll_branches` with inline `draw_loot`, `gain_cents` 3 and `deal_damage` 2 on all six faces. The active player rolls the die on the stack. The second printing (`b2-dark_chest_2`) has different branches and is not registered; the key `DARK_CHEST` leaves room for it.
+- Suicide King (Passive Treasure Card): "Each time you die, before paying penalties, loot 3." A triggered `PlayerDied` ability with `triggering_player_is_controller` and three `draw_controller_loot` instructions. `PlayerDied` fires before `DeathPenaltyPaid`, so the cards are drawn first and the penalty's loot discard can take any of them.
+- Razor Blade (Active Treasure Card, 3+ player card): "[Tap] Deal 1 damage to a player." An item activation with a `tap_source` cost, `target_type: player` and a printed sequence of `deal_damage` 1. Every seat is offered, including the owner and dead seats. The damage is respondable ability damage sourced from the blade and its controller.
+
+Declared interpretations:
+- An event's "you" is the active player, following the rulebook's monster-card rule.
+- A dead seat stays a legal target of "a player", as in R26 pack B.
+- "Loot 3" is three printed loot instructions in one triggered ability. This is declared equivalent to one loot-3 action because no current replacement distinguishes them. No `count` field was added.
+- Death penalty ordering: the rulebook triggers death abilities before the penalty when unspecified, and Suicide King says so explicitly.
+
+Deviations and limitations:
+- Declared deviation: the rulebook makes the game the source of "take N damage". Troll Bombs records the event card as the source, as in pack A. Dark Chest's inline branch damage records no source, as Cursed Chest's does. No current card reads that source. A game-sourced damage primitive is a follow-up.
+- Limitation: Razor Blade is a 3+ player card to be removed from solo and two-player games, but the engine has no player-count setup filter. It stays outside the default demo, and a custom two-player layout does not remove it.
+
+Public commands verify each card's registration and absence from the demo, exact amounts, recipients and destinations (each Dark Chest face on either active seat, Troll Bombs hitting only the active player, a lethal event or blade damage running the death steps), Suicide King looting before the penalty and on another player's turn but not for another player's death, the blade's legal targets, tapping, recharge and destruction, rejection of a wrong actor, an invalid target, a repeat activation and off-turn commands with unchanged state and RNG, listeners registered once and removed, single physical locations, and replay with conservation. The CLI shows each public name and 1-based slot; debug adds command keys. [Definitions](foursouls/data/monsters.yaml) · [Treasures](foursouls/data/treasures.yaml) · [Acceptance](tests/acceptance/test_r26_combat_death_pack_c.py)
+
 ### R26 fixed-reward monster pack
 
 Ten Base Game V2 definitions load through the existing monster registry and are available through normal setup with an explicit monster deck. Public commands verify printed stats, hit thresholds, Cod Worm's zero damage on a miss, once-only coins, loot and treasure, exclusive soul or discard destinations and refill. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_v2_demo_pack.py)

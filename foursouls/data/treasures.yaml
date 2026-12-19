@@ -146,3 +146,33 @@ REMOTE_DETONATOR:
       effect:
         type: printed_sequence
         instructions: [{type: vote_to_destroy_item}]
+
+# Base Game V2: https://foursouls.com/cards/b2-suicide_king/
+# "Each time you die, before paying penalties, loot 3." PlayerDied fires before
+# the death penalty; three loot instructions are one printed sequence.
+SUICIDE_KING:
+  name: "Suicide King"
+  abilities:
+    - ability_id: suicide_king_loot
+      kind: triggered
+      trigger: {type: event, event_type: PlayerDied}
+      conditions:
+        - {type: triggering_player_is_controller}
+      effects:
+        - {type: draw_controller_loot}
+        - {type: draw_controller_loot}
+        - {type: draw_controller_loot}
+
+# Base Game V2: https://foursouls.com/cards/b2-razor_blade/
+# "[Tap] Deal 1 damage to a player." A 3+ player card; the engine has no
+# player-count setup filter, so it stays outside the default demo.
+RAZOR_BLADE:
+  name: "Razor Blade"
+  activations:
+    - ability_id: razor_blade_damage
+      description: Deal 1 damage to a player.
+      costs: [{type: tap_source}]
+      target_type: player
+      effect:
+        type: printed_sequence
+        instructions: [{type: deal_damage, amount: 1}]
