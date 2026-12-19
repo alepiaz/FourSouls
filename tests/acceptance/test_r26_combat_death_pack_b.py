@@ -775,12 +775,70 @@ def test_an_event_drawn_into_mulligans_new_slot_resolves_after_the_rewards(
     _assert_exit(game, mulligan)
 
 
+def test_mulligan_dying_inside_another_death_refills_at_its_own_final_step(
+    monkeypatch,
+):
+    """Bomb! kills Mulligan while Mulliboom's death trigger waits on the stack."""
+    bomb = _ref("bomb", BOMB_BANG)
+    game, boom, slot = _game(
+        monkeypatch, MULLIBOOM, [3], other=MULLIGAN, refills=3, a_hand=(bomb,)
+    )
+    mulligan = game.zones.monster_slots.get(1).card_ref
+    choose_attack(game, AttackMonster(slot))
+    events = list(pass_cycle(game).events)
+    for _ in range(20):
+        decision = game.pending_decision
+        if decision is not None:
+            events += game.step(_choose(B)(game, decision), actor=A).events
+        elif PRINTED[MULLIBOOM] in game.stack.top().label and game.acting_seat == A:
+            break
+        else:
+            events += pass_cycle(game).events
+    (play,) = [
+        c
+        for c in game.legal_commands(actor=A)
+        if isinstance(c, PlayLoot)
+        and isinstance(c.target, MonsterTarget)
+        and c.target.card_ref == mulligan
+    ]
+    events += game.step(play, actor=A).events
+    events += _settle(game)
+    entered = [
+        (i, e.slot_index, e.card_ref)
+        for i, e in enumerate(events)
+        if isinstance(e, MonsterEnteredActiveSlot)
+    ]
+    rewards = [
+        (i, e.card_ref)
+        for i, e in enumerate(events)
+        if isinstance(e, MonsterRewardsGained)
+    ]
+    (boom_hit,) = [
+        i
+        for i, e in enumerate(events)
+        if isinstance(e, DamageDealt) and e.target_player_id == B and e.amount == 3
+    ]
+    # Mulligan's own death ends with both of its refills, top card first.
+    assert [(s, c) for _, s, c in entered] == [
+        (1, _ref("monster-4", FLY)),
+        (2, _ref("monster-3", FLY)),
+        (0, _ref("monster-2", FLY)),
+    ]
+    assert [c for _, c in rewards] == [mulligan, boom]
+    # Both of Mulligan's refills precede Mulliboom's damage and rewards.
+    assert entered[1][0] < boom_hit < rewards[1][0] < entered[2][0]
+    assert game.state.get_player(A).cents == 3 + 6
+    assert not game.death_frames and not game.pending_monster_refills
+    _assert_exit(game, boom)
+    _assert_exit(game, mulligan)
+
+
 def test_mulligan_with_no_monster_cards_left_leaves_the_new_slot_vacant(monkeypatch):
     game, mulligan, slot = _game(monkeypatch, MULLIGAN, [3], refills=0)
     events = _kill(game, slot)
     assert game.zones.monster_slots.size == 3
-    # The new slot is refilled before the dying monster reaches the discard, so
-    # nothing is left to draw; the dying slot then recycles the Mulligan itself.
+    # The dying slot recycles the Mulligan from the discard first; the new slot
+    # then finds no supply.
     assert game.zones.monster_slots.get(2) is None
     entered = [e for e in events if isinstance(e, MonsterEnteredActiveSlot)]
     assert [(e.slot_index, e.card_ref) for e in entered] == [(0, mulligan)]
