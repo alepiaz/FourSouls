@@ -294,7 +294,14 @@ def refill_vacant_monster_slot(game: Game, slot_index: int) -> bool:
 
 
 def service_pending_monster_refills(game: Game) -> None:
-    """Service only recorded vacancies once at a completed stack boundary."""
+    """Service only recorded vacancies once at a completed stack boundary.
+
+    While a monster death is in progress, every recorded vacancy waits for that
+    death's final step ("Refill monster slots, if applicable"), after its
+    rewards and its soul or discard move; `_finish_monster_death` services them.
+    """
+    if any(isinstance(frame, MonsterDeathFrame) for frame in game.death_frames):
+        return
     due = sorted(game.pending_monster_refills)
     game.pending_monster_refills.clear()
     for slot_index in due:
@@ -1011,6 +1018,8 @@ def _finish_monster_death(game: Game, frame: MonsterDeathFrame) -> None:
             activate_monster_in_slot(game, slot_index, uncovered)
         else:
             refill_vacant_monster_slot(game, slot_index)
+    # Final death step: vacancies recorded during this death refill now.
+    service_pending_monster_refills(game)
 
 
 def advance_death_frames(game: Game) -> None:
