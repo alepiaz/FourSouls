@@ -601,6 +601,53 @@ The rest wait for the capabilities below. A design appears under each capability
 | Damage-to-controller condition | Fanny Pack, The Habit, Cambion Conception (with variable counters and gaining a treasure) |
 | Other single capabilities | Pride (the attacked slot; `AttackDeclared` payload must stay unchanged), Holy Squirt (loot to the roller), XIV Temperance (modal loot), XIII Death (loot kill effect), Pills 3 (temporary player stats), Gurdy Jr (activator is the attacker), Mom's Razor (optional trigger), Mom's Eye (optional hand look), Mom's Bra (limit one instance to 1), Dark Bum (passive roll branches), Dark Chest 2 (multi-card inline loot), Secret Room (discard and treasure branches), Rag Man (roll after rewards and return to the deck), Chaos Card (modal target and "if you do"), Pandora's Box (item becomes a soul) |
 
+**R26 remaining designs by missing capability.** This map covers the other routed designs not registered on main at `8470328`, on 19 December 2026. Card data uses keys such as `CHAOS`, not `b2-…` IDs, so designs were matched by name. Of the 241 routed designs, 207 remain: the 59 combat designs above, the five [R20 open Trinkets](#sprint-20--trinkets--pile-targeting) and 143 others. Chaos, Decoy, Incubus and Remote Detonator are registered through [PR #53](https://github.com/alepiaz/FourSouls/pull/53) and are not counted. The Bloat has a demo definition but stays in the combat table.
+
+Each design was read from the timing, target and effect columns of the [audit](BASE_GAME_V2_AUDIT.md) and compared with the current card schema in [abilities.py](foursouls/model/abilities.py) and the treasure and loot handlers. The audit's own engine assessments date from Sprint 14 and were not used. This is a planning map, not a certification. Official card text, edition and rulings are still checked when a pack is selected. The 37 audit designs that already exist under legacy keys, such as Isaac, The D6 and Bomb!, need V2 verification rather than new primitives and are not listed.
+
+The schema appears to support these 28 designs, subject to the checks in brackets:
+- Static stats and limits: Breakfast, Dinner, Synthoil, Steamy Sale, Empty Vessel.
+- Deck permission and purchases: There's Options.
+- Prevention on an attack roll of 6: Hopper, Pin.
+- Slots, attacks and turns: Shop Upgrade!, XL Floor!, Ambush!, Monster Manual, Famine.
+- Piles: Sack Head, The Blue Map, The Compass, The Map, I Can See Forever!.
+- Item costs and theft: Pay to Play, Contract from Below, Mom's Dead Hand (an optional theft).
+- Rolled events through the loot handlers: Chest (coins), Chest (loot).
+- Roll control: Spoon Bender, Mini Mush (whether `control_roll add` accepts negative values).
+- End-of-turn trigger with a hand condition: The Polaroid.
+- Loot plays and attacks with a first-attack-roll bonus: Champion Belt, Polydactyly (whether the +1 ATK applies to that roll only).
+
+The others wait for the capabilities below. A design appears under each capability it needs. The last column counts the combat designs above that need the same capability.
+
+| Missing capability | Designs | Combat |
+|---|---|---:|
+| Gain, lose and steal cents in abilities (`gain_cents` exists for loot cards only) | Eden's Blessing, Eye of Greed, Shiny Rock, Smelter, Sack of Pennies, Book of Sin, Mystery Sack, Portable Slot Machine, The D100, Pills! yellow/orange (losing cents), Greed! (event), Curse of Greed, Jawbone, Forever Alone, Donation Machine, VIII Justice (computed amounts), Bum-Bo! (a gain replacement), Swallowed Penny, Counterfeit Penny | 9 |
+| Pile and slot variants | IV The Emperor, IX The Hermit, XVIII The Moon (one card on top, the rest on the bottom), Potato Peeler (each deck top to its discard), Cheese Grater (reveal, then top or discard), Flush! and XII The Hanged Man (several cards to the bottom), The Shovel (discard to deck top), Spider Mod, The D10 and Ehwaz (replace or cover monsters), Restock (shop items to discard and refill), Peep (search by name into a slot), Devil Deal (search for a Guppy item), Delirium (back into the deck six cards from the top) | 0 |
+| Item recharge as an effect | Charged Baby, Battery Bum, The Battery, Lil Battery, Mega Battery, Holy Mom's Eye, Sack of Pennies, Glass Cannon, Forever Alone, Belly Button (the character) | 2 |
+| Transfers between players | Boomerang and Ring of Flies (a random loot card), Dead Bird (a chosen loot card after a look), Tarot Cloth (the roller gives a card), Finger! (swap two chosen items), Baby Haunt and Daddy Haunt (give this item on death), The Lamb and Mom's Shovel (a soul) | 0 |
+| Characters with a starting item | Blue Baby, Eden (choice among the top three treasures, instance-level Eternal), Judas, Lazarus, Lilith, Samson, The Forgotten. Each also needs its starting item: Book of Belial, Forever Alone, Blood Lust, Lazarus' Rags, The Bone | 0 |
+| Temporary player stats until the end of the turn | Blood Lust (a player or a monster), VI The Lovers, VII The Chariot, XI Strength, III The Empress (with dice), Book of Sin, The D100 | 1 |
+| Damage-to-controller condition | Forever Alone, Belly Button, Curse of the Tower, The Poop, Guppy's Hairball, Swallowed Penny | 3 |
+| An outcome that depends on a successful destruction or move ("if you do") | Box!, Mom's Shovel, XV The Devil, XIX The Sun, The D4, The D20 | 1 |
+| Each-other-player and neighbour selectors, damage duplication | Dople, Evil Twin, Rage Creep, Ipecac, Curse of the Tower | 6 |
+| Loot replacements and turn restrictions | Two of Clubs (loot twice as many), Compost (next loot from the discard), Box! (unlimited loot plays), Mom's Purse and Mom's Coin Purse (an extra loot-step card), Trinity Shield (no loot plays or item activations by other players) | 0 |
+| Gaining counters, and effects that spend them (the cost and condition exist) | The Bone, Tech X, The Poop, The Dead Cat, Bum-Bo! | 1 |
+| Gain a treasure as an effect | Lazarus' Rags, XVII The Stars, Gold Chest (loot), Gold Chest (coins), The D20 | 1 |
+| A shield against the next damage this turn | V The Hierophant (whether `prevent_damage_to_target` already covers it), Dagaz, The Poop, Host Hat | 0 |
+| Copy an ability or an item | Blank Card, Diplopia, Modeling Clay, Placebo | 0 |
+| Cancel everything not yet resolved | 0 The Fool, Guppy's Collar, Broken Ankh | 2 |
+| Item becomes a soul | The Chest, The Bone, Lost Soul | 1 |
+| Death and death-penalty replacements | Guppy's Collar and Broken Ankh (a rolled prevention), Shadow (redirect the penalty) | 0 |
+| Monster statics conditioned on its own HP (continuous conditions accept item sources only) | Gemini, Larry Jr., Mask of Infamy | 0 |
+| A trigger before a roll would resolve as 1, and a prediction | Sacred Heart, Dad's Lost Coin, Crystal Ball | 0 |
+| Players tied for the most, and a random player including the controller | XX Judgement, Greed! (event), Monstro's Tooth | 0 |
+| Double outgoing combat damage on an attack roll of 1 | Leaper, Mom! | 0 |
+| Reroll an item (destroy and replace) | The D20, The D4 | 0 |
+| Modal loot and event cards | Dagaz, Devil Deal | 1 |
+| Other single capabilities | Book of Belial (a chosen +1 or −1), Goat Head (discard any number, then loot as many), Starter Deck (hand of 8 or more; the condition accepts equality only), Brimstone (a trigger on combat damage dealt to a monster), Curse of the Blind (a bonus on its owner's turn only), Glass Cannon (destroy another item, then roll branches), Mom! (a monster slot after its death), Lazarus' Rags (a trigger after death penalties) | 0 |
+
+Many designs need more than one capability, so a row's design count overstates what it unlocks alone. Suggested order: the ready designs above with the ten combat designs that need no new primitive, then cents, pile variants, recharge, temporary stats and the damage-to-controller condition. Counters, "if you do", cancellation and item-to-soul come before the characters, which depend on their starting items. Copies come last.
+
 
 ### Sprint 27 — Player vs AI interactive graphical client
 
