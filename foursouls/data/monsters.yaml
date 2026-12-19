@@ -633,3 +633,100 @@ SWARM_OF_FLIES:
         - {type: triggering_player}
       effects:
         - {type: deal_damage, amount: 1}
+
+# ── R26 combat, death and rewards: death triggers ────────────────────────────
+# "When this dies" abilities trigger on their own incarnation's MonsterDied and
+# are controlled by the active player, who makes the printed choices.
+
+# Base Game V2: https://foursouls.com/cards/b2-mulliboom/
+# "When this dies, the active player deals 3 damage to a player."
+MULLIBOOM:
+  base_hp: 1
+  evade: 2
+  attack: 4
+  reward_coin: 6
+  abilities:
+    - ability_id: mulliboom_death_damage
+      kind: triggered
+      trigger: {type: event, event_type: MonsterDied}
+      conditions:
+        - {type: event_source_is_ability_source}
+      targets:
+        - {type: chosen_player}
+      effects:
+        - {type: deal_damage, amount: 3}
+
+# Base Game V2: https://foursouls.com/cards/b2-dank_globin/
+# "When this dies, the active player forces a player to discard 2 loot cards."
+DANK_GLOBIN:
+  base_hp: 2
+  evade: 4
+  attack: 2
+  reward_loot: 2
+  abilities:
+    - ability_id: dank_globin_death_discard
+      kind: triggered
+      trigger: {type: event, event_type: MonsterDied}
+      conditions:
+        - {type: event_source_is_ability_source}
+      targets:
+        - {type: chosen_player}
+      effects:
+        - {type: discard_loot_from_hand}
+        - {type: discard_loot_from_hand}
+
+# Base Game V2: https://foursouls.com/cards/b2-hanger/
+# "When this dies, expand shop slots by 1."
+HANGER:
+  base_hp: 2
+  evade: 4
+  attack: 2
+  reward_coin: 7
+  abilities:
+    - ability_id: hanger_death_expand_shop
+      kind: triggered
+      trigger: {type: event, event_type: MonsterDied}
+      conditions:
+        - {type: event_source_is_ability_source}
+      effects:
+        - {type: expand_slots, slots: shop}
+
+# Base Game V2: https://foursouls.com/cards/b2-mulligan/
+# "When this dies, expand monster slots by 1."
+MULLIGAN:
+  base_hp: 1
+  evade: 3
+  attack: 1
+  reward_coin: 3
+  abilities:
+    - ability_id: mulligan_death_expand_monster
+      kind: triggered
+      trigger: {type: event, event_type: MonsterDied}
+      conditions:
+        - {type: event_source_is_ability_source}
+      effects:
+        - {type: expand_slots, slots: monster}
+
+# Base Game V2: https://foursouls.com/cards/b2-scolex/
+# "Each time this deals combat damage to a player, they discard a loot card."
+# Scolex only ever sources combat damage, so any positive damage it deals to a
+# player is combat damage.
+SCOLEX:
+  base_hp: 3
+  evade: 5
+  attack: 1
+  has_soul: true
+  is_boss: true
+  reward_treasure: 1
+  abilities:
+    - ability_id: scolex_combat_damage_discard
+      kind: triggered
+      trigger: {type: event, event_type: DamageDealt}
+      conditions:
+        - {type: source_in_zone, zone: monster_slot}
+        - {type: event_source_is_ability_source}
+        - {type: positive_damage}
+      targets:
+        - {type: trigger_target}
+      effects:
+        - {type: discard_loot_from_hand}

@@ -573,18 +573,17 @@ Deliver remaining audited items, loot, monsters, characters, curses and events i
 - The CLI shows "Swarm Of Flies", following the official page heading, while the printed card reads "Swarm of Flies". This belongs to the R26 title audit.
 - Covering a pack monster and the resulting new incarnation are tested at unit level only.
 
-**R26 Combattimento, morte e ricompense: remaining designs.** The other 59 designs of this destination were checked against their official Base Game V2 pages on 18 December 2026. None is registered on main.
+**R26 death-trigger monster pack.** Mulliboom, Dank Globin, Hanger, Mulligan and Scolex are registered as Base Game V2 monsters outside the default demo, with no new primitive, event payload, command shape or engine change. Four use a `MonsterDied` trigger on their own incarnation. Scolex uses `DamageDealt`. Following the rulebook's Refilling Slots rule literally, as the maintainer decided, Mulligan's new slot refills at the next priority, before its rewards, and its own slot after them, so an event drawn into the new slot resolves before the rewards. A new slot left vacant by empty supply is not revisited; this is a recorded limitation. Dead seats stay legal targets of "a player". Certification awaits maintainer confirmation. [Implementation](IMPL_STATUS.md#r26-death-trigger-monster-pack) · [Effect inventory](EFFECT_INVENTORY.md#r26-death-trigger-monster-pack)
 
-Ten need no new primitive, subject to these checks:
-- Satan: whether "living player" excludes dead players.
-- Mulliboom: the damage source and controller.
-- Dank Globin.
-- Hanger and Mulligan: the refill order.
+**R26 Combattimento, morte e ricompense: remaining designs.** The other 54 designs of this destination were checked against their official Base Game V2 pages on 18 December 2026. None is registered on main.
+
+Four need no new primitive, subject to these checks:
 - Troll Bombs.
-- Dark Chest.
+- Dark Chest (`b2-dark_chest`, the first printing).
 - Suicide King.
-- Razor Blade: whether the target reaches the printed sequence.
-- Scolex: whether `source_card_ref` is set on miss damage.
+- Razor Blade: whether the target reaches the printed sequence. It is a 3+ player card.
+
+Re-verification corrected two earlier entries. Satan needs a living-player filter on `chosen_player`, which is a new primitive. Dark Chest 2 (`b2-dark_chest_2`) needs an inline `draw_loot` count; the first printing needs none.
 
 The rest wait for the capabilities below. A design appears under each capability it needs.
 
@@ -599,9 +598,9 @@ The rest wait for the capabilities below. A design appears under each capability
 | Cancel everything not yet resolved | Mom's Hand, Cursed Mom's Hand |
 | Item recharge | Psy Horf, The Habit |
 | Damage-to-controller condition | Fanny Pack, The Habit, Cambion Conception (with variable counters and gaining a treasure) |
-| Other single capabilities | Pride (the attacked slot; `AttackDeclared` payload must stay unchanged), Holy Squirt (loot to the roller), XIV Temperance (modal loot), XIII Death (loot kill effect), Pills 3 (temporary player stats), Gurdy Jr (activator is the attacker), Mom's Razor (optional trigger), Mom's Eye (optional hand look), Mom's Bra (limit one instance to 1), Dark Bum (passive roll branches), Dark Chest 2 (multi-card inline loot), Secret Room (discard and treasure branches), Rag Man (roll after rewards and return to the deck), Chaos Card (modal target and "if you do"), Pandora's Box (item becomes a soul) |
+| Other single capabilities | Satan (living-player filter on `chosen_player`), Pride (the attacked slot; `AttackDeclared` payload must stay unchanged), Holy Squirt (loot to the roller), XIV Temperance (modal loot), XIII Death (loot kill effect), Pills 3 (temporary player stats), Gurdy Jr (activator is the attacker), Mom's Razor (optional trigger), Mom's Eye (optional hand look), Mom's Bra (limit one instance to 1), Dark Bum (passive roll branches), Dark Chest 2 (multi-card inline loot), Secret Room (discard and treasure branches), Rag Man (roll after rewards and return to the deck), Chaos Card (modal target and "if you do"), Pandora's Box (item becomes a soul) |
 
-**R26 remaining designs by missing capability.** This map covers the other routed designs not registered on main at `8470328`, on 19 December 2026. Card data uses keys such as `CHAOS`, not `b2-…` IDs, so designs were matched by name. Of the 241 routed designs, 207 remain: the 59 combat designs above, the five [R20 open Trinkets](#sprint-20--trinkets--pile-targeting) and 143 others. Chaos, Decoy, Incubus and Remote Detonator are registered through [PR #53](https://github.com/alepiaz/FourSouls/pull/53) and are not counted. The Bloat has a demo definition but stays in the combat table.
+**R26 remaining designs by missing capability.** This map covers the other routed designs not registered on main at `8470328`, on 19 December 2026. Card data uses keys such as `CHAOS`, not `b2-…` IDs, so designs were matched by name. Of the 241 routed designs, 207 remained at that point: 59 combat designs (54 above after the death-trigger pack), the five [R20 open Trinkets](#sprint-20--trinkets--pile-targeting) and 143 others. Chaos, Decoy, Incubus and Remote Detonator are registered through [PR #53](https://github.com/alepiaz/FourSouls/pull/53) and are not counted. The Bloat has a demo definition but stays in the combat table.
 
 Each design was read from the timing, target and effect columns of the [audit](BASE_GAME_V2_AUDIT.md) and compared with the current card schema in [abilities.py](foursouls/model/abilities.py) and the treasure and loot handlers. The audit's own engine assessments date from Sprint 14 and were not used. This is a planning map, not a certification. Official card text, edition and rulings are still checked when a pack is selected. The 37 audit designs that already exist under legacy keys, such as Isaac, The D6 and Bomb!, need V2 verification rather than new primitives and are not listed.
 
@@ -646,7 +645,7 @@ The others wait for the capabilities below. A design appears under each capabili
 | Modal loot and event cards | Dagaz, Devil Deal | 1 |
 | Other single capabilities | Book of Belial (a chosen +1 or −1), Goat Head (discard any number, then loot as many), Starter Deck (hand of 8 or more; the condition accepts equality only), Brimstone (a trigger on combat damage dealt to a monster), Curse of the Blind (a bonus on its owner's turn only), Glass Cannon (destroy another item, then roll branches), Mom! (a monster slot after its death), Lazarus' Rags (a trigger after death penalties) | 0 |
 
-Many designs need more than one capability, so a row's design count overstates what it unlocks alone. Suggested order: the ready designs above with the ten combat designs that need no new primitive, then cents, pile variants, recharge, temporary stats and the damage-to-controller condition. Counters, "if you do", cancellation and item-to-soul come before the characters, which depend on their starting items. Copies come last.
+Many designs need more than one capability, so a row's design count overstates what it unlocks alone. Suggested order: the ready designs above with the combat designs that need no new primitive (four after the death-trigger pack), then cents, pile variants, recharge, temporary stats and the damage-to-controller condition. Counters, "if you do", cancellation and item-to-soul come before the characters, which depend on their starting items. Copies come last.
 
 
 ### Sprint 27 — Player vs AI interactive graphical client
