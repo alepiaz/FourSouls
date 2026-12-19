@@ -14,12 +14,13 @@ Printed card text (Base Game V2, official card pages):
 
 Declared interpretations: "+1 HP" is +1 maximum HP while the item is held, which
 also raises current HP by 1 when gained and removes one marked damage, if any,
-when lost (the rulebook's heart-container rule; neither is healing); "first attack roll each turn" counts the
-controller's finalized attack rolls across every attack that turn, so a miss
-uses the first roll; the extra attack and extra loot play apply only on the
-controller's own turn; Steamy Sale's price floor is 0, so two or more copies
-make shop items free and never pay the player. The engine has no purchase of the
-top treasure deck card, so the discount cannot reach it yet.
+when lost (the rulebook's heart-container rule; neither is healing); "first
+attack roll each turn" counts the controller's finalized attack rolls across
+every attack that turn, so a miss uses the first roll; the extra attack and
+extra loot play apply only on the controller's own turn; Steamy Sale's price
+floor is 0, so two or more copies make shop items free and never pay the player.
+The engine has no purchase of the top treasure deck card, so the discount cannot
+reach it yet.
 """
 
 from dataclasses import asdict
@@ -371,7 +372,7 @@ def test_gaining_the_card_keeps_marked_damage_then_losing_it_removes_one(
     )
     game.state.get_player(A).hp = 3  # two damage marked
     game.step(BuyShop(_slot(game, card)), actor=A)
-    # Gaining a heart container heals it; the two marked damage remain.
+    # Gaining adds an undamaged heart container; the two marked damage remain.
     assert (_view(game, A).hp, _view(game, A).max_hp) == (4, 6)
     _steal(game, _ref("shop-0", card))
     # Losing it removes the empty container: one damage goes with it.
@@ -381,7 +382,7 @@ def test_gaining_the_card_keeps_marked_damage_then_losing_it_removes_one(
 
 @pytest.mark.parametrize("card", [BREAKFAST, DINNER])
 @pytest.mark.parametrize(("hp", "expected"), [(6, (5, 5)), (4, (4, 5))])
-def test_losing_the_card_lowers_max_hp_and_removes_one_damage(
+def test_losing_the_card_lowers_max_hp_and_any_marked_damage(
     monkeypatch, card, hp, expected
 ):
     game = _world(
