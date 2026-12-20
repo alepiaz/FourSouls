@@ -38,6 +38,8 @@ from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import choose_attack, place_die, reach_action
 
 A, B = PlayerId("A"), PlayerId("B")
+# Base Game V2 monsters registered by R26 ready designs pack B.
+HOPPER, PIN = CardId("HOPPER"), CardId("PIN")
 
 
 def ref(name, card):
@@ -278,6 +280,10 @@ def test_preview_uses_the_next_attack_roll_occurrence(
         (THE_DUKE_OF_FLIES, 6, ["{name} prevents it on a roll of 1"]),
         (HORF, 2, ["{name} +1 damage"]),
         (HORF, 3, []),
+        (HOPPER, 6, ["{name} prevents this damage"]),
+        (HOPPER, 5, []),
+        (PIN, 6, ["{name} prevents this damage"]),
+        (PIN, 5, []),
     ],
 )
 def test_preview_lists_matching_replacements_separately(

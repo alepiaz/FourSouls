@@ -116,6 +116,26 @@ Limitation: a purchase may also be the top card of the treasure deck (rulebook, 
 
 Public commands verify registration with printed names, the exact hp and max hp, roll and ATK amounts, shop prices of 5 and the 0 floor with two and three copies, the allowance of exactly two attacks or two loot plays and the rejected third, the resets next turn, Empty Vessel toggling each bonus with the hand and the purse, rejection of a wrong actor, an absent slot, a third attack or loot play, an unaffordable purchase and activation of a passive card with unchanged state and RNG, a single physical location with one active binding that follows the controller and leaves with the item, replay with conservation, and the CLI showing each public name and 1-based shop slot with command keys only in debug. [Treasures](foursouls/data/treasures.yaml) · [Acceptance](tests/acceptance/test_r26_ready_designs_pack_a.py)
 
+### R26 ready designs pack B
+
+Six Base Game V2 designs load from the existing monster registry with no new primitive, schema field, event payload, command shape or engine change. They stay outside the default demo.
+
+- Hopper (HP 2, DC 3, ATK 1, 3 cents) and Pin (boss, HP 2, DC 4, ATK 1, 1 soul and 5 cents): "This takes no combat damage on attack rolls of 6." A `replacement` on `DamageWouldBeDealt` with `source_in_zone`, `event_target_is_ability_source` and `roll_equals` 6, effect `prevent_event`, the Carrion Queen shape. `prevent_damage_on_roll` is not used because it rolls a new die.
+- Shop Upgrade!: "Expand shop slots by 2. The active player may attack an additional time this turn." An event-entered trigger with two `expand_slots` shop instructions and `grant_attack`.
+- XL Floor!: "Expand monster slots by 1. The active player may attack an additional time this turn." One `expand_slots` monster instruction and `grant_attack`.
+- Famine (boss, HP 2, DC 3, ATK 1, Loot 3 and 1 soul, confirmed by the printed card): "When this dies, the active player skips their next turn." A `MonsterDied` trigger on the card with the `active_player` target and `skip_turn`.
+- Chest (coins printing, `b2-chest`): "Roll- 1-2: Gain 1c. 3-4: Gain 3c. 5-6: Gain 6c." A `roll_branches` event effect with `gain_cents` 1, 1, 3, 3, 6, 6. The loot printing `b2-chest_2` is not registered.
+
+Declared interpretations (extended rulebook, https://foursouls.com/rules/extended-rulebook/):
+- Hopper and Pin: the 6 is the final attack roll after modifiers, since abilities check a roll as it resolves, so a natural 5 raised to 6 is prevented and a natural 6 lowered to a 1 is a miss that the monster does not prevent. Only combat damage, the damage that results from an attack roll, is prevented; ability damage such as Bomb! after a prevented 6 still applies.
+- Famine: skips accumulate per seat. A pending skip consumes that seat's next turn, including an extra turn, because a skip replaces the indicated event with nothing and replacements happen once per event. "The active player" is the player whose turn it is when Famine dies, so an off-turn kill skips the then-active player. The skipped turn has no start, draw or recharge.
+- Shop Upgrade!: "by 2" is two expand instructions in printed order in one ability. The rulebook is silent on simultaneous refills, so slots left vacant together refill by slot index ascending: the event's own monster slot, then new slots. The extra attack is optional ("may") and additive with other attack allowances.
+- Chest: the active player rolls and gains the cents.
+
+Limitations: no registered card grants an extra turn, so the extra-turn interaction is covered with a queued extra turn; the combat preview lists the prevention on a pending 6 but not on other faces; an empty monster or treasure deck follows the existing recycling and vacancy rules; "Xl Floor!" keeps the name machinery's capitalization.
+
+Public commands verify registration with printed stats, rewards and names, a natural 6 prevented and a 5 hitting, the final-roll reading with a roll-raising item and Godhead, ability damage after a prevented 6, rewards and the soul or discard destination, the Famine turn order (A, B, B, A), accumulating and off-turn skips and the consumed extra turn, the exact slots and refills of both events, additional-attack optionality, every Chest face for either active seat, rejection of wrong-actor, absent-slot and off-turn commands with unchanged state and RNG, a single physical location with one registered listener that is removed, and replay with conservation. The CLI shows each public name and 1-based slot with identifiers only in debug. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_r26_ready_designs_pack_b.py)
+
 ### R26 fixed-reward monster pack
 
 Ten Base Game V2 definitions load through the existing monster registry and are available through normal setup with an explicit monster deck. Public commands verify printed stats, hit thresholds, Cod Worm's zero damage on a miss, once-only coins, loot and treasure, exclusive soul or discard destinations and refill. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_v2_demo_pack.py)
