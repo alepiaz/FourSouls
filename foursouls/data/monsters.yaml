@@ -276,7 +276,9 @@ PIN:
 
 # Base Game V2: https://foursouls.com/cards/b2-shop_upgrade/
 # "Expand shop slots by 2. The active player may attack an additional time this
-# turn." "By 2" is two expand_slots instructions in printed order.
+# turn." The printed dividing line makes these two abilities, each its own
+# event-entered trigger as We Need to Go Deeper! does. "By 2" is two
+# expand_slots instructions.
 "SHOP_UPGRADE!":
   is_event: true
   abilities:
@@ -287,11 +289,16 @@ PIN:
       effects:
         - {type: expand_slots, slots: shop}
         - {type: expand_slots, slots: shop}
+    - ability_id: shop_upgrade_additional_attack
+      kind: triggered
+      trigger: {type: event, event_type: EventEntered}
+      conditions: [{type: event_source_is_ability_source}]
+      effects:
         - {type: grant_attack}
 
 # Base Game V2: https://foursouls.com/cards/b2-xl_floor/
 # "Expand monster slots by 1. The active player may attack an additional time
-# this turn."
+# this turn." Two abilities, as for Shop Upgrade!.
 "XL_FLOOR!":
   is_event: true
   abilities:
@@ -301,6 +308,11 @@ PIN:
       conditions: [{type: event_source_is_ability_source}]
       effects:
         - {type: expand_slots, slots: monster}
+    - ability_id: xl_floor_additional_attack
+      kind: triggered
+      trigger: {type: event, event_type: EventEntered}
+      conditions: [{type: event_source_is_ability_source}]
+      effects:
         - {type: grant_attack}
 
 # Base Game V2: https://foursouls.com/cards/b2-famine/

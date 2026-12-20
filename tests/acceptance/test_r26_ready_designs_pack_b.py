@@ -20,10 +20,13 @@ modifiers, since abilities check a roll as it resolves; only combat damage is
 prevented, so ability damage still applies. Famine's skips accumulate per seat
 and a pending skip consumes that seat's next turn, including an extra turn,
 because a skip replaces the event with nothing once per event; "the active
-player" is whoever's turn it is when Famine dies. Shop Upgrade!'s "by 2" is two
-expand instructions in printed order; slots left vacant at the same time refill
-by slot index, so the event's own slot comes before the new slots; the extra
-attack is optional and additive. A chest roll belongs to the active player.
+player" is whoever's turn it is when Famine dies. The two slot events have a
+printed dividing line, so the expansion and the extra attack are two abilities,
+each its own event-entered trigger, ordered by the active player. Shop
+Upgrade!'s "by 2" is two expand instructions; slots left vacant at the same
+time refill by slot index, so the event's own slot comes before the new slots
+when the expansion resolves last; the extra attack is optional and additive. A
+chest roll belongs to the active player.
 """
 
 from dataclasses import asdict
@@ -52,6 +55,7 @@ from foursouls.engine.events import (
     MonsterRewardsGained,
     RollFinalized,
     StackItemPushed,
+    StackItemResolved,
     TurnStarted,
 )
 from foursouls.engine.rng import RNG
@@ -64,6 +68,7 @@ from foursouls.model.commands import (
     PassPriority,
     PlayLoot,
 )
+from foursouls.model.decisions import DecisionKind
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.phase import Phase
@@ -75,6 +80,7 @@ from foursouls.rulesets.common.setup import setup_game
 from tests.acceptance.test_viewer_cli import RAW_IDENTIFIER, menu_labels
 from tests.roll_support import (
     choose_attack,
+    choose_event_order,
     complete_turn,
     pass_cycle,
     reach_action,
@@ -103,10 +109,17 @@ NAMES = {
 PRINTED = {
     HOPPER: "hopper_prevent_six",
     PIN: "pin_prevent_six",
-    SHOP_UPGRADE: "shop_upgrade_expand",
-    XL_FLOOR: "xl_floor_expand",
     FAMINE: "famine_skip_turn",
 }
+# Each printed ability of an event is its own event-entered trigger (the card's
+# dividing line): the expansion first, the extra attack second.
+SLOT_EVENTS = (SHOP_UPGRADE, XL_FLOOR)
+EXPAND = {SHOP_UPGRADE: "shop_upgrade_expand", XL_FLOOR: "xl_floor_expand"}
+ATTACK = {
+    SHOP_UPGRADE: "shop_upgrade_additional_attack",
+    XL_FLOOR: "xl_floor_additional_attack",
+}
+TRIGGERS = {card: sorted((EXPAND[card], ATTACK[card])) for card in SLOT_EVENTS}
 # Printed HP, DC, ATK, cents, loot, soul and boss status.
 STATS = {
     HOPPER: (2, 3, 1, 3, 0, False, False),
@@ -351,7 +364,14 @@ def test_events_are_registered_with_printed_values_outside_the_default_demo(card
         assert definition.event_effect is not None
     else:
         assert definition.event_effect is None
-        assert [a.ability_id for a in definition.abilities] == [PRINTED[card]]
+        assert [a.ability_id for a in definition.abilities] == [
+            EXPAND[card],
+            ATTACK[card],
+        ]
+        assert [len(a.effects) for a in definition.abilities] == [
+            2 if card == SHOP_UPGRADE else 1,
+            1,
+        ]
 
 
 def test_the_default_demo_never_contains_a_pack_card():
@@ -515,6 +535,24 @@ def test_death_pays_the_printed_reward_once_and_removes_the_listener(
 
 
 @pytest.mark.parametrize("card", [HOPPER, PIN])
+def test_the_prevention_protects_only_the_card_itself(monkeypatch, card):
+    """A natural 6 against another monster on the board still hurts it."""
+    game = _game(monkeypatch, [card, FLY, FLY], [6], slots=2)
+    assert _monster(game, 1).card_ref.card_id == FLY
+    choose_attack(game, AttackMonster(1))
+    events = _roll(game)
+    assert [e.roll for e in events if isinstance(e, CombatRollResult)] == [6]
+    assert _damage(events, monster=1) == [(1, "combat")]
+    assert any(isinstance(e, MonsterDied) and e.slot_index == 1 for e in events)
+    # The card in the other slot is untouched and keeps its listener.
+    assert (
+        _monster(game, 0).card_ref.card_id == card and _monster(game, 0).current_hp == 2
+    )
+    assert _subscriptions(game, card) == [PRINTED[card]]
+    game.assert_card_conservation()
+
+
+@pytest.mark.parametrize("card", [HOPPER, PIN])
 def test_wrong_actor_and_absent_slot_commands_change_nothing(monkeypatch, card):
     game = _game(monkeypatch, [card, FLY], [6])
     choose_attack(game, AttackMonster(0))
@@ -667,6 +705,21 @@ def test_a_skip_on_one_seat_does_not_touch_the_other(monkeypatch):
     assert _turns(game, 4) == [B, PlayerId("P3"), B, PlayerId("P3")]
 
 
+def test_another_monsters_death_does_not_trigger_famine(monkeypatch):
+    game = _game(monkeypatch, [FAMINE, FLY, FLY], [6], slots=2)
+    famine = _monster(game, 0)
+    events = _kill(game, 1)
+    assert any(isinstance(e, MonsterDied) and e.slot_index == 1 for e in events)
+    events += _settle(game)
+    assert not _pushed(events, PRINTED[FAMINE])
+    assert game.state.skipped_turns == {}
+    assert _monster(game, 0) is famine and _subscriptions(game, FAMINE) == [
+        PRINTED[FAMINE]
+    ]
+    assert _turns(game, 2) == [B, A]
+    game.assert_card_conservation()
+
+
 def test_famine_rejects_wrong_actor_commands_with_no_state_change(monkeypatch):
     game = _game(monkeypatch, [FAMINE, FLY], [6])
     _rejected(game, AttackMonster(0), B)
@@ -685,14 +738,34 @@ def test_famine_shows_its_public_name_and_slot(monkeypatch):
 # ── Shop Upgrade! and XL Floor! ──────────────────────────────────────────────
 
 
-def _reveal(game):
-    """Kill the Fly in slot 1 so the deck-top event enters; settle everything."""
-    return _kill(game) + _settle(game)
+def _ordered(first):
+    """Answer a trigger-order decision by putting `first` on the stack first."""
+
+    def answer(game, decision):
+        if decision.kind is DecisionKind.TRIGGER_ORDER:
+            for action in game.get_legal_actions(actor=decision.owner_id):
+                queued = game.ability_engine.trigger_queue.get(action.command.target)
+                if queued.context.ability_id == first:
+                    return action.command
+        return _first(game, decision)
+
+    return answer
 
 
+def _reveal(game, first=None):
+    """Kill the Fly in slot 1 so the deck-top event enters; settle everything.
+
+    `first` names the event ability the active player puts on the stack first
+    (it resolves last).
+    """
+    answer = _ordered(first) if first else _first
+    return _kill(game, 0, answer) + _settle(game, answer)
+
+
+@pytest.mark.parametrize("first", [None, "shop_upgrade_additional_attack"])
 @pytest.mark.parametrize("treasures", [8, 1, 0])
 def test_shop_upgrade_expands_the_shop_by_two_and_fills_from_the_treasure_deck(
-    monkeypatch, treasures
+    monkeypatch, treasures, first
 ):
     game = _game(
         monkeypatch,
@@ -706,8 +779,10 @@ def test_shop_upgrade_expands_the_shop_by_two_and_fills_from_the_treasure_deck(
     expected = game.zones.treasure_deck.cards[-2:][::-1]
     event = _ref("monster-1", SHOP_UPGRADE)
     assert _subscriptions(game, SHOP_UPGRADE) == []  # still in the deck
-    events = _reveal(game)
-    assert len(_pushed(events, PRINTED[SHOP_UPGRADE])) == 1
+    events = _reveal(game, first)
+    # Both printed abilities resolve, once each.
+    assert len(_pushed(events, EXPAND[SHOP_UPGRADE])) == 1
+    assert len(_pushed(events, ATTACK[SHOP_UPGRADE])) == 1
     assert game.zones.shop_slots.size == 4
     filled = [game.zones.shop_slots.get(2), game.zones.shop_slots.get(3)]
     assert filled == expected + [None] * (2 - len(expected))
@@ -720,6 +795,50 @@ def test_shop_upgrade_expands_the_shop_by_two_and_fills_from_the_treasure_deck(
     assert len([e for e in events if isinstance(e, EventEntered)]) == 1
     assert _subscriptions(game, SHOP_UPGRADE) == []
     assert game.state.turn_flags.additional_attacks == 1
+    game.assert_card_conservation()
+
+
+def _order_decision(monkeypatch, card, *, deal=None, faces=None):
+    """Kill the Fly and stop at the active player's trigger-order decision."""
+    deal = deal or [FLY, card, FLY, FLY, FLY]
+    game = _game(monkeypatch, deal, [6] if faces is None else faces)
+    choose_attack(game, AttackMonster(0))
+    events = _advance(game, lambda g: g.pending_decision is not None)
+    return game, events
+
+
+@pytest.mark.parametrize("card", SLOT_EVENTS)
+@pytest.mark.parametrize("first", ["expand", "attack"])
+def test_the_active_player_orders_the_two_event_abilities(monkeypatch, card, first):
+    game, _ = _order_decision(monkeypatch, card)
+    decision = game.pending_decision
+    assert decision.kind is DecisionKind.TRIGGER_ORDER and decision.owner_id == A
+    offered = sorted(
+        game.ability_engine.trigger_queue.get(c.target).context.ability_id
+        for c in game.legal_commands(actor=A)
+    )
+    assert offered == TRIGGERS[card]
+    # Only the active player answers, and nothing else is legal meanwhile.
+    for command in game.legal_commands(actor=A):
+        _rejected(game, command, B)
+    _rejected(game, EndTurn(), A)
+    chosen = EXPAND[card] if first == "expand" else ATTACK[card]
+    other = ATTACK[card] if first == "expand" else EXPAND[card]
+    events = list(choose_event_order(game, first=chosen).events)
+    events += _settle(game)
+    pushed = [e.label for e in events if isinstance(e, StackItemPushed)]
+    labels = [label for label in pushed if card in label]
+    assert labels == [f"{card}: {chosen}", f"{card}: {other}"]
+    resolved = [
+        e.label
+        for e in events
+        if isinstance(e, StackItemResolved) and e.label in labels
+    ]
+    assert resolved == [labels[1], labels[0]]  # the stack resolves the last first
+    assert game.state.turn_flags.additional_attacks == 1
+    assert DeclareAttack() in game.legal_commands(actor=A)
+    sizes = (game.zones.shop_slots.size, game.zones.monster_slots.size)
+    assert sizes == ((4, 1) if card == SHOP_UPGRADE else (2, 2))
     game.assert_card_conservation()
 
 
@@ -759,22 +878,25 @@ def test_shop_upgrade_extra_attack_can_be_declined_and_does_not_carry_over(
     assert game.state.turn_flags.attacks_used == 1
 
 
-def test_xl_floor_expands_the_monster_slots_and_refills_the_event_slot_first(
-    monkeypatch,
-):
-    game = _game(monkeypatch, [FLY, XL_FLOOR, FLY, FLY, FLY], [6])
-    assert game.zones.monster_slots.size == 1
-    event = _ref("monster-1", XL_FLOOR)
-    events = _reveal(game)
-    assert len(_pushed(events, PRINTED[XL_FLOOR])) == 1
-    assert game.zones.monster_slots.size == 2
-    entered = [
+def _entered(events):
+    return [
         (e.slot_index, e.card_ref.instance_id)
         for e in events
         if isinstance(e, MonsterEnteredActiveSlot)
     ]
+
+
+def test_xl_floor_expands_the_monster_slots_and_refills_by_slot_index(monkeypatch):
+    """The expansion resolves last, so both slots refill together by index."""
+    game = _game(monkeypatch, [FLY, XL_FLOOR, FLY, FLY, FLY], [6])
+    assert game.zones.monster_slots.size == 1
+    event = _ref("monster-1", XL_FLOOR)
+    events = _reveal(game, EXPAND[XL_FLOOR])
+    assert len(_pushed(events, EXPAND[XL_FLOOR])) == 1
+    assert len(_pushed(events, ATTACK[XL_FLOOR])) == 1
+    assert game.zones.monster_slots.size == 2
     # Slot index ascending: the event's own slot, then the new slot.
-    assert entered == [(0, "monster-2"), (1, "monster-3")]
+    assert _entered(events) == [(0, "monster-2"), (1, "monster-3")]
     assert [game.zones.monster_slots.get(i).card_ref.instance_id for i in (0, 1)] == [
         "monster-2",
         "monster-3",
@@ -790,6 +912,24 @@ def test_xl_floor_expands_the_monster_slots_and_refills_the_event_slot_first(
     game.assert_card_conservation()
 
 
+def test_xl_floor_expanding_first_fills_the_new_slot_before_the_event_slot(
+    monkeypatch,
+):
+    """With the expansion resolving first, the new slot refills at the next
+    priority (the Refilling Slots rule), and the event's own slot after the
+    event leaves."""
+    game = _game(monkeypatch, [FLY, XL_FLOOR, FLY, FLY, FLY], [6])
+    events = _reveal(game, ATTACK[XL_FLOOR])
+    assert _entered(events) == [(1, "monster-2"), (0, "monster-3")]
+    assert [game.zones.monster_slots.get(i).card_ref.instance_id for i in (0, 1)] == [
+        "monster-3",
+        "monster-2",
+    ]
+    assert game.state.turn_flags.additional_attacks == 1
+    assert not game.pending_monster_refills
+    game.assert_card_conservation()
+
+
 def test_xl_floor_extra_attack_reaches_the_new_slot(monkeypatch):
     game = _game(monkeypatch, [FLY, XL_FLOOR, FLY, FLY, FLY], [6, 6])
     _reveal(game)
@@ -801,13 +941,11 @@ def test_xl_floor_extra_attack_reaches_the_new_slot(monkeypatch):
     assert declare not in game.legal_commands(actor=A)
 
 
-@pytest.mark.parametrize("card", [SHOP_UPGRADE, XL_FLOOR])
+@pytest.mark.parametrize("card", SLOT_EVENTS)
 def test_event_window_rejects_off_turn_and_invalid_commands(monkeypatch, card):
-    game = _game(monkeypatch, [FLY, card, FLY, FLY, FLY], [6])
-    choose_attack(game, AttackMonster(0))
-    label = PRINTED[card]
-    _advance(game, lambda g: label in _top_label(g))
-    assert _subscriptions(game, card) == [label]
+    game, _ = _order_decision(monkeypatch, card)
+    # Both printed abilities are registered while the event is in play.
+    assert _subscriptions(game, card) == TRIGGERS[card]
     _rejected(game, EndTurn(), A)
     _rejected(game, DeclareAttack(), B)
     _rejected(game, AttackMonster(0), A)
@@ -819,11 +957,9 @@ def test_event_window_rejects_off_turn_and_invalid_commands(monkeypatch, card):
     assert _subscriptions(game, card) == []
 
 
-@pytest.mark.parametrize("card", [SHOP_UPGRADE, XL_FLOOR])
+@pytest.mark.parametrize("card", SLOT_EVENTS)
 def test_events_show_public_names_while_resolving(monkeypatch, card):
-    game = _game(monkeypatch, [FLY, card, FLY, FLY, FLY], [6])
-    choose_attack(game, AttackMonster(0))
-    _advance(game, lambda g: PRINTED[card] in _top_label(g))
+    game, _ = _order_decision(monkeypatch, card)
     for viewer in (A, B):
         assert f"1. {NAMES[card]} [event]" in _public(game, viewer)
     assert RAW_IDENTIFIER.findall(_presentation(game, A, debug=True))
