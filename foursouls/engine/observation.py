@@ -575,9 +575,9 @@ def _actions(game: Game, viewer: PlayerId) -> tuple[ActionView, ...]:
         elif isinstance(command, ActivateItem):
             source = command.instance_id
             ability = command.ability_id or "tap"
-        target = (
-            _target_label(game, getattr(command, "target", None)).strip().lstrip("→- >")
-        )
+        # Drop only the leading arrow: a negative roll value keeps its sign.
+        label = _target_label(game, getattr(command, "target", None))
+        target = label.strip().removeprefix("→").lstrip()
         actions.append(
             ActionView(
                 action.key,
