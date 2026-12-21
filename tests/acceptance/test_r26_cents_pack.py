@@ -77,7 +77,7 @@ from foursouls.model.commands import (
     PassPriority,
     PlayLoot,
 )
-from foursouls.model.decisions import DecisionKind
+from foursouls.model.decisions import BindingStage, DecisionKind
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.player_state import PlayerState
@@ -895,6 +895,11 @@ def test_only_the_active_player_chooses_greedlings_victim(monkeypatch):
     _rejected(game, ChooseTarget(decision.decision_id, stranger), A)
     _public(game, A)
     _public(game, B)
+    # The choice comes before responses: the ability reaches the stack with it.
+    assert decision.stage is BindingStage.PRE_STACK
+    assert _pushed(_step(game, offered[1], A), GREEDLING)
+    assert game.stack.top().context.selected_targets == (PlayerTarget(B),)
+    assert _coins(_settle(game)) == [(B, -7)]
 
 
 def test_another_monsters_death_does_not_trigger_greedling(monkeypatch):
