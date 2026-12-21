@@ -160,6 +160,33 @@ Limitations: drawing the last card recycles the discard at once, as the rulebook
 
 Public commands verify registration with printed names, each roll change for the roller and for another player with both bounds, a Chest payout after a changed non-attack roll, two items on one roll, exact new orders with the other decks untouched, the mandatory reorder of two maps and the optional one of The Blue Map, one trigger only on the controller's own turn, trigger order among several maps, a stolen map, the next draw and monster following the chosen order, short, empty and just-recycled decks, an off-turn reveal, a second event entering beside I Can See Forever!, both Sack Head choices on all three decks, and rejection of wrong-actor, spent, off-window and declined-mandatory commands with unchanged state and RNG. The other seat's observation is identical for different hidden orders. Bought cards have one location and one listener, removed when the card is lost, and policy games replay identically with conservation. [Treasures](foursouls/data/treasures.yaml) · [Event](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_r26_ready_designs_pack_c.py)
 
+### R26 cents pack
+
+One new pair of ability effects, `gain_cents` and `lose_cents`, and ten Base Game V2 designs built on it. The cards load from the existing treasure and monster registries and stay outside the default demo. No command shape or existing event payload changes.
+
+`ChangeCentsDefinition` declares either effect with a positive `amount`. The loaders accept it on a triggered ability with exactly one player target, and in the `printed_sequence` of an item activation that targets a player. That player gains or loses. A gain is the existing `GainCentsEffect`. A loss is the new `LoseCentsEffect`: it proposes `CoinsWouldBeLost` with the reason `ability`, so one replacement applies directly and competing ones are ordered by the losing player, and it commits through `commit_coin_loss`. [Schema](foursouls/model/abilities.py) · [Item loader](foursouls/cards/treasures.py) · [Effects](foursouls/rulesets/common/effects.py) · [Registry](foursouls/engine/effect_registry.py)
+
+- Eye of Greed: "Each time a player rolls a 5, gain 3 cents." `RollFinalized` with `roll_equals` 5; the item's controller gains.
+- The Midas Touch: "Each time a monster dies, gain 3 cents." `MonsterDied` with no condition.
+- Shiny Rock: "Each time you activate an item, gain 1 cent." `ItemActivated` of its controller. A character activates with another event and does not count.
+- Greed's Gullet: "Each time you die, before paying penalties, gain 8 cents." `PlayerDied` of its controller, which fires before the penalty.
+- Holy Dip (HP 1, DC 4, ATK 1; 1 cent), Cursed Keeper Head and Holy Keeper Head (both HP 2, DC 4, ATK 1; a rolled number of cents): the roller of a 1 gains 1, the roller of a 1 loses 2, the roller of a 4 gains 2.
+- Keeper Head (HP 2, DC 4, ATK 1; a rolled number of cents): "Each time this deals combat damage to a player, they lose 2 cents." The Scolex shape on `DamageDealt`.
+- Greedling (HP 2, DC 5, ATK 1; 7 cents): "When this dies, the active player chooses a player. They lose 7 cents." `MonsterDied` on the card with `chosen_player`.
+- Curse of Greed: "At the end of your turn, lose 4 cents." `TurnEnding` of the cursed player.
+
+Presentation change: the event log now reads "P1 loses 2c". It showed only the event name `CoinsLost`, also for the cent lost to a death penalty. [Log](foursouls/cli/render.py)
+
+Declared interpretations (extended rulebook, https://foursouls.com/rules/extended-rulebook/):
+- A player who has fewer cents than a loss asks for loses all they have ("If you don't have enough, lose as many as possible"). With no cents nothing happens. A loss is neither a payment nor a theft: no other player gains.
+- "A player rolls" is any final roll of any player, attack or not, after modifiers and rerolls.
+- Shiny Rock's trigger goes on the stack above the activation, so its cent arrives before the activated ability resolves, and stays if that ability is cancelled.
+- Greedling's loss resolves before its 7-cent reward, so the active player who chooses themselves loses from the cents they had. The choice is made when the trigger is put on the stack and may be any player.
+- When The Midas Touch and Greedling trigger on the same death, the Midas Touch pays first: monster abilities go on the stack before players' abilities, by the existing trigger order.
+- Keeper Head only ever sources combat damage, so its trigger does not check the damage type. Fully prevented damage takes nothing.
+
+Public commands verify each amount and recipient on and off turn, faces that must not trigger, another source's damage or death, replaced and reordered gains and losses, losses with too few or no cents, a Soul of Greed claim, a cancelled activation, two cards triggered by one death, a transferred curse, Greedling's choice by the active player only, rejected commands with unchanged state and RNG, entry and exit with one location and one listener, log lines, and identical replays with conservation. [Treasures](foursouls/data/treasures.yaml) · [Monsters and curse](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_r26_cents_pack.py)
+
 ### R26 fixed-reward monster pack
 
 Ten Base Game V2 definitions load through the existing monster registry and are available through normal setup with an explicit monster deck. Public commands verify printed stats, hit thresholds, Cod Worm's zero damage on a miss, once-only coins, loot and treasure, exclusive soul or discard destinations and refill. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_v2_demo_pack.py)
@@ -438,9 +465,9 @@ IDs and decision keys. The default demo is unchanged.
 Discarding two cards is modeled as two successive private choices. The
 second choice is made after the first card has left the hand. The extended
 rulebook could not be read again (HTTP 429). Start and end timing follow the
-existing R23.4 windows. Curse of Greed needs a declarative coin-loss effect,
-and Curse of the Blind needs a continuous effect from a curse; both remain
-open. The official Curse of the Tower page lists it as a Passive Treasure
+existing R23.4 windows. Curse of Greed arrives with the
+[R26 cents pack](#r26-cents-pack). Curse of the Blind needs a continuous
+effect from a curse and remains open. The official Curse of the Tower page lists it as a Passive Treasure
 card. [Public acceptance](tests/acceptance/test_r22_curse_pack.py)
 
 ### R20 Trinket pack
@@ -1096,6 +1123,7 @@ The rules that depend on this zone:
 |---|---|---|
 | `DrawLoot1Effect` | Draw 1 loot into target player's hand | ✅ |
 | `GainCentsEffect` | Player gains N cents | ✅ |
+| `LoseCentsEffect` | Player loses up to N cents | ✅ |
 | `DealDamageEffect` | Damage a player (respects damage_cap + prevent_damage) | ✅ |
 | `DealDamageToMonsterEffect` | Damage a monster in a slot (validate checks slot occupied) | ✅ |
 | `PreventDamageEffect` | Add prevent_damage shield to a player | ✅ |
@@ -1121,7 +1149,6 @@ The rules that depend on this zone:
 - `DestroyItemEffect` — destroy a specific item [Easy]
 - `StealItemEffect` — give an item from one player to another [Medium]
 - `DiscardLootFromHandEffect` — player-choice discard (not just first card) [Easy]
-- `LoseXCentsEffect` — player loses N cents to pool [Easy]
 
 ---
 
@@ -1395,8 +1422,7 @@ The rules that depend on this zone:
 ## Lose (¢)
 
 **"To lose ¢, move that many from your pool to the game's pool. If you don't have enough, lose as many as possible."**
-- ⚠️ The death penalty does `player.cents = max(0, player.cents - 1)` which is correct. There is no standalone `LoseCentsEffect` for arbitrary ability use.
-  [Easy] — add `LoseCentsEffect(player_id, amount)` that does `player.cents = max(0, player.cents - amount)`.
+- ✅ The death penalty and `LoseCentsEffect` (abilities) both take at most the cents the player has.
 
 ---
 

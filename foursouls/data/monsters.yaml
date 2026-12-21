@@ -895,3 +895,119 @@ SCOLEX:
         - {type: trigger_target}
       effects:
         - {type: discard_loot_from_hand}
+
+# ── R26 cents: monsters and curses that move cents ───────────────────────────
+# A player with fewer cents than a loss asks for loses what they have.
+
+# Base Game V2: https://foursouls.com/cards/b2-holy_dip/
+# "Each time a player rolls a 1, they gain 1¢."
+HOLY_DIP:
+  base_hp: 1
+  evade: 4
+  attack: 1
+  reward_coin: 1
+  abilities:
+    - ability_id: holy_dip_roll_gain
+      kind: triggered
+      trigger: {type: event, event_type: RollFinalized}
+      conditions:
+        - {type: source_in_zone, zone: monster_slot}
+        - {type: roll_equals, value: 1}
+      targets:
+        - {type: triggering_player}
+      effects:
+        - {type: gain_cents, amount: 1}
+
+# Base Game V2: https://foursouls.com/cards/b2-greedling/
+# "When this dies, the active player chooses a player. They lose 7¢." The loss
+# comes before the reward.
+GREEDLING:
+  base_hp: 2
+  evade: 5
+  attack: 1
+  reward_coin: 7
+  abilities:
+    - ability_id: greedling_death_lose
+      kind: triggered
+      trigger: {type: event, event_type: MonsterDied}
+      conditions:
+        - {type: event_source_is_ability_source}
+      targets:
+        - {type: chosen_player}
+      effects:
+        - {type: lose_cents, amount: 7}
+
+# Base Game V2: https://foursouls.com/cards/b2-keeper_head/
+# "Each time this deals combat damage to a player, they lose 2¢." Reward:
+# "Roll- gain x ¢". Like Scolex, it only ever sources combat damage.
+KEEPER_HEAD:
+  base_hp: 2
+  evade: 4
+  attack: 1
+  reward_coin_roll: true
+  abilities:
+    - ability_id: keeper_head_damage_lose
+      kind: triggered
+      trigger: {type: event, event_type: DamageDealt}
+      conditions:
+        - {type: source_in_zone, zone: monster_slot}
+        - {type: event_source_is_ability_source}
+        - {type: positive_damage}
+      targets:
+        - {type: trigger_target}
+      effects:
+        - {type: lose_cents, amount: 2}
+
+# Base Game V2: https://foursouls.com/cards/b2-cursed_keeper_head/
+# Curse Effect: "Each time a player rolls a 1, they lose 2¢." Reward:
+# "Roll- gain x ¢".
+CURSED_KEEPER_HEAD:
+  base_hp: 2
+  evade: 4
+  attack: 1
+  reward_coin_roll: true
+  abilities:
+    - ability_id: cursed_keeper_head_roll_lose
+      kind: triggered
+      trigger: {type: event, event_type: RollFinalized}
+      conditions:
+        - {type: source_in_zone, zone: monster_slot}
+        - {type: roll_equals, value: 1}
+      targets:
+        - {type: triggering_player}
+      effects:
+        - {type: lose_cents, amount: 2}
+
+# Base Game V2: https://foursouls.com/cards/b2-holy_keeper_head/
+# "Each time a player rolls a 4, they gain 2¢." Reward: "Roll- gain x ¢".
+HOLY_KEEPER_HEAD:
+  base_hp: 2
+  evade: 4
+  attack: 1
+  reward_coin_roll: true
+  abilities:
+    - ability_id: holy_keeper_head_roll_gain
+      kind: triggered
+      trigger: {type: event, event_type: RollFinalized}
+      conditions:
+        - {type: source_in_zone, zone: monster_slot}
+        - {type: roll_equals, value: 4}
+      targets:
+        - {type: triggering_player}
+      effects:
+        - {type: gain_cents, amount: 2}
+
+# Base Game V2: https://foursouls.com/cards/b2-curse_of_greed/
+# "At the end of your turn, lose 4¢."
+CURSE_OF_GREED:
+  is_curse: true
+  abilities:
+    - ability_id: curse_of_greed_lose
+      kind: triggered
+      trigger: {type: event, event_type: TurnEnding}
+      conditions:
+        - {type: triggering_player_is_controller}
+      targets:
+        - {type: controller}
+      effects:
+        - {type: lose_cents, amount: 4}

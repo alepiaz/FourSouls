@@ -164,9 +164,20 @@ class _ItemActivationEntry(BaseModel):
     description: str = ""
 
 
-def _build_activation(entry: _ItemActivationEntry) -> ItemActivation:
+def _build_targeted_effect(effect: _TreasureEffect, target_type: str | None):
     from foursouls.cards.treasure_handlers import build_tap_effect
 
+    config = effect.model_dump()
+    make_effect = build_tap_effect(config)
+    if target_type != "player" and any(
+        instruction["type"] in ("gain_cents", "lose_cents")
+        for instruction in config.get("instructions", ())
+    ):
+        raise ValueError("gaining or losing cents requires a player target")
+    return make_effect
+
+
+def _build_activation(entry: _ItemActivationEntry) -> ItemActivation:
     if entry.effect.type == "cancel_stack_item":
         scope = entry.cancellation_scope
         if scope is None or entry.target_type is not None:
@@ -179,7 +190,7 @@ def _build_activation(entry: _ItemActivationEntry) -> ItemActivation:
     else:
         if entry.cancellation_scope is not None:
             raise ValueError("only cancellation effects accept a cancellation scope")
-        make_effect = build_tap_effect(entry.effect.model_dump())
+        make_effect = _build_targeted_effect(entry.effect, entry.target_type)
     return ItemActivation(
         entry.ability_id,
         entry.costs,
@@ -240,7 +251,7 @@ class _TreasureEntry(BaseModel):
 
 
 def _load_registry(data_path: Path | None = None) -> dict[CardId, TreasureDef]:
-    from foursouls.cards.treasure_handlers import build_lifecycle_hook, build_tap_effect
+    from foursouls.cards.treasure_handlers import build_lifecycle_hook
 
     data_path = data_path or Path(__file__).parent.parent / "data" / "treasures.yaml"
     raw: dict = yaml.safe_load(data_path.read_text(encoding="utf-8"))
@@ -263,7 +274,9 @@ def _load_registry(data_path: Path | None = None) -> dict[CardId, TreasureDef]:
             tap_target_type=entry.tap_target_type,
             tap_requires_source_destruction=entry.tap_requires_source_destruction,
             tap_effect_description=entry.tap_effect_description,
-            make_tap_effect=build_tap_effect(entry.tap_effect.model_dump())
+            make_tap_effect=_build_targeted_effect(
+                entry.tap_effect, entry.tap_target_type
+            )
             if entry.tap_effect
             else None,
             on_enters_play=build_lifecycle_hook(

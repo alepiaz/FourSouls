@@ -7,6 +7,7 @@ from foursouls.engine.events import MonsterDied
 from foursouls.model.abilities import (
     AbilityContext,
     AssignCurseDefinition,
+    ChangeCentsDefinition,
     DiscardCurseDefinition,
     DoubleMonsterRewardsEffect,
     DrawControllerLootDefinition,
@@ -65,10 +66,12 @@ from foursouls.rulesets.common.effects import (
     DestroySoulEffect,
     ForceAttackEffect,
     ForceEndTurnEffect,
+    GainCentsEffect,
     GrantDeckAttackEffect,
     HealEffect,
     HealMonsterEffect,
     KillPlayerEffect,
+    LoseCentsEffect,
     ModifyMonsterGroupStatsEffect,
     ModifyMonsterStatsEffect,
     QueueAbilityDamageEffect,
@@ -99,6 +102,7 @@ class EffectRegistry:
         self.register(ForceEndTurnDefinition, self._build_force_end_turn)
         self.register(ScheduleTurnDefinition, self._build_schedule_turn)
         self.register(HealDefinition, self._build_heal)
+        self.register(ChangeCentsDefinition, self._build_change_cents)
         self.register(KillPlayerDefinition, self._build_kill_player)
         self.register(DoubleMonsterRewardsEffect, self._build_double_monster_rewards)
         self.register(HealSourceDefinition, self._build_heal_source)
@@ -243,6 +247,13 @@ class EffectRegistry:
             raise TypeError("invalid heal definition")
         target = _single_target(context, PlayerTarget)
         return HealEffect(player_id=target.player_id, amount=definition.amount)
+
+    @staticmethod
+    def _build_change_cents(definition, context, game) -> Effect:
+        player = _single_target(context, PlayerTarget).player_id
+        if definition.type == "gain_cents":
+            return GainCentsEffect(player, definition.amount, game.log, game)
+        return LoseCentsEffect(player, definition.amount, game)
 
     @staticmethod
     def _build_double_monster_rewards(

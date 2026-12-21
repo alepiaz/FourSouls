@@ -277,6 +277,13 @@ class DealDamageEffect(_StrictDefinition):
     damage_type: Literal["combat", "ability"] = "ability"
 
 
+class ChangeCentsDefinition(_StrictDefinition):
+    """The one bound player gains or loses cents. A loss is not a payment."""
+
+    type: Literal["gain_cents", "lose_cents"]
+    amount: int = Field(gt=0)
+
+
 class DestroyItemEffect(_StrictDefinition):
     type: Literal["destroy_item"] = "destroy_item"
 
@@ -459,6 +466,7 @@ EffectDefinition = Annotated[
     | ScheduleTurnDefinition
     | ForceEndTurnDefinition
     | DealDamageEffect
+    | ChangeCentsDefinition
     | ModifyEventAmountEffect
     | PreventEventEffect
     | PreventDamageOnRollEffect
@@ -496,6 +504,16 @@ EffectDefinition = Annotated[
 ]
 
 
+_PLAYER_SELECTORS = (
+    ControllerSelector,
+    ActivePlayerSelector,
+    TriggerTargetSelector,
+    TriggeringPlayerSelector,
+    RandomOtherPlayerSelector,
+    ChosenPlayerSelector,
+)
+
+
 def _supports_controller_condition(effect: EffectDefinition) -> bool:
     if isinstance(effect, ModifyControllerStatsEffect):
         return effect.max_hp_delta == 0
@@ -530,6 +548,7 @@ class AbilityDefinition(_StrictDefinition):
         if self.kind is not AbilityKind.ACTIVATED and self.costs:
             raise ValueError("only activated abilities can declare costs")
         self._validate_sequence_effects()
+        self._validate_cents_effects()
         self._validate_static_effects()
         self._validate_live_conditions()
         self._validate_attack_occurrences()
@@ -581,6 +600,14 @@ class AbilityDefinition(_StrictDefinition):
             for effect in self.effects
         ):
             raise ValueError("hand operations and voting require a printed sequence")
+
+    def _validate_cents_effects(self) -> None:
+        if any(isinstance(effect, ChangeCentsDefinition) for effect in self.effects):
+            players = sum(isinstance(t, _PLAYER_SELECTORS) for t in self.targets)
+            if self.kind is not AbilityKind.TRIGGERED or players != 1:
+                raise ValueError(
+                    "gaining or losing cents requires a triggered ability with one player target"
+                )
 
     def _validate_static_effects(self) -> None:
         if any(

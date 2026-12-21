@@ -27,6 +27,8 @@ _CARD_NAMES: dict[str, str] = {
     "GAPER": "Gaper",
     "SPIDER": "Spider",
     "HORF": "Horf",
+    # Treasures
+    "GREEDS_GULLET": "Greed's Gullet",
     # Characters
     "ISAAC": "Isaac",
     "MAGDALENE": "Magdalene",

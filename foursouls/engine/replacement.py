@@ -320,6 +320,7 @@ class DamageReplacementSequence(PrintedSequence):
 
 ResourceProposal = (
     CoinsWouldBeGained
+    | CoinsWouldBeLost
     | CardsWouldBeDrawn
     | CardWouldBeDestroyed
     | PreventionWouldBeGranted
