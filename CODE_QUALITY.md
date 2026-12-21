@@ -96,6 +96,10 @@ hook runs Ruff lint and format on the staged tree. The pre-push hook checks
 each distinct outgoing commit tip with the full runner. Hook snapshots discard
 generated reports. The commands below retain reports locally.
 
+`scripts/mutation_review.py` currently stops because 7 of its 26 targets no longer
+match the source. The [roadmap](ROADMAP.md#engineering-quality--mutation-targets)
+tracks the repair. Do not cite mutation results until then.
+
 ```bash
 python -m pip install --upgrade "pip>=26.2.2"
 python -m pip install -e ".[dev,quality]"
@@ -106,7 +110,7 @@ python -m pytest tests/acceptance/test_dice_on_stack.py tests/acceptance/test_pl
 python -m foursouls.diagnostics --output diagnostic-report
 ```
 
-The quality runner compares against [the reviewed ratchet](scripts/quality-baseline.json). Fingerprints combine path, rule, message and trimmed source line and keep occurrence counts. When a legacy finding is removed, shrink its entry. A legitimate change to an existing reported line can require explicit review of the corresponding fingerprint. Increasing a floor's tolerance requires an evidence-backed review. The coverage floor uses exact integer fractions. The first Linux run covered one fewer line because GitHub sets GITHUB_SHA. Tests now cover the hosted revision, local Git fallback and missing Git explicitly. The duplication gate records the observed post-format count. CI separates deterministic static and coverage jobs from live dependency and history checks. It retains the existing Python 3.11/3.12 pytest and diagnostic matrix. Branch protection and external review settings are maintainer-owned.
+The quality runner compares against [the reviewed ratchet](scripts/quality-baseline.json). Fingerprints combine path, rule, message and trimmed source line and keep occurrence counts. When a legacy finding is removed, shrink its entry. A legitimate change to an existing reported line can require explicit review of the corresponding fingerprint. Increasing a floor's tolerance requires an evidence-backed review. The coverage floor uses exact integer fractions. The first Linux run covered one fewer line because GitHub sets GITHUB_SHA. Tests now cover the hosted revision, local Git fallback and missing Git explicitly. The duplication gate records the observed post-format count. CI separates deterministic static and coverage jobs from live dependency and history checks. Pytest and the diagnostic panel run on Python 3.12, the only supported version since [PR #84](https://github.com/alepiaz/FourSouls/pull/84). Branch protection and external review settings are maintainer-owned.
 
 The fixed 20-seed panel used two combat-policy seats, the default demo, conservation, and a 4,000-command cap. Local 3.11.18 and 3.12.14 runs each had 20 wins, 23,993 commands and zero caps, errors or replay divergences. Per-seed command counts, ordered command/event trace hashes and final-state digests matched the actual pre-checkpoint report. SHA-256 over the compact JSON list of `(seed, commands, trace_sha256, final_sha256)` rows was `42766b9e8f86ac2bbb5fd8d55fd5a0d2e471057c1bf135fbe4a46790c6f72c36`. The R15/R23 focused suite passed 43 tests after the engineering checkpoint. No production gameplay correction changed traces.
 

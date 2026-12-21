@@ -71,7 +71,7 @@ run(game)          # interactive loop
 
 ### Available bots
 
-Bots live in `agents/` and can be used to drive the game programmatically. These are trusted diagnostic policies: today they receive mutable `Game`, including hidden state. Do not treat this as a fair research interface; R17 introduces viewer-specific actions, decisions and observations.
+Bots live in `agents/` and can be used to drive the game programmatically. Each policy receives the acting seat's `Observation`, with the same offered commands as the CLI and no hidden cards. They are simple test policies. The combat bot, for example, never buys, activates items or plays loot in the fixed panel, so its games say nothing about card strength.
 
 | Bot | File | Behaviour |
 |-----|------|-----------|
@@ -85,7 +85,8 @@ from agents.combat_bot import choose_command
 for _ in range(4_000):
     if game.game_over:
         break
-    game.step(choose_command(game))
+    seat = game.acting_seat
+    game.step(choose_command(game.observe(seat)), actor=seat)
 
 print("won" if game.game_over else "command cap reached")
 ```
@@ -115,9 +116,9 @@ In short, this repository aims to become both:
 
 ## Current project priority
 
-The playable release is the merged V2 Demo Pack with stack metadata, physical identity, public decisions, printed sequences, and the R15 dice lifecycle. See the [roadmap](ROADMAP.md#engineering-quality-checkpoint) and [engineering checks](CODE_QUALITY.md) for delivery verification.
+The [roadmap](ROADMAP.md#now) lists the current tasks, their order and how to verify them. Two tracks run in parallel: reproducible simulation, and rules fidelity up to the full Base Game V2. The [engineering checks](CODE_QUALITY.md) apply to both.
 
-Start with the [roadmap dependency order](ROADMAP.md#dependency-order). The [capability inventory](EFFECT_INVENTORY.md) separates implemented primitives, demo wiring and verified card behavior. The [architecture notes](IMPL_STATUS.md) trace the real loading, choice and resolution paths. The [completed Base Game V2 audit](BASE_GAME_V2_AUDIT.md) covers 287 distinct designs against the Sprint 14 implementation merged into main at `c7e8ff7`.
+For what each step waits for, see the [dependency map](ROADMAP.md#dependency-map-and-critical-path). The [capability inventory](EFFECT_INVENTORY.md) separates implemented primitives, demo wiring and verified card behavior. The [architecture notes](IMPL_STATUS.md) trace the real loading, choice and resolution paths. The [completed Base Game V2 audit](BASE_GAME_V2_AUDIT.md) covers 287 distinct designs against the Sprint 14 implementation merged into main at `c7e8ff7`.
 
 Run the static checks, branch coverage, and maintainability reports with:
 
@@ -156,7 +157,7 @@ The same engine should support:
 - scripted tests,
 - bots,
 - simulations,
-- and an interactive [human vs AI graphical client (R27)](ROADMAP.md#sprint-27--player-vs-ai-interactive-graphical-client).
+- and an interactive [human vs AI graphical client (R27)](ROADMAP.md#r2715--graphical-alpha).
 
 ### 5. Observable
 The engine should emit rich domain events so developers can:
@@ -235,7 +236,7 @@ At a high level, Four Souls is modeled here as:
 
 ### Broad gameplay structure
 
-The rules model below is the delivery target. The demo currently resolves combat hits inline and puts miss damage on the stack. A player’s turn broadly follows this flow:
+The rules model below is the delivery target. Combat damage from hits and misses goes on the stack, so players can respond to it. A player’s turn broadly follows this flow:
 
 1. **Start Phase**
    - Start-of-turn effects occur.
@@ -443,4 +444,4 @@ That is the current mission of the project.
 
 ## Fixed Demo Pack diagnostics
 
-Run `python -m foursouls.diagnostics --output diagnostic-report` from the repository root (after installing the project). The default panel uses seeds 0–19, P1/P2, the current mixed-edition demo decks, the unchanged combat bot, conservation enabled and a 4,000-command cap per game. Each seed is run twice; ordered actor/command/event records and final state summaries must match. JSON evidence includes the revision, exact deck distribution/order, policy, results, cap evidence, trace hashes and replayable command prefixes for caps/errors/divergences. Use `--seed N` for a single reproducer or `--cap N` for a shorter investigation. This is a correctness panel, not a research simulator or throughput benchmark. Cap classifications are evidence for review, not automatic proof of correctness. CI uploads the reports for both supported Python versions.
+Run `python -m foursouls.diagnostics --output diagnostic-report` from the repository root (after installing the project). The default panel uses seeds 0–19, P1/P2, the current mixed-edition demo decks, the unchanged combat bot, conservation enabled and a 4,000-command cap per game. Each seed is run twice; ordered actor/command/event records and final state summaries must match. JSON evidence includes the revision, exact deck distribution/order, policy, results, cap evidence, trace hashes and replayable command prefixes for caps/errors/divergences. Use `--seed N` for a single reproducer or `--cap N` for a shorter investigation. This is a correctness panel, not a research simulator or throughput benchmark. Cap classifications are evidence for review, not automatic proof of correctness. CI uploads the report for Python 3.12.

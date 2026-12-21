@@ -1,6 +1,6 @@
 # Base Game V2 capability inventory
 
-Use this index to choose engineering work. The [batch 055 audit](BASE_GAME_V2_AUDIT.md) owns card text, variants, conditions, costs, selectors, durations, rule questions and card-specific regressions. [Architecture and execution traces](IMPL_STATUS.md) explain the integration points. [Delivery order and exit tests](ROADMAP.md) assign the work. Implementation and test evidence refers to Sprint 14 at `0e668c1`, merged into main at `c7e8ff7`.
+Use this index to choose engineering work. The [batch 055 audit](BASE_GAME_V2_AUDIT.md) owns card text, variants, conditions, costs, selectors, durations, rule questions and card-specific regressions. [Architecture and execution traces](IMPL_STATUS.md) explain the integration points. The [roadmap](ROADMAP.md) owns priorities, order and exit tests. Implementation and test evidence refers to Sprint 14 at `0e668c1`, merged into main at `c7e8ff7`.
 
 ## What the numbers measure
 
@@ -16,7 +16,7 @@ The 370 audit rows (including setup, keywords, reward boxes and designs without 
 | Can this design enter normal play? | See the wiring table. A demo slot or starting item can expose a stub, a different printing, or incorrect data. | Match the edition, load its definition, include physical refs in the selected deck/setup, and expose any required action to the actor. |
 | Has the whole design been verified? | All 287 have an open implementation or verification task in batch 055. **0/287 certified by this audit**. Since then the maintainer has certified Cain’s Eye, Golden Horseshoe, Purple Heart, Curved Horn and Bloody Penny on the evidence of PR #82. On 19 December 2026 the maintainer also certified Curse of Amnesia, Curse of Pain and Curse of Loss (PR #85), Cursed Horf, Chub, Daddy Long Legs and Swarm of Flies (PR #86), Mulliboom, Dank Globin, Hanger, Mulligan and Scolex (PR #90), Troll Bombs, Dark Chest (first printing), Suicide King and Razor Blade (PR #92), and Breakfast, Dinner, Synthoil, Steamy Sale!, Empty Vessel, Champion Belt and Polydactyly (PR #94). On 20 December 2026 the maintainer certified Hopper, Pin, Shop Upgrade!, XL Floor!, Famine and Chest (coins printing) (PR #96). On 21 December 2026 the maintainer certified Spoon Bender, Mini Mush, The Compass, The Map, The Blue Map, Sack Head and I Can See Forever! (PR #98), and Eye of Greed, The Midas Touch, Shiny Rock, Greed's Gullet, Holy Dip, Greedling, Keeper Head, Cursed Keeper Head, Holy Keeper Head and Curse of Greed ([R26 cents pack](#r26-cents-pack)). Existing acceptance tests establish narrower behavior. | Resolve each row and shared interaction for the design and pass a normal-play regression covering the printed behavior. |
 
-For a milestone, take the union of requirements across **all** rows of each design, including normal action/trigger, choices and shared lifecycle. Compare eligible design sets before and after the milestone and subtract IDs already eligible. Track newly *wired* and newly *verified* separately. A count of rows routed to a mechanic is workload, never an unlock forecast. This documentation change adds zero playable designs. The subsequent engineering-review reconciliation at main `a8c9aa2` changes no engine, card or test files; the same audit baseline applies. See the [roadmap contracts and owners](ROADMAP.md#shared-execution-contracts). Separate registered definitions, demo wiring (including incorrect/stub entries), partial implementation, strict verified designs, physical manifest entries and open rules ambiguities in every report. These sets overlap; do not add them together.
+For a milestone, take the union of requirements across **all** rows of each design, including normal action/trigger, choices and shared lifecycle. Compare eligible design sets before and after the milestone and subtract IDs already eligible. Track newly *wired* and newly *verified* separately. A count of rows routed to a mechanic is workload, never an unlock forecast. This documentation change adds zero playable designs. The subsequent engineering-review reconciliation at main `a8c9aa2` changes no engine, card or test files; the same audit baseline applies. See the [shared contracts and owners](IMPL_STATUS.md#shared-execution-contracts). Separate registered definitions, demo wiring (including incorrect/stub entries), partial implementation, strict verified designs, physical manifest entries and open rules ambiguities in every report. These sets overlap; do not add them together.
 
 ## Wiring at the pinned implementation
 
@@ -35,7 +35,7 @@ The pack registers and wires A Dime!!, Dip, Pale Fatty and Red Host, and correct
 
 ## Content that can be authored immediately
 
-**First demo pack:** A Dime!! uses legacy `gain_cents` with amount 10. Dip, Pale Fatty and Red Host use only numeric monster stats and fixed coin rewards. All four are absent from both relevant registries and demo pools. Clotty already ships and needs a data correction (2 HP, DC 3, ATK 1, four cents). These are **four proposed new demo designs and one repair**. They need no new effect builder. Common response windows, replaceable gains and death timing still gate all-interaction certification. See [the next sprint](ROADMAP.md#next-playable-milestone).
+**First demo pack:** A Dime!! uses legacy `gain_cents` with amount 10. Dip, Pale Fatty and Red Host use only numeric monster stats and fixed coin rewards. All four are absent from both relevant registries and demo pools. Clotty already ships and needs a data correction (2 HP, DC 3, ATK 1, four cents). These are **four proposed new demo designs and one repair**. They need no new effect builder. Common response windows, replaceable gains and death timing still gate all-interaction certification. The pack shipped in [PR #9](https://github.com/alepiaz/FourSouls/pull/9).
 
 Fatty, Leech, Pooter and Squirt can use the existing fixed single-loot schema. Conjoined Fatty and Trite also fit the schema but can fail after death has already mutated the board if a two-card reward meets a one-card deck. Fat Bat needs consistent treasure entry, Gurdy and Little Horn need a unique soul destination (narrow fix in the Demo Pack, generalized lifecycle at R24.3), and Cod Worm needs a zero-damage regression before release. Keep these in the follow-on pack. Fly, Spider and Monstro already have definitions and are regression anchors.
 
@@ -84,12 +84,12 @@ These release gates narrow the workload. An engineer can add a candidate to the 
 
 | Design or family | Current evidence and remaining owner |
 |---|---|
-| Isaac, Maggy and starting items | Starting Eternals enter charged. The demo also starts off-turn characters charged, which conflicts with setup rules. R23.4 owns initial deactivation, first-turn recharge and charged-item timing. R26 retains edition-specific setup exceptions and exact titles. [Official setup](https://foursouls.com/rules/extended-rulebook/#setup) |
-| Yum Heart | Registered and demo-wired via MAGDALENE. The one-point shield reproduces an unchanged 3 HP after a 1-damage hit and an incorrect 2 HP after a 2-damage hit against a 3 HP Horseman. Base Game V2 calls for a whole-instance, turn-bound shield. R24.2/4/5 own pending damage, prevention and ordering acceptance. R23.4 owns the printed recharge timing. [Base Game V2](https://foursouls.com/cards/b2-yum_heart/) · [Retired printing](https://foursouls.com/cards/b-yum_heart/) |
+| Isaac, Maggy and starting items | Starting Eternals enter charged and characters start deactivated, corrected in [PR #30](https://github.com/alepiaz/FourSouls/pull/30). The demo still starts at 0¢, while the official setup gives 3¢. The [R23.4 profile work](ROADMAP.md#r234--r1813--r186--reproducible-game-profiles) owns that change. R26 retains edition-specific setup exceptions and exact titles. [Official setup](https://foursouls.com/rules/extended-rulebook/#setup) |
+| Yum Heart | Registered and demo-wired via MAGDALENE. Its whole-instance, turn-bound shield follows Base Game V2 and absorbs both points of a 2-damage hit in the Headless Horseman scenario ([R24.2 evidence](IMPL_STATUS.md#r242-combat-hit-response-window)). No certification is recorded. [Base Game V2](https://foursouls.com/cards/b2-yum_heart/) · [Retired printing](https://foursouls.com/cards/b-yum_heart/) |
 | Headless Horseman | The demo definition matches the Four Souls+ V2 stat line used in the probe. Preserve its first-death replacement separately from damage prevention and exercise it through R24.3/4 when a later hit is lethal. The scenario is a mixed-edition interaction probe outside the Base Game V2 certification count. [Four Souls+ V2 printing](https://foursouls.com/cards/fsp2-headless_horseman/) |
 | A Penny! and 2 Cents! | Both already use the shared coin-gain path. R17.3 shows these names for LOOT_COIN and TWO_CENTS in menus, inspection, the stack panel and the event log; internal IDs are unchanged. R26 owns the edition title audit. [A Penny!](https://foursouls.com/cards/b2-a_penny/) · [2 Cents!](https://foursouls.com/cards/b2-two_cents/) |
 
-See the [manual CLI acceptance criteria](ROADMAP.md#manual-cli-follow-up-and-acceptance) for the associated timing and viewer gates.
+The associated timing and viewer gates were delivered. Their criteria are kept in the [roadmap at `d594306`](https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md#manual-cli-follow-up-and-acceptance).
 
 ## R26 roll-control loot
 
@@ -126,6 +126,124 @@ Spoon Bender, Mini Mush, The Compass, The Map, The Blue Map, Sack Head and I Can
 ## R26 cents pack
 
 Eye of Greed, The Midas Touch, Shiny Rock, Greed's Gullet, Holy Dip, Greedling, Keeper Head, Cursed Keeper Head, Holy Keeper Head and Curse of Greed are registered as Base Game V2 treasures, monsters and one curse outside the default demo. They use the new ability effects `gain_cents` and `lose_cents`, which apply to the one player that a triggered ability or an item activation targets and pass through the coin replacements. Declared (extended rulebook, https://foursouls.com/rules/extended-rulebook/): a player with fewer cents than a loss asks for loses what they have; a loss is neither a payment nor a theft; Shiny Rock pays before the activated ability resolves; Greedling's loss comes before its reward and the active player may choose anyone, themselves included; fully prevented damage from Keeper Head takes nothing. [Public acceptance](tests/acceptance/test_r26_cents_pack.py) covers exact amounts and recipients, replacements, a cancelled activation, two cards triggered by one death, a transferred curse, invalid commands with unchanged state and RNG, listener lifecycle, replay and conservation. **Certified for Base Game V2** by maintainer decision on 21 December 2026. Not covered: no registered card transfers a curse, so that case moves the curse directly instead of through a public command. [Implementation](IMPL_STATUS.md#r26-cents-pack)
+
+## Base Game V2 delivery routing
+
+Each of the 287 audit design IDs appears here once: 241 with a delivery destination and 46 that the earlier routing left out. The destinations describe workload. They do not certify a card, set an order or mark work complete. The [roadmap](ROADMAP.md#r26--next-base-game-v2-increments) owns the order. Confirm official card text, edition, dependencies and acceptance criteria when selecting a package.
+
+| Destination | Design IDs | Count |
+|---|---|---:|
+| R20 · Trinket | `b2-bloody_penny`, `b2-broken_ankh`, `b2-cains_eye`, `b2-counterfeit_penny`, `b2-curved_horn`, `b2-golden_horseshoe`, `b2-guppys_hairball`, `b2-lost_soul`, `b2-purple_heart`, `b2-swallowed_penny` | 10 |
+| R21 · Interaction | `b2-chaos`, `b2-decoy`, `b2-incubus`, `b2-remote_detonator` | 4 |
+| R22 · Curses and bonus souls | `b2-curse_of_amnesia`, `b2-curse_of_greed`, `b2-curse_of_loss`, `b2-curse_of_pain`, `b2-curse_of_the_blind`, `b2-soul_of_gluttony`, `b2-soul_of_greed`, `b2-soul_of_guppy` | 8 |
+| R25 · Continuous effects | `b2-stoney` | 1 |
+| R26 · Combat, death and rewards | `b2-black_bony`, `b2-bobs_brain`, `b2-cambion_conception`, `b2-chaos_card`, `b2-chub`, `b2-conquest`, `b2-cursed_horf`, `b2-cursed_keeper_head`, `b2-cursed_moms_hand`, `b2-daddy_long_legs`, `b2-dank_globin`, `b2-dark_bum`, `b2-dark_chest`, `b2-dark_chest_2`, `b2-dark_one`, `b2-envy`, `b2-fanny_pack`, `b2-gluttony`, `b2-golden_razor_blade`, `b2-greed`, `b2-greedling`, `b2-greeds_gullet`, `b2-gurdy_jr`, `b2-hanger`, `b2-holy_dip`, `b2-holy_keeper_head`, `b2-holy_squirt`, `b2-ii_the_high_priestess`, `b2-keeper_head`, `b2-lust`, `b2-mega_troll_bomb`, `b2-moms_bra`, `b2-moms_eye`, `b2-moms_hand`, `b2-moms_razor`, `b2-mr_boom`, `b2-mulliboom`, `b2-mulligan`, `b2-pandoras_box`, `b2-pestilence`, `b2-pills_3`, `b2-portal`, `b2-pride`, `b2-psy_horf`, `b2-rag_man`, `b2-razor_blade`, `b2-satan`, `b2-scolex`, `b2-secret_room`, `b2-sloth`, `b2-suicide_king`, `b2-swarm_of_flies`, `b2-the_bloat`, `b2-the_habit`, `b2-the_haunt`, `b2-the_midas_touch`, `b2-troll_bombs`, `b2-war`, `b2-wrath`, `b2-x_wheel_of_fortune`, `b2-xiii_death`, `b2-xiv_temperance`, `b2-xvi_the_tower` | 63 |
+| R26 · Copies and alternative forms | `b2-blank_card`, `b2-diplopia`, `b2-modeling_clay`, `b2-placebo` | 4 |
+| R26 · Dice and responses | `b2-book_of_sin`, `b2-charged_baby`, `b2-chest`, `b2-chest_2`, `b2-crystal_ball`, `b2-cursed_fatty`, `b2-eye_of_greed`, `b2-glass_cannon`, `b2-gold_chest`, `b2-gold_chest_2`, `b2-holy_moms_eye`, `b2-i_the_magician`, `b2-iii_the_empress`, `b2-mini_mush`, `b2-moms_box`, `b2-mystery_sack`, `b2-pills`, `b2-pills_2`, `b2-portable_slot_machine`, `b2-sack_of_pennies`, `b2-sacred_heart`, `b2-spider_mod`, `b2-spoon_bender`, `b2-the_d10`, `b2-the_d100`, `b2-the_d4`, `b2-the_relic` | 27 |
+| R26 · Passives, counters and replacements | `b2-belly_button`, `b2-blood_lust`, `b2-book_of_belial`, `b2-breakfast`, `b2-brimstone`, `b2-bum_bo`, `b2-champion_belt`, `b2-compost`, `b2-curse_of_the_tower`, `b2-dads_lost_coin`, `b2-dagaz`, `b2-delirium`, `b2-dinner`, `b2-dople`, `b2-empty_vessel`, `b2-evil_twin`, `b2-famine`, `b2-gemini`, `b2-guppys_collar`, `b2-guppys_paw`, `b2-hopper`, `b2-host_hat`, `b2-ipecac`, `b2-larry_jr`, `b2-lazarus_rags`, `b2-leaper`, `b2-mask_of_infamy`, `b2-mom`, `b2-moms_coin_purse`, `b2-moms_purse`, `b2-pin`, `b2-polydactyly`, `b2-rage_creep`, `b2-shadow`, `b2-steamy_sale`, `b2-synthoil`, `b2-tech_x`, `b2-the_bone`, `b2-the_chest`, `b2-the_dead_cat`, `b2-the_poop`, `b2-trinity_shield`, `b2-two_of_clubs`, `b2-v_the_hierophant` | 44 |
+| R26 · Characters and setup | `b2-blue_baby`, `b2-eden`, `b2-judas`, `b2-lazarus`, `b2-lilith`, `b2-samson`, `b2-the_forgotten` | 7 |
+| R26 · Piles and zones | `b2-cheese_grater`, `b2-devil_deal`, `b2-ehwaz`, `b2-flush`, `b2-peep`, `b2-potato_peeler`, `b2-sack_head`, `b2-theres_options`, `b2-xii_the_hanged_man` | 9 |
+| R26 · Resources and other abilities | `b2-ambush`, `b2-battery_bum`, `b2-box`, `b2-bum_friend`, `b2-edens_blessing`, `b2-goat_head`, `b2-greed_event`, `b2-i_can_see_forever`, `b2-iv_the_emperor`, `b2-ix_the_hermit`, `b2-lil_battery`, `b2-mega_battery`, `b2-monster_manual`, `b2-monstros_tooth`, `b2-o_the_fool`, `b2-restock`, `b2-shiny_rock`, `b2-shop_upgrade`, `b2-smelter`, `b2-starter_deck`, `b2-the_battery`, `b2-the_blue_map`, `b2-the_compass`, `b2-the_d20`, `b2-the_map`, `b2-the_polaroid`, `b2-the_shovel`, `b2-vi_the_lovers`, `b2-vii_the_chariot`, `b2-viii_justice`, `b2-xi_strength`, `b2-xix_the_sun`, `b2-xl_floor`, `b2-xvii_the_stars`, `b2-xviii_the_moon`, `b2-xx_judgement`, `b2-xxi_the_world` | 37 |
+| R26 · Transfers and choices between players | `b2-baby_haunt`, `b2-boomerang`, `b2-contract_from_below`, `b2-daddy_haunt`, `b2-dead_bird`, `b2-donation_machine`, `b2-finger`, `b2-forever_alone`, `b2-guppys_head`, `b2-jawbone`, `b2-moms_dead_hand`, `b2-moms_shovel`, `b2-pay_to_play`, `b2-ring_of_flies`, `b2-tarot_cloth`, `b2-the_lamb`, `b2-xv_the_devil` | 17 |
+| R26 · Fixed values and rewards | `b2-cod_worm`, `b2-conjoined_fatty`, `b2-fat_bat`, `b2-fatty`, `b2-gurdy`, `b2-leech`, `b2-little_horn`, `b2-pooter`, `b2-squirt`, `b2-trite` | 10 |
+
+The audit key `b2-conjoined_fatty` still needs edition reconciliation before certification: the official card entry found during routing review is Summer of Isaac, not Base Game V2. [PR #43](https://github.com/alepiaz/FourSouls/pull/43) registered the card under the Base Game V2 page address, so its route stays provisional until the audit mapping is resolved.
+
+The official card page lists `b2-curse_of_the_tower` as a Passive Treasure card, not a curse, so it is routed with the passive treasures instead of R22.
+
+**Designs without a destination.** These 46 IDs match designs that mostly exist under legacy keys or were delivered with an engine milestone. They need the same identity, edition and acceptance check under R26 as any routed design: `b2-a_dime`, `b2-a_nickel`, `b2-a_penny`, `b2-big_spider`, `b2-blank_rune`, `b2-bomb`, `b2-boom_fly`, `b2-butter_bean`, `b2-cain`, `b2-carrion_queen`, `b2-clotty`, `b2-cursed_chest`, `b2-cursed_gaper`, `b2-cursed_psy_horf`, `b2-death`, `b2-dice_shard_2`, `b2-dinga`, `b2-dip`, `b2-dry_baby`, `b2-eve`, `b2-fly`, `b2-four_cents`, `b2-godhead`, `b2-gold_bomb`, `b2-holy_dinga`, `b2-horf`, `b2-isaac`, `b2-lucky_foot`, `b2-maggy`, `b2-meat`, `b2-mega_fatty`, `b2-monstro`, `b2-no`, `b2-pale_fatty`, `b2-red_host`, `b2-sleight_of_hand`, `b2-soul_heart_2`, `b2-spider`, `b2-the_curse`, `b2-the_d6`, `b2-the_duke_of_flies`, `b2-three_cents`, `b2-two_cents`, `b2-we_need_to_go_deeper`, `b2-wizoob`, `b2-yum_heart`.
+
+## Remaining designs by missing capability
+
+Two planning maps, moved here from the roadmap with their dates. Update a row in the PR that delivers its capability.
+
+At `d594306`, 72 of the 241 routed designs have a Base Game V2 definition and 169 do not. The 72 include Guppy's Head and Guppy's Paw, whose definitions carry only the Guppy classification. The Bloat counts as missing because the registered definition is the promo card.
+
+**Designs the maps leave out.** The move found eight designs that no row names: Bum Friend, Cursed Fatty, Mom's Box, The Relic, XXI. The World, Pills! blue/white (`b2-pills`), and the activated abilities of Guppy's Head and Guppy's Paw. Check their missing capability from the [audit](BASE_GAME_V2_AUDIT.md) before selecting a package. The [R23.5 table](#r235-audit-of-adjacent-roll-triggered-designs) covers the trigger side of Cursed Fatty and Mom's Box.
+
+### Combat, death and rewards designs
+
+The other 50 designs of this destination were checked against their official Base Game V2 pages on 18 December 2026, when none was registered. The [R26 cents pack](#r26-cents-pack) has since registered seven of them, which leaves 43.
+
+The four that needed no new primitive (Troll Bombs, Dark Chest, Suicide King and Razor Blade) are [pack C](#r26-no-primitive-pack-c).
+
+Re-verification on 18 December corrected two earlier entries. Satan needs a living-player filter on `chosen_player`, which is a new primitive. Dark Chest 2 (`b2-dark_chest_2`) needs an inline `draw_loot` count; the first printing needs none.
+
+Checking pack C's neighbours on 19 December found three more selection corrections. Cursed Mom's Hand also needs a "the roller is the active player" condition. Mr. Boom also needs an activation `target_type` for monsters. Pride cannot read the attacked monster from `AttackDeclared`, which fires before the target is chosen.
+
+The rest wait for the capabilities below. A design appears under each capability it needs.
+
+| Missing capability | Designs |
+|---|---|
+| Damage target is the ability source on `DamageDealt` | Dark One, War, Lust (with a combat-damage condition), The Haunt (with a per-turn count), Gluttony |
+| Each-player, non-active-player and left-player selectors through the damage pipeline | The Bloat, Mega Troll Bomb, Wrath (with a roll after death), XVI The Tower, Gluttony, Greed |
+| `deal_damage` to a monster | Mr. Boom (with an activation `target_type` for monsters), Golden Razor Blade, II The High Priestess (variable damage), Bob's Brain (passive roll trigger), Pestilence (divided damage) |
+| Declarative gain and lose cents (triggered abilities delivered by the R26 cents pack, with Keeper Head, Cursed Keeper Head, Holy Keeper Head, Holy Dip, Greedling, Greed's Gullet and The Midas Touch) | Greed (with an each-player selector), X Wheel of Fortune (with rolled branches) |
+| Mandatory additional attack against any target | Conquest, Envy, Portal |
+| Killer attribution | Black Bony (with a rolled loot X reward), Sloth (with discarding the whole hand) |
+| Cancel everything not yet resolved | Mom's Hand, Cursed Mom's Hand (with a "the roller is the active player" condition) |
+| Item recharge | Psy Horf, The Habit |
+| Damage-to-controller condition | Fanny Pack, The Habit, Cambion Conception (with variable counters and gaining a treasure) |
+| Other single capabilities | Satan (living-player filter on `chosen_player`), Pride (the attacked slot; `AttackDeclared` payload must stay unchanged), Holy Squirt (loot to the roller), XIV Temperance (modal loot), XIII Death (loot kill effect), Pills 3 (temporary player stats), Gurdy Jr (activator is the attacker), Mom's Razor (optional trigger), Mom's Eye (optional hand look), Mom's Bra (limit one instance to 1), Dark Bum (passive roll branches), Dark Chest 2 (multi-card inline loot), Secret Room (discard and treasure branches), Rag Man (roll after rewards and return to the deck), Chaos Card (modal target and "if you do"), Pandora's Box (item becomes a soul) |
+
+### Other designs
+
+This map covers the other routed designs not registered on main at `8470328`, on 19 December 2026. Card data uses keys such as `CHAOS`, not `b2-…` IDs, so designs were matched by name. Of the 241 routed designs, 207 remained at that point: 59 combat designs (54 after the death-trigger pack and 50 above after pack C), the five [R20 open Trinkets](ROADMAP.md#open-follow-ups) and 143 others. Chaos, Decoy, Incubus and Remote Detonator are registered through [PR #53](https://github.com/alepiaz/FourSouls/pull/53) and are not counted. The Bloat has a demo definition but stays in the combat table.
+
+Each design was read from the timing, target and effect columns of the [audit](BASE_GAME_V2_AUDIT.md) and compared with the current card schema in [abilities.py](foursouls/model/abilities.py) and the treasure and loot handlers. The audit's own engine assessments date from Sprint 14 and were not used. This is a planning map, not a certification. Official card text, edition and rulings are still checked when a pack is selected. The 37 audit designs that already exist under legacy keys, such as Isaac, The D6 and Bomb!, need V2 verification rather than new primitives and are not listed.
+
+The schema appears to support these 28 designs, subject to the checks in brackets:
+- Static stats and limits: Breakfast, Dinner, Synthoil, Steamy Sale, Empty Vessel.
+- Deck permission and purchases: There's Options.
+- Prevention on an attack roll of 6: Hopper, Pin.
+- Slots, attacks and turns: Shop Upgrade!, XL Floor!, Ambush!, Monster Manual, Famine.
+- Piles: Sack Head, The Blue Map, The Compass, The Map, I Can See Forever!.
+- Item costs and theft: Pay to Play, Contract from Below, Mom's Dead Hand (an optional theft).
+- Rolled events through the loot handlers: Chest (coins), Chest (loot).
+- Roll control: Spoon Bender, Mini Mush (whether `control_roll add` accepts negative values).
+- End-of-turn trigger with a hand condition: The Polaroid.
+- Loot plays and attacks with a first-attack-roll bonus: Champion Belt, Polydactyly (whether the +1 ATK applies to that roll only).
+
+Corrected readiness of these 28 designs, checked against the production code on 19 December 2026: 20 are eligible with no new primitive and 7 need a primitive or a ruling. Monster Manual is excluded as a 3+ player card. The seven that are not ready:
+- Chest (`b2-chest_2`): needs the inline `draw_loot` count. The builder in [ability_handlers.py](foursouls/cards/ability_handlers.py) drops a `count` key without an error and builds a one-card draw, although `DrawLoot1Effect` already has a `count` field. See [the NOW task](ROADMAP.md#2-r26--chest-variant-and-identity-validation).
+- Pay To Play and Contract From Below: `transfer_item` needs a destination of the controller.
+- Mom's Dead Hand: needs `chosen_item` over other players' items.
+- The Polaroid: needs a hand-size condition on triggered abilities.
+- There's Options: needs an own-turn condition on `look_at_deck_top`.
+- Ambush!: needs a ruling on "2 more" or "2 total" deck attacks.
+
+Pack A registers seven of the 20 eligible designs: Breakfast, Dinner, Synthoil, Steamy Sale!, Empty Vessel, Champion Belt and Polydactyly. Pack B registers six more: Hopper, Pin, Shop Upgrade!, XL Floor!, Famine and Chest (coins). Pack C registers the last seven: Spoon Bender, Mini Mush, The Compass, The Map, The Blue Map, I Can See Forever! and Sack Head (no deviation: its deck is chosen on activation).
+
+The others wait for the capabilities below. A design appears under each capability it needs. The last column counts the combat designs above that need the same capability.
+
+| Missing capability | Designs | Combat |
+|---|---|---:|
+| Gain, lose and steal cents in abilities (one player's gain or loss in a triggered ability or a targeted item activation delivered by the R26 cents pack, with Eye of Greed, Shiny Rock and Curse of Greed; each design left needs at least one more part, such as a theft, a computed amount or a cost) | Eden's Blessing, Smelter, Sack of Pennies, Book of Sin, Mystery Sack, Portable Slot Machine, The D100, Pills! yellow/orange (losing cents), Greed! (event), Jawbone, Forever Alone, Donation Machine, VIII Justice (computed amounts), Bum-Bo! (a gain replacement), Swallowed Penny, Counterfeit Penny | 2 |
+| Pile and slot variants | IV The Emperor, IX The Hermit, XVIII The Moon (one card on top, the rest on the bottom), Potato Peeler (each deck top to its discard), Cheese Grater (reveal, then top or discard), Flush! and XII The Hanged Man (several cards to the bottom), The Shovel (discard to deck top), Spider Mod, The D10 and Ehwaz (replace or cover monsters), Restock (shop items to discard and refill), Peep (search by name into a slot), Devil Deal (search for a Guppy item), Delirium (back into the deck six cards from the top) | 0 |
+| Item recharge as an effect | Charged Baby, Battery Bum, The Battery, Lil Battery, Mega Battery, Holy Mom's Eye, Sack of Pennies, Glass Cannon, Forever Alone, Belly Button (the character) | 2 |
+| Transfers between players | Boomerang and Ring of Flies (a random loot card), Dead Bird (a chosen loot card after a look), Tarot Cloth (the roller gives a card), Finger! (swap two chosen items), Baby Haunt and Daddy Haunt (give this item on death), The Lamb and Mom's Shovel (a soul) | 0 |
+| Characters with a starting item | Blue Baby, Eden (choice among the top three treasures, instance-level Eternal), Judas, Lazarus, Lilith, Samson, The Forgotten. Each also needs its starting item: Book of Belial, Forever Alone, Blood Lust, Lazarus' Rags, The Bone | 0 |
+| Temporary player stats until the end of the turn | Blood Lust (a player or a monster), VI The Lovers, VII The Chariot, XI Strength, III The Empress (with dice), Book of Sin, The D100 | 1 |
+| Damage-to-controller condition | Forever Alone, Belly Button, Curse of the Tower, The Poop, Guppy's Hairball, Swallowed Penny | 3 |
+| An outcome that depends on a successful destruction or move ("if you do") | Box!, Mom's Shovel, XV The Devil, XIX The Sun, The D4, The D20 | 1 |
+| Each-other-player and neighbour selectors, damage duplication | Dople, Evil Twin, Rage Creep, Ipecac, Curse of the Tower | 6 |
+| Loot replacements and turn restrictions | Two of Clubs (loot twice as many), Compost (next loot from the discard), Box! (unlimited loot plays), Mom's Purse and Mom's Coin Purse (an extra loot-step card), Trinity Shield (no loot plays or item activations by other players) | 0 |
+| Gaining counters, and effects that spend them (the cost and condition exist) | The Bone, Tech X, The Poop, The Dead Cat, Bum-Bo! | 1 |
+| Gain a treasure as an effect | Lazarus' Rags, XVII The Stars, Gold Chest (loot), Gold Chest (coins), The D20 | 1 |
+| A shield against the next damage this turn | V The Hierophant (whether `prevent_damage_to_target` already covers it), Dagaz, The Poop, Host Hat | 0 |
+| Copy an ability or an item | Blank Card, Diplopia, Modeling Clay, Placebo | 0 |
+| Cancel everything not yet resolved | 0 The Fool, Guppy's Collar, Broken Ankh | 2 |
+| Item becomes a soul | The Chest, The Bone, Lost Soul | 1 |
+| Death and death-penalty replacements | Guppy's Collar and Broken Ankh (a rolled prevention), Shadow (redirect the penalty) | 0 |
+| Monster statics conditioned on its own HP (continuous conditions accept item sources only) | Gemini, Larry Jr., Mask of Infamy | 0 |
+| A trigger before a roll would resolve as 1, and a prediction | Sacred Heart, Dad's Lost Coin, Crystal Ball | 0 |
+| Players tied for the most, and a random player including the controller | XX Judgement, Greed! (event), Monstro's Tooth | 0 |
+| Double outgoing combat damage on an attack roll of 1 | Leaper, Mom! | 0 |
+| Reroll an item (destroy and replace) | The D20, The D4 | 0 |
+| Modal loot and event cards | Dagaz, Devil Deal | 1 |
+| Other single capabilities | Book of Belial (a chosen +1 or −1), Goat Head (discard any number, then loot as many), Starter Deck (hand of 8 or more; the condition accepts equality only), Brimstone (a trigger on combat damage dealt to a monster), Curse of the Blind (a bonus on its owner's turn only), Glass Cannon (destroy another item, then roll branches), Mom! (a monster slot after its death), Lazarus' Rags (a trigger after death penalties) | 0 |
+
+Many designs need more than one capability, so a row's design count overstates what it unlocks alone. The [roadmap](ROADMAP.md#r26--next-base-game-v2-increments) sets the order in which capabilities are built.
 
 ## Audit row routing
 

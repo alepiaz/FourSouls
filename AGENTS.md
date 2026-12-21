@@ -4,7 +4,7 @@ Build a rules-faithful, deterministic card engine that can support large-scale s
 
 ## Scope and evidence
 
-- Use [ROADMAP.md](ROADMAP.md) as the delivery plan. Identify the relevant milestone, dependencies, and exit tests before editing. Confirm prerequisites in production code and tests. Preserve milestone boundaries and obtain explicit authorization before adding IDs, reordering work, or expanding scope.
+- Use [ROADMAP.md](ROADMAP.md) as the delivery plan and the only source for priorities, status and order. Identify the relevant milestone, dependencies, and exit tests before editing. Confirm prerequisites in production code and tests. Preserve milestone boundaries and obtain explicit authorization before adding IDs, reordering work, or expanding scope.
 - Use [IMPL_STATUS.md](IMPL_STATUS.md) for architecture and implementation evidence and [EFFECT_INVENTORY.md](EFFECT_INVENTORY.md) for capability and card status. Distinguish an available primitive, demo wiring, and verified card behavior. Preserve [BASE_GAME_V2_AUDIT.md](BASE_GAME_V2_AUDIT.md) as a historical snapshot.
 - Resolve rules questions against the [official extended rulebook](https://foursouls.com/rules/extended-rulebook/) and official card text for the relevant edition. Treat [Rules.md](Rules.md) as a local summary. State any unresolved interpretation, deliberate deviation, or current limitation. Preserve timing and behavior during refactors.
 
@@ -12,7 +12,7 @@ Build a rules-faithful, deterministic card engine that can support large-scale s
 
 - Keep declarative card data in `foursouls/data/` and use the loaders, validation, registries, and builders in `foursouls/cards/` and `foursouls/engine/`. Keep definitions separate from runtime objects. Preserve physical card IDs across movement and use deterministic zone incarnations, ability identities, and stack entry identities where the relevant contract provides them.
 - Keep typed commands, events, targets, and metadata at the relevant boundaries. Centralize legality and authoritative transitions in the engine and ruleset. Reuse the dispatcher and registration lifecycle, make timing and priority explicit, and resolve effects through the shared stack and effect machinery.
-- Keep rules out of CLI rendering and CPU policy. The current bots receive privileged mutable state for diagnostics. Preserve the roadmap's viewer boundary and keep private information out of player-visible observations.
+- Keep rules out of CLI rendering and CPU policy. The bundled bots receive a seat's `Observation`, while diagnostics and replay keep privileged state. Preserve the roadmap's viewer boundary and keep private information out of player-visible observations.
 - Preserve single-location physical card conservation, seeded RNG, stable ordering of commands and events, replay consistency, and bounded runs. Use deterministic counters for runtime identity. Keep UUIDs, wall-clock decisions, uncontrolled randomness, and unordered iteration out of gameplay. Investigate seeded changes in commands, winners, traces, or final state.
 
 ## Implementation and verification
