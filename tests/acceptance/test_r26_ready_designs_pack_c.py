@@ -13,13 +13,14 @@ Printed card text (Base Game V2, official card pages and card images):
 
 Declared interpretations (extended rulebook, https://foursouls.com/rules/
 extended-rulebook/): "a roll" is any player's pending roll, attack or not, and a
-roll never leaves 1-6; "up to 2" includes 0. The Blue Map's page says "You may
-put them back" but the printed card has no "may", so all three reorders are
-mandatory; keeping the order is one of the legal orders. Sack Head's deck is
-chosen, publicly, when the ability is activated, because targets named before
-the first period are chosen as an ability is put on the stack. A deck shorter
-than the printed number shows the cards it has. An event's "you" is the active
-player.
+roll never leaves 1-6; "up to 2" includes 0. The reorder of The Compass and The
+Map is mandatory; keeping the order is one of the legal orders. The Blue Map's
+page says "You may put them back" while the printed card has no "may"; the
+maintainer chose the page's wording, so its controller may also decline before
+the first pick, which leaves the same order. Sack Head's deck is chosen,
+publicly, when the ability is activated, because targets named before the first
+period are chosen as an ability is put on the stack. A deck shorter than the
+printed number shows the cards it has. An event's "you" is the active player.
 """
 
 from dataclasses import asdict
@@ -544,7 +545,7 @@ def test_a_map_reorders_the_top_four_of_its_own_deck(monkeypatch, card):
     game.assert_card_conservation()
 
 
-@pytest.mark.parametrize("card", MAPS)
+@pytest.mark.parametrize("card", [THE_COMPASS, THE_MAP])
 def test_a_map_reorder_is_mandatory_but_may_keep_the_order(monkeypatch, card):
     game = _game(monkeypatch, items={A: [card]})
     before = _top_down(game, MAPS[card])
@@ -555,6 +556,31 @@ def test_a_map_reorder_is_mandatory_but_may_keep_the_order(monkeypatch, card):
         _rejected(game, DeclineDecision(choices[0].decision_id), A)
         game.step(choices[0], actor=A)
     assert _top_down(game, MAPS[card]) == before
+
+
+def test_the_blue_map_may_be_declined_only_before_the_first_pick(monkeypatch):
+    game = _game(monkeypatch, items={A: [THE_BLUE_MAP]})
+    before = {deck: _top_down(game, deck) for deck in DECKS}
+    _end_turn(game)
+    # The look has already happened and stays private.
+    assert _looks(game, A) == [("treasure", before["treasure"][:4])]
+    assert _looks(game, B) == []
+    (decline,) = _offered(game, DeclineDecision, A)
+    _rejected(game, decline, B)
+    game.step(decline, actor=A)
+    assert game.pending_decision is None
+    assert {deck: _top_down(game, deck) for deck in DECKS} == before
+    game.assert_card_conservation()
+
+    game = _game(monkeypatch, items={A: [THE_BLUE_MAP]})
+    _end_turn(game)
+    while game.pending_decision is not None:
+        # Choosing every card in place keeps the order without declining.
+        game.step(_offered(game, ChooseTarget, A)[0], actor=A)
+        if game.pending_decision is not None:
+            assert _offered(game, DeclineDecision, A) == []
+            _rejected(game, DeclineDecision(game.pending_decision.decision_id), A)
+    assert _top_down(game, "treasure") == before["treasure"]
 
 
 @pytest.mark.parametrize("card", MAPS)

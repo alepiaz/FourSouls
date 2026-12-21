@@ -316,8 +316,9 @@ THE_MAP:
         - {type: pile_operation, operation: reorder, deck: monster, count: 4}
 
 # Base Game V2: https://foursouls.com/cards/b2-the_blue_map/
-# As The Compass, for the treasure deck. The card page words it "You may put
-# them back"; the printed card has no "may", so the reorder is mandatory.
+# As The Compass, for the treasure deck, but optional: the card page words it
+# "You may put them back". The printed card has no "may"; keeping the order is
+# legal either way, so declining only saves the picks.
 THE_BLUE_MAP:
   name: "The Blue Map"
   abilities:
@@ -327,7 +328,7 @@ THE_BLUE_MAP:
       conditions:
         - {type: triggering_player_is_controller}
       effects:
-        - {type: pile_operation, operation: reorder, deck: treasure, count: 4}
+        - {type: pile_operation, operation: reorder, deck: treasure, count: 4, optional: true}
 
 # Base Game V2: https://foursouls.com/cards/b2-sack_head/
 # "[Tap] Look at the top card of a deck. You may put that card on the bottom of
