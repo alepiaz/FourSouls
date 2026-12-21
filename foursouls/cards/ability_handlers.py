@@ -46,6 +46,7 @@ def _resolve_inline_effect(cfg: dict, game: Game, origin: StackMetadata) -> Effe
             loot_deck=game.zones.draw_source("loot", game.rng),
             log=game.log,
             game=game,
+            count=cfg.get("count", 1),
         )
     if effect_type == "reset_attack":
         return ResetAttackEffect()

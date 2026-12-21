@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Optional
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from foursouls.model.abilities import AbilityDefinition
 from foursouls.model.monster_in_play import MonsterInPlay
@@ -87,6 +87,20 @@ class MonsterDef:
 class _AbilityConfig(BaseModel):
     model_config = ConfigDict(extra="allow")
     type: str
+
+    @model_validator(mode="after")
+    def validate_inline_loot_counts(self) -> _AbilityConfig:
+        if self.type != "roll_branches":
+            return self
+        branches = (self.model_extra or {}).get("branches", {})
+        for face, branch in branches.items():
+            if branch.get("type") == "draw_loot":
+                count = branch.get("count", 1)
+                if type(count) is not int or count < 1:
+                    raise ValueError(
+                        f"draw_loot count for face {face} must be a positive integer"
+                    )
+        return self
 
 
 class _MonsterEntry(BaseModel):
