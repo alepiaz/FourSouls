@@ -193,7 +193,7 @@ The rest wait for the capabilities below. A design appears under each capability
 | Cancel everything not yet resolved | Mom's Hand, Cursed Mom's Hand (with a "the roller is the active player" condition) |
 | Item recharge | Psy Horf, The Habit |
 | Damage-to-controller condition | Fanny Pack, The Habit, Cambion Conception (with variable counters and gaining a treasure) |
-| Other single capabilities | Satan (living-player filter on `chosen_player`), Pride (the attacked slot; `AttackDeclared` payload must stay unchanged), Holy Squirt (loot to the roller), XIV Temperance (modal loot), XIII Death (loot kill effect), Pills 3 (temporary player stats), Gurdy Jr (activator is the attacker), Mom's Razor (optional trigger), Mom's Eye (optional hand look), Mom's Bra (limit one instance to 1), Dark Bum (passive roll branches), Dark Chest 2 (multi-card inline loot), Secret Room (discard and treasure branches), Rag Man (roll after rewards and return to the deck), Chaos Card (modal target and "if you do"), Pandora's Box (item becomes a soul) |
+| Other single capabilities | Satan (living-player filter on `chosen_player`), Pride (the attacked slot; `AttackDeclared` payload must stay unchanged), Holy Squirt (loot to the roller), XIV Temperance (modal loot), XIII Death (loot kill effect), Pills 3 (temporary player stats), Gurdy Jr (activator is the attacker), Mom's Razor (optional trigger), Mom's Eye (optional hand look), Mom's Bra (limit one instance to 1), Dark Bum (passive roll branches), Secret Room (discard and treasure branches), Rag Man (roll after rewards and return to the deck), Chaos Card (modal target and "if you do"), Pandora's Box (item becomes a soul) |
 
 ### Other designs
 
@@ -213,7 +213,7 @@ The schema appears to support these 28 designs, subject to the checks in bracket
 - End-of-turn trigger with a hand condition: The Polaroid.
 - Loot plays and attacks with a first-attack-roll bonus: Champion Belt, Polydactyly (whether the +1 ATK applies to that roll only).
 
-Corrected readiness of these 28 designs, checked against the production code on 19 December 2026: 20 are eligible with no new primitive and 7 need a primitive or a ruling. Monster Manual is excluded as a 3+ player card. The seven that are not ready:
+Corrected readiness of these 28 designs, checked against the production code on 19 December 2026: 20 are eligible with no new primitive and 7 need a primitive or a ruling. Monster Manual is excluded as a 3+ player card. This delivery resolves the Chest loot printing. Six designs still need work:
 - Pay To Play and Contract From Below: `transfer_item` needs a destination of the controller.
 - Mom's Dead Hand: needs `chosen_item` over other players' items.
 - The Polaroid: needs a hand-size condition on triggered abilities.
