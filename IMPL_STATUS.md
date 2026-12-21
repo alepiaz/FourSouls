@@ -136,6 +136,29 @@ Limitations: no registered card grants an extra turn, so the extra-turn interact
 
 Public commands verify registration with printed stats, rewards and names, a natural 6 prevented and a 5 hitting, the final-roll reading with a roll-raising item and Godhead, ability damage after a prevented 6, rewards and the soul or discard destination, the Famine turn order (A, B, B, A), accumulating and off-turn skips and the consumed extra turn, the exact slots and refills of both events, additional-attack optionality, every Chest face for either active seat, rejection of wrong-actor, absent-slot and off-turn commands with unchanged state and RNG, a single physical location with each listener registered once and removed (two for each slot event), and replay with conservation. The CLI shows each public name and 1-based slot with identifiers only in debug. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_r26_ready_designs_pack_b.py)
 
+### R26 ready designs pack C
+
+Seven Base Game V2 designs load from the existing treasure and monster registries with no new primitive, schema field, event payload or command shape. They stay outside the default demo.
+
+- Spoon Bender: "Add 1 to a roll." `control_roll` add `[1]` with `tap_target_type: roll`. The controller confirms the single value on resolution, as Godhead's holder picks one of two.
+- Mini Mush: "Subtract up to 2 from a roll." `control_roll` add `[0, -1, -2]`, the Lucky Foot shape without the non-attack limit.
+- The Compass, The Map and The Blue Map: "At the end of your turn, look at the top 4 cards of the loot / monster / treasure deck. Put them back in any order." A `TurnEnding` trigger with `triggering_player_is_controller` and `pile_operation` `reorder` 4, the first use of `TurnEnding` on an item and of `reorder` on the monster and treasure decks by registered cards.
+- I Can See Forever!: "Look at the top 6 cards of the loot deck. Put them back in any order, then loot 1." One event-entered trigger with `reorder` 6 and `draw_controller_loot`; the card has no dividing line.
+- Sack Head: "Look at the top card of a deck. You may put that card on the bottom of that deck." Three tap activations, one per deck, each an optional `look_and_bottom`. One tap pays for one deck.
+
+Presentation fix: the viewer's target label removed every leading arrow, space or minus sign, so Mini Mush's values read "1" and "2". It now drops only the arrow. No earlier card offers a negative value, and labels of the default demo are unchanged. [Observation](foursouls/engine/observation.py)
+
+Declared interpretations (extended rulebook, https://foursouls.com/rules/extended-rulebook/):
+- "A roll" is any player's pending roll, attack or not. A roll never goes above 6 or below 1, so adding 1 to a 6 leaves a 6 and a later subtraction starts from it. "Up to 2" includes 0.
+- The Blue Map's page reads "You may put them back", but the printed card has no "may". The reorder is mandatory, as for the other two maps; the original order is one of the legal orders.
+- Sack Head's deck is a target named before the first period, so it is chosen, publicly, when the ability is put on the stack. Whether to bottom the card is chosen on resolution.
+- A deck with fewer cards than printed shows the cards it has, without recycling first. With one card or none there is no order to choose.
+- An event's "you" is the active player, also when another player causes the reveal.
+
+Limitations: drawing the last card recycles the discard at once, as the rulebook asks, but a look never recycles. If a deck and its discard were both empty, cards discarded afterwards stay in the discard until the next draw, and a look in between shows nothing. This is shared with every deck look, such as Cain's Eye. The CLI stack panel shows only the name of an item with several activations, so an opponent reads Sack Head's chosen deck from the observation's ability but not from the panel; Incubus has the same presentation.
+
+Public commands verify registration with printed names, each roll change for the roller and for another player with both bounds, a Chest payout after a changed non-attack roll, two items on one roll, exact new orders with the other decks untouched, the mandatory reorder, one trigger only on the controller's own turn, trigger order among several maps, a stolen map, the next draw and monster following the chosen order, short, empty and just-recycled decks, an off-turn reveal, a second event entering beside I Can See Forever!, both Sack Head choices on all three decks, and rejection of wrong-actor, spent, off-window and declined-mandatory commands with unchanged state and RNG. The other seat's observation is identical for different hidden orders. Bought cards have one location and one listener, removed when the card is lost, and policy games replay identically with conservation. [Treasures](foursouls/data/treasures.yaml) · [Event](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_r26_ready_designs_pack_c.py)
+
 ### R26 fixed-reward monster pack
 
 Ten Base Game V2 definitions load through the existing monster registry and are available through normal setup with an explicit monster deck. Public commands verify printed stats, hit thresholds, Cod Worm's zero damage on a miss, once-only coins, loot and treasure, exclusive soul or discard destinations and refill. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_v2_demo_pack.py)

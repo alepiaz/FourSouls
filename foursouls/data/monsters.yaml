@@ -351,6 +351,21 @@ CHEST:
       5: {type: gain_cents, amount: 6}
       6: {type: gain_cents, amount: 6}
 
+# Base Game V2: https://foursouls.com/cards/b2-i_can_see_forever/
+# "Look at the top 6 cards of the loot deck. Put them back in any order, then
+# loot 1." One ability; an event's "you" is the active player. A shorter deck
+# shows the cards it has.
+"I_CAN_SEE_FOREVER!":
+  is_event: true
+  abilities:
+    - ability_id: i_can_see_forever_look
+      kind: triggered
+      trigger: {type: event, event_type: EventEntered}
+      conditions: [{type: event_source_is_ability_source}]
+      effects:
+        - {type: pile_operation, operation: reorder, deck: loot, count: 6}
+        - {type: draw_controller_loot}
+
 
 # R13.6 — Four Souls+ V2: https://foursouls.com/cards/fsp2-bony/
 BONY:

@@ -271,3 +271,90 @@ POLYDACTYLY:
         - {type: attack_roll_occurrence}
       effects:
         - {type: modify_controller_stats, attack_delta: 1}
+
+# Base Game V2: https://foursouls.com/cards/b2-spoon_bender/
+# "[Tap] Add 1 to a roll." Any player's roll, attack or not; 1-6 bounds apply.
+SPOON_BENDER:
+  name: "Spoon Bender"
+  tap_target_type: roll
+  tap_effect_description: "Add 1 to a roll."
+  tap_effect: {type: control_roll, operation: add, options: [1]}
+
+# Base Game V2: https://foursouls.com/cards/b2-mini_mush/
+# "[Tap] Subtract up to 2 from a roll." "Up to" includes 0, as for Lucky Foot.
+MINI_MUSH:
+  name: "Mini Mush"
+  tap_target_type: roll
+  tap_effect_description: "Subtract up to 2 from a roll."
+  tap_effect: {type: control_roll, operation: add, options: [0, -1, -2]}
+
+# Base Game V2: https://foursouls.com/cards/b2-the_compass/
+# "At the end of your turn, look at the top 4 cards of the loot deck. Put them
+# back in any order." The order they were in is one of the legal orders.
+THE_COMPASS:
+  name: "The Compass"
+  abilities:
+    - ability_id: the_compass_end
+      kind: triggered
+      trigger: {type: event, event_type: TurnEnding}
+      conditions:
+        - {type: triggering_player_is_controller}
+      effects:
+        - {type: pile_operation, operation: reorder, deck: loot, count: 4}
+
+# Base Game V2: https://foursouls.com/cards/b2-the_map/
+# As The Compass, for the monster deck.
+THE_MAP:
+  name: "The Map"
+  abilities:
+    - ability_id: the_map_end
+      kind: triggered
+      trigger: {type: event, event_type: TurnEnding}
+      conditions:
+        - {type: triggering_player_is_controller}
+      effects:
+        - {type: pile_operation, operation: reorder, deck: monster, count: 4}
+
+# Base Game V2: https://foursouls.com/cards/b2-the_blue_map/
+# As The Compass, for the treasure deck. The card page words it "You may put
+# them back"; the printed card has no "may", so the reorder is mandatory.
+THE_BLUE_MAP:
+  name: "The Blue Map"
+  abilities:
+    - ability_id: the_blue_map_end
+      kind: triggered
+      trigger: {type: event, event_type: TurnEnding}
+      conditions:
+        - {type: triggering_player_is_controller}
+      effects:
+        - {type: pile_operation, operation: reorder, deck: treasure, count: 4}
+
+# Base Game V2: https://foursouls.com/cards/b2-sack_head/
+# "[Tap] Look at the top card of a deck. You may put that card on the bottom of
+# that deck." The deck is chosen on activation (rulebook: targets before the
+# first period are chosen when the ability is put on the stack), so each deck is
+# its own activation of the single printed tap.
+SACK_HEAD:
+  name: "Sack Head"
+  activations:
+    - ability_id: sack_head_loot
+      description: Look at the top card of the loot deck. You may put it on the bottom.
+      costs: [{type: tap_source}]
+      effect:
+        type: printed_sequence
+        instructions:
+          - {type: pile_operation, operation: look_and_bottom, deck: loot, count: 1, optional: true}
+    - ability_id: sack_head_monster
+      description: Look at the top card of the monster deck. You may put it on the bottom.
+      costs: [{type: tap_source}]
+      effect:
+        type: printed_sequence
+        instructions:
+          - {type: pile_operation, operation: look_and_bottom, deck: monster, count: 1, optional: true}
+    - ability_id: sack_head_treasure
+      description: Look at the top card of the treasure deck. You may put it on the bottom.
+      costs: [{type: tap_source}]
+      effect:
+        type: printed_sequence
+        instructions:
+          - {type: pile_operation, operation: look_and_bottom, deck: treasure, count: 1, optional: true}
