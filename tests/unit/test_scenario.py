@@ -1,8 +1,18 @@
 import json
+from pathlib import Path
 
 import pytest
 
 from foursouls.scenario import capture, main, replay
+
+# Captured at c4abc65, while game setup still lived in the CLI.
+BASELINE = Path(__file__).parent / "fixtures" / "demo-v1.json"
+
+
+def test_committed_baseline_still_replays():
+    # A mismatch means the engine changed. Explain the first boundary that differs
+    # before capturing again.
+    assert replay(json.loads(BASELINE.read_text(encoding="utf-8"))) is None
 
 
 def test_scenario_cli_round_trip_and_divergence(tmp_path, monkeypatch, capsys):
