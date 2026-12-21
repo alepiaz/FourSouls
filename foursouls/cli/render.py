@@ -63,6 +63,7 @@ def render_event(
         CardDrawn,
         CharacterActivated,
         CoinsGained,
+        CoinsLost,
         CoinsSpent,
         CombatEntered,
         CombatRollResult,
@@ -120,8 +121,9 @@ def render_event(
         return f"  > {e.player_id} discards {_event_card_name(e)}"
     if isinstance(e, CoinsGained):
         return f"  > {e.player_id} gains {e.cents}c"
-    if isinstance(e, CoinsSpent):
-        return f"  > {e.player_id} spends {e.amount}c"
+    if isinstance(e, (CoinsLost, CoinsSpent)):
+        verb = {CoinsLost: "loses", CoinsSpent: "spends"}[type(e)]
+        return f"  > {e.player_id} {verb} {e.amount}c"
     if isinstance(e, ShopBought):
         return f"  > {e.player_id} buys {pretty_name(e.card_ref.card_id)} ({e.cost}c)"
     if isinstance(e, (ItemActivated, CharacterActivated)):

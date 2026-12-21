@@ -10,6 +10,7 @@ from foursouls.engine.dice import attack_roll_is_live
 from foursouls.engine.events import (
     CardsWouldBeDrawn,
     CoinsWouldBeGained,
+    CoinsWouldBeLost,
     DamageDealt,
     DamageOutcome,
     DamageUse,
@@ -42,7 +43,13 @@ from foursouls.model.target import (
     PlayerTarget,
     SoulTarget,
 )
-from foursouls.rulesets.common.resources import draw_cards, gain_cents, grant_prevention
+from foursouls.rulesets.common.resources import (
+    commit_coin_loss,
+    draw_cards,
+    gain_cents,
+    grant_prevention,
+    lose_cents,
+)
 
 if TYPE_CHECKING:
     from foursouls.engine.deck_draw import DeckDraw
@@ -282,6 +289,27 @@ class GainCentsEffect:
             self.log.append if self.log is not None else None,
             game=self.game,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class LoseCentsEffect:
+    """A player loses up to a fixed number of cents, as many as they have."""
+
+    player_id: PlayerId
+    amount: int
+    game: Game
+
+    def validate(self, ctx: GameState) -> bool:
+        return True
+
+    def resource_proposal(self) -> tuple[CoinsWouldBeLost, PlayerId]:
+        return CoinsWouldBeLost(self.player_id, self.amount, "ability"), self.player_id
+
+    def commit_resource(self, ctx: GameState, amount: int) -> None:
+        commit_coin_loss(self.game, self.player_id, amount, "ability")
+
+    def apply(self, ctx: GameState) -> None:
+        lose_cents(self.game, self.player_id, self.amount, "ability")
 
 
 @dataclass(slots=True)

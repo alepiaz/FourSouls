@@ -359,3 +359,66 @@ SACK_HEAD:
         type: printed_sequence
         instructions:
           - {type: pile_operation, operation: look_and_bottom, deck: treasure, count: 1, optional: true}
+
+# ── R26 cents: passive items that gain cents ─────────────────────────────────
+
+# Base Game V2: https://foursouls.com/cards/b2-eye_of_greed/
+# "Each time a player rolls a 5, gain 3¢." Any final roll of 5, attack or not;
+# the controller gains, whoever rolled.
+EYE_OF_GREED:
+  name: "Eye Of Greed"
+  abilities:
+    - ability_id: eye_of_greed_gain
+      kind: triggered
+      trigger: {type: event, event_type: RollFinalized}
+      conditions:
+        - {type: roll_equals, value: 5}
+      targets:
+        - {type: controller}
+      effects:
+        - {type: gain_cents, amount: 3}
+
+# Base Game V2: https://foursouls.com/cards/b2-the_midas_touch/
+# "Each time a monster dies, gain 3¢." Any monster, whoever killed it.
+THE_MIDAS_TOUCH:
+  name: "The Midas Touch"
+  abilities:
+    - ability_id: the_midas_touch_gain
+      kind: triggered
+      trigger: {type: event, event_type: MonsterDied}
+      targets:
+        - {type: controller}
+      effects:
+        - {type: gain_cents, amount: 3}
+
+# Base Game V2: https://foursouls.com/cards/b2-shiny_rock/
+# "Each time you activate an item, gain 1¢." Characters are not items and
+# activate with their own event. The trigger resolves before the activation.
+SHINY_ROCK:
+  name: "Shiny Rock"
+  abilities:
+    - ability_id: shiny_rock_gain
+      kind: triggered
+      trigger: {type: event, event_type: ItemActivated}
+      conditions:
+        - {type: triggering_player_is_controller}
+      targets:
+        - {type: controller}
+      effects:
+        - {type: gain_cents, amount: 1}
+
+# Base Game V2: https://foursouls.com/cards/b2-greeds_gullet/
+# "Each time you die, before paying penalties, gain 8¢." PlayerDied fires
+# before the death penalty.
+GREEDS_GULLET:
+  name: "Greed's Gullet"
+  abilities:
+    - ability_id: greeds_gullet_gain
+      kind: triggered
+      trigger: {type: event, event_type: PlayerDied}
+      conditions:
+        - {type: triggering_player_is_controller}
+      targets:
+        - {type: controller}
+      effects:
+        - {type: gain_cents, amount: 8}
