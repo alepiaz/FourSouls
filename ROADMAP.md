@@ -27,15 +27,15 @@ Tracks A and B meet at the certified Base V2 profile. The first experiments do n
 
 ## Current verified baseline
 
-Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). Update this table when a merged PR changes it.
+Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. Update this table when a merged PR changes it.
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,622 passed, none skipped, on Python 3.12, both locally and in the [Tests run](https://github.com/alepiaz/FourSouls/actions/runs/50858997315). [Engineering quality](https://github.com/alepiaz/FourSouls/actions/runs/50858998516) passed. |
+| Tests | 1,622 passed, none skipped, on Python 3.12, both locally and in the [Tests run](https://github.com/alepiaz/FourSouls/actions/runs/50858997315). [Engineering quality](https://github.com/alepiaz/FourSouls/actions/runs/50858998516) passed. [#102](https://github.com/alepiaz/FourSouls/pull/102) adds one replay test. |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Panel coverage | 45,216 of 49,563 commands (91.2%) are PASS. The rest are attacks, target choices, revealed-monster placement and end of turn. **No command buys, activates or plays loot**, so the panel proves repeatability on that path and says nothing about card strength. |
-| Replay | [`foursouls/scenario.py`](foursouls/scenario.py) captures and replays one profile. It rejects an unknown profile and reports the first mismatching boundary. |
+| Replay | [`foursouls/scenario.py`](foursouls/scenario.py) captures and replays one profile. It rejects an unknown profile and reports the first mismatching boundary. The suite replays [demo-v1.json](tests/unit/fixtures/demo-v1.json), 60 commands of seed 0 captured at `c4abc65`, with `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch needs an explanation from the commits in between before anyone captures again. The fixture names hidden cards, so do not present it as player-visible data. |
 | Playable game | Two or more seats play the seeded CLI demo to four souls through seat-specific views. The three CPU policies receive an `Observation`, not the mutable `Game`. Demo decks are hand-built and mix editions. |
 | Catalog scope | 370 audit rows and 287 distinct designs. 241 have a delivery destination and 46 do not. 20 representative IDs are provisional, and 53 more copies are needed to reach 340 physical entries. |
 | Certification | The maintainer has certified 51 designs by name, listed in the [inventory](EFFECT_INVENTORY.md#what-the-numbers-measure). R26 still has to reconcile that count with the audit IDs, so publish no completion percentage. |
@@ -56,54 +56,7 @@ Complexity is relative: **S** is one local path, **M** several modules under an 
 
 ## NOW
 
-Three tasks, in priority order. They can run in parallel, except that tasks 2 and 3 must not edit `effects.py` at the same time.
-
-### 1. R18.6 and R23.4 — Replay compatibility baseline
-
-**Status:** open · **Track:** A · **Complexity:** S
-
-**Outcome.** Anyone can reproduce a pre-refactor game, replay it, and see the first point where a changed engine diverges.
-
-**Why first.** The next step in track A moves game setup out of the CLI. Without evidence captured before that change, an accidental change in RNG order would look normal.
-
-**Prerequisites.** `main` reconciled with open work, and a passing scenario replay and fixed panel. All hold at `d594306`.
-
-**Components.** [scenario.py](foursouls/scenario.py), [diagnostics.py](foursouls/diagnostics.py), and `build_demo_game` in [cli/app.py](foursouls/cli/app.py). This task reads them and changes none.
-
-**Scope.** Capture evidence only. **Non-goals:** the starting balance, the game factory, the trace format, and closing R18.6.
-
-**Steps.**
-
-1. From a clean checkout of `main` before any setup extraction, record the SHA and Python version. Choose an existing folder outside the repository.
-2. Run these commands. `capture` refuses to overwrite an existing file.
-
-   ```bash
-   python -m foursouls.scenario capture <folder>/demo-v1.json --seed 0 --commands 60
-   python -m foursouls.scenario replay <folder>/demo-v1.json
-   python -m foursouls.diagnostics --output <folder>/panel
-   ```
-
-3. For each panel seed, record winner or tie, command count, `trace_sha256` and `final_sha256`. Compute the panel digest as defined in the baseline table.
-4. On a copy of the fixture, change the first actor (`trace[1].actor`) to the other seat and replay it. On another copy, change `profile` to an unknown name.
-5. Repeat steps 2 to 4 in a second environment: a fresh clone with its own virtual environment, preferably on another operating system. The Tests workflow also uploads a panel report, but it never runs the scenario replay, so it covers only half of this step.
-
-**Deliverables.** The fixture and panel report, kept outside Git, and a documentation PR that closes the task. Its description records the SHA, the Python version and operating system of each environment, the `final_state`, the per-seed rows and the panel digest.
-
-**Acceptance.**
-
-- [ ] The original prints `Replay matched.` in both environments.
-- [ ] The changed actor exits 1 with the first mismatch at boundary 1.
-- [ ] The unknown profile exits 2 before setup.
-- [ ] Both environments give the same `final_state`, per-seed rows and panel digest.
-- [ ] The next candidate can regenerate the fixture from the recorded SHA and check it against the recorded digests. Keeping the file itself is optional.
-
-**Reference value at `d594306`.** The 60-command seed-0 fixture has `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch on that SHA is a finding. A mismatch on a later SHA needs an explanation from the commits in between.
-
-**Dependencies.** Blocks [reproducible game profiles](#r234--r1813--r186--reproducible-game-profiles). Independent of tasks 2 and 3. If either merges a trace change first, capture again.
-
-**Risks.** Regenerating expected values with code that already changed would hide the defect. If the fixture is lost, regenerate it from the recorded SHA and say so. The fixture holds privileged state, so do not publish it as player-visible data.
-
-**Maintainer decision.** Committing the fixture as a regression test. Until then, keep it out of Git with the other generated diagnostics.
+Two tasks, in priority order. They can run in parallel, but must not edit `effects.py` at the same time. Task 1, the replay baseline, closed on [#102](https://github.com/alepiaz/FourSouls/pull/102). The other two keep their numbers so that existing links still work.
 
 ### 2. R26 — Chest variant and identity validation
 
@@ -142,7 +95,7 @@ Three tasks, in priority order. They can run in parallel, except that tasks 2 an
 
 **Verify.** `python -m pytest tests/acceptance/test_r26_ready_designs_pack_b.py tests/acceptance/test_r26_combat_death_pack_c.py tests/acceptance/test_deck_recycling.py` plus the new tests, then the [delivery checks](#definition-of-done).
 
-**Dependencies.** Independent of task 1. Merge it before or after task 3 if both edit `effects.py`.
+**Dependencies.** None. Merge it before or after task 3 if both edit `effects.py`.
 
 **Risks and questions.** The audit marks `b2-chest_2` as provisional because its page could not be read then. The page answered on 19 December 2026, so confirm the mapping again. If the deck and discard both run out and the rules do not settle the result, record the ruling before writing that test.
 
@@ -213,15 +166,15 @@ Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already
 | Field | Content |
 |---|---|
 | Outcome | A named profile fully describes a game, for the CLI, diagnostics and replay alike. |
-| Priority | First on track A after task 1. The CLI currently decides what a simulation contains: diagnostics imports its private deck builders, and scenario replay knows one profile. |
-| Prerequisites | [Task 1](#1-r186-and-r234--replay-compatibility-baseline) closed. |
+| Priority | First on track A, and ready to start. The CLI currently decides what a simulation contains: diagnostics imports its private deck builders, and scenario replay knows one profile. |
+| Prerequisites | Met. The [replay baseline](#current-verified-baseline) was recorded on [#102](https://github.com/alepiaz/FourSouls/pull/102). |
 | Scope | Move ordered decks with counts, seats, character assignment, starting-seat policy, hand size, shop and monster slots, and starting cents out of [cli/app.py](foursouls/cli/app.py) into a shared profile. Extract the 0¢ profile first, then add a 3¢ profile with its own ID and the same decks and seats. Keep the `mixed-edition-demo` ID at 0¢ and the existing trace format. |
 | Non-goals | Changing the `PlayerState` default, the Base V2 deck composition and character-specific setup (R26), and the wider R18.6 exit. |
 | Deliverables | Shared profile definition, profile selection in diagnostics and scenario capture, resolved profile ID and starting balance in reports, then 3¢ as the default for new CLI games. With that switch, AGENTS.md and the README name `mixed-edition-demo` at 0¢ as the fixed panel instead of the "default demo profile". |
 | Acceptance: parity | The old v1 trace replays with identical setup, commands, events and digests. The 0¢ panel matches for every seed. |
 | Acceptance: 3¢ profile | A 3¢ capture round-trips. Replaying it under the 0¢ ID reports a mismatch at setup. An unknown ID is rejected before setup. |
 | Acceptance: CLI | At two and four seats, each seat has three loot cards and 3¢ before the first draw. After it, only the starting seat has four cards and every balance is still 3¢. Direct `setup_game()` callers keep custom balances of 0¢ and 9¢. |
-| Verify | `python -m pytest tests/unit/test_scenario.py tests/unit/test_diagnostics.py`, the task 1 fixture, and the fixed panel at 0¢. Compare 3¢ runs only with other 3¢ runs. |
+| Verify | `python -m pytest tests/unit/test_scenario.py tests/unit/test_diagnostics.py`, which also replays [demo-v1.json](tests/unit/fixtures/demo-v1.json), and the fixed panel at 0¢. Compare 3¢ runs only with other 3¢ runs. |
 | Order inside | Prove extraction parity in its own candidate before adding 3¢. The CLI default changes only after replay compatibility passes. |
 | Risks | A hidden change of RNG order. [Official setup](https://foursouls.com/rules/extended-rulebook/#setup) gives three loot cards and 3¢, but the demo still assigns characters itself, so a 3¢ balance does not make it an official setup. |
 | Complexity and evidence | M. PR with parity digests and the 3¢ round-trip. |
@@ -428,8 +381,7 @@ These create no work until a concrete case and maintainer approval exist:
 
 ```mermaid
 flowchart LR
-  T1[NOW 1: replay baseline] --> P[R23.4 + R18: profiles]
-  P --> B[R18: batch runs]
+  P[R23.4 + R18: profiles] --> B[R18: batch runs]
   Q[R19: scoring policy] --> E
   B --> E[R19: exposure pilot]
   E --> C[R19: 500-game comparison]
@@ -456,12 +408,12 @@ flowchart LR
 
 | Goal | Critical path | Free to run in parallel |
 |---|---|---|
-| First comparison | Replay baseline → 0¢ extraction → profile selection and replay → batch runs → exposure pilot → comparison. The pilot also needs the scoring policy | The scoring policy and the 3¢ CLI default. No GUI or full catalog is needed. |
+| First comparison | 0¢ extraction → profile selection and replay → batch runs → exposure pilot → comparison. The pilot also needs the scoring policy | The scoring policy and the 3¢ CLI default. No GUI or full catalog is needed. |
 | Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings, Chest and the damage diagnosis. Only group-damage cards wait for task 3. |
 | Package | 6a → 6c. Separately, 6a + 1c → 6b if justified | 2b and mutation targets |
 | Client | R17 and a profile → alpha → beta → release with R18.6, R26 and packaging | Licence checks and an interaction prototype |
 
-This is an order of dependencies, not a time estimate. Delivered foundations (R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
+This is an order of dependencies, not a time estimate. Delivered foundations (the replay baseline, R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
 
 ## Engineering quality and CI/CD
 
@@ -511,7 +463,6 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | Who claims a bonus soul when two players qualify at the same time? | R22, before bonus-soul certification. |
 | Who are the attacker and defender in Satan!'s text? | R26, before the card. |
 | Is Conjoined Fatty a Base Game V2 design? | R26, before certification. The official entry found was Summer of Isaac. |
-| Should the replay fixture be committed as a test? | Maintainer, NOW task 1. |
 
 For other per-card ambiguities the audit row records the dispute. Add the official citation and a test that tells the readings apart. Unresolved designs stay out of certified totals.
 
@@ -639,8 +590,9 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R17.6 integrated CLI exit | Completed, [#47](https://github.com/alepiaz/FourSouls/pull/47) | [Evidence](IMPL_STATUS.md#r176-integrated-cli-exit) |
 | R17.1 table talk, R17.2 undo and optional passing | Deferred | [LATER](#r171-and-r172--all-human-table-options) |
 | Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
-| R18 statistics pipeline | Split into baseline, profiles, batch and performance | NOW 1, NEXT, LATER |
-| R23.4 starting coins and profile | Split: baseline first, then extraction, then 3¢ | NOW 1, NEXT |
+| R18 statistics pipeline | Split into baseline, profiles, batch and performance. Baseline completed | NEXT, LATER |
+| R23.4 starting coins and profile | Split: baseline first, then extraction, then 3¢. Baseline completed | NEXT |
+| R18.6 and R23.4 replay compatibility baseline | Completed, [#102](https://github.com/alepiaz/FourSouls/pull/102) | [Baseline](#current-verified-baseline), [replay test](tests/unit/test_scenario.py) |
 | R19 heuristic bot and comparison | Modified: scoring policy, then an exposure pilot, then the comparison | [NEXT](#r1913--r196--first-controlled-comparison) |
 | R20.1, R20.2, R20.3 and R20.6 | Completed, [#12](https://github.com/alepiaz/FourSouls/pull/12), [#24](https://github.com/alepiaz/FourSouls/pull/24), [#48](https://github.com/alepiaz/FourSouls/pull/48)–[#50](https://github.com/alepiaz/FourSouls/pull/50) | [Evidence](IMPL_STATUS.md#r201-movement-and-pile-operations) |
 | R20 Trinkets | Five certified on [#82](https://github.com/alepiaz/FourSouls/pull/82). Five retained | [NEXT](#r20-r21-r22-and-r25--residual-card-families) |
