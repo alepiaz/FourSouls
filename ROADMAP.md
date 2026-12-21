@@ -85,9 +85,9 @@ Three tasks, in priority order. They can run in parallel, except that tasks 2 an
 
 3. For each panel seed, record winner or tie, command count, `trace_sha256` and `final_sha256`. Compute the panel digest as defined in the baseline table.
 4. On a copy of the fixture, change the first actor (`trace[1].actor`) to the other seat and replay it. On another copy, change `profile` to an unknown name.
-5. Repeat the capture and the replays in a second environment.
+5. Repeat steps 2 to 4 in a second environment: a fresh clone with its own virtual environment, preferably on another operating system. The Tests workflow also uploads a panel report, but it never runs the scenario replay, so it covers only half of this step.
 
-**Deliverables.** The fixture, the panel report and a short record of SHA, Python version and digests, linked from the delivery record.
+**Deliverables.** The fixture and panel report, kept outside Git, and a documentation PR that closes the task. Its description records the SHA, the Python version and operating system of each environment, the `final_state`, the per-seed rows and the panel digest.
 
 **Acceptance.**
 
@@ -95,7 +95,7 @@ Three tasks, in priority order. They can run in parallel, except that tasks 2 an
 - [ ] The changed actor exits 1 with the first mismatch at boundary 1.
 - [ ] The unknown profile exits 2 before setup.
 - [ ] Both environments give the same `final_state`, per-seed rows and panel digest.
-- [ ] The next candidate can obtain the fixture, or regenerate it from the recorded SHA.
+- [ ] The next candidate can regenerate the fixture from the recorded SHA and check it against the recorded digests. Keeping the file itself is optional.
 
 **Reference value at `d594306`.** The 60-command seed-0 fixture has `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch on that SHA is a finding. A mismatch on a later SHA needs an explanation from the commits in between.
 
@@ -117,13 +117,13 @@ Three tasks, in priority order. They can run in parallel, except that tasks 2 an
 
 **Verified gap.** The monster loader accepts `{type: draw_loot, count: 3}`. `_resolve_inline_effect` in [ability_handlers.py](foursouls/cards/ability_handlers.py) then drops `count` and builds a one-card draw. `DrawLoot1Effect` in [effects.py](foursouls/rulesets/common/effects.py) already has a `count` field.
 
-**Scope.** Register `b2-chest_2` under its own key in [monsters.yaml](foursouls/data/monsters.yaml) and carry the count through the existing draw transaction. **Non-goals:** the demo deck, Dark Chest 2, a general draw refactor and the title audit.
+**Scope.** Register `b2-chest_2` under its own key in [monsters.yaml](foursouls/data/monsters.yaml) and carry the count through the existing draw transaction. Add its display name to [names.py](foursouls/cards/names.py), because the default would turn a key such as `CHEST_2` into "Chest 2". **Non-goals:** the demo deck, Dark Chest 2, a general draw refactor and the title audit.
 
 **Steps.**
 
 1. In the inventory, link each audit ID to its runtime key, official source, normal entry path and test. If an identity is uncertain, block only that printing.
 2. Write the failing test first: the event enters from YAML, a public roll resolves, and one card arrives where the card says two or three.
-3. Pass the count through the existing builder and keep the default for other callers. Reject an invalid count when the card loads.
+3. Pass the count through the existing builder and keep the default for other callers. Counts of 0, −1 and "x" load without an error today, because `_make_roll_branches` builds a branch only in play. Add the check to the load path in [monsters.py](foursouls/cards/monsters.py).
 4. Test through public commands, then ask the maintainer about certification before freezing the candidate.
 
 **Deliverables.** One YAML definition, the count on the inline branch, acceptance tests, and the inventory and implementation updates.
@@ -134,6 +134,7 @@ Three tasks, in priority order. They can run in parallel, except that tasks 2 an
 - [ ] The cents printing still pays 1, 1, 3, 3, 6 and 6 cents, and no loot.
 - [ ] Every existing `draw_loot` branch still draws one card.
 - [ ] Zero, negative and non-integer counts fail when the card loads.
+- [ ] Both printings display as "Chest".
 - [ ] A wrong actor leaves state and RNG unchanged.
 - [ ] A short loot deck recycles its discard. The event reaches discard once and its slot refills.
 - [ ] Opponents see how many cards were drawn, not which ones.
@@ -151,7 +152,7 @@ Three tasks, in priority order. They can run in parallel, except that tasks 2 an
 
 **Outcome.** A documented answer to one question: do the two group-damage effects follow the rules for timing, prevention and death?
 
-**Why now.** Both effects skip the shared damage path. The old roadmap listed this as a display detail, but the skipped path also handles prevention, responses and damage triggers. New group-damage cards would copy the problem.
+**Why now.** Both effects apply shields and damage caps, but skip the rest of the shared damage path: replacement effects, the response window, `DamageOutcome` and `DamageDealt` triggers. The old roadmap listed this as a display detail and a prerequisite for the group-damage cards. New cards would copy the problem.
 
 **Prerequisites.** Stack entries, prevention, replacement ordering and staged death (R24.2–5), all delivered.
 
@@ -159,20 +160,27 @@ Three tasks, in priority order. They can run in parallel, except that tasks 2 an
 
 | Effect | Card | Path |
 |---|---|---|
-| `AllPlayersTakeDamageEffect` | Blank Rune, face 3 | Commits HP directly for each seat in turn order |
+| `AllPlayersTakeDamageEffect` | Blank Rune, face 3 | Commits HP directly for each seat in fixed seat order, ignoring who controls the ability |
 | `AoDamageEffect` | Mama Mega | Commits HP directly for each seat, then calls `monster.take_damage` for each monster |
 | `QueueAbilityDamageEffect` (comparison) | Bomb!, Dark Chest and others | Places a respondable entry that runs replacements, logs `DamageOutcome` and emits `DamageDealt` |
 
-Wrong results in play have **not** been measured yet.
+**What the rulebook already settles** ([Each, Attacking](https://foursouls.com/rules/extended-rulebook/)). Use these as expected values:
 
-**Scope.** Diagnosis first. Migrate one producer at a time, and only if the diagnosis confirms a rules defect. **Non-goals:** a global dispatcher reorder and any new group-damage card.
+- Players take damage or die in turn order, starting with the ability's controller, or with the active player if the game controls the ability.
+- Each instance goes on the stack separately, in reverse order, so that they resolve in turn order.
+- For "each monster", the controller chooses the order, or the active player if the game controls the ability.
+- If a player and a monster take lethal damage at the same time, the monster's death resolves first.
+
+The code does not follow the first three. The older [assessment](IMPL_STATUS.md#each) already noted this. Since then the cents and loot effects start from the controller through `_each_player_order`, but the damage effects do not. Wrong results in play have **not** been measured yet.
+
+**Scope.** Diagnosis first. If it confirms a rules defect, migrate one producer at a time, each in its own candidate within this task. **Non-goals:** a global dispatcher reorder and any new group-damage card.
 
 **Steps.**
 
 1. Fix the printing and official text of each card. Mama Mega is outside the V2 audit, so name its edition.
-2. From the [extended rulebook](https://foursouls.com/rules/extended-rulebook/), write down recipients, simultaneity, response windows, damage source and order of death. Mark every point the rules leave open. Do not assume that a series of single hits is equivalent.
-3. Capture public-command traces with two and three seats: prevention on one recipient, lethal damage on another, a monster present for Mama Mega, and a cancelled source where legal.
-4. Compare priority, replacements, death, rewards, refill and what each seat can see, before and after.
+2. From the [extended rulebook](https://foursouls.com/rules/extended-rulebook/), write down recipients, response windows, damage source and order of death for each card, starting from the rules above. Mark every point the rules leave open, such as the order between the player and monster halves of Mama Mega.
+3. Capture public-command traces with two and three seats: a shield on one recipient, a replacement effect on another, lethal damage on a third where seats allow, an ability controlled by a player who is not first in seat order, a monster present for Mama Mega, and a cancelled source where legal.
+4. Compare priority, replacements, death, rewards, refill and what each seat can see, just before and just after the damage commits.
 
 **Deliverables.** An expected-versus-observed matrix in IMPL_STATUS with rule citations, and the reproducing tests.
 
@@ -180,7 +188,7 @@ Wrong results in play have **not** been measured yet.
 
 - [ ] The matrix names the first boundary that differs, or shows equivalence, for each effect.
 - [ ] Every expected value cites a rule, or is marked as an open ruling.
-- [ ] Each confirmed defect has a failing public-command reproducer.
+- [ ] Each confirmed defect has a public-command reproducer that fails today. Merge it as `xfail(strict=True)` with the rule citation, so CI stays green and the migration has to remove the mark.
 
 **Acceptance of a migration, if needed.** Each intended recipient gets the correct result once, with no double commit and no private information exposed. Every seeded change is explained. If the rules are not broken, limit the change to the missing outcome projection.
 
@@ -189,6 +197,10 @@ Wrong results in play have **not** been measured yet.
 **Dependencies.** Must close before any R26 design that needs group or neighbour damage: The Bloat, Mega Troll Bomb, Wrath, XVI The Tower, Gluttony, Greed, Dople, Evil Twin, Rage Creep, Ipecac and Curse of the Tower.
 
 **Maintainer decision.** Any ruling the rulebook does not settle. Suspend only the case that depends on it.
+
+### Alongside NOW: Serial and parallel timing
+
+Track C, S. Decisions 4b and 5c in the [CI table](#engineering-quality-and-cicd) rest on a suite of 1,050 cases that took 3–4 s. At `d594306` the CI pytest step took 23 s for 1,622 cases. Start the existing manual xdist workflow and add the serial, parallel and install times to the technical reference. **Done when** the numbers are recorded with a proposal to keep or reopen 5c. The decisions stand until the maintainer changes them.
 
 ### Alongside NOW: CI 2b — Fixture scope check
 
@@ -205,7 +217,7 @@ Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already
 | Prerequisites | [Task 1](#1-r186-and-r234--replay-compatibility-baseline) closed. |
 | Scope | Move ordered decks with counts, seats, character assignment, starting-seat policy, hand size, shop and monster slots, and starting cents out of [cli/app.py](foursouls/cli/app.py) into a shared profile. Extract the 0¢ profile first, then add a 3¢ profile with its own ID and the same decks and seats. Keep the `mixed-edition-demo` ID at 0¢ and the existing trace format. |
 | Non-goals | Changing the `PlayerState` default, the Base V2 deck composition and character-specific setup (R26), and the wider R18.6 exit. |
-| Deliverables | Shared profile definition, profile selection in diagnostics and scenario capture, resolved profile ID and starting balance in reports, then 3¢ as the default for new CLI games. |
+| Deliverables | Shared profile definition, profile selection in diagnostics and scenario capture, resolved profile ID and starting balance in reports, then 3¢ as the default for new CLI games. With that switch, AGENTS.md and the README name `mixed-edition-demo` at 0¢ as the fixed panel instead of the "default demo profile". |
 | Acceptance: parity | The old v1 trace replays with identical setup, commands, events and digests. The 0¢ panel matches for every seed. |
 | Acceptance: 3¢ profile | A 3¢ capture round-trips. Replaying it under the 0¢ ID reports a mismatch at setup. An unknown ID is rejected before setup. |
 | Acceptance: CLI | At two and four seats, each seat has three loot cards and 3¢ before the first draw. After it, only the starting seat has four cards and every balance is still 3¢. Direct `setup_game()` callers keep custom balances of 0¢ and 9¢. |
@@ -221,9 +233,10 @@ Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already
 | Outcome | Many headless games with streamed totals that can be trusted and reproduced. |
 | Priority | R19 cannot report a result without it. |
 | Prerequisites | Reproducible game profiles. Fair comparisons also use R17 observations, already delivered. |
-| Scope | Reuse `run_seed` and scenario replay. Record revision, profile and deck hash, seed derivation, seats, policies, configuration, cap policy, winners, turns, termination reason and selected traces. Derive each game's RNG from a master seed and game index, never from worker or execution order. Keep policy RNG apart from referee RNG. |
-| Non-goals | Throughput work, multiprocessing and million-game runs. |
+| Scope | Reuse `run_seed` and scenario replay. Record revision, profile and deck hash, seed derivation, seats, policies, configuration, cap policy, winners, turns, termination reason and selected traces. In a trace, record each command's actor, stable command and decision IDs, and choices. Derive each game's RNG from a master seed and game index, never from worker or execution order. Keep policy RNG apart from referee RNG. Add a small seeded generator of bounded command sequences that checks invariants beyond what a bot reaches. |
+| Non-goals | Throughput work, multiprocessing and million-game runs, which belong to [LATER](#r1845-and-r1945--performance-and-variants). |
 | Acceptance | The same seeds twice give identical outcomes and digests. One batch equals its shards joined in order. Wins + ties + caps + errors = attempts. |
+| Acceptance: generated sequences | They check conservation, stale targets and subscriptions, priority and actor validity, once-only outcomes and progress. A failure saves its seed and commands so it can be replayed. |
 | Failure cases | Inject a stall, an illegal command, a logical timeout and an altered trace. Classify referee no-progress as an engine error, and separate the observed reason from its diagnosis. Replay a selected failure without running the policy again. |
 | Reporting | Peak memory in summary mode at growing batch sizes, and games and commands per second with machine, Python and log settings. No minimum rate is required. Summary mode does not keep every game in memory. |
 | Verify | New runner tests, the fixed panel, and a check of which state fields the final digest does not cover. |
@@ -236,10 +249,11 @@ Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already
 |---|---|
 | Outcome | One reproducible 500-game comparison with stated uncertainty. |
 | Priority | First direct attempt at the project's question. |
-| Prerequisites | Batch runs, and a public policy that really uses the chosen mechanic, including off-turn choices. The combat bot never buys, activates or plays loot in the panel. |
-| Scope | Pilot first: measure how often the card is offered, obtained and used. Then run paired seeds with reversed seats. Fix the intervention, comparator, legal profile, policy, outcome and estimand before running. |
+| Prerequisites | Batch runs for the pilot and the comparison. The scoring policy needs only R17 observations, so it can be built in parallel with them. |
+| Scope | **First, a scoring policy.** The three bots take the first command of a preferred type, and the combat bot never buys, activates or plays loot in the panel. The new policy scores the offered commands and decisions, including off-turn choices, from its `Observation` alone and with its own RNG. **Then a pilot:** measure how often the card is offered, obtained and used. **Then the comparison:** run paired seeds with reversed seats. Fix the intervention, comparator, legal profile, policy, outcome and estimand before running. |
 | Non-goals | Reinforcement learning, bot strength as a release gate, and general claims about a card. |
-| Acceptance | Publish the protocol, wins, losses, ties, caps and errors, the seat split, uncertainty per pair, and sensitivity to caps and errors. A second run reproduces the totals. The historical 55% target is a hypothesis. |
+| Acceptance | Publish the protocol, wins, losses, ties, caps and errors, the seat split, uncertainty per pair, and sensitivity to caps and errors. A second run reproduces the totals. The old plan's 55% target stays an experiment, not a pass mark. |
+| Acceptance: policy | It plays full games with only offered commands, uses the chosen mechanic, and two states that differ only in secrets give the same choice. |
 | Stop rule | **If the pilot shows no exposure, no effect can be estimated.** Stop the analysis and fix the policy or the scenario. |
 | Risks | Ownership follows from winning as much as it causes it, so correlation is not evidence of strength. Paired seeds reduce variance but do not match later draws once commands differ. Comparing two bots is a different question from comparing a card. |
 | Verify | Rerun the published protocol from its revision, profile, seeds and policies. |
@@ -250,7 +264,7 @@ Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already
 | Field | Content |
 |---|---|
 | Outcome | More certified designs, each closed end to end. |
-| Priority | Continuous lane on track B after tasks 2 and 3. |
+| Priority | Continuous lane on track B after task 2. Only group-damage designs also wait for task 3. |
 | Prerequisites | All other requirements of the chosen design are proven in code. The identity check from task 2 applies to every card, including the [46 designs without a destination](EFFECT_INVENTORY.md#base-game-v2-delivery-routing). |
 | Selection rule | Count only designs whose other conditions are all met. On a tie, prefer the higher correctness risk, then a second user of the same capability, then the smaller surface. Propose the smallest coherent set and wait for the maintainer's choice before coding. |
 | Non-goals | Default demo changes, a language that can express every card, and designs whose other needs are missing. |
@@ -260,20 +274,26 @@ Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already
 | Verify | The card's public acceptance file, then the [delivery checks](#definition-of-done). |
 | Evidence | Certification decision and what it does not cover, recorded in the PR that registers the card. |
 
-**Capability order.** Checked against the [maps](EFFECT_INVENTORY.md#remaining-designs-by-missing-capability) at `d594306`. The cents effects shipped in PR #100, which also closed Curse of Greed.
+**Capability order.** Checked against the [maps](EFFECT_INVENTORY.md#remaining-designs-by-missing-capability) at `d594306`. PR #100 shipped the gain or loss of cents by one player and closed Curse of Greed. A capability not listed here follows the selection rule. That covers the single missing parts of Mom's Dead Hand, The Polaroid and There's Options, and the mandatory extra attack of Conquest, Envy and Portal, which stays under R23.4.
 
 1. **A controller destination for `transfer_item`**, for Pay To Play and Contract From Below. The effect requires two bound targets today. Test control, the exact copy, counters, and both paid costs.
-2. **Pile and slot variants**, starting with the shared "one on top, the rest on the bottom" operation of IV The Emperor, IX The Hermit and XVIII The Moon.
-3. **Item recharge, temporary player stats, and the damage-to-controller condition.**
-4. **Group damage selectors**, only after [task 3](#3-r24-and-r173--multi-target-damage-investigation).
-5. **Counters, "if you do", cancelling everything unresolved, and item-to-soul.** These come before the characters, which depend on their starting items.
-6. **Characters**, then **copies** last.
+2. **The remaining cents parts:** theft, computed amounts, costs and an each-player selector. Most of these designs need another capability too, so apply the selection rule before choosing.
+3. **Pile and slot variants**, starting with the shared "one on top, the rest on the bottom" operation of IV The Emperor, IX The Hermit and XVIII The Moon.
+4. **Item recharge, temporary player stats, and the damage-to-controller condition.**
+5. **Group damage selectors**, only after [task 3](#3-r24-and-r173--multi-target-damage-investigation).
+6. **Counters, "if you do", cancelling everything unresolved, and item-to-soul.** These come before the characters, which depend on their starting items.
+7. **Characters**, then **copies** last.
 
-**Certification backlog.** These have public acceptance but no recorded certification: Stoney, I. The Magician, Decoy, Incubus, Chaos, Remote Detonator, Soul of Gluttony, Soul of Greed, Soul of Guppy, Wizoob, Holy Dinga, and the ten [fixed-reward monsters](EFFECT_INVENTORY.md#r26-fixed-reward-monster-pack).
+**Certification backlog.** Designs with public acceptance but no recorded certification include Stoney, I. The Magician, Decoy, Incubus, Chaos, Remote Detonator, Soul of Gluttony, Soul of Greed, Soul of Guppy, Wizoob, Holy Dinga, Yum Heart, and the ten [fixed-reward monsters](EFFECT_INVENTORY.md#r26-fixed-reward-monster-pack). Registered cards among the [46 designs without a destination](EFFECT_INVENTORY.md#base-game-v2-delivery-routing), such as Cursed Gaper and We Need to Go Deeper!, also need a decision.
 
 ### R20, R21, R22 and R25 — Residual card families
 
-Finish the remaining cases without reopening the delivered providers. Each family is L, independent of the others, and follows the R26 selection rule and fields above, plus these requirements.
+Finish the remaining cases without reopening the delivered providers. Each family is L and follows the R26 selection rule and fields above, plus the requirements below. Some cases need a capability from the [R26 order](#r26--next-base-game-v2-increments), which builds it once for every user:
+
+- the damage-to-controller condition, for Guppy's Hairball and Swallowed Penny
+- cancelling everything unresolved, for Broken Ankh, and item-to-soul, for Lost Soul
+
+Curse of the Blind waits for the curse aura listed under R25. The other cases do not wait for each other.
 
 | Family | Remaining work | Acceptance specific to the family |
 |---|---|---|
@@ -333,7 +353,7 @@ XL. **Enter when** the needed families, open rulings and profiles are done.
 
 ### R17.1 and R17.2 — All-human table options
 
-L. **Enter when** the maintainer prioritizes them. Timing and replay are ready. The maintainer requested table talk and undo on 18 December 2026. Both apply only when **every seat is human**. Tables with a CPU or AI seat, diagnostics and simulations keep explicit passing, no undo and unchanged traces.
+L. **Enter when** the maintainer prioritizes them. Timing and replay are ready. The maintainer requested table talk and undo on 18 December 2026. These two apply only when **every seat is human**. Tables with a CPU or AI seat, diagnostics and simulations keep explicit passing, no undo and unchanged traces.
 
 **Table-talk priority (R17.1).** After an action, the priority holder chooses one option:
 
@@ -352,13 +372,14 @@ Skipped seats get no handoff, so the mode relies on fair play. It is a presentat
 
 *Test* undo after an action, after a Resolve or Give priority batch, repeated undo, nothing to undo, refusal at a roll, draw, reveal and shuffle, equal digests, conservation, and the same outcome when the same command is chosen again.
 
-**Optional passing (R17.1).** Investigate opt-in, revocable response preferences. A preference submits only the offered `PassPriority` for its own seat, keeps the offered action set, is checked again at each window and stops for mandatory choices. Test opt-out, off-turn responses, changed stack or roll state, and exact replay. The existing sole-pass helper stays the baseline.
+**Optional passing (R17.1).** This one is not limited to all-human tables. Investigate opt-in, revocable response preferences. A preference submits only the offered `PassPriority` for its own seat, keeps the offered action set, is checked again at each window and stops for mandatory choices. Test opt-out, off-turn responses, changed stack or roll state, and exact replay. The existing sole-pass helper stays the baseline.
 
 ### R18.4–5 and R19.4–5 — Performance and variants
 
 M. **Enter when** correctness contracts are stable and there is a measurable question.
 
 - Add a larger, versioned correctness panel beside the fixed 20 seeds. Choose seeds that exercise long games, other starting seats and policies, short piles, decisions and known failures. Publish the composition and cap rationale first. It adds to card acceptance and never replaces it.
+- Million-game runs and multiprocessing belong here.
 - Measure on controlled hardware, log settings and profiles. Adopt only measured gains with identical outcomes and digests.
 
 ### R27.1–5 — Graphical alpha
@@ -377,17 +398,17 @@ L. **Enter when** R17 views and a stable profile exist and the human value is co
 
 ### R27.6–10 — Graphical beta and release
 
-XL. **Enter when** the alpha is done and effect feedback, accessibility and configuration are ready. The release also needs R18.6 replay, the certified R26 profile and tested packaging.
+XL. **Enter when** the alpha is done and effect feedback, accessibility and configuration are ready. Difficulty labels also need R19 results. The release also needs R18.6 replay, the certified R26 profile and tested packaging. Full task wording is in the [previous roadmap][prev-r27].
 
 | Task | Must deliver |
 |---|---|
-| R27.6 Card states | Legal, selected, targeted and affected states with icons or text as well as colour. Counters, charge, modifiers and their durations. No hidden effect sources. |
+| R27.6 Card states | Legal, selected, targeted and affected states with icons or text as well as colour. Eternal and charge states, counters, modifiers and their durations. No hidden effect sources. |
 | R27.7 Usability | Inspection, tooltips, target links, animations, history, keyboard use, reduced motion and colour-independent cues. Skipping animation changes no outcome. |
 | R27.8 Match setup | Profile, seed, seats, policies and pacing. Label incomplete profiles. Difficulty labels need measured behaviour (R19). |
 | R27.9 Replay tools | Step through R18.6 traces, find a divergence and export a bug report. Privileged views stay separate, and the AI is not run again. |
 | R27.10 Release | Certified Base V2 profile, packaging and licences checked, platform instructions, automated and manual UI acceptance. |
 
-**Exit.** A person completes local games against AI without the CLI. Cover purchase, attack, off-turn response, pending die, cancellation, invalid target, recharge, delegated choice and modifier expiry. Traces and digests are identical with animations on, off and headless. Headless installs contain no GUI dependency. A failing engine rule returns to its original owner.
+**Exit.** A person completes local games against AI without the CLI. Cover purchase, attack, off-turn response, pending die, cancellation, invalid target, recharge, delegated choice and modifier expiry. Traces and digests are identical with animations on, off and headless. Headless installs contain no GUI dependency. A failing engine rule returns to its original owner. A client workaround never counts as certification.
 
 ### CI 6b — `src/` layout
 
@@ -409,14 +430,16 @@ These create no work until a concrete case and maintainer approval exist:
 flowchart LR
   T1[NOW 1: replay baseline] --> P[R23.4 + R18: profiles]
   P --> B[R18: batch runs]
+  Q[R19: scoring policy] --> E
   B --> E[R19: exposure pilot]
   E --> C[R19: 500-game comparison]
 
   T2[NOW 2: Chest identity] --> I[R26: increments]
   T3[NOW 3: group damage] --> G[R26: group-damage designs]
+  I --> F[R20-R22, R25: residual families]
   I --> Z[R26: Base V2 closure]
   G --> Z
-  F[R20-R22, R25: residual families] --> Z
+  F --> Z
   P --> Z
 
   A6[CI 6a: wheel] --> C6[CI 6c: artifact]
@@ -425,6 +448,7 @@ flowchart LR
   P --> GA[R27.1-5: alpha]
   GA --> GB[R27.6-8: beta]
   GB --> GR[R27.9-10: release]
+  C -.difficulty labels.-> GB
   B --> GR
   Z --> GR
   C6 --> GR
@@ -432,7 +456,7 @@ flowchart LR
 
 | Goal | Critical path | Free to run in parallel |
 |---|---|---|
-| First comparison | Replay baseline → 0¢ extraction → profile selection and replay → batch runs → exposure pilot → comparison | The 3¢ CLI default. No GUI or full catalog is needed. |
+| First comparison | Replay baseline → 0¢ extraction → profile selection and replay → batch runs → exposure pilot → comparison. The pilot also needs the scoring policy | The scoring policy and the 3¢ CLI default. No GUI or full catalog is needed. |
 | Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings, Chest and the damage diagnosis. Only group-damage cards wait for task 3. |
 | Package | 6a → 6c. Separately, 6a + 1c → 6b if justified | 2b and mutation targets |
 | Client | R17 and a profile → alpha → beta → release with R18.6, R26 and packaging | Licence checks and an interaction prototype |
@@ -461,7 +485,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | 6b `src/` layout | **Deferred**, [LATER](#ci-6b--src-layout) | Needs 6a, 1c and a documented benefit. |
 | 6c Verified artifact | **Open**, [NEXT](#ci-6a-and-ci-6c--verified-package-artifact) | Follows 6a directly. It no longer waits for 6b. |
 
-**Re-measurement is due.** Decisions 4b and 5c used a suite of 1,050 cases that took 3–4 s in CI. At `d594306` the CI pytest step took 23 s for 1,622 cases. The plan says to measure again when the suite size changes. Run the existing manual xdist workflow and record the result. The decisions stand until new numbers justify a proposal.
+**Re-measurement is due.** The suite has grown since decisions 4b and 5c, and the plan says to measure again when its size changes. See [the task alongside NOW](#alongside-now-serial-and-parallel-timing).
 
 **Controls to keep.** Changing any of these needs a stated reason in the PR and maintainer approval:
 
@@ -478,10 +502,10 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 
 | Question | Owner and gate |
 |---|---|
-| Which obligation is consumed when several restricted and unrestricted attack grants fit one declaration, and what if none is legal? | R23.4, before Portal, Conquest or Ambush!. Test several grants, optionality, cancellation and a forced end. |
+| Which obligation is consumed when several restricted and unrestricted attack grants fit one declaration, and what if none is legal? | R23.4, before Portal, Conquest, Envy or Ambush!. Test several grants, optionality, cancellation and a forced end. |
 | Does Ambush! grant two more deck attacks, or two in total? | R23.4 ruling, before the card. |
 | At what stage and amount do Dople, Evil Twin and Rage Creep duplicate damage, and how are linked instances prevented? | R24, before these cards. Test two seats, both neighbours and shields, with no recursive copy. |
-| How do simultaneous damage and death resolve for a group? | R24, [NOW task 3](#3-r24-and-r173--multi-target-damage-investigation). |
+| In what order do the player and monster halves of one group-damage ability resolve? The order inside each half is [settled by the rulebook](#3-r24-and-r173--multi-target-damage-investigation). | R24, NOW task 3. |
 | Does looking at an empty deck recycle its discard? | R20. State the interpretation in [pile_operations.py](foursouls/engine/pile_operations.py) and test it. |
 | What happens when a deck and its discard cannot supply a full draw and the card does not say? | R20, before the first card that needs it. |
 | Who claims a bonus soul when two players qualify at the same time? | R22, before bonus-soul certification. |
@@ -508,7 +532,7 @@ A conservation or privacy defect stops the affected path until it is fixed.
 
 ### Open follow-ups
 
-Small items kept from earlier reviews. Take one when its file is already open, or as a small PR of its own. None blocks NOW.
+Items kept from earlier reviews. None blocks NOW. Display and test items can join a PR that already opens the same file. **Rules changes**, marked below, need their own candidate and a panel comparison, because they can change seeded traces.
 
 | Owner | Item |
 |---|---|
@@ -518,18 +542,20 @@ Small items kept from earlier reviews. Take one when its file is already open, o
 | R17.3 | Debug shows no physical copy ID for a source that has left the board ([render.py](foursouls/cli/render.py)). |
 | R17.3 | The combat preview does not show when a shield expires. |
 | R17.3 | The stack panel does not show which deck Sack Head chose, or which mode Incubus chose. |
+| R17.3 | The hand discard in printed sequences records display names in its event payload. No production card uses it yet. |
 | R20 | The rejection snapshot in the [Trinket tests](tests/acceptance/test_r20_trinket_pack.py) omits shop and monster slots. |
 | R20 | Looking at an empty deck with a non-empty discard is untested. A look never recycles, so after both piles were empty, later discards stay unseen until the next draw. |
 | R20 | Moving a card to the bottom with Cain's Eye emits no public event. |
 | R22 | Tests do not show a transferred curse firing on its new owner's turn, or an opponent's view of a mixed hand during Curse of Amnesia. |
 | R22 | Not reachable through public commands yet: Curse of Pain's source leaving while its trigger waits, two copies of one curse, and a control change between trigger and resolution. |
-| R23.4 | `BuyShop` chooses and pays in one command, with no declaration window. Buying the top treasure card is not offered, so Steamy Sale!'s shop-only discount is untested against it. |
-| R23.4 | At end of turn the engine discards the excess hand by position. The player does not choose. |
-| R24 | The rulebook makes the game the source of "take damage". Several events and monsters record the card instead. Add a game-sourced primitive before a card reads that source. |
-| R24 | No player can act between a death trigger resolving and the rewards. An added slot left empty by an empty supply is not refilled later. |
+| R23.4 | **Rules change.** `BuyShop` chooses and pays in one command, with no declaration window. Buying the top treasure card is not offered, so Steamy Sale!'s shop-only discount is untested against it. |
+| R23.4 | **Rules change.** The mandatory unrestricted extra attack is not implemented. Test Portal against Monster Manual, an impossible forced grant with forced end of turn, and several grants at once. |
+| R23.4 | **Rules change.** At end of turn the engine discards the excess hand by position. The player does not choose. |
+| R24 | **Rules change.** The rulebook makes the game the source of "take damage". Several events and monsters record the card instead. Add a game-sourced primitive before a card reads that source. |
+| R24 | **Rules change.** No player can act between a death trigger resolving and the rewards. An added slot left empty by an empty supply is not refilled later. |
 | R24 and R26 | Wizoob lacks a test for a changed soul area and for a cancelled trigger. Holy Dinga lacks healing tests during pending, prevented and committed death. |
-| R26 | Bony (Four Souls+ V2) triggers on attacks against any monster. By the same rule it should react only to attacks against itself. |
-| R26 | Setup has no player-count filter, so a two-player layout keeps 3+ cards such as Razor Blade. |
+| R26 | **Rules change.** Bony (Four Souls+ V2) triggers on attacks against any monster. By the same rule it should react only to attacks against itself. |
+| R26 | **Rules change.** Setup has no player-count filter, so a two-player layout keeps 3+ cards such as Razor Blade. |
 | R26 | Title audit for all implemented cards, including "Swarm Of Flies", "Xl Floor!" and the mixed-demo printings. |
 | R26 | Covering a roll-trigger pack monster is tested at unit level only. No registered card grants an extra turn, so Famine's interaction uses a queued one. |
 
@@ -568,7 +594,7 @@ git diff --check
 
 **Before starting**
 
-1. Read [AGENTS.md](AGENTS.md). Check `main`, open PRs and any active delivery in the project's coordination journal and checkpoint.
+1. Read [AGENTS.md](AGENTS.md). Check `main` and open PRs. The `delivery-state` branch on `origin` holds the coordination journal and shows whether another session owns a delivery. If you use the delivery plugin, also read its private checkpoint.
 2. Take the first open NOW task whose prerequisites pass. If none is available, take the highest NEXT item that does not cross a dependency.
 3. Look for its exit evidence in code and tests. **If it is already met, update the documents instead of building it again.**
 4. If a prerequisite fails, record the first failing case and suspend only what depends on it.
@@ -581,7 +607,7 @@ git diff --check
 - a certification, a card selection or a default-demo change is due
 - publishing outside the repository, or committing generated evidence, is proposed
 
-**Record for each delivery:** task ID, source, base and head SHA, commands with results, local and CI status, deviations and the next blocker.
+**Record for each delivery, in the PR description:** task ID, source, base and head SHA, commands with results, local and CI status, deviations and the next blocker.
 
 **After each PR**
 
@@ -615,7 +641,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
 | R18 statistics pipeline | Split into baseline, profiles, batch and performance | NOW 1, NEXT, LATER |
 | R23.4 starting coins and profile | Split: baseline first, then extraction, then 3¢ | NOW 1, NEXT |
-| R19 comparison | Modified: an exposure pilot comes first | NEXT |
+| R19 heuristic bot and comparison | Modified: scoring policy, then an exposure pilot, then the comparison | [NEXT](#r1913--r196--first-controlled-comparison) |
 | R20.1, R20.2, R20.3 and R20.6 | Completed, [#12](https://github.com/alepiaz/FourSouls/pull/12), [#24](https://github.com/alepiaz/FourSouls/pull/24), [#48](https://github.com/alepiaz/FourSouls/pull/48)–[#50](https://github.com/alepiaz/FourSouls/pull/50) | [Evidence](IMPL_STATUS.md#r201-movement-and-pile-operations) |
 | R20 Trinkets | Five certified on [#82](https://github.com/alepiaz/FourSouls/pull/82). Five retained | [NEXT](#r20-r21-r22-and-r25--residual-card-families) |
 | R21.1–3 and R21.6 | Completed, [#51](https://github.com/alepiaz/FourSouls/pull/51)–[#54](https://github.com/alepiaz/FourSouls/pull/54) | [Evidence](IMPL_STATUS.md#r213-base-game-v2-interaction-pack) |
@@ -623,14 +649,14 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R22 curses | Amnesia, Pain and Loss certified on [#85](https://github.com/alepiaz/FourSouls/pull/85), Greed on [#100](https://github.com/alepiaz/FourSouls/pull/100). The Blind retained | NEXT |
 | R22.2 and R22.5 rooms | Deferred beyond Base V2 | [OUT OF SCOPE](#out-of-scope) |
 | R23.1–3, R23.5 and R23.6 | Completed, [#13](https://github.com/alepiaz/FourSouls/pull/13), [#14](https://github.com/alepiaz/FourSouls/pull/14), [#16](https://github.com/alepiaz/FourSouls/pull/16), [#21](https://github.com/alepiaz/FourSouls/pull/21), [#25](https://github.com/alepiaz/FourSouls/pull/25), [#41](https://github.com/alepiaz/FourSouls/pull/41) | [Timing](IMPL_STATUS.md#r236-cross-window-timing) |
-| R23.4 timing | Completed for scheduling, setup and combat, [#26](https://github.com/alepiaz/FourSouls/pull/26) and [#30](https://github.com/alepiaz/FourSouls/pull/30). Purchase declaration, hand-limit choice and the obligation ruling retained | [Follow-ups](#open-follow-ups), [decisions](#decisions) |
+| R23.4 timing | Completed for scheduling, setup and combat, [#26](https://github.com/alepiaz/FourSouls/pull/26) and [#30](https://github.com/alepiaz/FourSouls/pull/30). Purchase declaration, hand-limit choice, the mandatory extra attack and the obligation ruling retained | [Follow-ups](#open-follow-ups), [decisions](#decisions) |
 | R24.1–5 and Tasks groups 1–3 | Completed, [#27](https://github.com/alepiaz/FourSouls/pull/27), [#28](https://github.com/alepiaz/FourSouls/pull/28), [#33](https://github.com/alepiaz/FourSouls/pull/33)–[#36](https://github.com/alepiaz/FourSouls/pull/36), [#39](https://github.com/alepiaz/FourSouls/pull/39), [#40](https://github.com/alepiaz/FourSouls/pull/40) | [Evidence](IMPL_STATUS.md#r245-integrated-combat-and-death-scenarios) |
 | R25.1–5 and Stoney | Completed, [#45](https://github.com/alepiaz/FourSouls/pull/45), [#59](https://github.com/alepiaz/FourSouls/pull/59)–[#63](https://github.com/alepiaz/FourSouls/pull/63). Stoney certification retained | [Previous section][prev-r25], NEXT backlog |
 | R26 fixed-reward pack and I. The Magician | Completed, [#43](https://github.com/alepiaz/FourSouls/pull/43), [#44](https://github.com/alepiaz/FourSouls/pull/44). Certification retained | NEXT backlog |
 | R26 packs A, B and C | Completed and certified, [#86](https://github.com/alepiaz/FourSouls/pull/86), [#90](https://github.com/alepiaz/FourSouls/pull/90), [#92](https://github.com/alepiaz/FourSouls/pull/92) | [Inventory](EFFECT_INVENTORY.md#r26-roll-trigger-monster-pack) |
 | R26 ready designs A, B and C | Completed and certified, [#94](https://github.com/alepiaz/FourSouls/pull/94), [#96](https://github.com/alepiaz/FourSouls/pull/96), [#98](https://github.com/alepiaz/FourSouls/pull/98). All 20 eligible designs used | [Inventory](EFFECT_INVENTORY.md#r26-ready-designs-pack-a) |
 | R26 cents pack | Completed and certified, [#100](https://github.com/alepiaz/FourSouls/pull/100) | [Inventory](EFFECT_INVENTORY.md#r26-cents-pack) |
-| Seven designs not ready, and Monster Manual | Retained. Chest (loot) moved to NOW, Pay To Play and Contract From Below first in NEXT | [Readiness list](EFFECT_INVENTORY.md#other-designs) |
+| Seven designs not ready, and Monster Manual | Retained. Chest (loot) moved to NOW, Pay To Play and Contract From Below first in NEXT, the others under the selection rule | [Readiness list](EFFECT_INVENTORY.md#other-designs) |
 | Routing of 241 designs | Consolidated in the inventory. 46 unrouted IDs added | [Routing](EFFECT_INVENTORY.md#base-game-v2-delivery-routing) |
 | R26 maps by missing capability | Consolidated in the inventory. Order stays here | [Maps](EFFECT_INVENTORY.md#remaining-designs-by-missing-capability) |
 | R26 closure exit | Retained | [LATER](#r26--base-game-v2-closure) |
@@ -638,7 +664,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | Shared execution contracts and migration choice | Consolidated in IMPL_STATUS | [Contracts](IMPL_STATUS.md#shared-execution-contracts) |
 | Dependency order and graph | Superseded | [Dependency map](#dependency-map-and-critical-path), [previous graph][prev-dep] |
 | Engineering findings table | Superseded. The engine findings went to R17 and R20–R25, now delivered. Replay and research gaps stay under R18 and R19, group damage under NOW 3 | [Previous table][prev-find] |
-| Test layers, regression gate and audit accounting | Consolidated | [Definition of Done](#definition-of-done), R26 closure |
+| Test layers, regression gate and audit accounting | Consolidated. Generated command sequences moved to R18 | [Definition of Done](#definition-of-done), [batch runs](#r1813--r186--verifiable-batch-runs), R26 closure |
 | Open rules and assumptions | Retained | [Decisions](#decisions) |
 | Status snapshots of 28 and 30 November | Removed as current status | [Baseline](#current-verified-baseline), [old snapshot][prev-snap] |
 | Pytest and CI/CD plan, steps 1a–6c | Consolidated for status and order. 6c modified to follow 6a | [CI table](#engineering-quality-and-cicd) |

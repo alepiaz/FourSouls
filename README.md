@@ -262,7 +262,7 @@ The rules model below is the delivery target. Combat damage from hits and misses
 ### Main rules concepts developers should think in
 
 #### Priority
-In the current kernel, priority governs normal commands. Future owner-bound resolution decisions may belong to a different player; see the roadmap's R23 contract.
+In the current kernel, priority governs normal commands. A decision made while an effect resolves belongs to its owner, who may be a different player. See the [shared execution contracts](IMPL_STATUS.md#shared-execution-contracts).
 When all players pass in sequence:
 - the top of the stack resolves, or
 - the game advances if nothing is on the stack and the phase allows it.
