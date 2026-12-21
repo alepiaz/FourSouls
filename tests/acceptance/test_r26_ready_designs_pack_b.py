@@ -32,8 +32,10 @@ chest roll belongs to the active player.
 from dataclasses import asdict
 
 import pytest
+from pydantic import ValidationError
 
 from agents.combat_bot import choose_command
+from foursouls.cards import monsters
 from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, LOOT_COIN
 from foursouls.cards.monsters import FLY, get_monster_def
 from foursouls.cards.names import pretty_name
@@ -58,6 +60,7 @@ from foursouls.engine.events import (
     StackItemResolved,
     TurnStarted,
 )
+from foursouls.engine.observation import HiddenDraw
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
     ActivateItem,
@@ -94,6 +97,7 @@ XL_FLOOR = CardId("XL_FLOOR!")
 FAMINE = CardId("FAMINE")
 CHAMPION_BELT = CardId("CHAMPION_BELT")
 CHEST = CardId("CHEST")
+CHEST_2 = CardId("CHEST_2")
 MONSTERS = (HOPPER, PIN, FAMINE)
 EVENTS = (SHOP_UPGRADE, XL_FLOOR, CHEST)
 PACK = (*MONSTERS, *EVENTS)
@@ -970,9 +974,9 @@ def test_events_show_public_names_while_resolving(monkeypatch, card):
 # ── Chest ────────────────────────────────────────────────────────────────────
 
 
-def _chest_world(monkeypatch, face, active):
+def _chest_world(monkeypatch, face, active, card=CHEST):
     """Slot 1 holds a Fly, the chest waits on the deck top."""
-    game = _game(monkeypatch, [FLY, CHEST, FLY, FLY], [6, face])
+    game = _game(monkeypatch, [FLY, card, FLY, FLY], [6, face])
     if active != A:
         complete_turn(game)
         reach_action(game)
@@ -992,6 +996,7 @@ def test_chest_face_pays_the_active_player_the_printed_amount(
     before = {seat: game.state.get_player(seat).cents for seat in (A, B)}
     chest = _ref("monster-1", CHEST)
     events = _reveal(game)
+    assert not any(isinstance(event, CardDrawn) for event in events)
     gains = [
         (e.player_id, e.cents)
         for e in events
@@ -1018,26 +1023,150 @@ def test_chest_face_pays_the_active_player_the_printed_amount(
     game.assert_card_conservation()
 
 
-def test_chest_waits_for_its_die_and_rejects_off_turn_commands(monkeypatch):
-    game = _chest_world(monkeypatch, 4, A)
+@pytest.mark.parametrize("active", [A, B])
+@pytest.mark.parametrize(
+    ("face", "count"), [(1, 1), (2, 1), (3, 2), (4, 2), (5, 3), (6, 3)]
+)
+def test_chest_loot_uses_the_printed_count(monkeypatch, face, count, active):
+    game = _chest_world(monkeypatch, face, active, CHEST_2)
+    other = B if active == A else A
+    player = game.state.get_player(active)
+    before = len(player.hand)
+    expected = game.zones.loot_deck.cards[-count:][::-1]
+
+    events = _reveal(game)
+
+    draws = [event for event in events if isinstance(event, CardDrawn)]
+    assert [(event.player_id, event.card_ref) for event in draws] == [
+        (active, card) for card in expected
+    ]
+    assert player.hand[before:] == expected
+    assert not any(
+        isinstance(event, CoinsGained) and event.reason != "monster_kill"
+        for event in events
+    )
+    rolls = [
+        event
+        for event in events
+        if isinstance(event, RollFinalized)
+        and event.category is not RollCategory.ATTACK
+    ]
+    assert [(roll.roller, roll.value) for roll in rolls] == [(active, face)]
+    assert (
+        next(i for i, event in enumerate(events) if isinstance(event, EventEntered))
+        < (events.index(rolls[0]))
+        < events.index(draws[0])
+    )
+    opponent_view = game.observe(other, events=events)
+    assert [
+        event for event in opponent_view.events if isinstance(event, HiddenDraw)
+    ] == [HiddenDraw(active, False)] * count
+    assert all(
+        event.card_ref not in expected
+        for event in opponent_view.events
+        if isinstance(event, CardDrawn)
+    )
+    assert (
+        next(seat.hand_size for seat in opponent_view.players if seat.seat == active)
+        == before + count
+    )
+    game.assert_card_conservation()
+
+
+@pytest.mark.parametrize(("recyclable", "expected"), [(2, 3), (0, 1)])
+def test_chest_loot_recycles_and_completes_when_supply_runs_out(
+    monkeypatch, recyclable, expected
+):
+    game = _chest_world(monkeypatch, 5, A, CHEST_2)
+    loot = game.zones.loot_deck.cards
+    game.state.get_player(B).hand.extend(loot[: -(1 + recyclable)])
+    game.zones.loot_discard.cards.extend(loot[-(1 + recyclable) : -1])
+    del loot[:-1]
+    expected_cards = loot + game.zones.loot_discard.cards[::-1]
+    chest = _ref("monster-1", CHEST_2)
+
+    events = _reveal(game)
+
+    assert len(expected_cards) == expected
+    assert [
+        event.card_ref for event in events if isinstance(event, CardDrawn)
+    ] == expected_cards
+    assert loot == game.zones.loot_discard.cards == []
+    assert game.zones.monster_discard.cards.count(chest) == 1
+    assert game.zones.monster_slots.get(0).card_ref == _ref("monster-2", FLY)
+    assert len(_locations(game, chest)) == 1
+    game.assert_card_conservation()
+
+
+def test_both_chest_printings_keep_their_own_card_identity(monkeypatch):
+    game = _game(monkeypatch, [FLY, CHEST, CHEST_2, FLY, FLY], [6, 5, 4])
+    coins = _ref("monster-1", CHEST)
+    loot = _ref("monster-2", CHEST_2)
+    assert (
+        pretty_name(get_monster_def(CHEST).card_id)
+        == pretty_name(get_monster_def(CHEST_2).card_id)
+        == "Chest"
+    )
+
+    events = _reveal(game)
+
+    assert [event.card_ref for event in events if isinstance(event, EventEntered)] == [
+        coins,
+        loot,
+    ]
+    assert [
+        event.cents
+        for event in events
+        if isinstance(event, CoinsGained) and event.reason != "monster_kill"
+    ] == [6]
+    assert len([event for event in events if isinstance(event, CardDrawn)]) == 2
+    assert game.zones.monster_discard.cards[-2:] == [coins, loot]
+    assert game.zones.monster_slots.get(0).card_ref == _ref("monster-3", FLY)
+    game.assert_card_conservation()
+
+
+@pytest.mark.parametrize("count", ["0", "-1", "x", "2.5", "true", "'2'", "null"])
+def test_chest_inline_draw_count_is_validated_when_loading(tmp_path, count):
+    fixture = tmp_path / "chest.yaml"
+    fixture.write_text(
+        "CHEST_2:\n"
+        "  is_event: true\n"
+        "  event_effect:\n"
+        "    type: roll_branches\n"
+        "    branches:\n"
+        f"      5: {{type: draw_loot, count: {count}}}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        ValidationError, match="draw_loot count for face 5 must be a positive integer"
+    ):
+        monsters._load_registry(fixture)
+
+
+@pytest.mark.parametrize("card", [CHEST, CHEST_2])
+def test_chest_waits_for_its_die_and_rejects_off_turn_commands(monkeypatch, card):
+    game = _chest_world(monkeypatch, 4, A, card)
     choose_attack(game, AttackMonster(0))
     _advance(game, lambda g: "Roll:non_attack" in _top_label(g))
     # The die is on the stack but the chest has not paid anything yet.
-    cents = game.state.get_player(A).cents
+    player = game.state.get_player(A)
+    cents, hand_size = player.cents, len(player.hand)
     holder = game.priority.current()
     other = B if holder == A else A
     _rejected(game, PassPriority(), other)
     _rejected(game, EndTurn(), A)
     _rejected(game, DeclareAttack(), B)
-    chest = _ref("monster-1", CHEST)
+    chest = _ref("monster-1", card)
     assert len(_locations(game, chest)) == 1
     game.assert_card_conservation()
     _settle(game)
-    assert game.state.get_player(A).cents == cents + 3
+    assert player.cents == cents + (3 if card == CHEST else 0)
+    assert len(player.hand) == hand_size + (2 if card == CHEST_2 else 0)
 
 
-def test_chest_shows_its_public_name_and_slot(monkeypatch):
-    game = _chest_world(monkeypatch, 4, A)
+@pytest.mark.parametrize("card", [CHEST, CHEST_2])
+def test_chest_shows_its_public_name_and_slot(monkeypatch, card):
+    game = _chest_world(monkeypatch, 4, A, card)
     choose_attack(game, AttackMonster(0))
     _advance(game, lambda g: "Roll:non_attack" in _top_label(g))
     for viewer in (A, B):
@@ -1092,7 +1221,7 @@ def _replay_run(card, seed, recorded=None):
     return commands, fingerprint, events
 
 
-@pytest.mark.parametrize("card", PACK)
+@pytest.mark.parametrize("card", (*PACK, CHEST_2))
 def test_policy_games_with_the_card_replay_identically(card):
     commands, first, events = _replay_run(card, 1)
     assert len(commands) > 30

@@ -337,8 +337,7 @@ FAMINE:
         - {type: skip_turn}
 
 # Base Game V2 (coins printing): https://foursouls.com/cards/b2-chest/
-# "Roll- 1-2: Gain 1c. 3-4: Gain 3c. 5-6: Gain 6c." The loot printing,
-# b2-chest_2, is not registered.
+# "Roll- 1-2: Gain 1c. 3-4: Gain 3c. 5-6: Gain 6c."
 CHEST:
   is_event: true
   event_effect:
@@ -350,6 +349,20 @@ CHEST:
       4: {type: gain_cents, amount: 3}
       5: {type: gain_cents, amount: 6}
       6: {type: gain_cents, amount: 6}
+
+# Base Game V2 (loot printing): https://foursouls.com/cards/b2-chest_2/
+# "Roll- 1-2: Loot 1. 3-4: Loot 2. 5-6: Loot 3."
+CHEST_2:
+  is_event: true
+  event_effect:
+    type: roll_branches
+    branches:
+      1: {type: draw_loot, count: 1}
+      2: {type: draw_loot, count: 1}
+      3: {type: draw_loot, count: 2}
+      4: {type: draw_loot, count: 2}
+      5: {type: draw_loot, count: 3}
+      6: {type: draw_loot, count: 3}
 
 # Base Game V2: https://foursouls.com/cards/b2-i_can_see_forever/
 # "Look at the top 6 cards of the loot deck. Put them back in any order, then

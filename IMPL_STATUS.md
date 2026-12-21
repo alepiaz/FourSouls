@@ -132,6 +132,12 @@ Limitation: a purchase may also be the top card of the treasure deck (rulebook, 
 
 Public commands verify registration with printed names, the exact hp and max hp, roll and ATK amounts, shop prices of 5 and the 0 floor with two and three copies, the allowance of exactly two attacks or two loot plays and the rejected third, the resets next turn, Empty Vessel toggling each bonus with the hand and the purse, rejection of a wrong actor, an absent slot, a third attack or loot play, an unaffordable purchase and activation of a passive card with unchanged state and RNG, a single physical location with one active binding that follows the controller and leaves with the item, replay with conservation, and the CLI showing each public name and 1-based shop slot with command keys only in debug. [Treasures](foursouls/data/treasures.yaml) · [Acceptance](tests/acceptance/test_r26_ready_designs_pack_a.py)
 
+### R26 Chest variants
+
+Base Game V2 has two Good Events called Chest. `CHEST` maps [the cents printing](https://foursouls.com/cards/b2-chest/) to 1, 1, 3, 3, 6 and 6 cents. `CHEST_2` maps [the loot printing](https://foursouls.com/cards/b2-chest_2/) to 1, 1, 2, 2, 3 and 3 loot cards. The event roll belongs to the active player and resolves through the ordinary stack and refill lifecycle. Each event keeps its physical card ID into the monster discard pile.
+
+The monster loader rejects explicit inline loot counts that are not positive integers. An omitted count means one card. The branch forwards the count to the existing draw proposal and recycling path. The maintainer ruled on 21 December 2026 that an exhausted loot deck and discard yield the cards available and the event completes. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_r26_ready_designs_pack_b.py)
+
 ### R26 ready designs pack B
 
 Six Base Game V2 designs load from the existing monster registry with no new primitive, schema field, event payload, command shape or engine change. They stay outside the default demo.
@@ -140,7 +146,7 @@ Six Base Game V2 designs load from the existing monster registry with no new pri
 - Shop Upgrade!: "Expand shop slots by 2. The active player may attack an additional time this turn." Two event-entered triggers, as the card's dividing line shows: one with two `expand_slots` shop instructions, one with `grant_attack`.
 - XL Floor!: "Expand monster slots by 1. The active player may attack an additional time this turn." Two event-entered triggers: one `expand_slots` monster instruction, one `grant_attack`.
 - Famine (boss, HP 2, DC 3, ATK 1, Loot 3 and 1 soul, confirmed by the printed card): "When this dies, the active player skips their next turn." A `MonsterDied` trigger on the card with the `active_player` target and `skip_turn`.
-- Chest (coins printing, `b2-chest`): "Roll- 1-2: Gain 1c. 3-4: Gain 3c. 5-6: Gain 6c." A `roll_branches` event effect with `gain_cents` 1, 1, 3, 3, 6, 6. The loot printing `b2-chest_2` is not registered.
+- Chest (coins printing, `b2-chest`): "Roll- 1-2: Gain 1c. 3-4: Gain 3c. 5-6: Gain 6c." A `roll_branches` event effect with `gain_cents` 1, 1, 3, 3, 6, 6. See [Chest variants](#r26-chest-variants) for the loot printing.
 
 Declared interpretations (extended rulebook, https://foursouls.com/rules/extended-rulebook/):
 - Hopper and Pin: the 6 is the final attack roll after modifiers, since abilities check a roll as it resolves, so a natural 5 raised to 6 is prevented and a natural 6 lowered to a 1 is a miss that the monster does not prevent. Only combat damage, the damage that results from an attack roll, is prevented; ability damage such as Bomb! after a prevented 6 still applies. The combat preview lists the prevention on a pending 6 and not on other faces.

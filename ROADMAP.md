@@ -60,7 +60,7 @@ Two tasks, in priority order. They can run in parallel, but must not edit `effec
 
 ### 2. R26 — Chest variant and identity validation
 
-**Status:** open · **Track:** B · **Complexity:** M
+**Status:** implemented and verified · **Track:** B · **Complexity:** M
 
 **Outcome.** Two cards with the same name stay separate from definition to discard, and the loot printing pays the right amount.
 
@@ -68,7 +68,7 @@ Two tasks, in priority order. They can run in parallel, but must not edit `effec
 
 **Prerequisites.** R15 dice on the stack, R20.1 bounded draws and R24.1 draw proposals, all delivered. Read both official pages: [`b2-chest`](https://foursouls.com/cards/b2-chest/) (cents, certified on [PR #96](https://github.com/alepiaz/FourSouls/pull/96)) and [`b2-chest_2`](https://foursouls.com/cards/b2-chest_2/) (loot 1 on 1–2, loot 2 on 3–4, loot 3 on 5–6).
 
-**Verified gap.** The monster loader accepts `{type: draw_loot, count: 3}`. `_resolve_inline_effect` in [ability_handlers.py](foursouls/cards/ability_handlers.py) then drops `count` and builds a one-card draw. `DrawLoot1Effect` in [effects.py](foursouls/rulesets/common/effects.py) already has a `count` field.
+**Verified gap.** Before this change, the monster loader accepted `{type: draw_loot, count: 3}`. `_resolve_inline_effect` in [ability_handlers.py](foursouls/cards/ability_handlers.py) then dropped `count` and built a one-card draw. `DrawLoot1Effect` in [effects.py](foursouls/rulesets/common/effects.py) already has a `count` field.
 
 **Scope.** Register `b2-chest_2` under its own key in [monsters.yaml](foursouls/data/monsters.yaml) and carry the count through the existing draw transaction. Add its display name to [names.py](foursouls/cards/names.py), because the default would turn a key such as `CHEST_2` into "Chest 2". **Non-goals:** the demo deck, Dark Chest 2, a general draw refactor and the title audit.
 
@@ -76,28 +76,28 @@ Two tasks, in priority order. They can run in parallel, but must not edit `effec
 
 1. In the inventory, link each audit ID to its runtime key, official source, normal entry path and test. If an identity is uncertain, block only that printing.
 2. Write the failing test first: the event enters from YAML, a public roll resolves, and one card arrives where the card says two or three.
-3. Pass the count through the existing builder and keep the default for other callers. Counts of 0, −1 and "x" load without an error today, because `_make_roll_branches` builds a branch only in play. Add the check to the load path in [monsters.py](foursouls/cards/monsters.py).
+3. Pass the count through the existing builder and keep the default for other callers. Previously counts of 0, −1 and "x" loaded without an error, because `_make_roll_branches` builds a branch only in play. Add the check to the load path in [monsters.py](foursouls/cards/monsters.py).
 4. Test through public commands, then ask the maintainer about certification before freezing the candidate.
 
 **Deliverables.** One YAML definition, the count on the inline branch, acceptance tests, and the inventory and implementation updates.
 
 **Acceptance.**
 
-- [ ] Final faces 1–6 give the active player 1, 1, 2, 2, 3 and 3 loot cards, and no cents.
-- [ ] The cents printing still pays 1, 1, 3, 3, 6 and 6 cents, and no loot.
-- [ ] Every existing `draw_loot` branch still draws one card.
-- [ ] Zero, negative and non-integer counts fail when the card loads.
-- [ ] Both printings display as "Chest".
-- [ ] A wrong actor leaves state and RNG unchanged.
-- [ ] A short loot deck recycles its discard. The event reaches discard once and its slot refills.
-- [ ] Opponents see how many cards were drawn, not which ones.
-- [ ] Replay and conservation pass. The fixed panel matches its parent for every seed.
+- [x] Final faces 1–6 give the active player 1, 1, 2, 2, 3 and 3 loot cards, and no cents.
+- [x] The cents printing still pays 1, 1, 3, 3, 6 and 6 cents, and no loot.
+- [x] Every existing `draw_loot` branch still draws one card.
+- [x] Zero, negative and non-integer counts fail when the card loads.
+- [x] Both printings display as "Chest".
+- [x] A wrong actor leaves state and RNG unchanged.
+- [x] A short loot deck recycles its discard. The event reaches discard once and its slot refills.
+- [x] Opponents see how many cards were drawn, not which ones.
+- [x] Replay and conservation pass. The fixed panel matches its parent for every seed.
 
 **Verify.** `python -m pytest tests/acceptance/test_r26_ready_designs_pack_b.py tests/acceptance/test_r26_combat_death_pack_c.py tests/acceptance/test_deck_recycling.py` plus the new tests, then the [delivery checks](#definition-of-done).
 
 **Dependencies.** None. Merge it before or after task 3 if both edit `effects.py`.
 
-**Risks and questions.** The audit marks `b2-chest_2` as provisional because its page could not be read then. The page answered on 19 December 2026, so confirm the mapping again. If the deck and discard both run out and the rules do not settle the result, record the ruling before writing that test.
+**Evidence and ruling.** The official pages were refreshed on 21 December 2026 and confirm both Base Game V2 printings and their distinct outcomes. The historical audit records the earlier provisional identity. The maintainer ruled that if the loot deck and discard together cannot supply the printed count, the player draws the available cards and the event completes.
 
 ### 3. R24 and R17.3 — Multi-target damage investigation
 

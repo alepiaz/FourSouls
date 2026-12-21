@@ -20,6 +20,7 @@ _CARD_NAMES: dict[str, str] = {
     "BLOODY_PENNY": "Bloody Penny",
     "I_THE_MAGICIAN": "I. The Magician",
     # Event cards
+    "CHEST_2": "Chest",
     "CURSED_CHEST": "Cursed Chest",
     "WE_NEED_TO_GO_DEEPER": "We Need To Go Deeper!",
     # Monsters
