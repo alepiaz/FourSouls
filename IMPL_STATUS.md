@@ -282,7 +282,7 @@ Diagnosed on 22 December 2026 at `2bb82f1` through public commands with two and 
 
 `queue_player_deaths` in [combat.py](foursouls/rulesets/common/combat.py) stacks simultaneous player deaths in fixed seat order. With one damage instance per recipient, each death is stacked after its own instance, so that order no longer decides the result for Blank Rune. It still does for Mama Mega.
 
-**Known limits, shared with Bomb! and every other user of `DealDamageEffect`.** Damage to a player already at 0 HP changes nothing and does not kill them again, but the events still report the full amount as committed. The stack panel names the source of a damage entry and not its recipient, so the entries of one Blank Rune look alike.
+**Known limits, shared with Bomb! and every other user of `DealDamageEffect`.** Damage to a player already at 0 HP is not marked and does not kill them again, as the rulebook says (Damage). The events still report the full amount as committed. The stack panel names the source of a damage entry and not its recipient, so the entries of one Blank Rune look alike.
 
 **Open ruling.** The rulebook does not say whether Mama Mega's monster damage or its player damage resolves first. The closest rule is "If an ability says 'Each player and each monster dies', monsters would die first, followed by players" (Each), which covers deaths and not damage. The tests do not depend on the answer. Only the Mama Mega migration needs it.
 
@@ -1303,6 +1303,7 @@ The rules that depend on this zone:
 ## Damage
 
 **"Damage is put on the stack targeting an object. When it resolves, it is marked on the object."**
+- Superseded: `QueueAbilityDamageEffect` puts ability damage on the stack, and `AllPlayersTakeDamageEffect` now uses it. `AoDamageEffect` still marks damage directly, as described in the [group damage diagnosis](#r24-and-r173-group-damage-diagnosis). The original assessment follows.
 - ❌ **Core architectural gap.** Damage is never a first-class stack item in the current engine. Every damage-dealing effect in `effects.py` (`DealDamageEffect`, `AllPlayersTakeDamageEffect`, `CombatMissDamageEffect`, etc.) applies HP reduction directly inside `apply()` with no intermediate stack representation. The sole exception is `CombatMissDamageEffect`, which is itself a stack item — but it applies the damage directly when it resolves, without creating a further "damage" stack item. This means players can never respond between "damage is declared" and "damage is marked". [Hard] — a proper damage-on-stack system would represent each damage instance as a `DamageStackItem(target, amount, source)`, allowing Soul Hearts and other prevention tools to target it before it resolves.
 
 **"Objects cannot go below 0 HP. An object at 0 HP can still be targeted by damage but it won't be marked."**

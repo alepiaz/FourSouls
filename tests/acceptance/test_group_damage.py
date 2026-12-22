@@ -228,6 +228,9 @@ def test_group_damage_reports_each_recipient(monkeypatch, producer):
         for seat in game.state.turn_order:
             seen = of_type(game.observe(seat, events=events).events, kind)
             expect(len(seen), len(hits))
+    if producer is RUNE:  # the log still names the card behind the damage
+        outcomes = of_type(events, DamageOutcome)
+        assert {hit.source_card_ref for hit in outcomes} == {RUNE}
     # "Takes" has the game as its source, "deal" the item or its controller.
     source = (B, MAMA) if producer is MAMA else (None, None)
     dealt = of_type(events, DamageDealt)
