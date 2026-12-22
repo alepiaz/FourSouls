@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 def _make_aoe_damage(amount):
-    def make_tap_effect(target: "AnyTarget", game: "Game") -> "AoDamageEffect":
+    def make_tap_effect(target: AnyTarget, game: Game) -> AoDamageEffect:
         from foursouls.rulesets.common.effects import AoDamageEffect
 
         return AoDamageEffect(amount=amount, game=game)

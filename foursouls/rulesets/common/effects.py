@@ -1123,7 +1123,11 @@ class AoDamageEffect:
             and isinstance(entry.result, DecisionResult)
             and isinstance(entry.result.target, MonsterTarget)
         )
-        remaining = tuple(target for target in monsters if target not in chosen)
+        remaining = tuple(
+            target
+            for target in monsters
+            if isinstance(target, MonsterTarget) and target not in chosen
+        )
         if len(remaining) > 1:
             decision = self.game.ability_engine.resolution_options(
                 context, context.controller_id, frame.stack_id, remaining
@@ -1136,6 +1140,8 @@ class AoDamageEffect:
         self, frame: ExecutionFrame, monsters: tuple[MonsterTarget, ...]
     ) -> None:
         """Push in reverse, so the first recipient ends on top of the stack."""
+        if self.game.zones is None:
+            raise RuntimeError("group damage requires game zones")
         ctx = self.game.state
         controller_id = frame.context.controller_id
         source = frame.context.source
