@@ -236,6 +236,58 @@ Curse of the Blind waits for the curse aura listed under R25. The other cases do
 
 R16 cards still waiting for effects: Battery Bum and The Bone, with their [requirements](EFFECT_INVENTORY.md#r1637-content-decisions). Uniform test hands and boards can hide a leak or a wrong target, so use distinct cards.
 
+### R22.2 and R22.5 — Room deck and first room cards
+
+| Field | Content |
+|---|---|
+| Outcome | A game can use the optional room deck, and a first set of room cards works end to end. |
+| Priority | Brought into scope by the maintainer on 22 December 2026. It follows the game profiles, because a profile must say whether a game uses rooms. It does not block Base V2. |
+| Prerequisites | R22.2 needs the 0¢ profile extraction. R22.5 needs R22.2. |
+| Source | [Setup, Room Cards and The End Phase](https://foursouls.com/rules/extended-rulebook/#setup) in the rulebook. The official card search lists 68 current room cards, 61 of them from Requiem (22 December 2026). |
+| Scope of R22.2 | A fourth deck with its discard, and one room slot filled at setup. The topmost room is public, in play and controlled by the game. The slot refills like the other slots. Only the active player may activate a room, and "you" on a room means the active player. After the hand limit in the end phase, if a monster died that turn, the active player may discard a room. |
+| Scope of R22.5 | A small first pack with at least one static, one triggered and one activated room. Candidates to check: Blessing of Greed, Samson's Blessing and Slot Machine. The [R26 selection rule](#r26--next-base-game-v2-increments) applies, and the maintainer chooses before coding. |
+| Non-goals | Rooms that can be attacked (Gus, Daily Run), player-against-player rooms (Battle Royale), other expansion cards, and the solitaire and co-op rules. The default demo stays without rooms. |
+| Deliverables | A room definition and loader, the deck, discard and slot, the end-phase choice, the room area in the seat's view and in the CLI, and an inventory section for rooms that is separate from the 287 designs. |
+| Acceptance: off | With no room deck, setup, commands, events, digests and the fixed panel match the parent for every seed. |
+| Acceptance: on | Every room is in one place and replay matches. A non-active seat cannot activate a room, and a rejected command changes nothing. The end-phase choice appears only after a monster died, belongs to the active player and can be declined. The slot refills once, and an empty deck recycles its discard. |
+| Acceptance: other cards | Cards that name each deck or let a player choose a deck, such as Potato Peeler, Sack Head and XII. The Hanged Man, include the room deck only when the game uses it. |
+| Verify | New public-command tests at two and four seats, `python -m pytest tests/acceptance/test_deck_recycling.py tests/unit/test_scenario.py`, then the [delivery checks](#definition-of-done). |
+| Risks | It touches setup, zones and the end phase, which are shared surfaces, so run it alone on them. The end-phase choice sits next to the hand-limit choice that is still an [open follow-up](#open-follow-ups). |
+| Complexity and evidence | L for R22.2, S to L for each pack. One PR for the deck, then one for each pack. |
+
+### R27.1 — Graphical interaction prototype
+
+| Field | Content |
+|---|---|
+| Outcome | One clickable scene shows which GUI technology to use and whether the table layout works. |
+| Priority | Requested by the maintainer on 22 December 2026. It runs beside the game profiles and never ahead of them. |
+| Prerequisites | Met. It needs only the R17 viewer and the current demo. The alpha still waits for a stable profile. |
+| Reference | [Four Online Souls](https://fouronlinesouls.net/), build `app.8IYTa3tA.js`, the same build as our [study](docs/research/four-online-souls/README.md). Borrow layout and interaction ideas only. Its engine licence and artwork rights are unknown, so copy no code, images or fonts. |
+| Scope | Build the same two-seat scene in PySide6, in pygame-ce and as a local web page, where the Python engine runs on the player's machine and the browser only draws. The scene shows one `Observation` and submits offered actions: pass, play a loot card with a target, declare an attack, answer one decision. |
+| Non-goals | A full game, official artwork in the repository, animation, and online play. A local page does not bring online multiplayer into scope. |
+| Deliverables | A comparison table, a recommendation for the maintainer's choice, and the chosen scene as the start of R27.1. Discard the other two. |
+| Acceptance: comparison | Each option is scored on interaction, portability, testability and packaging, with the evidence for each score. |
+| Acceptance: boundary | The scene reads only its seat's `Observation` and submits only an offered action. An action chosen on an older view is rejected and the view refreshes. States that differ only in secrets draw the same scene. |
+| Acceptance: web option | The server listens on the loopback address only, rejects requests from other origins and binds each session to its seat. |
+| Acceptance: access | The whole scene works from the keyboard, and every icon has a readable name. The reference [lacks those names](docs/research/four-online-souls/UX_ANALYSIS.md). |
+| Verify | `python -m pytest tests/acceptance/test_viewer_cli.py`, new tests for the boundary, and an installation without GUI dependencies that still starts the CLI. |
+| Risks | The reference looks finished, so it is easy to copy its rules shortcuts as well. The table below separates the two. |
+| Complexity and evidence | M. PR with the comparison and the maintainer's decision. |
+
+**What to take from the reference.** Observed on the live site, its own screenshots and its public client on 22 December 2026.
+
+| In the reference | Here |
+|---|---|
+| Opponents at the top, shared board in the centre, own items and hand at the bottom. The board edge takes the active player's colour. | Same layout for two to four seats, with space for a room slot when the game uses rooms. Also name the active player, the priority holder and the acting seat in text. |
+| The stack is always visible, with one sentence per entry and the resolve button below it. A side strip keeps what already resolved. | Same. Build the sentences from the typed stack entry, never from card text. |
+| **Resolve** advances the table. Players talk to each other, and priority is not managed. | **Changed.** The button passes priority for its own seat and says so. The entry resolves only when every seat has passed. The [all-human shortcut](#r171-and-r172--all-human-table-options) stays separate. |
+| Fixed keys for resolve, end turn, purchase, attack, confirm and cancel. Digits appear only on the cards that can be chosen now. | Same idea, with our own keys. |
+| Unavailable actions stay visible in grey, and a tooltip gives the reason. | Grey means the engine offers no such action. Show a reason only if the engine supplies one. The client never works it out. |
+| A choice can be made on the board or from a list, with the number selected and the limits. | Same, driven by the pending decision. |
+| Rollback, cheat tools, coin gifts and emotes. | Not in the alpha. Undo stays under R17.2 and scenario tools under R27.9. |
+
+**Viewer gaps to close in the engine first.** `StackView` does not say who an ability damage entry will hit, which is already an [open follow-up](#open-follow-ups). `DecisionView` carries a stage and a kind but no readable prompt or limits. Both belong to R17.3, so the CLI gains them too.
+
 ### Engineering quality — Mutation targets
 
 | Field | Content |
@@ -281,7 +333,7 @@ XL. **Enter when** the needed families, open rulings and profiles are done.
 - **Entries.** Verify the 20 provisional IDs and reconcile the 53 extra copies to reach 340 physical entries before filters. Reject missing, duplicate and unknown IDs.
 - **Matches.** Mixed V2 decks pass victory, cap, replay and conservation checks.
 - **Accounting.** Report registered, demo-wired, partial, certified, physical entries and open rulings separately. These sets overlap. A primitive, a fixture or a documentation change adds no credit.
-- **Scope.** Every blocking ruling is closed. A design needed only at three or more players, such as Monster Manual or Razor Blade, still counts. Leaving one out needs maintainer approval. Rooms and expansions stay outside.
+- **Scope.** Every blocking ruling is closed. A design needed only at three or more players, such as Monster Manual or Razor Blade, still counts. Leaving one out needs maintainer approval. Rooms have [their own lane](#r222-and-r225--room-deck-and-first-room-cards) and do not count towards the 287. Other expansion cards stay outside.
 
 ### R17.1 and R17.2 — All-human table options
 
@@ -316,15 +368,15 @@ M. **Enter when** correctness contracts are stable and there is a measurable que
 
 ### R27.1–5 — Graphical alpha
 
-L. **Enter when** R17 views and a stable profile exist and the human value is confirmed. It needs no full catalog. Licence checks and an interaction prototype may start earlier. Full task wording is in the [previous roadmap][prev-r27].
+L. **Enter when** R17 views and a stable profile exist and the human value is confirmed. It needs no full catalog. Licence checks may start earlier. So may the [interaction prototype](#r271--graphical-interaction-prototype), which is in NEXT and sets the layout for this slice. Full task wording is in the [previous roadmap][prev-r27].
 
 | Task | Must deliver |
 |---|---|
-| R27.1 Foundation | Compare PySide6 and pygame-ce in one scene and choose on interaction, portability, testability and packaging. Optional GUI dependencies. No rules, hidden state, RNG or mutable `Game` in the client. |
-| R27.2 Artwork | Edition-correct fronts and backs, with a local cache, enlarged preview and safe fallback. Check permissions before bundling, and keep a user-supplied path. Never render a hidden face from privileged state. |
-| R27.3 Board | All public zones and own hand, driven by offered engine actions, with stable identity and stale-selection handling. |
+| R27.1 Foundation | The technology chosen from the prototype, which compares PySide6, pygame-ce and a local web page. Optional GUI dependencies. No rules, hidden state, RNG or mutable `Game` in the client. |
+| R27.2 Artwork | Edition-correct fronts and backs, matched by printed ID such as `b2-jawbone`, with a local cache, enlarged preview and safe fallback. Check permissions before bundling, and keep a user-supplied path. Never render a hidden face from privileged state. |
+| R27.3 Board | All public zones and own hand in the prototype's layout, driven by offered engine actions, with stable identity and stale-selection handling. Basic keys, and the available, unavailable, charged and exhausted states with an icon or text as well as colour. |
 | R27.4 Human against AI | One human against one AI, then more AI seats, from setup to victory without the CLI. Both use the same viewer. AI pacing changes neither RNG nor priority. |
-| R27.5 Stack and decisions | Ordered entries, targets, dice and windows. Active player, priority holder and decision owner stay distinct. |
+| R27.5 Stack and decisions | An always visible stack with one readable sentence per entry, its targets, dice and windows, and a short history of what resolved. Active player, priority holder and decision owner stay distinct. |
 
 **Exit.** The same commands as the CLI, no private leak, and startup still works without the GUI. Without artwork rights, distribute no artwork.
 
@@ -334,8 +386,8 @@ XL. **Enter when** the alpha is done and effect feedback, accessibility and conf
 
 | Task | Must deliver |
 |---|---|
-| R27.6 Card states | Legal, selected, targeted and affected states with icons or text as well as colour. Eternal and charge states, counters, modifiers and their durations. No hidden effect sources. |
-| R27.7 Usability | Inspection, tooltips, target links, animations, history, keyboard use, reduced motion and colour-independent cues. Skipping animation changes no outcome. |
+| R27.6 Card states | Beyond the basic states of R27.3: selected, targeted and affected states with icons or text as well as colour. Eternal state, counters, modifiers and their durations. No hidden effect sources. |
+| R27.7 Usability | Inspection, tooltips, target links, animations, full history, complete keyboard use, reduced motion and colour-independent cues. Skipping animation changes no outcome. |
 | R27.8 Match setup | Profile, seed, seats, policies and pacing. Label incomplete profiles. Difficulty labels need measured behaviour (R19). |
 | R27.9 Replay tools | Step through R18.6 traces, find a divergence and export a bug report. Privileged views stay separate, and the AI is not run again. |
 | R27.10 Release | Certified Base V2 profile, packaging and licences checked, platform instructions, automated and manual UI acceptance. |
@@ -350,7 +402,7 @@ L. **Enter when** 6a and 1c are done **and** a documented benefit justifies the 
 
 These create no work until a concrete case and maintainer approval exist:
 
-- Rooms (R22.2 and R22.5), expansions, online multiplayer and reinforcement learning.
+- Expansion cards other than [rooms](#r222-and-r225--room-deck-and-first-room-cards), online multiplayer and reinforcement learning.
 - An engine rewrite, a new rules framework, a second CI system and unmeasured optimization.
 - Publishing artwork or packages without rights or a separate decision.
 - A causal card ranking built from correlation alone.
@@ -376,7 +428,11 @@ flowchart LR
   A6[CI 6a: wheel] --> C6[CI 6c: artifact]
   A6 -.if justified.-> B6[CI 6b: src layout]
 
+  P --> RD[R22.2: room deck]
+  RD --> RC[R22.5: room cards]
+
   P --> GA[R27.1-5: alpha]
+  X[R27.1: interaction prototype] --> GA
   GA --> GB[R27.6-8: beta]
   GB --> GR[R27.9-10: release]
   C -.difficulty labels.-> GB
@@ -389,8 +445,9 @@ flowchart LR
 |---|---|---|
 | First comparison | 0¢ extraction → profile selection and replay → batch runs → exposure pilot → comparison. The pilot also needs the scoring policy | The scoring policy and the 3¢ CLI default. No GUI or full catalog is needed. |
 | Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings, Chest and the damage diagnosis. Task 3 no longer blocks group-damage cards. |
+| Rooms | 0¢ profile extraction → room deck → room cards | Choosing the first pack |
 | Package | 6a → 6c. Separately, 6a + 1c → 6b if justified | 2b and mutation targets |
-| Client | R17 and a profile → alpha → beta → release with R18.6, R26 and packaging | Licence checks and an interaction prototype |
+| Client | R17, a profile and the interaction prototype → alpha → beta → release with R18.6, R26 and packaging | The prototype and licence checks |
 
 This is an order of dependencies, not a time estimate. Delivered foundations (the replay baseline, R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
 
@@ -439,6 +496,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | Does looking at an empty deck recycle its discard? | R20. State the interpretation in [pile_operations.py](foursouls/engine/pile_operations.py) and test it. |
 | What happens when a deck and its discard cannot supply a full draw and the card does not say? | R20, before the first card that needs it. |
 | Who claims a bonus soul when two players qualify at the same time? | R22, before bonus-soul certification. |
+| Does an "enters play" ability of the starting room trigger during setup, and does it resolve before the first turn? | R22.2, before a room such as Dice Room 1. The rulebook does not say. |
 | Who are the attacker and defender in Satan!'s text? | R26, before the card. |
 | Is Conjoined Fatty a Base Game V2 design? | R26, before certification. The official entry found was Summer of Isaac. |
 
@@ -472,7 +530,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R17.3 | The label scan matches only `(slot N`, `[slot N`, `slot 0` and `#N`. Extend it or narrow the claim. Its sample also predates the "added" damage wording ([test](tests/acceptance/test_viewer_cli.py)). |
 | R17.3 | Debug shows no physical copy ID for a source that has left the board ([render.py](foursouls/cli/render.py)). |
 | R17.3 | The combat preview does not show when a shield expires. |
-| R17.3 | The stack panel does not show who an ability damage entry will hit, so the entries of one Blank Rune look alike. |
+| R17.3 | The stack panel does not show who an ability damage entry will hit, so the entries of one Blank Rune look alike. The [interaction prototype](#r271--graphical-interaction-prototype) needs it. |
 | R17.3 | The stack panel does not show which deck Sack Head chose, or which mode Incubus chose. |
 | R17.3 | The hand discard in printed sequences records display names in its event payload. No production card uses it yet. |
 | R20 | The rejection snapshot in the [Trinket tests](tests/acceptance/test_r20_trinket_pack.py) omits shop and monster slots. |
@@ -548,7 +606,7 @@ git diff --check
 - Move a task only when all its exit criteria have evidence, and keep one line with the PR in the traceability table. Remove finished detail from the queue. Git keeps it.
 - If a test contradicts a closed item, reopen the smallest failing case.
 - Refresh the baseline table when its values change.
-- Do not start a second queue in another document. The [Four Online Souls study](docs/research/four-online-souls/README.md) stays historical research.
+- Do not start a second queue in another document. The [Four Online Souls study](docs/research/four-online-souls/README.md) stays historical research. What the client takes from it is decided in [R27.1](#r271--graphical-interaction-prototype).
 
 ## Historical milestone traceability
 
@@ -581,7 +639,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R21.1–3 and R21.6 | Completed, [#51](https://github.com/alepiaz/FourSouls/pull/51)–[#54](https://github.com/alepiaz/FourSouls/pull/54) | [Evidence](IMPL_STATUS.md#r213-base-game-v2-interaction-pack) |
 | R22.1, R22.3, R22.4 and R22.6 | Completed, [#55](https://github.com/alepiaz/FourSouls/pull/55)–[#58](https://github.com/alepiaz/FourSouls/pull/58) | [Lifecycle tests](tests/acceptance/test_curse_lifecycle.py), [bonus soul tests](tests/acceptance/test_bonus_soul_claims.py) |
 | R22 curses | Amnesia, Pain and Loss certified on [#85](https://github.com/alepiaz/FourSouls/pull/85), Greed on [#100](https://github.com/alepiaz/FourSouls/pull/100). The Blind retained | NEXT |
-| R22.2 and R22.5 rooms | Deferred beyond Base V2 | [OUT OF SCOPE](#out-of-scope) |
+| R22.2 and R22.5 rooms | Modified: back in scope by maintainer decision on 22 December 2026, as an optional deck outside Base V2 | [NEXT](#r222-and-r225--room-deck-and-first-room-cards) |
 | R23.1–3, R23.5 and R23.6 | Completed, [#13](https://github.com/alepiaz/FourSouls/pull/13), [#14](https://github.com/alepiaz/FourSouls/pull/14), [#16](https://github.com/alepiaz/FourSouls/pull/16), [#21](https://github.com/alepiaz/FourSouls/pull/21), [#25](https://github.com/alepiaz/FourSouls/pull/25), [#41](https://github.com/alepiaz/FourSouls/pull/41) | [Timing](IMPL_STATUS.md#r236-cross-window-timing) |
 | R23.4 timing | Completed for scheduling, setup and combat, [#26](https://github.com/alepiaz/FourSouls/pull/26) and [#30](https://github.com/alepiaz/FourSouls/pull/30). Purchase declaration, hand-limit choice, the mandatory extra attack and the obligation ruling retained | [Follow-ups](#open-follow-ups), [decisions](#decisions) |
 | R24.1–5 and Tasks groups 1–3 | Completed, [#27](https://github.com/alepiaz/FourSouls/pull/27), [#28](https://github.com/alepiaz/FourSouls/pull/28), [#33](https://github.com/alepiaz/FourSouls/pull/33)–[#36](https://github.com/alepiaz/FourSouls/pull/36), [#39](https://github.com/alepiaz/FourSouls/pull/39), [#40](https://github.com/alepiaz/FourSouls/pull/40) | [Evidence](IMPL_STATUS.md#r245-integrated-combat-and-death-scenarios) |
@@ -594,7 +652,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | Routing of 241 designs | Consolidated in the inventory. 46 unrouted IDs added | [Routing](EFFECT_INVENTORY.md#base-game-v2-delivery-routing) |
 | R26 maps by missing capability | Consolidated in the inventory. Order stays here | [Maps](EFFECT_INVENTORY.md#remaining-designs-by-missing-capability) |
 | R26 closure exit | Retained | [LATER](#r26--base-game-v2-closure) |
-| R27 graphical client | Retained as alpha, beta and release | [LATER](#r2715--graphical-alpha) |
+| R27 graphical client | Retained as alpha, beta and release. The interaction prototype moved ahead of the alpha, and a local web page joined the technology comparison | [NEXT](#r271--graphical-interaction-prototype), [LATER](#r2715--graphical-alpha) |
 | Shared execution contracts and migration choice | Consolidated in IMPL_STATUS | [Contracts](IMPL_STATUS.md#shared-execution-contracts) |
 | Dependency order and graph | Superseded | [Dependency map](#dependency-map-and-critical-path), [previous graph][prev-dep] |
 | Engineering findings table | Superseded. The engine findings went to R17 and R20–R25, now delivered. Replay and research gaps stay under R18 and R19, group damage under NOW 3 | [Previous table][prev-find] |
