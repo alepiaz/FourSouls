@@ -1,8 +1,9 @@
-"""R24 and R17.3 diagnosis: group damage from Blank Rune (3) and Mama Mega.
+"""R24 and R17.3: group damage from Blank Rune (3) and Mama Mega.
 
 Expected values come from the extended rulebook,
-https://foursouls.com/rules/extended-rulebook/. A strict xfail marks each
-confirmed deviation. The migration that fixes one has to remove its mark.
+https://foursouls.com/rules/extended-rulebook/. Blank Rune follows them. A
+strict xfail marks each confirmed deviation of Mama Mega. The migration that
+fixes one has to remove its mark.
 
 Only ``RuleDeviation`` counts as an expected failure. A plain assertion, such as
 a broken precondition, still fails the test.
@@ -57,6 +58,12 @@ class RuleDeviation(Exception):
 
 def deviates(rule):
     return pytest.mark.xfail(strict=True, raises=RuleDeviation, reason=rule)
+
+
+def mama_deviates(rule):
+    """Run both producers. Only Mama Mega still breaks the cited rule."""
+    mama = pytest.param(MAMA, marks=deviates(rule), id="mama")
+    return pytest.mark.parametrize("producer", [pytest.param(RUNE, id="rune"), mama])
 
 
 def expect(actual, expected):
@@ -163,12 +170,11 @@ def of_type(events, kind):
     return [event for event in events if isinstance(event, kind)]
 
 
-# ── Confirmed deviations ─────────────────────────────────────────────────────
+# ── Blank Rune follows the rule, Mama Mega deviates ──────────────────────────
 
 
-@deviates("Damage: that much damage is put on the stack targeting that object")
 @SEATS
-@PRODUCERS
+@mama_deviates("Damage: that much damage is put on the stack targeting that object")
 def test_group_damage_waits_on_the_stack(monkeypatch, producer, seats):
     game = make_game(monkeypatch, seats=seats)
     monster = game.zones.monster_slots.get(0)
@@ -180,8 +186,7 @@ def test_group_damage_waits_on_the_stack(monkeypatch, producer, seats):
     expect(waiting, len(seats) + (producer is MAMA))
 
 
-@deviates("Damage: players can respond, and Prevent removes damage from the stack")
-@PRODUCERS
+@mama_deviates("Damage: players can respond, and Prevent removes damage from the stack")
 def test_soul_heart_answers_group_damage(monkeypatch, producer):
     heart = ref("heart", SOUL_HEART)
     game = make_game(monkeypatch, hands=[(B, heart)])
@@ -196,9 +201,10 @@ def test_soul_heart_answers_group_damage(monkeypatch, producer):
     expect(hit_points(game), {A: 2, B: 3, C: 2})
 
 
-@deviates("Each: players die in turn order, starting with the ability's controller")
 @SEATS
-@PRODUCERS
+@mama_deviates(
+    "Each: players die in turn order, starting with the ability's controller"
+)
 def test_group_deaths_start_with_the_controller(monkeypatch, producer, seats):
     game = make_game(monkeypatch, seats=seats, hp=3)
     events = run(game, producer, monkeypatch)
@@ -208,8 +214,7 @@ def test_group_deaths_start_with_the_controller(monkeypatch, producer, seats):
     expect(died, [B, C, A] if C in seats else [B, A])
 
 
-@deviates("Damage: each recipient takes damage when its own instance resolves")
-@PRODUCERS
+@mama_deviates("Damage: each recipient takes damage when its own instance resolves")
 def test_group_damage_reports_each_recipient(monkeypatch, producer):
     game = make_game(monkeypatch)
     events = run(game, producer, monkeypatch)
@@ -223,6 +228,9 @@ def test_group_damage_reports_each_recipient(monkeypatch, producer):
         for seat in game.state.turn_order:
             seen = of_type(game.observe(seat, events=events).events, kind)
             expect(len(seen), len(hits))
+    if producer is RUNE:  # the log still names the card behind the damage
+        outcomes = of_type(events, DamageOutcome)
+        assert {hit.source_card_ref for hit in outcomes} == {RUNE}
     # "Takes" has the game as its source, "deal" the item or its controller.
     source = (B, MAMA) if producer is MAMA else (None, None)
     dealt = of_type(events, DamageDealt)
@@ -241,8 +249,7 @@ def test_mama_mega_damage_can_be_replaced_by_the_duke(monkeypatch):
     expect(duke.current_hp, 4)
 
 
-@deviates("Replacement Effects: a replacement can change damage to a player")
-@PRODUCERS
+@mama_deviates("Replacement Effects: a replacement can change damage to a player")
 def test_group_damage_to_players_can_be_replaced(monkeypatch, producer):
     """No registered replacement applies to this damage, so a fixture does."""
     bomb = ref("bomb", BOMB_BANG)
@@ -338,3 +345,49 @@ def test_group_damage_replays_identically(monkeypatch, producer):
             game = make_game(patch, hp=3)
             runs.append((run(game, producer, patch), hit_points(game)))
     assert runs[0] == runs[1]
+
+
+# ── Blank Rune only ──────────────────────────────────────────────────────────
+
+
+def test_rune_damages_one_player_per_priority_round(monkeypatch):
+    game = make_game(monkeypatch)
+    use(game, RUNE)
+    resolve(game, RUNE, monkeypatch)
+    assert RUNE in game.zones.loot_discard.cards
+    expected = {A: 5, B: 5, C: 5}
+    for seat in (B, C, A):
+        assert hit_points(game) == expected
+        assert game.acting_seat == B  # the active player gets priority first
+        events = pass_cycle(game).events
+        (dealt,) = of_type(events, DamageDealt)
+        assert (dealt.target_player_id, dealt.amount) == (seat, 3)
+        expected[seat] = 2
+    assert hit_points(game) == expected
+    assert game.stack.empty()
+
+
+def test_off_turn_rune_starts_with_its_controller(monkeypatch):
+    game = make_game(monkeypatch)
+    assert game.state.active_player_id == A
+    allow_loot_play(game, B)
+    offer(game, B, PlayLoot(RUNE))
+    events = resolve(game, RUNE, monkeypatch) + settle(game)
+    hits = [hit.target_player_id for hit in of_type(events, DamageDealt)]
+    assert hits == [B, C, A]
+
+
+def test_rune_does_not_kill_a_dead_player_again(monkeypatch):
+    bomb = ref("bomb", BOMB_BANG)
+    game = make_game(monkeypatch, hands=[(A, bomb)])
+    complete_turn(game)
+    reach_action(game)
+    game.state.get_player(C).hp = 1
+    allow_loot_play(game, A)
+    offer(game, A, PlayLoot(bomb, PlayerTarget(C)))
+    events = settle(game)
+    assert [death.player_id for death in of_type(events, PlayerDied)] == [C]
+    offer(game, B, PlayLoot(RUNE))
+    events = resolve(game, RUNE, monkeypatch) + settle(game)
+    assert not of_type(events, PlayerDied)
+    assert hit_points(game) == {A: 2, B: 2, C: 0}

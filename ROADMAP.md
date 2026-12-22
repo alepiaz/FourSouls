@@ -101,24 +101,24 @@ Two tasks, in priority order. They can run in parallel, but must not edit `effec
 
 ### 3. R24 and R17.3 — Multi-target damage investigation
 
-**Status:** diagnosis delivered, migrations open · **Track:** B · **Complexity:** L
+**Status:** diagnosis and Blank Rune delivered, Mama Mega open · **Track:** B · **Complexity:** L
 
 **Outcome.** The two group-damage effects follow the rules for timing, prevention and death.
 
-**Diagnosis.** Both effects break the rules in play. When the instruction resolves, they mark the damage at once instead of putting one instance per recipient on the stack. As a result there is no response window, damage replacements and `DamageDealt` triggers are skipped, and players die in seat order instead of starting with the controller. Mama Mega's controller also cannot order the monsters. The [matrix](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) gives the rule, the observed result and the first difference for each point.
+**Diagnosis.** Both effects broke the rules in play. When the instruction resolved, they marked the damage at once instead of putting one instance per recipient on the stack. As a result there was no response window, damage replacements and `DamageDealt` triggers were skipped, and players died in seat order instead of starting with the controller. Blank Rune is fixed, and Mama Mega still behaves this way. Mama Mega's controller also cannot order the monsters. The [matrix](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) gives the rule, the observed result and the first difference for each point.
 
 - [x] The matrix names the first boundary that differs, or shows equivalence, for each effect.
 - [x] Every expected value cites a rule, or is marked as an open ruling.
 - [x] Each confirmed defect has a public-command reproducer, merged as `xfail(strict=True)` with the rule citation.
 
-**Remaining work.** Two migrations, each in its own candidate. Reuse `QueueAbilityDamageEffect` and `_each_player_order`.
+**Migrations.** Two, each in its own candidate. Reuse `QueueAbilityDamageEffect` and `_each_player_order`.
 
-1. **Blank Rune, face 3** (`AllPlayersTakeDamageEffect`). It has no open question, so it goes first.
-2. **Mama Mega** (`AoDamageEffect`), after the [ruling](#decisions) on its two halves. It also needs the controller's choice of monster order.
+1. **Blank Rune, face 3** (`AllPlayersTakeDamageEffect`). Delivered: one instance per player, in turn order from the controller, with the game as the source.
+2. **Mama Mega** (`AoDamageEffect`). Open, after the [ruling](#decisions) on its two halves. It also needs the controller's choice of monster order.
 
 **Non-goals:** a global dispatcher reorder and any new group-damage card.
 
-**Acceptance of each migration.**
+**Acceptance of each migration.** Blank Rune meets every line that applies to it. The boxes stay open for Mama Mega.
 
 - [ ] Its `xfail` marks are gone and the tests pass. The regressions in the same file still pass.
 - [ ] The [older tests that encode the immediate damage](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) are updated, with the reason in the PR.
@@ -471,6 +471,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R17.3 | The label scan matches only `(slot N`, `[slot N`, `slot 0` and `#N`. Extend it or narrow the claim. Its sample also predates the "added" damage wording ([test](tests/acceptance/test_viewer_cli.py)). |
 | R17.3 | Debug shows no physical copy ID for a source that has left the board ([render.py](foursouls/cli/render.py)). |
 | R17.3 | The combat preview does not show when a shield expires. |
+| R17.3 | The stack panel does not show who an ability damage entry will hit, so the entries of one Blank Rune look alike. |
 | R17.3 | The stack panel does not show which deck Sack Head chose, or which mode Incubus chose. |
 | R17.3 | The hand discard in printed sequences records display names in its event payload. No production card uses it yet. |
 | R20 | The rejection snapshot in the [Trinket tests](tests/acceptance/test_r20_trinket_pack.py) omits shop and monster slots. |
@@ -482,6 +483,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R23.4 | **Rules change.** The mandatory unrestricted extra attack is not implemented. Test Portal against Monster Manual, an impossible forced grant with forced end of turn, and several grants at once. |
 | R23.4 | **Rules change.** At end of turn the engine discards the excess hand by position. The player does not choose. |
 | R24 | **Rules change.** The rulebook makes the game the source of "take damage". Several events and monsters record the card instead. Add a game-sourced primitive before a card reads that source. |
+| R24 | A player at 0 HP still takes damage, but none is marked (rulebook, Damage). `DamageOutcome.committed` reports the full amount instead of zero. Keep `DamageDealt`, because the player did take damage. |
 | R24 | **Rules change.** No player can act between a death trigger resolving and the rewards. An added slot left empty by an empty supply is not refilled later. |
 | R24 and R26 | Wizoob lacks a test for a changed soul area and for a cancelled trigger. Holy Dinga lacks healing tests during pending, prevented and committed death. |
 | R26 | **Rules change.** Bony (Four Souls+ V2) triggers on attacks against any monster. By the same rule it should react only to attacks against itself. |
@@ -565,7 +567,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R16 metadata, sequences and cancellation | Completed, [#11](https://github.com/alepiaz/FourSouls/pull/11), [#15](https://github.com/alepiaz/FourSouls/pull/15), [#19](https://github.com/alepiaz/FourSouls/pull/19). R16.5–6 reserved | [Evidence](IMPL_STATUS.md#r1637-cancellation-and-item-activation), Battery Bum and The Bone in NEXT |
 | R17.1–3 viewer, menus and passing | Completed, [#23](https://github.com/alepiaz/FourSouls/pull/23), [#30](https://github.com/alepiaz/FourSouls/pull/30), [#42](https://github.com/alepiaz/FourSouls/pull/42) | [Evidence](IMPL_STATUS.md#r17-early-viewer-and-cli-slice) |
 | R17.3 names, labels, preview and damage outcome | Completed, [#78](https://github.com/alepiaz/FourSouls/pull/78)–[#81](https://github.com/alepiaz/FourSouls/pull/81). Review items split out | [Open follow-ups](#open-follow-ups) |
-| R17.3 note on area damage | Modified: from a display note to a rules investigation. Diagnosis delivered, migrations open | [NOW 3](#3-r24-and-r173--multi-target-damage-investigation) |
+| R17.3 note on area damage | Modified: from a display note to a rules investigation. Diagnosis and Blank Rune delivered, Mama Mega open | [NOW 3](#3-r24-and-r173--multi-target-damage-investigation) |
 | R17.6 integrated CLI exit | Completed, [#47](https://github.com/alepiaz/FourSouls/pull/47) | [Evidence](IMPL_STATUS.md#r176-integrated-cli-exit) |
 | R17.1 table talk, R17.2 undo and optional passing | Deferred | [LATER](#r171-and-r172--all-human-table-options) |
 | Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |

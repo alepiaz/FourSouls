@@ -37,11 +37,6 @@ def _make_deal_damage_to_target(amount):
         source_card_ref=None,
         **_,
     ) -> Effect:
-        from foursouls.model.stack_metadata import (
-            StackKind,
-            StackMetadata,
-            StackSourceKind,
-        )
         from foursouls.model.target import PlayerTarget
         from foursouls.rulesets.common.effects import (
             DealDamageEffect,
@@ -72,9 +67,7 @@ def _make_deal_damage_to_target(amount):
         return QueueAbilityDamageEffect(
             game,
             controller_id,
-            StackMetadata(
-                StackKind.ABILITY_DAMAGE, StackSourceKind.LOOT, source_card_ref
-            ),
+            _loot_damage_metadata(source_card_ref),
             damage,
             label="LootDamage",
         )
@@ -118,8 +111,27 @@ def _make_cancel_stack_item():
     return make_effect
 
 
+def _loot_damage_metadata(source_card_ref):
+    from foursouls.model.stack_metadata import (
+        StackKind,
+        StackMetadata,
+        StackSourceKind,
+    )
+
+    return StackMetadata(
+        StackKind.ABILITY_DAMAGE, StackSourceKind.LOOT, source_card_ref
+    )
+
+
 def _resolve_inline_loot_effect(
-    cfg: dict, *, controller_id, loot_deck=None, log=None, game=None, **_
+    cfg: dict,
+    *,
+    controller_id,
+    loot_deck=None,
+    log=None,
+    game=None,
+    source_card_ref=None,
+    **_,
 ) -> Effect:
     cfg = dict(cfg)
     effect_type = cfg.pop("type")
@@ -140,13 +152,28 @@ def _resolve_inline_loot_effect(
             loot_deck=loot_deck, log=log, game=game, controller_id=controller_id, **cfg
         )
     if effect_type == "all_take_damage":
-        return AllPlayersTakeDamageEffect(**cfg)
+        if game is None or source_card_ref is None:
+            raise ValueError("All-player loot damage requires a game and a source card")
+        return AllPlayersTakeDamageEffect(
+            game=game,
+            controller_id=controller_id,
+            metadata=_loot_damage_metadata(source_card_ref),
+            label="LootDamage",
+            **cfg,
+        )
     raise ValueError(f"Unknown inline loot effect type: {effect_type!r}")
 
 
 def _make_roll_branches(branches: dict):
     def make_effect(
-        controller_id, *, rng, loot_deck=None, log=None, game=None, **_
+        controller_id,
+        *,
+        rng,
+        loot_deck=None,
+        log=None,
+        game=None,
+        source_card_ref=None,
+        **_,
     ) -> Effect:
         from foursouls.engine.dice import RollBranches
 
@@ -157,6 +184,7 @@ def _make_roll_branches(branches: dict):
                 loot_deck=loot_deck,
                 log=log,
                 game=game,
+                source_card_ref=source_card_ref,
             )
             for roll_val, branch_cfg in branches.items()
         }
