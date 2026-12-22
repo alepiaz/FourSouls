@@ -167,12 +167,12 @@ def test_event_remains_until_its_own_effect_resolves(monkeypatch):
     monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
     choose_attack(g, AttackMonsterDeck())
     g.step(PlaceRevealedMonster(0))
-    from foursouls.rulesets.common.effects import AoDamageEffect
+    from foursouls.rulesets.common.effects import NoOpEffect
 
     g.push_to_stack(
         controller_id=g.state.active_player_id,
         metadata=StackMetadata(StackKind.SYNTHETIC_TEST, StackSourceKind.RULES),
-        effect=AoDamageEffect(0, g.zones.monster_slots),
+        effect=NoOpEffect(),
     )
     for _ in g.state.turn_order:
         g.step(PassPriority())

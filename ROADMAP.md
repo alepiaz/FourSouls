@@ -56,7 +56,7 @@ Complexity is relative: **S** is one local path, **M** several modules under an 
 
 ## NOW
 
-Two tasks, in priority order. They can run in parallel, but must not edit `effects.py` at the same time. Task 1, the replay baseline, closed on [#102](https://github.com/alepiaz/FourSouls/pull/102). The other two keep their numbers so that existing links still work.
+All three tasks are implemented and verified. Task 1, the replay baseline, closed on [#102](https://github.com/alepiaz/FourSouls/pull/102). The other two keep their numbers so that existing links still work.
 
 ### 2. R26 — Chest variant and identity validation
 
@@ -101,11 +101,11 @@ Two tasks, in priority order. They can run in parallel, but must not edit `effec
 
 ### 3. R24 and R17.3 — Multi-target damage investigation
 
-**Status:** diagnosis and Blank Rune delivered, Mama Mega open · **Track:** B · **Complexity:** L
+**Status:** implemented and verified · **Track:** B · **Complexity:** L
 
 **Outcome.** The two group-damage effects follow the rules for timing, prevention and death.
 
-**Diagnosis.** Both effects broke the rules in play. When the instruction resolved, they marked the damage at once instead of putting one instance per recipient on the stack. As a result there was no response window, damage replacements and `DamageDealt` triggers were skipped, and players died in seat order instead of starting with the controller. Blank Rune is fixed, and Mama Mega still behaves this way. Mama Mega's controller also cannot order the monsters. The [matrix](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) gives the rule, the observed result and the first difference for each point.
+**Diagnosis.** Both effects broke the rules in play. When the instruction resolved, they marked the damage at once instead of putting one instance per recipient on the stack. As a result there was no response window, damage replacements and `DamageDealt` triggers were skipped, and players died in seat order instead of starting with the controller. Mama Mega's controller also could not order the monsters. Both cards are fixed. The [matrix](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) gives the rule and the result for each point.
 
 - [x] The matrix names the first boundary that differs, or shows equivalence, for each effect.
 - [x] Every expected value cites a rule, or is marked as an open ruling.
@@ -114,17 +114,17 @@ Two tasks, in priority order. They can run in parallel, but must not edit `effec
 **Migrations.** Two, each in its own candidate. Reuse `QueueAbilityDamageEffect` and `_each_player_order`.
 
 1. **Blank Rune, face 3** (`AllPlayersTakeDamageEffect`). Delivered: one instance per player, in turn order from the controller, with the game as the source.
-2. **Mama Mega** (`AoDamageEffect`). Open, after the [ruling](#decisions) on its two halves. It also needs the controller's choice of monster order.
+2. **Mama Mega** (`AoDamageEffect`). Delivered: one instance per monster, in the order the controller chooses, then one per player, in turn order from the controller. The card is the source. The maintainer [ruled](#decisions) that the monsters come first.
 
 **Non-goals:** a global dispatcher reorder and any new group-damage card.
 
-**Acceptance of each migration.** Blank Rune meets every line that applies to it. The boxes stay open for Mama Mega.
+**Acceptance of each migration.** Both cards meet every line that applies to them.
 
-- [ ] Its `xfail` marks are gone and the tests pass. The regressions in the same file still pass.
-- [ ] The [older tests that encode the immediate damage](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) are updated, with the reason in the PR.
-- [ ] For Mama Mega, the monsters take damage in the order the controller chose.
-- [ ] Each intended recipient gets the correct result once, with no double commit and no private information exposed.
-- [ ] Every seeded change is explained. Both cards are in the default demo, so compare the fixed panel with its parent.
+- [x] Its `xfail` marks are gone and the tests pass. The regressions in the same file still pass.
+- [x] The [older tests that encode the immediate damage](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) are updated, with the reason in the PR.
+- [x] For Mama Mega, the monsters take damage in the order the controller chose.
+- [x] Each intended recipient gets the correct result once, with no double commit and no private information exposed.
+- [x] Every seeded change is explained. Both cards are in the default demo, so compare the fixed panel with its parent. Neither migration changed the panel, because its combat policy does not play loot or activate items.
 
 **Verify.** `python -m pytest tests/acceptance/test_group_damage.py tests/acceptance/test_damage_outcome.py tests/acceptance/test_v2_demo_pack.py tests/acceptance/test_sprint8_acceptance.py tests/acceptance/test_sprint10_acceptance.py tests/acceptance/test_sprint11_acceptance.py`, then the [delivery checks](#definition-of-done).
 
@@ -196,7 +196,7 @@ Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already
 | Field | Content |
 |---|---|
 | Outcome | More certified designs, each closed end to end. |
-| Priority | Continuous lane on track B after task 2. Only group-damage designs also wait for task 3. |
+| Priority | Continuous lane on track B after task 2. Task 3 no longer blocks group-damage designs. |
 | Prerequisites | All other requirements of the chosen design are proven in code. The identity check from task 2 applies to every card, including the [46 designs without a destination](EFFECT_INVENTORY.md#base-game-v2-delivery-routing). |
 | Selection rule | Count only designs whose other conditions are all met. On a tie, prefer the higher correctness risk, then a second user of the same capability, then the smaller surface. Propose the smallest coherent set and wait for the maintainer's choice before coding. |
 | Non-goals | Default demo changes, a language that can express every card, and designs whose other needs are missing. |
@@ -212,7 +212,7 @@ Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already
 2. **The remaining cents parts:** theft, computed amounts, costs and an each-player selector. Most of these designs need another capability too, so apply the selection rule before choosing.
 3. **Pile and slot variants**, starting with the shared "one on top, the rest on the bottom" operation of IV The Emperor, IX The Hermit and XVIII The Moon.
 4. **Item recharge, temporary player stats, and the damage-to-controller condition.**
-5. **Group damage selectors**, only after [task 3](#3-r24-and-r173--multi-target-damage-investigation).
+5. **Group damage selectors**, unblocked by [task 3](#3-r24-and-r173--multi-target-damage-investigation).
 6. **Counters, "if you do", cancelling everything unresolved, and item-to-soul.** These come before the characters, which depend on their starting items.
 7. **Characters**, then **copies** last.
 
@@ -388,7 +388,7 @@ flowchart LR
 | Goal | Critical path | Free to run in parallel |
 |---|---|---|
 | First comparison | 0¢ extraction → profile selection and replay → batch runs → exposure pilot → comparison. The pilot also needs the scoring policy | The scoring policy and the 3¢ CLI default. No GUI or full catalog is needed. |
-| Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings, Chest and the damage diagnosis. Only group-damage cards wait for task 3. |
+| Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings, Chest and the damage diagnosis. Task 3 no longer blocks group-damage cards. |
 | Package | 6a → 6c. Separately, 6a + 1c → 6b if justified | 2b and mutation targets |
 | Client | R17 and a profile → alpha → beta → release with R18.6, R26 and packaging | Licence checks and an interaction prototype |
 
@@ -436,7 +436,6 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | Which obligation is consumed when several restricted and unrestricted attack grants fit one declaration, and what if none is legal? | R23.4, before Portal, Conquest, Envy or Ambush!. Test several grants, optionality, cancellation and a forced end. |
 | Does Ambush! grant two more deck attacks, or two in total? | R23.4 ruling, before the card. |
 | At what stage and amount do Dople, Evil Twin and Rage Creep duplicate damage, and how are linked instances prevented? | R24, before these cards. Test two seats, both neighbours and shields, with no recursive copy. |
-| In what order do the player and monster halves of one group-damage ability resolve? The rulebook settles the order inside each half. For "each player and each monster dies" it puts monsters first, but it does not mention damage. | R24, NOW task 3, before the Mama Mega migration. |
 | Does looking at an empty deck recycle its discard? | R20. State the interpretation in [pile_operations.py](foursouls/engine/pile_operations.py) and test it. |
 | What happens when a deck and its discard cannot supply a full draw and the card does not say? | R20, before the first card that needs it. |
 | Who claims a bonus soul when two players qualify at the same time? | R22, before bonus-soul certification. |
@@ -444,6 +443,8 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | Is Conjoined Fatty a Base Game V2 design? | R26, before certification. The official entry found was Summer of Isaac. |
 
 For other per-card ambiguities the audit row records the dispute. Add the official citation and a test that tells the readings apart. Unresolved designs stay out of certified totals.
+
+**Settled ruling (R24, 22 December 2026).** When one ability damages each monster and each player, as Mama Mega does, the monsters take their damage before the players. The rulebook settles the order inside each half but not between them. The maintainer followed its rule for "each player and each monster dies", which puts monsters first.
 
 **Settled ruling (R25.4).** A cancelled attack roll does not use up "first attack roll". Count finalized attack rolls per roller each turn, including misses. A reroll keeps the original roll's identity.
 
@@ -567,7 +568,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R16 metadata, sequences and cancellation | Completed, [#11](https://github.com/alepiaz/FourSouls/pull/11), [#15](https://github.com/alepiaz/FourSouls/pull/15), [#19](https://github.com/alepiaz/FourSouls/pull/19). R16.5–6 reserved | [Evidence](IMPL_STATUS.md#r1637-cancellation-and-item-activation), Battery Bum and The Bone in NEXT |
 | R17.1–3 viewer, menus and passing | Completed, [#23](https://github.com/alepiaz/FourSouls/pull/23), [#30](https://github.com/alepiaz/FourSouls/pull/30), [#42](https://github.com/alepiaz/FourSouls/pull/42) | [Evidence](IMPL_STATUS.md#r17-early-viewer-and-cli-slice) |
 | R17.3 names, labels, preview and damage outcome | Completed, [#78](https://github.com/alepiaz/FourSouls/pull/78)–[#81](https://github.com/alepiaz/FourSouls/pull/81). Review items split out | [Open follow-ups](#open-follow-ups) |
-| R17.3 note on area damage | Modified: from a display note to a rules investigation. Diagnosis and Blank Rune delivered, Mama Mega open | [NOW 3](#3-r24-and-r173--multi-target-damage-investigation) |
+| R17.3 note on area damage | Modified: from a display note to a rules investigation. Diagnosis and both migrations delivered | [NOW 3](#3-r24-and-r173--multi-target-damage-investigation) |
 | R17.6 integrated CLI exit | Completed, [#47](https://github.com/alepiaz/FourSouls/pull/47) | [Evidence](IMPL_STATUS.md#r176-integrated-cli-exit) |
 | R17.1 table talk, R17.2 undo and optional passing | Deferred | [LATER](#r171-and-r172--all-human-table-options) |
 | Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
