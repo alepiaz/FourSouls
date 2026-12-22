@@ -101,55 +101,34 @@ Two tasks, in priority order. They can run in parallel, but must not edit `effec
 
 ### 3. R24 and R17.3 — Multi-target damage investigation
 
-**Status:** open · **Track:** B · **Complexity:** M for the diagnosis, L if producers must migrate
+**Status:** diagnosis delivered, migrations open · **Track:** B · **Complexity:** L
 
-**Outcome.** A documented answer to one question: do the two group-damage effects follow the rules for timing, prevention and death?
+**Outcome.** The two group-damage effects follow the rules for timing, prevention and death.
 
-**Why now.** Both effects apply shields and damage caps, but skip the rest of the shared damage path: replacement effects, the response window, `DamageOutcome` and `DamageDealt` triggers. The old roadmap listed this as a display detail and a prerequisite for the group-damage cards. New cards would copy the problem.
+**Diagnosis.** Both effects break the rules in play. When the instruction resolves, they mark the damage at once instead of putting one instance per recipient on the stack. As a result there is no response window, damage replacements and `DamageDealt` triggers are skipped, and players die in seat order instead of starting with the controller. Mama Mega's controller also cannot order the monsters. The [matrix](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) gives the rule, the observed result and the first difference for each point.
 
-**Prerequisites.** Stack entries, prevention, replacement ordering and staged death (R24.2–5), all delivered.
+- [x] The matrix names the first boundary that differs, or shows equivalence, for each effect.
+- [x] Every expected value cites a rule, or is marked as an open ruling.
+- [x] Each confirmed defect has a public-command reproducer, merged as `xfail(strict=True)` with the rule citation.
 
-**Observed in code at `d594306`.**
+**Remaining work.** Two migrations, each in its own candidate. Reuse `QueueAbilityDamageEffect` and `_each_player_order`.
 
-| Effect | Card | Path |
-|---|---|---|
-| `AllPlayersTakeDamageEffect` | Blank Rune, face 3 | Commits HP directly for each seat in fixed seat order, ignoring who controls the ability |
-| `AoDamageEffect` | Mama Mega | Commits HP directly for each seat, then calls `monster.take_damage` for each monster |
-| `QueueAbilityDamageEffect` (comparison) | Bomb!, Dark Chest and others | Places a respondable entry that runs replacements, logs `DamageOutcome` and emits `DamageDealt` |
+1. **Blank Rune, face 3** (`AllPlayersTakeDamageEffect`). It has no open question, so it goes first.
+2. **Mama Mega** (`AoDamageEffect`), after the [ruling](#decisions) on its two halves. It also needs the controller's choice of monster order.
 
-**What the rulebook already settles** ([Each, Attacking](https://foursouls.com/rules/extended-rulebook/)). Use these as expected values:
+**Non-goals:** a global dispatcher reorder and any new group-damage card.
 
-- Players take damage or die in turn order, starting with the ability's controller, or with the active player if the game controls the ability.
-- Each instance goes on the stack separately, in reverse order, so that they resolve in turn order.
-- For "each monster", the controller chooses the order, or the active player if the game controls the ability.
-- If a player and a monster take lethal damage at the same time, the monster's death resolves first.
+**Acceptance of each migration.**
 
-The code does not follow the first three. The older [assessment](IMPL_STATUS.md#each) already noted this. Since then the cents and loot effects start from the controller through `_each_player_order`, but the damage effects do not. Wrong results in play have **not** been measured yet.
+- [ ] Its `xfail` marks are gone and the tests pass. The regressions in the same file still pass.
+- [ ] The [older tests that encode the immediate damage](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) are updated, with the reason in the PR.
+- [ ] For Mama Mega, the monsters take damage in the order the controller chose.
+- [ ] Each intended recipient gets the correct result once, with no double commit and no private information exposed.
+- [ ] Every seeded change is explained. Both cards are in the default demo, so compare the fixed panel with its parent.
 
-**Scope.** Diagnosis first. If it confirms a rules defect, migrate one producer at a time, each in its own candidate within this task. **Non-goals:** a global dispatcher reorder and any new group-damage card.
-
-**Steps.**
-
-1. Fix the printing and official text of each card. Mama Mega is outside the V2 audit, so name its edition.
-2. From the [extended rulebook](https://foursouls.com/rules/extended-rulebook/), write down recipients, response windows, damage source and order of death for each card, starting from the rules above. Mark every point the rules leave open, such as the order between the player and monster halves of Mama Mega.
-3. Capture public-command traces with two and three seats: a shield on one recipient, a replacement effect on another, lethal damage on a third where seats allow, an ability controlled by a player who is not first in seat order, a monster present for Mama Mega, and a cancelled source where legal.
-4. Compare priority, replacements, death, rewards, refill and what each seat can see, just before and just after the damage commits.
-
-**Deliverables.** An expected-versus-observed matrix in IMPL_STATUS with rule citations, and the reproducing tests.
-
-**Acceptance of the diagnosis.**
-
-- [ ] The matrix names the first boundary that differs, or shows equivalence, for each effect.
-- [ ] Every expected value cites a rule, or is marked as an open ruling.
-- [ ] Each confirmed defect has a public-command reproducer that fails today. Merge it as `xfail(strict=True)` with the rule citation, so CI stays green and the migration has to remove the mark.
-
-**Acceptance of a migration, if needed.** Each intended recipient gets the correct result once, with no double commit and no private information exposed. Every seeded change is explained. If the rules are not broken, limit the change to the missing outcome projection.
-
-**Verify.** `python -m pytest tests/acceptance/test_damage_outcome.py tests/acceptance/test_v2_demo_pack.py tests/acceptance/test_sprint8_acceptance.py tests/acceptance/test_sprint10_acceptance.py tests/acceptance/test_sprint11_acceptance.py` plus the new traces. Both cards are in the default demo, so compare the fixed panel with its parent after any engine change.
+**Verify.** `python -m pytest tests/acceptance/test_group_damage.py tests/acceptance/test_damage_outcome.py tests/acceptance/test_v2_demo_pack.py tests/acceptance/test_sprint8_acceptance.py tests/acceptance/test_sprint10_acceptance.py tests/acceptance/test_sprint11_acceptance.py`, then the [delivery checks](#definition-of-done).
 
 **Dependencies.** Must close before any R26 design that needs group or neighbour damage: The Bloat, Mega Troll Bomb, Wrath, XVI The Tower, Gluttony, Greed, Dople, Evil Twin, Rage Creep, Ipecac and Curse of the Tower.
-
-**Maintainer decision.** Any ruling the rulebook does not settle. Suspend only the case that depends on it.
 
 ### Alongside NOW: Serial and parallel timing
 
@@ -457,7 +436,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | Which obligation is consumed when several restricted and unrestricted attack grants fit one declaration, and what if none is legal? | R23.4, before Portal, Conquest, Envy or Ambush!. Test several grants, optionality, cancellation and a forced end. |
 | Does Ambush! grant two more deck attacks, or two in total? | R23.4 ruling, before the card. |
 | At what stage and amount do Dople, Evil Twin and Rage Creep duplicate damage, and how are linked instances prevented? | R24, before these cards. Test two seats, both neighbours and shields, with no recursive copy. |
-| In what order do the player and monster halves of one group-damage ability resolve? The order inside each half is [settled by the rulebook](#3-r24-and-r173--multi-target-damage-investigation). | R24, NOW task 3. |
+| In what order do the player and monster halves of one group-damage ability resolve? The rulebook settles the order inside each half. For "each player and each monster dies" it puts monsters first, but it does not mention damage. | R24, NOW task 3, before the Mama Mega migration. |
 | Does looking at an empty deck recycle its discard? | R20. State the interpretation in [pile_operations.py](foursouls/engine/pile_operations.py) and test it. |
 | What happens when a deck and its discard cannot supply a full draw and the card does not say? | R20, before the first card that needs it. |
 | Who claims a bonus soul when two players qualify at the same time? | R22, before bonus-soul certification. |
@@ -586,7 +565,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R16 metadata, sequences and cancellation | Completed, [#11](https://github.com/alepiaz/FourSouls/pull/11), [#15](https://github.com/alepiaz/FourSouls/pull/15), [#19](https://github.com/alepiaz/FourSouls/pull/19). R16.5–6 reserved | [Evidence](IMPL_STATUS.md#r1637-cancellation-and-item-activation), Battery Bum and The Bone in NEXT |
 | R17.1–3 viewer, menus and passing | Completed, [#23](https://github.com/alepiaz/FourSouls/pull/23), [#30](https://github.com/alepiaz/FourSouls/pull/30), [#42](https://github.com/alepiaz/FourSouls/pull/42) | [Evidence](IMPL_STATUS.md#r17-early-viewer-and-cli-slice) |
 | R17.3 names, labels, preview and damage outcome | Completed, [#78](https://github.com/alepiaz/FourSouls/pull/78)–[#81](https://github.com/alepiaz/FourSouls/pull/81). Review items split out | [Open follow-ups](#open-follow-ups) |
-| R17.3 note on area damage | Modified: from a display note to a rules investigation | [NOW 3](#3-r24-and-r173--multi-target-damage-investigation) |
+| R17.3 note on area damage | Modified: from a display note to a rules investigation. Diagnosis delivered, migrations open | [NOW 3](#3-r24-and-r173--multi-target-damage-investigation) |
 | R17.6 integrated CLI exit | Completed, [#47](https://github.com/alepiaz/FourSouls/pull/47) | [Evidence](IMPL_STATUS.md#r176-integrated-cli-exit) |
 | R17.1 table talk, R17.2 undo and optional passing | Deferred | [LATER](#r171-and-r172--all-human-table-options) |
 | Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
