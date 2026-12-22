@@ -48,7 +48,7 @@ python -m pytest -m smoke
 python -m foursouls.diagnostics --output diagnostic-report
 ```
 
-The diagnostic replays seeds 0–19 twice with two combat-policy seats and a 4,000-command cap per game. It writes per-seed outcomes and replay evidence to `diagnostic-report/report.json`.
+The diagnostic replays seeds 0–19 twice with two combat-policy seats and a 4,000-command cap per game. It writes per-seed outcomes and replay evidence to `diagnostic-report/report.json`. `--profile ID` selects a [game profile](foursouls/profiles.py). The default is `mixed-edition-demo`, where players start with 0¢.
 
 ### Play interactively (CLI)
 
@@ -444,4 +444,4 @@ That is the current mission of the project.
 
 ## Fixed Demo Pack diagnostics
 
-Run `python -m foursouls.diagnostics --output diagnostic-report` from the repository root (after installing the project). The default panel uses seeds 0–19, P1/P2, the current mixed-edition demo decks, the unchanged combat bot, conservation enabled and a 4,000-command cap per game. Each seed is run twice; ordered actor/command/event records and final state summaries must match. JSON evidence includes the revision, exact deck distribution/order, policy, results, cap evidence, trace hashes and replayable command prefixes for caps/errors/divergences. Use `--seed N` for a single reproducer or `--cap N` for a shorter investigation. This is a correctness panel, not a research simulator or throughput benchmark. Cap classifications are evidence for review, not automatic proof of correctness. CI uploads the report for Python 3.12.
+Run `python -m foursouls.diagnostics --output diagnostic-report` from the repository root (after installing the project). The default panel uses seeds 0–19, P1/P2, the current mixed-edition demo decks, the unchanged combat bot, conservation enabled and a 4,000-command cap per game. Each seed is run twice; ordered actor/command/event records and final state summaries must match. JSON evidence includes the revision, profile ID, starting cents, exact deck distribution/order, policy, results, cap evidence, trace hashes and replayable command prefixes for caps/errors/divergences. Use `--seed N` for a single reproducer or `--cap N` for a shorter investigation. This is a correctness panel, not a research simulator or throughput benchmark. Cap classifications are evidence for review, not automatic proof of correctness. CI uploads the report for Python 3.12.

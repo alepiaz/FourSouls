@@ -336,6 +336,14 @@ The baseline uses one seeded `RNG` per game. Draw order, chooser responses, trig
 
 A Python 3.12 baseline ran `build_demo_game(seed=s)` with `combat_bot.choose_command(game)` each step, seeds 0–19, default two seats and a 4,000-command cap per seed. Two runs each produced 13 wins, seven caps and 38,101 commands, taking about 0.41 s each locally. All seven capped boards had empty face-up slots with cards still in the monster deck. Event cleanup removes the top and restores a covered occupant, but lacks an empty-slot refill; the combat bot prefers EndTurn to an optional deck attack. This is a reproducible demo limitation. Wall time depends on host and these games are unsuitable for win-rate estimates.
 
+### R23.4 and R18 game profiles
+
+[profiles.py](foursouls/profiles.py) defines a new game except for its RNG seed: ordered decks with counts, seats, characters by seat, starting seat, starting hand, shop and monster slots, and starting cents. `build_game()` turns a profile and a seed into a game through `setup_game()`. Deck order and counts fix the physical card IDs, and the shuffles consume the RNG in their previous order.
+
+One profile is registered: `mixed-edition-demo`, at 0¢. `build_demo_game()` in the CLI keeps its signature and builds that profile. `python -m foursouls.diagnostics` and `python -m foursouls.scenario capture` accept `--profile ID`. Replay reads the ID from the trace, whose format is still version 1. An unknown ID is rejected before setup. The diagnostic report names the profile ID and its starting cents. Callers of `setup_game()` keep the balances of the state they pass.
+
+A profile assigns characters by seat. It does not follow the official setup, and it has no fields for bonus souls or rooms. [Tests](tests/unit/test_profiles.py)
+
 #### Demo Pack diagnostic results
 
 Implementation `7c6511db1d343769cff4ebc4a7d8bab0f6446a4b`, [PR #9 CI run 46224900700](https://github.com/alepiaz/FourSouls/actions/runs/46224900700), 2026-11-29. Run `python -m foursouls.diagnostics --output diagnostic-report`. Default two seats, unchanged combat bot, current 40/35/12 mixed-edition deck profile, seeds 0–19, 4,000 commands maximum per game. Conservation checks are enabled throughout; CI uploads exact deck manifests, per-seed summaries and failure/cap traces.

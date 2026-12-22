@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from agents.combat_bot import choose_command
-from foursouls.cli.app import _loot_deck, _monster_deck, _treasure_deck, build_demo_game
 from foursouls.engine.conservation import physical_locations
 from foursouls.engine.events import GameWon, MonsterDied, RollPlaced, SoulGranted
 from foursouls.model.commands import (
@@ -24,12 +23,14 @@ from foursouls.model.commands import (
     DeclareAttack,
     EndTurn,
 )
+from foursouls.profiles import MIXED_EDITION_DEMO, PROFILES, build_game, get_profile
 
 if TYPE_CHECKING:
     from foursouls.engine.continuation import Continuation
 
 SEEDS = tuple(range(20))
 CAP = 4000
+DEFAULT_PROFILE = MIXED_EDITION_DEMO.profile_id
 HISTORICAL = {"wins": 13, "ties": 0, "caps": 7, "errors": 0, "commands": 38101}
 
 
@@ -253,10 +254,11 @@ class Run:
     trace: list[dict]
 
 
-def run_seed(seed: int, cap: int = CAP) -> Run:
+def run_seed(seed: int, cap: int = CAP, profile_id: str = DEFAULT_PROFILE) -> Run:
     """Retain a bounded ordered command/event prefix for deterministic comparison."""
     if cap < 1:
         raise ValueError("cap must be positive")
+    game_profile = get_profile(profile_id)
     game = None
     trace = []
     error = None
@@ -269,7 +271,7 @@ def run_seed(seed: int, cap: int = CAP) -> Run:
     last_progress = 0
     completed = 0
     try:
-        game = build_demo_game(seed=seed, check_conservation=True)
+        game = build_game(game_profile, seed=seed, check_conservation=True)
         trace.append(
             {
                 "setup": [asdict(e) for e in game.log.events],
@@ -423,29 +425,29 @@ def _revision():
         return "unavailable"
 
 
-def run_panel(seeds=SEEDS, cap=CAP, *, output: Path):
+def run_panel(seeds=SEEDS, cap=CAP, *, output: Path, profile_id: str = DEFAULT_PROFILE):
+    game_profile = get_profile(profile_id)
     output.mkdir(parents=True, exist_ok=True)
     profile = {
         "revision": _revision(),
         "python": platform.python_version(),
-        "seats": ["P1", "P2"],
+        "seats": list(game_profile.seats),
         "policy": "agents.combat_bot.choose_command",
-        "profile": "mixed-edition-demo",
+        "profile": game_profile.profile_id,
+        "starting_cents": game_profile.starting_cents,
         "conservation": True,
         "seeds": list(seeds),
         "cap": cap,
         "decks": {
-            name: [asdict(ref) for ref in cards]
-            for name, cards in (
-                ("loot", _loot_deck()),
-                ("treasure", _treasure_deck()),
-                ("monster", _monster_deck()),
-            )
+            "loot": [asdict(ref) for ref in game_profile.deck("loot")],
+            "treasure": [asdict(ref) for ref in game_profile.deck("treasure")],
+            "monster": [asdict(ref) for ref in game_profile.deck("monster")],
         },
     }
     results, divergences = [], []
     for seed in profile["seeds"]:
-        first, second = run_seed(seed, cap), run_seed(seed, cap)
+        first = run_seed(seed, cap, profile_id)
+        second = run_seed(seed, cap, profile_id)
         divergence = first_divergence(first, second)
         row = first.summary
         results.append(row)
@@ -509,9 +511,13 @@ def main():
     )
     parser.add_argument("--cap", type=int, default=CAP)
     parser.add_argument("--output", type=Path, default=Path("diagnostic-report"))
+    parser.add_argument("--profile", choices=PROFILES, default=DEFAULT_PROFILE)
     args = parser.parse_args()
     report = run_panel(
-        args.seed if args.seed is not None else SEEDS, args.cap, output=args.output
+        args.seed if args.seed is not None else SEEDS,
+        args.cap,
+        output=args.output,
+        profile_id=args.profile,
     )
     blocked = any(
         r["cap_reason"] == "unexplained_no_combat_progress" for r in report["results"]
