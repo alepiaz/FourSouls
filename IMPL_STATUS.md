@@ -336,14 +336,6 @@ The baseline uses one seeded `RNG` per game. Draw order, chooser responses, trig
 
 A Python 3.12 baseline ran `build_demo_game(seed=s)` with `combat_bot.choose_command(game)` each step, seeds 0–19, default two seats and a 4,000-command cap per seed. Two runs each produced 13 wins, seven caps and 38,101 commands, taking about 0.41 s each locally. All seven capped boards had empty face-up slots with cards still in the monster deck. Event cleanup removes the top and restores a covered occupant, but lacks an empty-slot refill; the combat bot prefers EndTurn to an optional deck attack. This is a reproducible demo limitation. Wall time depends on host and these games are unsuitable for win-rate estimates.
 
-### R23.4 and R18 game profiles
-
-[profiles.py](foursouls/profiles.py) defines a new game except for its RNG seed: ordered decks with counts, seats, characters by seat, starting seat, starting hand, shop and monster slots, and starting cents. `build_game()` turns a profile and a seed into a game through `setup_game()`. Deck order and counts fix the physical card IDs, and the shuffles consume the RNG in their previous order.
-
-One profile is registered: `mixed-edition-demo`, at 0¢. `build_demo_game()` in the CLI keeps its signature and builds that profile. `python -m foursouls.diagnostics` and `python -m foursouls.scenario capture` accept `--profile ID`. Replay reads the ID from the trace, whose format is still version 1. An unknown ID is rejected before setup. The diagnostic report names the profile ID and its starting cents. Callers of `setup_game()` keep the balances of the state they pass.
-
-A profile assigns characters by seat. It does not follow the official setup, and it has no fields for bonus souls or rooms. [Tests](tests/unit/test_profiles.py)
-
 #### Demo Pack diagnostic results
 
 Implementation `7c6511db1d343769cff4ebc4a7d8bab0f6446a4b`, [PR #9 CI run 46224900700](https://github.com/alepiaz/FourSouls/actions/runs/46224900700), 2026-11-29. Run `python -m foursouls.diagnostics --output diagnostic-report`. Default two seats, unchanged combat bot, current 40/35/12 mixed-edition deck profile, seeds 0–19, 4,000 commands maximum per game. Conservation checks are enabled throughout; CI uploads exact deck manifests, per-seed summaries and failure/cap traces.
@@ -387,6 +379,14 @@ Limitations: seed 14 ends with a Cursed Chest effect still stacked after victory
 **Final review follow-up (implementation `734b7dd3d38f662586cfea5b04b9614d4297a4d6`):** [CI run 46225503212](https://github.com/alepiaz/FourSouls/actions/runs/46225503212) passed 690 tests, 1 skipped on both Python 3.11 and 3.12. All nine new regressions passed. Panel totals remain 20 wins, zero caps/errors/divergences and 14,767 commands per repetition; per-seed trace/final hashes match across repetitions and interpreters at this revision. F01: cap loot and treasure death-reward draws at available supply and emit RewardDrawShortfall; full recycling and card-specific shortfall semantics remain R20.1. F02: under the existing death-drain policy discard canceled event wrappers and defer vacant-slot refill to the completed resolution boundary; a replacement event gets its own priority window. Full death/turn timing remains R24.3. F03: protect final-state extraction/serialization and retain original error and command prefix. F04: preserve the combat-bot baseline; broader mixed-policy diagnostics remain R18/R19. These are targeted Demo Pack corrections, not general certification.
 
 After correctness gates, at R15/R17/R18 compare median commands/s, games/s, cap rate and peak memory on the same seed panel, machine, Python and log policy; retain raw counts and replay mismatches. Cap results separately from wins. Profile `Game.emit` (currently scans every slot to sync) and per-command action/observation construction. Prefer registration on enter/exit and event-type indexed dispatch; compare to current idempotent sync under identical traces before removing the scan. Project only the acting seat on demand. Stream aggregate records for million-game runs, retain detailed logs only for selected seeds. Stop a performance optimization if ordered events or outcomes diverge.
+
+### R23.4 and R18 game profiles
+
+[profiles.py](foursouls/profiles.py) defines a new game except for its RNG seed: ordered decks with counts, seats, characters by seat, starting seat, starting hand, shop and monster slots, and starting cents. `build_game()` turns a profile and a seed into a game through `setup_game()`. Deck order and counts fix the physical card IDs, and the shuffles consume the RNG in their previous order.
+
+One profile is registered: `mixed-edition-demo`, at 0¢. `build_demo_game()` in the CLI keeps its signature and builds that profile. `python -m foursouls.diagnostics` and `python -m foursouls.scenario capture` accept `--profile ID`. Replay reads the ID from the trace, whose format is still version 1. An unknown ID is rejected before setup. The diagnostic report names the profile ID and its starting cents. Callers of `setup_game()` keep the balances of the state they pass.
+
+A profile assigns characters by seat. It does not follow the official setup, and it has no fields for bonus souls or rooms. [Tests](tests/unit/test_profiles.py)
 
 ### Local onboarding verification
 
