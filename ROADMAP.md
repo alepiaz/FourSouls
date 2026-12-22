@@ -121,6 +121,8 @@ Two tasks, in priority order. They can run in parallel, but must not edit `effec
 **Acceptance of each migration.**
 
 - [ ] Its `xfail` marks are gone and the tests pass. The regressions in the same file still pass.
+- [ ] The [older tests that encode the immediate damage](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) are updated, with the reason in the PR.
+- [ ] For Mama Mega, the monsters take damage in the order the controller chose.
 - [ ] Each intended recipient gets the correct result once, with no double commit and no private information exposed.
 - [ ] Every seeded change is explained. Both cards are in the default demo, so compare the fixed panel with its parent.
 

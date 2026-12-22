@@ -223,6 +223,10 @@ def test_group_damage_reports_each_recipient(monkeypatch, producer):
         for seat in game.state.turn_order:
             seen = of_type(game.observe(seat, events=events).events, kind)
             expect(len(seen), len(hits))
+    # "Takes" has the game as its source, "deal" the item or its controller.
+    source = (B, MAMA) if producer is MAMA else (None, None)
+    dealt = of_type(events, DamageDealt)
+    expect({(hit.source_player_id, hit.source_card_ref) for hit in dealt}, {source})
 
 
 @deviates("Replacement Effects: The Duke of Flies rolls to prevent any damage to it")
@@ -240,7 +244,7 @@ def test_mama_mega_damage_can_be_replaced_by_the_duke(monkeypatch):
 @deviates("Replacement Effects: a replacement can change damage to a player")
 @PRODUCERS
 def test_group_damage_to_players_can_be_replaced(monkeypatch, producer):
-    """No registered card replaces damage to a player, so a fixture does."""
+    """No registered replacement applies to this damage, so a fixture does."""
     bomb = ref("bomb", BOMB_BANG)
     game = make_game(monkeypatch, hands=[(A, bomb)], monsters=(THE_DUKE_OF_FLIES,))
     (duke,) = game.event_dispatcher.subscriptions_for(DamageWouldBeDealt)
