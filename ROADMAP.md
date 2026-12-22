@@ -27,11 +27,11 @@ Tracks A and B meet at the certified Base V2 profile. The first experiments do n
 
 ## Current verified baseline
 
-Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#106](https://github.com/alepiaz/FourSouls/pull/106). Update this table when a merged PR changes it.
+Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#109](https://github.com/alepiaz/FourSouls/pull/109). Update this table when a merged PR changes it.
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,683 passed, on Python 3.12, in the [Tests run](https://github.com/alepiaz/FourSouls/actions/runs/51167668679) on 22 December 2026 at `bc116af`, the merge of [#107](https://github.com/alepiaz/FourSouls/pull/107). [Engineering quality](https://github.com/alepiaz/FourSouls/actions/runs/51167668725) passed. |
+| Tests | 1,693 passed, on Python 3.12, in the [Tests run](https://github.com/alepiaz/FourSouls/actions/runs/51188424008) on 22 December 2026 at `2a625b7`, the merge of [#109](https://github.com/alepiaz/FourSouls/pull/109). [Engineering quality](https://github.com/alepiaz/FourSouls/actions/runs/51188424121) passed. |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Panel coverage | 45,216 of 49,563 commands (91.2%) are PASS. The rest are attacks, target choices, revealed-monster placement and end of turn. **No command buys, activates or plays loot**, so the panel proves repeatability on that path and says nothing about card strength. |
@@ -60,9 +60,9 @@ This section holds open work only. Finished tasks move to [Historical milestone 
 
 ### R23.4 + R18.1–3 + R18.6 — Reproducible game profiles
 
-**Status:** ready · **Track:** A · **Complexity:** M
+**Status:** in progress · **Track:** A · **Complexity:** M
 
-Two candidates: first the 0¢ extraction, which changes nothing in play, then the 3¢ profile. The task stays here until both are merged.
+Two candidates. The 0¢ extraction, which changes nothing in play, is merged ([#109](https://github.com/alepiaz/FourSouls/pull/109)). The 3¢ profile is next, and the task stays here until it is merged.
 
 | Field | Content |
 |---|---|
@@ -651,10 +651,10 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R17.6 integrated CLI exit | Completed, [#47](https://github.com/alepiaz/FourSouls/pull/47) | [Evidence](IMPL_STATUS.md#r176-integrated-cli-exit) |
 | R17.1 table talk, R17.2 undo and optional passing | Deferred | [LATER](#r171-and-r172--all-human-table-options) |
 | Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
-| R18 statistics pipeline | Split into baseline, profiles, batch and performance. Baseline completed | NEXT, LATER |
-| R23.4 starting coins and profile | Split: baseline first, then extraction, then 3¢. Baseline and extraction completed | NEXT |
+| R18 statistics pipeline | Split into baseline, profiles, batch and performance. Baseline completed | NOW, NEXT, LATER |
+| R23.4 starting coins and profile | Split: baseline first, then extraction, then 3¢. Baseline and extraction completed | [NOW](#now) |
 | R18.6 and R23.4 replay compatibility baseline | Completed, [#102](https://github.com/alepiaz/FourSouls/pull/102) | [Baseline](#current-verified-baseline), [replay test](tests/unit/test_scenario.py) |
-| R19 heuristic bot and comparison | Modified: scoring policy, then an exposure pilot, then the comparison | [NEXT](#r1913--r196--first-controlled-comparison) |
+| R19 heuristic bot and comparison | Modified: scoring policy, then an exposure pilot, then the comparison | [Policy](#alongside-now-r19--scoring-policy) in NOW, the rest in [NEXT](#r1913--r196--first-controlled-comparison) |
 | R20.1, R20.2, R20.3 and R20.6 | Completed, [#12](https://github.com/alepiaz/FourSouls/pull/12), [#24](https://github.com/alepiaz/FourSouls/pull/24), [#48](https://github.com/alepiaz/FourSouls/pull/48)–[#50](https://github.com/alepiaz/FourSouls/pull/50) | [Evidence](IMPL_STATUS.md#r201-movement-and-pile-operations) |
 | R20 Trinkets | Five certified on [#82](https://github.com/alepiaz/FourSouls/pull/82). Five retained | [NEXT](#r20-r21-r22-and-r25--residual-card-families) |
 | R21.1–3 and R21.6 | Completed, [#51](https://github.com/alepiaz/FourSouls/pull/51)–[#54](https://github.com/alepiaz/FourSouls/pull/54) | [Evidence](IMPL_STATUS.md#r213-base-game-v2-interaction-pack) |
