@@ -124,7 +124,7 @@ All three tasks are implemented and verified. Task 1, the replay baseline, close
 - [x] The [older tests that encode the immediate damage](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) are updated, with the reason in the PR.
 - [x] For Mama Mega, the monsters take damage in the order the controller chose.
 - [x] Each intended recipient gets the correct result once, with no double commit and no private information exposed.
-- [x] Every seeded change is explained. Both cards are in the default demo, so compare the fixed panel with its parent. Neither migration changed the panel, because the bots do not play loot or activate items.
+- [x] Every seeded change is explained. Both cards are in the default demo, so compare the fixed panel with its parent. Neither migration changed the panel, because its combat policy does not play loot or activate items.
 
 **Verify.** `python -m pytest tests/acceptance/test_group_damage.py tests/acceptance/test_damage_outcome.py tests/acceptance/test_v2_demo_pack.py tests/acceptance/test_sprint8_acceptance.py tests/acceptance/test_sprint10_acceptance.py tests/acceptance/test_sprint11_acceptance.py`, then the [delivery checks](#definition-of-done).
 

@@ -12,6 +12,7 @@ from copy import deepcopy
 from dataclasses import replace
 
 import pytest
+import yaml
 
 from foursouls.cards.loot import (
     BLANK_RUNE,
@@ -26,7 +27,12 @@ from foursouls.cards.monsters import (
     MONSTRO,
     THE_DUKE_OF_FLIES,
 )
-from foursouls.cards.treasures import DRY_BABY, MAMA_MEGA, YUM_HEART
+from foursouls.cards.treasures import (
+    DRY_BABY,
+    MAMA_MEGA,
+    YUM_HEART,
+    _load_registry,
+)
 from foursouls.engine.events import (
     DamageDealt,
     DamageOutcome,
@@ -501,6 +507,39 @@ def test_mama_mega_damages_one_recipient_per_priority_round(monkeypatch):
             expected[seat] = 2
     assert (hit_points(game), monster.current_hp) == (expected, monster_hp)
     assert game.stack.empty()
+
+
+def test_mama_mega_skips_a_monster_that_is_already_dying(monkeypatch):
+    bomb = ref("bomb", BOMB_BANG)
+    game = make_game(monkeypatch, hands=[(A, bomb)], monsters=(MONSTRO, CLOTTY))
+    dying, other = (game.zones.monster_slots.get(slot) for slot in (0, 1))
+    dying.current_hp = 1
+    offer(game, A, PlayLoot(bomb, game.monster_target(0)))
+    pass_cycle(game)
+    pass_cycle(game)
+    assert game.stack.top().metadata.kind is StackKind.DEATH
+    offer(game, B, ActivateItem(MAMA.instance_id))
+    events = list(pass_cycle(game).events)
+    assert game.pending_decision is None  # only one living monster is left
+    events += settle(game)
+    hits = [hit for hit in of_type(events, DamageDealt) if not hit.target_player_id]
+    assert [hit.target_card_ref for hit in hits] == [other.card_ref]
+    died = [event.card_ref for event in of_type(events, MonsterDied)]
+    assert died.count(dying.card_ref) == 1
+
+
+@pytest.mark.parametrize("field", ["tap_effect", "activations"])
+def test_group_damage_without_source_destruction_is_rejected_at_load(tmp_path, field):
+    effect = {"type": "aoe_damage", "amount": 3}
+    entry = {"name": "Broken", "tap_effect": effect}
+    if field == "activations":
+        costs = [{"type": "tap_source"}]
+        ability = {"ability_id": "blast", "costs": costs, "effect": effect}
+        entry = {"name": "Broken", "activations": [ability]}
+    path = tmp_path / "treasures.yaml"
+    path.write_text(yaml.safe_dump({"BROKEN": entry}), encoding="utf-8")
+    with pytest.raises(ValueError, match="destroys its source"):
+        _load_registry(path)
 
 
 def test_mama_mega_skips_an_event_and_the_monster_it_covers(monkeypatch):

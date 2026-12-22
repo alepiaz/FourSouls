@@ -10,7 +10,8 @@ if TYPE_CHECKING:
 
 
 # ── Tap effect factories ──────────────────────────────────────────────────────
-# Each factory returns: make_tap_effect(target, game) -> Effect
+# Each factory returns: make_tap_effect(target, game) -> Effect. aoe_damage returns
+# an InteractiveInstruction instead, which only a printed sequence can run.
 
 
 def _make_aoe_damage(amount):

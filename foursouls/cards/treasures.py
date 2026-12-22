@@ -87,6 +87,7 @@ class TreasureDef:
 
     make_tap_effect(target, game) → Effect: produces the Effect pushed onto
       the stack when the item is activated. None means the tap is a no-op stub.
+      aoe_damage returns an InteractiveInstruction for the printed sequence.
     """
 
     card_id: CardId
@@ -234,6 +235,14 @@ class _TreasureEntry(BaseModel):
         )
 
     def build_activations(self, card_id: CardId) -> tuple[ItemActivation, ...]:
+        if any(ability.effect.type == "aoe_damage" for ability in self.activations) or (
+            self.tap_effect is not None
+            and self.tap_effect.type == "aoe_damage"
+            and not self.tap_requires_source_destruction
+        ):
+            raise ValueError(
+                f"aoe_damage on {card_id} requires a tap that destroys its source"
+            )
         ids = [ability.ability_id for ability in self.activations]
         if self.tap_effect is not None:
             ids.append("tap")
