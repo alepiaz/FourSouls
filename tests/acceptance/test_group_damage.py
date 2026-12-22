@@ -1,0 +1,336 @@
+"""R24 and R17.3 diagnosis: group damage from Blank Rune (3) and Mama Mega.
+
+Expected values come from the extended rulebook,
+https://foursouls.com/rules/extended-rulebook/. A strict xfail marks each
+confirmed deviation. The migration that fixes one has to remove its mark.
+
+Only ``RuleDeviation`` counts as an expected failure. A plain assertion, such as
+a broken precondition, still fails the test.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+
+from foursouls.cards.loot import (
+    BLANK_RUNE,
+    BOMB_BANG,
+    BUTTER_BEAN,
+    LOOT_COIN,
+    SOUL_HEART,
+)
+from foursouls.cards.monsters import CLOTTY, MONSTRO, THE_DUKE_OF_FLIES
+from foursouls.cards.treasures import DRY_BABY, MAMA_MEGA, YUM_HEART
+from foursouls.engine.events import (
+    DamageDealt,
+    DamageOutcome,
+    DamageWouldBeDealt,
+    DeathPenaltyPaid,
+    MonsterDied,
+    MonsterRewardsGained,
+    PlayerDied,
+)
+from foursouls.engine.rng import RNG
+from foursouls.model.abilities import ModifyEventAmountEffect
+from foursouls.model.commands import ActivateItem, PassPriority, PlayLoot
+from foursouls.model.game_state import GameState
+from foursouls.model.phase import Phase
+from foursouls.model.player_state import PlayerState
+from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.stack_metadata import StackKind
+from foursouls.model.target import PlayerTarget, StackItemTarget
+from foursouls.rulesets.common.setup import setup_game
+from tests.roll_support import complete_turn, pass_cycle, pass_die, reach_action
+
+A, B, C = (PlayerId(name) for name in "ABC")
+RUNE = CardRef(InstanceId("rune"), BLANK_RUNE)
+MAMA = CardRef(InstanceId("mama"), MAMA_MEGA)
+SEATS = pytest.mark.parametrize("seats", [(A, B), (A, B, C)], ids=["two", "three"])
+PRODUCERS = pytest.mark.parametrize("producer", [RUNE, MAMA], ids=["rune", "mama"])
+
+
+class RuleDeviation(Exception):
+    """The engine reached the tested boundary and broke the cited rule."""
+
+
+def deviates(rule):
+    return pytest.mark.xfail(strict=True, raises=RuleDeviation, reason=rule)
+
+
+def expect(actual, expected):
+    if actual != expected:
+        raise RuleDeviation(f"expected {expected!r}, observed {actual!r}")
+
+
+def ref(name, card):
+    return CardRef(InstanceId(name), card)
+
+
+def make_game(
+    monkeypatch, *, seats=(A, B, C), hp=5, hands=(), items=(), monsters=(MONSTRO,)
+):
+    """Seat B controls the producer, so controller order differs from seat order."""
+    players = {seat: PlayerState(seat, hp, hp) for seat in seats}
+    players[B].hand.append(RUNE)
+    players[B].gain_treasure(MAMA)
+    for seat, card in hands:
+        players[seat].hand.append(card)
+    for seat, card in items:
+        players[seat].gain_treasure(card)
+    monkeypatch.setattr(RNG, "shuffle", lambda self, cards: None)
+    game = setup_game(
+        GameState.from_players(list(players.values())),
+        loot_cards=[ref(f"coin-{n}", LOOT_COIN) for n in range(20)],
+        monster_cards=[
+            *(ref(f"spare-{n}", CLOTTY) for n in range(3)),
+            *(ref(f"monster-{n}", card) for n, card in enumerate(monsters)),
+        ],
+        treasure_cards=[],
+        rng=RNG(seed=0),
+        monster_slot_count=len(monsters),
+        check_conservation=True,
+    )
+    assert set(in_slots(game)) == set(monsters)
+    reach_action(game)
+    return game
+
+
+def in_slots(game):
+    return [monster.card_ref.card_id for monster in game.zones.monster_slots.slots]
+
+
+def hit_points(game):
+    return {seat: game.state.get_player(seat).hp for seat in game.state.turn_order}
+
+
+def offer(game, actor, command):
+    """Pass priority to ``actor`` and step the exact command the game offers."""
+    while game.acting_seat != actor:
+        game.step(PassPriority(), actor=game.acting_seat)
+    (action,) = (a for a in game.get_legal_actions(actor=actor) if a.command == command)
+    return list(game.step(action.command, actor=actor).events)
+
+
+def use(game, producer):
+    """Put the producer on the stack: the rune on B's turn, Mama Mega on A's."""
+    if producer is RUNE:
+        complete_turn(game)
+        reach_action(game)
+        assert (game.state.active_player_id, game.state.phase) == (B, Phase.ACTION)
+        return offer(game, B, PlayLoot(RUNE))
+    assert game.state.active_player_id == A
+    return offer(game, B, ActivateItem(MAMA.instance_id))
+
+
+def allow_loot_play(game, seat):
+    plays = game.state.turn_flags.extra_loot_plays
+    plays[seat] = plays.get(seat, 0) + 1
+
+
+def resolve(game, producer, monkeypatch, face=3):
+    """Resolve the producer up to the end of its group-damage instruction."""
+    if producer is RUNE:
+        monkeypatch.setattr(RNG, "roll_d6", lambda self: face)
+        pass_cycle(game)
+        return list(pass_die(game).events)
+    return list(pass_cycle(game).events)
+
+
+def settle(game):
+    """Pass priority, taking the first offered choice, until the stack is empty."""
+    events = []
+    for _ in range(60):
+        decision = game.pending_decision
+        if decision is not None:
+            command = game.legal_commands(actor=decision.owner_id)[0]
+            events.extend(game.step(command, actor=decision.owner_id).events)
+        elif game.stack.empty():
+            game.assert_card_conservation()
+            return events
+        else:
+            events.extend(pass_cycle(game).events)
+    raise AssertionError("the stack did not settle")
+
+
+def run(game, producer, monkeypatch, face=3):
+    use(game, producer)
+    return resolve(game, producer, monkeypatch, face) + settle(game)
+
+
+def of_type(events, kind):
+    return [event for event in events if isinstance(event, kind)]
+
+
+# ── Confirmed deviations ─────────────────────────────────────────────────────
+
+
+@deviates("Damage: that much damage is put on the stack targeting that object")
+@SEATS
+@PRODUCERS
+def test_group_damage_waits_on_the_stack(monkeypatch, producer, seats):
+    game = make_game(monkeypatch, seats=seats)
+    monster = game.zones.monster_slots.get(0)
+    use(game, producer)
+    before = (hit_points(game), monster.current_hp)
+    resolve(game, producer, monkeypatch)
+    expect((hit_points(game), monster.current_hp), before)
+    waiting = len(game.stack.matching(kind=StackKind.ABILITY_DAMAGE))
+    expect(waiting, len(seats) + (producer is MAMA))
+
+
+@deviates("Damage: players can respond, and Prevent removes damage from the stack")
+@PRODUCERS
+def test_soul_heart_answers_group_damage(monkeypatch, producer):
+    heart = ref("heart", SOUL_HEART)
+    game = make_game(monkeypatch, hands=[(B, heart)])
+    use(game, producer)
+    allow_loot_play(game, B)  # the rune used B's loot play for the turn
+    resolve(game, producer, monkeypatch)
+    before = hit_points(game)[B]
+    assert before in (2, 5)
+    expect(before, 5)
+    offer(game, B, PlayLoot(heart, PlayerTarget(B)))
+    settle(game)
+    expect(hit_points(game), {A: 2, B: 3, C: 2})
+
+
+@deviates("Each: players die in turn order, starting with the ability's controller")
+@SEATS
+@PRODUCERS
+def test_group_deaths_start_with_the_controller(monkeypatch, producer, seats):
+    game = make_game(monkeypatch, seats=seats, hp=3)
+    events = run(game, producer, monkeypatch)
+    died = [event.player_id for event in of_type(events, PlayerDied)]
+    assert sorted(died) == sorted(seats)
+    assert len(of_type(events, DeathPenaltyPaid)) == len(seats)
+    expect(died, [B, C, A] if C in seats else [B, A])
+
+
+@deviates("Damage: each recipient takes damage when its own instance resolves")
+@PRODUCERS
+def test_group_damage_reports_each_recipient(monkeypatch, producer):
+    game = make_game(monkeypatch)
+    events = run(game, producer, monkeypatch)
+    assert hit_points(game) == {A: 2, B: 2, C: 2}
+    for kind in (DamageOutcome, DamageDealt):
+        hits = of_type(events, kind)
+        targets = [hit.target_player_id for hit in hits if hit.target_player_id]
+        expect(targets, [B, C, A])
+        slots = [hit.target_monster_slot for hit in hits if not hit.target_player_id]
+        expect(slots, [0] if producer is MAMA else [])
+        for seat in game.state.turn_order:
+            seen = of_type(game.observe(seat, events=events).events, kind)
+            expect(len(seen), len(hits))
+
+
+@deviates("Replacement Effects: The Duke of Flies rolls to prevent any damage to it")
+def test_mama_mega_damage_can_be_replaced_by_the_duke(monkeypatch):
+    game = make_game(monkeypatch, monsters=(THE_DUKE_OF_FLIES,))
+    duke = game.zones.monster_slots.get(0)
+    use(game, MAMA)
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
+    resolve(game, MAMA, monkeypatch)
+    settle(game)
+    assert hit_points(game) == {A: 2, B: 2, C: 2}
+    expect(duke.current_hp, 4)
+
+
+@deviates("Replacement Effects: a replacement can change damage to a player")
+@PRODUCERS
+def test_group_damage_to_players_can_be_replaced(monkeypatch, producer):
+    """No registered card replaces damage to a player, so a fixture does."""
+    bomb = ref("bomb", BOMB_BANG)
+    game = make_game(monkeypatch, hands=[(A, bomb)], monsters=(THE_DUKE_OF_FLIES,))
+    (duke,) = game.event_dispatcher.subscriptions_for(DamageWouldBeDealt)
+    reduce = duke.ability.definition.model_copy(
+        update={"conditions": (), "effects": (ModifyEventAmountEffect(delta=-1),)}
+    )
+    game.event_dispatcher.subscribe(
+        DamageWouldBeDealt,
+        replace(duke.ability, instance_id="reduce", definition=reduce),
+    )
+    offer(game, A, PlayLoot(bomb, PlayerTarget(C)))
+    settle(game)
+    assert hit_points(game)[C] == 5  # the fixture prevents Bomb!'s 1 damage
+    run(game, producer, monkeypatch)
+    expect(hit_points(game), {A: 3, B: 3, C: 3})
+
+
+@deviates("Each: the ability's controller chooses the order of the monsters")
+def test_mama_mega_controller_orders_the_monsters(monkeypatch):
+    game = make_game(monkeypatch, monsters=(MONSTRO, THE_DUKE_OF_FLIES))
+    use(game, MAMA)
+    resolve(game, MAMA, monkeypatch)
+    decision = game.pending_decision
+    expect(decision and decision.owner_id, B)
+
+
+# ── Equivalent results, kept as regressions for the migration ────────────────
+
+
+def test_reference_damage_follows_the_same_expectations(monkeypatch):
+    """Bomb! passes the checks above, so they measure the rule, not the setup."""
+    bomb = ref("bomb", BOMB_BANG)
+    game = make_game(monkeypatch, hands=[(A, bomb)], monsters=(THE_DUKE_OF_FLIES,))
+    duke = game.zones.monster_slots.get(0)
+    offer(game, A, PlayLoot(bomb, game.monster_target(0)))
+    monkeypatch.setattr(RNG, "roll_d6", lambda self: 1)
+    pass_cycle(game)
+    expect(len(game.stack.matching(kind=StackKind.ABILITY_DAMAGE)), 1)
+    events = settle(game)
+    expect(duke.current_hp, 4)
+    (outcome,) = of_type(events, DamageOutcome)
+    assert (outcome.prevented, outcome.committed) == (outcome.attempted, 0)
+
+
+@PRODUCERS
+def test_shield_and_cap_reduce_only_their_owner(monkeypatch, producer):
+    yum, baby = ref("yum", YUM_HEART), ref("baby", DRY_BABY)
+    game = make_game(monkeypatch, items=[(A, yum), (C, baby)])
+    use(game, producer)
+    offer(game, A, ActivateItem(yum.instance_id, PlayerTarget(A)))
+    pass_cycle(game)  # the shield resolves above the producer
+    resolve(game, producer, monkeypatch)
+    settle(game)
+    assert hit_points(game) == {A: 5, B: 2, C: 4}
+
+
+@PRODUCERS
+def test_cancelled_producer_deals_no_damage(monkeypatch, producer):
+    bean = ref("bean", BUTTER_BEAN)
+    game = make_game(monkeypatch, hands=[(A, bean)])
+    use(game, producer)
+    allow_loot_play(game, A)
+    source = game.stack.top()
+    offer(game, A, PlayLoot(bean, StackItemTarget(source.stack_id)))
+    events = settle(game)
+    assert hit_points(game) == {A: 5, B: 5, C: 5}
+    assert not of_type(events, DamageOutcome)
+    # Mama Mega destroys itself on resolution, so a cancelled one stays, tapped.
+    owned = [item for item in game.state.get_player(B).items if item.card_ref == MAMA]
+    assert [item.is_tapped for item in owned] == [producer is MAMA]
+
+
+def test_off_turn_mama_mega_kill_rewards_the_active_player_once(monkeypatch):
+    game = make_game(monkeypatch, monsters=(CLOTTY,))
+    killed = game.zones.monster_slots.get(0).card_ref
+    cents = {seat: game.state.get_player(seat).cents for seat in (A, B, C)}
+    events = run(game, MAMA, monkeypatch)
+    assert [event.card_ref for event in of_type(events, MonsterDied)] == [killed]
+    assert len(of_type(events, MonsterRewardsGained)) == 1
+    gained = {s: game.state.get_player(s).cents - cents[s] for s in (A, B, C)}
+    assert gained == {A: 4, B: 0, C: 0}
+    refill = game.zones.monster_slots.get(0)
+    assert refill.card_ref != killed and refill.current_hp == refill.base_hp
+
+
+@PRODUCERS
+def test_group_damage_replays_identically(monkeypatch, producer):
+    runs = []
+    for _ in range(2):
+        with monkeypatch.context() as patch:
+            game = make_game(patch, hp=3)
+            runs.append((run(game, producer, patch), hit_points(game)))
+    assert runs[0] == runs[1]
