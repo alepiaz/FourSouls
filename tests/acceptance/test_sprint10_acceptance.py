@@ -268,8 +268,12 @@ def test_blank_rune_roll3_all_players_take_3_damage():
     _resolve(g)
     pass_die(g)
 
-    assert p1.hp == h1 - 3
-    assert p2.hp == h2 - 3
+    # Each player's damage waits on the stack, and P1 controls the rune.
+    assert (p1.hp, p2.hp) == (h1, h2)
+    pass_cycle(g)
+    assert (p1.hp, p2.hp) == (h1 - 3, h2)
+    pass_cycle(g)
+    assert (p1.hp, p2.hp) == (h1 - 3, h2 - 3)
 
 
 def test_blank_rune_roll2_all_players_draw_2_loot():

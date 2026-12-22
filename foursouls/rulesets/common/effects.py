@@ -603,17 +603,31 @@ class AllPlayersGainCentsEffect:
 
 @dataclass(slots=True)
 class AllPlayersTakeDamageEffect:
-    """Each player in turn order takes damage (shield consumed per player)."""
+    """Put one damage instance per player on the stack, first recipient on top.
+
+    A player "takes" this damage, so its source is the game and not the card.
+    """
 
     amount: int
-    damage_type: str = "ability"
+    game: Game
+    controller_id: PlayerId
+    metadata: StackMetadata
+    label: str = "AbilityDamage"
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
 
     def apply(self, ctx: GameState) -> None:
-        for pid in ctx.turn_order:
-            _commit_player_damage(ctx.get_player(pid), self.amount)
+        for pid in reversed(_each_player_order(ctx, self.controller_id)):
+            damage = DealDamageEffect(
+                pid,
+                self.amount,
+                game=self.game,
+                origin_ref=self.metadata.source_ref,
+            )
+            QueueAbilityDamageEffect(
+                self.game, self.controller_id, self.metadata, damage, self.label
+            ).apply(ctx)
 
 
 @dataclass(slots=True)

@@ -258,7 +258,9 @@ The Duke of Flies uses a respondable non-attack die as part of the damage replac
 
 ### R24 and R17.3 group damage diagnosis
 
-Diagnosed on 22 December 2026 at `2bb82f1` through public commands with two and three seats. No engine code changed. Blank Rune's face 3 and Mama Mega do not follow the [extended rulebook](https://foursouls.com/rules/extended-rulebook/) . Section names in brackets below refer to it. Both diverge at the same first boundary: **when the instruction resolves, it marks the damage at once instead of putting one damage instance per recipient on the stack.** The other deviations follow from that, except the choice of monster order.
+Diagnosed on 22 December 2026 at `2bb82f1` through public commands with two and three seats. At that revision Blank Rune's face 3 and Mama Mega did not follow the [extended rulebook](https://foursouls.com/rules/extended-rulebook/). Section names in brackets below refer to it. Both diverged at the same first boundary: **when the instruction resolved, it marked the damage at once instead of putting one damage instance per recipient on the stack.** The other deviations followed from that, except the choice of monster order.
+
+**Blank Rune is migrated, Mama Mega is not.** When Blank Rune's roll resolves to 3, `AllPlayersTakeDamageEffect` puts one `QueueAbilityDamageEffect` instance per player on the stack in reverse order. They resolve in turn order from the rune's controller, with priority before each one, and a death resolves before the next player's damage. The matrix gives the current result for each card.
 
 | Card | Printing | Text |
 |---|---|---|
@@ -267,24 +269,28 @@ Diagnosed on 22 December 2026 at `2bb82f1` through public commands with two and 
 
 | Point | Expected, with the rule | Blank Rune, face 3 | Mama Mega |
 |---|---|---|---|
-| Damage on the stack | "that much damage is put on the stack targeting that object" (Damage). Each instance is separate and added in reverse order (Each). | **Deviates.** HP drops in the same step, with nothing to answer. | **Deviates**, for players and monsters. |
-| Response | Players get priority before each instance resolves (Priority, The Stack), and preventing damage removes it from the stack (Prevent). A Soul Heart can answer once the recipients are known. | **Deviates.** It must be played before the roll resolves. | **Deviates.** It must be played before the item resolves. |
-| Player order | Turn order from the ability's controller (Each). | **Deviates.** Players die in fixed seat order, also when the controller is not first. | **Deviates** the same way, also off turn. |
+| Damage on the stack | "that much damage is put on the stack targeting that object" (Damage). Each instance is separate and added in reverse order (Each). | Matches. One instance per player waits on the stack. | **Deviates**, for players and monsters. |
+| Response | Players get priority before each instance resolves (Priority, The Stack), and preventing damage removes it from the stack (Prevent). A Soul Heart can answer once the recipients are known. | Matches. | **Deviates.** It must be played before the item resolves. |
+| Player order | Turn order from the ability's controller (Each). | Matches, also off turn. | **Deviates.** Players die in fixed seat order, also when the controller is not first or it is not their turn. |
 | Monster order | The ability's controller chooses (Each). | Not applicable. | **Deviates.** Slot order, with no choice. |
-| Replacements | They apply to each instance of damage (Replacement Effects). | **Deviates**, shown with a fixture. No registered replacement ability applies to this damage to a player: Horf's changes only its own combat damage. | **Deviates** with a registered card: [The Duke of Flies](https://foursouls.com/cards/b2-the_duke_of_flies/) never rolls to prevent it. |
-| Source and events | "takes" has the game as its source. "deal" has the object with the ability, or its controller (Damage). | **Deviates.** No `DamageOutcome` or `DamageDealt`, so no seat sees the damage in the log and nothing can trigger on it. | **Deviates** the same way. |
-| Shields and damage cap | Each reduces only its owner's damage (Prevent and Replacement Effects, with the Soul Heart, Yum Heart and Dry Baby texts). | Matches, for a shield already in place. | Matches, for a shield already in place. |
+| Replacements | They apply to each instance of damage (Replacement Effects). | Matches, shown with a fixture. No registered replacement ability applies to this damage to a player: Horf's changes only its own combat damage. | **Deviates** with a registered card: [The Duke of Flies](https://foursouls.com/cards/b2-the_duke_of_flies/) never rolls to prevent it. |
+| Source and events | "takes" has the game as its source. "deal" has the object with the ability, or its controller (Damage). | Matches. `DamageDealt` names no source player or card. `DamageOutcome` names Blank Rune as the origin, for display only. | **Deviates.** No `DamageOutcome` or `DamageDealt`, so no seat sees the damage in the log and nothing can trigger on it. |
+| Shields and damage cap | Each reduces only its owner's damage (Prevent and Replacement Effects, with the Soul Heart, Yum Heart and Dry Baby texts). | Matches. | Matches, for a shield already in place. |
 | Cancellation | A cancelled loot or ability is removed from the stack and has no effect (Cancel). | Matches. | Matches. The item stays in play, tapped, because destroying it is part of the effect. |
-| Death penalties, rewards, refill | One penalty per dead player (Player Death). The active player gets the rewards once, then the slot refills (Monster Death, Refilling Slots). | Matches, apart from the order of deaths. | Matches, also for an off-turn kill. |
+| Death penalties, rewards, refill | One penalty per dead player (Player Death). The active player gets the rewards once, then the slot refills (Monster Death, Refilling Slots). | Matches. | Matches, apart from the order of player deaths, also for an off-turn kill. |
 | Monster and player both dying | **Open ruling.** "The monster's death would resolve first" (Attacking) covers only lethal damage "at the exact same time". With separate instances, the half that resolves first decides. | Not applicable. | The monster dies first today, because all damage is marked at once. |
 
-`queue_player_deaths` in [combat.py](foursouls/rulesets/common/combat.py) stacks simultaneous player deaths in fixed seat order. With one damage instance per recipient, each death is stacked after its own instance, so that order would no longer decide the result for these two cards.
+`queue_player_deaths` in [combat.py](foursouls/rulesets/common/combat.py) stacks simultaneous player deaths in fixed seat order. With one damage instance per recipient, each death is stacked after its own instance, so that order no longer decides the result for Blank Rune. It still does for Mama Mega.
+
+**Known limits, shared with Bomb! and every other user of `DealDamageEffect`.** Damage to a player already at 0 HP changes nothing and does not kill them again, but the events still report the full amount as committed. The stack panel names the source of a damage entry and not its recipient, so the entries of one Blank Rune look alike.
 
 **Open ruling.** The rulebook does not say whether Mama Mega's monster damage or its player damage resolves first. The closest rule is "If an ability says 'Each player and each monster dies', monsters would die first, followed by players" (Each), which covers deaths and not damage. The tests do not depend on the answer. Only the Mama Mega migration needs it.
 
-**Existing tests that encode today's behaviour.** These expect damage in the step that resolves the instruction, so the migrations must update them: `test_blank_rune_roll3_all_players_take_3_damage` in [Sprint 10](tests/acceptance/test_sprint10_acceptance.py), `test_mama_mega_deals_3_damage_to_all_players` and `test_mama_mega_deals_3_damage_to_all_monsters` in [Sprint 11](tests/acceptance/test_sprint11_acceptance.py), `test_yaml_one_use_item_resolves_as_one_activation` and `test_forced_end_preserves_an_unrelated_entry_until_it_resolves` in [player decisions](tests/acceptance/test_player_decisions.py), `test_simultaneous_deaths_kill_and_pay_each_monster_once` in [Stoney](tests/acceptance/test_r25_stoney.py), and `test_simultaneous_monster_and_player_deaths_preserve_refill_events` in the [demo pack](tests/acceptance/test_v2_demo_pack.py).
+**Existing tests that encode today's behaviour.** These expect Mama Mega's damage in the step that resolves the instruction, so its migration must update them: `test_mama_mega_deals_3_damage_to_all_players` and `test_mama_mega_deals_3_damage_to_all_monsters` in [Sprint 11](tests/acceptance/test_sprint11_acceptance.py), `test_yaml_one_use_item_resolves_as_one_activation` and `test_forced_end_preserves_an_unrelated_entry_until_it_resolves` in [player decisions](tests/acceptance/test_player_decisions.py), `test_simultaneous_deaths_kill_and_pay_each_monster_once` in [Stoney](tests/acceptance/test_r25_stoney.py), and `test_simultaneous_monster_and_player_deaths_preserve_refill_events` in the [demo pack](tests/acceptance/test_v2_demo_pack.py).
 
-Each confirmed deviation has a strict `xfail` that accepts only a rule mismatch, so a broken precondition still fails the suite. The migration that fixes a deviation must remove its mark. `QueueAbilityDamageEffect`, used by Bomb!, is the model for the migration. A reference test shows that its damage waits on the stack, can be replaced by The Duke of Flies and logs its outcome. Bomb! records its controller and card as the source, which is right for Mama Mega but not for Blank Rune. [Acceptance](tests/acceptance/test_group_damage.py)
+The Blank Rune migration updated `test_blank_rune_roll3_all_players_take_3_damage` in [Sprint 10](tests/acceptance/test_sprint10_acceptance.py).
+
+Each remaining deviation has a strict `xfail` that accepts only a rule mismatch, so a broken precondition still fails the suite. The migration that fixes a deviation must remove its mark. `QueueAbilityDamageEffect`, used by Bomb!, is the model for both migrations. A reference test shows that its damage waits on the stack, can be replaced by The Duke of Flies and logs its outcome. Bomb! records its controller and card as the source, which is right for Mama Mega. Blank Rune records the game instead, as Cursed Chest does. [Acceptance](tests/acceptance/test_group_damage.py)
 
 ### Wizoob — when a choice becomes legal
 
@@ -1183,7 +1189,7 @@ The rules that depend on this zone:
 | `AoDamageEffect` | Damage all players and all monsters | ⚠️ [Deviates](#r24-and-r173-group-damage-diagnosis) |
 | `CombatMissDamageEffect` | Pending miss damage; fizzles if combat ends | ✅ |
 | `AllPlayersGainCentsEffect` | Each player gains N cents in turn order | ✅ |
-| `AllPlayersTakeDamageEffect` | Each player takes N damage in fixed seat order | ⚠️ [Deviates](#r24-and-r173-group-damage-diagnosis) |
+| `AllPlayersTakeDamageEffect` | Put one N-damage instance per player on the stack, resolving in turn order from the controller | ✅ [Blank Rune](#r24-and-r173-group-damage-diagnosis) |
 | `AllPlayersDrawLootEffect` | Each player draws N loot in turn order | ✅ |
 | `ResetAttackEffect` | Grant active player one additional attack (reset attack_used) | ✅ |
 | `GrantExtraLootPlayEffect` | Grant player one additional loot play this turn | ✅ |
@@ -1358,11 +1364,12 @@ The rules that depend on this zone:
 ## Each
 
 **"Each player does something — in turn order, starting from the controller (or active player if game-controlled)."**
-- Superseded: the cents and loot effects now start with the controller, and the damage effects deviate as described in the [group damage diagnosis](#r24-and-r173-group-damage-diagnosis). The original assessment follows.
+- Superseded: the cents and loot effects and `AllPlayersTakeDamageEffect` now start with the controller. `AoDamageEffect` deviates as described in the [group damage diagnosis](#r24-and-r173-group-damage-diagnosis). The original assessment follows.
 - ✅ `AllPlayersGainCentsEffect`, `AllPlayersTakeDamageEffect`, `AllPlayersDrawLootEffect` all iterate `ctx.turn_order`, which starts from the active player. Correct for game-controlled abilities.
 - ❌ For player-controlled "each" abilities, the iteration should start from the controlling player, not always the active player. No current "each" effect tracks a `controller_id` to start from. [Easy] — add an optional `start_player_id` parameter to each "all players" effect; default to `ctx.active_player_id`.
 
 **"Each player dies / takes damage — deaths added to stack in REVERSE turn order so they resolve in forward turn order."**
+- Superseded for `AllPlayersTakeDamageEffect`, which now stacks one instance per player in reverse order. The original assessment follows.
 - ❌ Not modelled. `AllPlayersTakeDamageEffect` applies damage directly in `apply()` rather than pushing individual damage instances to the stack. The reverse-order stacking rule is therefore irrelevant currently, but it will matter once damage and death are first-class stack items. [Hard] — depends on damage-on-stack (see Damage section).
 
 **"Each monster takes damage — the controlling player (or active player) chooses the order."**
