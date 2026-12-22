@@ -27,11 +27,11 @@ Tracks A and B meet at the certified Base V2 profile. The first experiments do n
 
 ## Current verified baseline
 
-Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. Update this table when a merged PR changes it.
+Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#106](https://github.com/alepiaz/FourSouls/pull/106). Update this table when a merged PR changes it.
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,622 passed, none skipped, on Python 3.12, both locally and in the [Tests run](https://github.com/alepiaz/FourSouls/actions/runs/50858997315). [Engineering quality](https://github.com/alepiaz/FourSouls/actions/runs/50858998516) passed. [#102](https://github.com/alepiaz/FourSouls/pull/102) adds one replay test. |
+| Tests | 1,683 passed, on Python 3.12, in the [Tests run](https://github.com/alepiaz/FourSouls/actions/runs/51167668679) on 22 December 2026 at `bc116af`, the merge of [#107](https://github.com/alepiaz/FourSouls/pull/107). [Engineering quality](https://github.com/alepiaz/FourSouls/actions/runs/51167668725) passed. |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Panel coverage | 45,216 of 49,563 commands (91.2%) are PASS. The rest are attacks, target choices, revealed-monster placement and end of turn. **No command buys, activates or plays loot**, so the panel proves repeatability on that path and says nothing about card strength. |
@@ -56,91 +56,13 @@ Complexity is relative: **S** is one local path, **M** several modules under an 
 
 ## NOW
 
-All three tasks are implemented and verified. Task 1, the replay baseline, closed on [#102](https://github.com/alepiaz/FourSouls/pull/102). The other two keep their numbers so that existing links still work.
-
-### 2. R26 — Chest variant and identity validation
-
-**Status:** implemented and verified · **Track:** B · **Complexity:** M
-
-**Outcome.** Two cards with the same name stay separate from definition to discard, and the loot printing pays the right amount.
-
-**Why now.** This is the smallest case that tests identity, schema and effect together. The same loot count is the only missing primitive recorded for Dark Chest 2.
-
-**Prerequisites.** R15 dice on the stack, R20.1 bounded draws and R24.1 draw proposals, all delivered. Read both official pages: [`b2-chest`](https://foursouls.com/cards/b2-chest/) (cents, certified on [PR #96](https://github.com/alepiaz/FourSouls/pull/96)) and [`b2-chest_2`](https://foursouls.com/cards/b2-chest_2/) (loot 1 on 1–2, loot 2 on 3–4, loot 3 on 5–6).
-
-**Verified gap.** Before this change, the monster loader accepted `{type: draw_loot, count: 3}`. `_resolve_inline_effect` in [ability_handlers.py](foursouls/cards/ability_handlers.py) then dropped `count` and built a one-card draw. `DrawLoot1Effect` in [effects.py](foursouls/rulesets/common/effects.py) already has a `count` field.
-
-**Scope.** Register `b2-chest_2` under its own key in [monsters.yaml](foursouls/data/monsters.yaml) and carry the count through the existing draw transaction. Add its display name to [names.py](foursouls/cards/names.py), because the default would turn a key such as `CHEST_2` into "Chest 2". **Non-goals:** the demo deck, Dark Chest 2, a general draw refactor and the title audit.
-
-**Steps.**
-
-1. In the inventory, link each audit ID to its runtime key, official source, normal entry path and test. If an identity is uncertain, block only that printing.
-2. Write the failing test first: the event enters from YAML, a public roll resolves, and one card arrives where the card says two or three.
-3. Pass the count through the existing builder and keep the default for other callers. Previously counts of 0, −1 and "x" loaded without an error, because `_make_roll_branches` builds a branch only in play. Add the check to the load path in [monsters.py](foursouls/cards/monsters.py).
-4. Test through public commands, then ask the maintainer about certification before freezing the candidate.
-
-**Deliverables.** One YAML definition, the count on the inline branch, acceptance tests, and the inventory and implementation updates.
-
-**Acceptance.**
-
-- [x] Final faces 1–6 give the active player 1, 1, 2, 2, 3 and 3 loot cards, and no cents.
-- [x] The cents printing still pays 1, 1, 3, 3, 6 and 6 cents, and no loot.
-- [x] Every existing `draw_loot` branch still draws one card.
-- [x] Zero, negative and non-integer counts fail when the card loads.
-- [x] Both printings display as "Chest".
-- [x] A wrong actor leaves state and RNG unchanged.
-- [x] A short loot deck recycles its discard. The event reaches discard once and its slot refills.
-- [x] Opponents see how many cards were drawn, not which ones.
-- [x] Replay and conservation pass. The fixed panel matches its parent for every seed.
-
-**Verify.** `python -m pytest tests/acceptance/test_r26_ready_designs_pack_b.py tests/acceptance/test_r26_combat_death_pack_c.py tests/acceptance/test_deck_recycling.py` plus the new tests, then the [delivery checks](#definition-of-done).
-
-**Dependencies.** None. Merge it before or after task 3 if both edit `effects.py`.
-
-**Evidence and ruling.** The official pages were refreshed on 21 December 2026 and confirm both Base Game V2 printings and their distinct outcomes. The historical audit records the earlier provisional identity. The maintainer ruled that if the loot deck and discard together cannot supply the printed count, the player draws the available cards and the event completes.
-
-### 3. R24 and R17.3 — Multi-target damage investigation
-
-**Status:** implemented and verified · **Track:** B · **Complexity:** L
-
-**Outcome.** The two group-damage effects follow the rules for timing, prevention and death.
-
-**Diagnosis.** Both effects broke the rules in play. When the instruction resolved, they marked the damage at once instead of putting one instance per recipient on the stack. As a result there was no response window, damage replacements and `DamageDealt` triggers were skipped, and players died in seat order instead of starting with the controller. Mama Mega's controller also could not order the monsters. Both cards are fixed. The [matrix](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) gives the rule and the result for each point.
-
-- [x] The matrix names the first boundary that differs, or shows equivalence, for each effect.
-- [x] Every expected value cites a rule, or is marked as an open ruling.
-- [x] Each confirmed defect has a public-command reproducer, merged as `xfail(strict=True)` with the rule citation.
-
-**Migrations.** Two, each in its own candidate. Reuse `QueueAbilityDamageEffect` and `_each_player_order`.
-
-1. **Blank Rune, face 3** (`AllPlayersTakeDamageEffect`). Delivered: one instance per player, in turn order from the controller, with the game as the source.
-2. **Mama Mega** (`AoDamageEffect`). Delivered: one instance per monster, in the order the controller chooses, then one per player, in turn order from the controller. The card is the source. The maintainer [ruled](#decisions) that the monsters come first.
-
-**Non-goals:** a global dispatcher reorder and any new group-damage card.
-
-**Acceptance of each migration.** Both cards meet every line that applies to them.
-
-- [x] Its `xfail` marks are gone and the tests pass. The regressions in the same file still pass.
-- [x] The [older tests that encode the immediate damage](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) are updated, with the reason in the PR.
-- [x] For Mama Mega, the monsters take damage in the order the controller chose.
-- [x] Each intended recipient gets the correct result once, with no double commit and no private information exposed.
-- [x] Every seeded change is explained. Both cards are in the default demo, so compare the fixed panel with its parent. Neither migration changed the panel, because its combat policy does not play loot or activate items.
-
-**Verify.** `python -m pytest tests/acceptance/test_group_damage.py tests/acceptance/test_damage_outcome.py tests/acceptance/test_v2_demo_pack.py tests/acceptance/test_sprint8_acceptance.py tests/acceptance/test_sprint10_acceptance.py tests/acceptance/test_sprint11_acceptance.py`, then the [delivery checks](#definition-of-done).
-
-**Dependencies.** Must close before any R26 design that needs group or neighbour damage: The Bloat, Mega Troll Bomb, Wrath, XVI The Tower, Gluttony, Greed, Dople, Evil Twin, Rage Creep, Ipecac and Curse of the Tower.
-
-### Alongside NOW: Serial and parallel timing
-
-Track C, S. Decisions 4b and 5c in the [CI table](#engineering-quality-and-cicd) rest on a suite of 1,050 cases that took 3–4 s. At `d594306` the CI pytest step took 23 s for 1,622 cases. Start the existing manual xdist workflow and add the serial, parallel and install times to the technical reference. **Done when** the numbers are recorded with a proposal to keep or reopen 5c. The decisions stand until the maintainer changes them.
-
-### Alongside NOW: CI 2b — Fixture scope check
-
-Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already holds before opening it: run the affected unit files alone, together and in reverse order, and confirm that each test gets its own state and RNG. **If current scopes suffice, close it without a code change** and record the evidence. [Procedure](docs/PYTEST_CICD_ROADMAP.md#2-fixture-e-isolamento)
-
-## NEXT
+This section holds open work only. Finished tasks move to [Historical milestone traceability](#historical-milestone-traceability).
 
 ### R23.4 + R18.1–3 + R18.6 — Reproducible game profiles
+
+**Status:** ready · **Track:** A · **Complexity:** M
+
+Two candidates: first the 0¢ extraction, which changes nothing in play, then the 3¢ profile. The task stays here until both are merged.
 
 | Field | Content |
 |---|---|
@@ -157,6 +79,16 @@ Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already
 | Order inside | Prove extraction parity in its own candidate before adding 3¢. The CLI default changes only after replay compatibility passes. |
 | Risks | A hidden change of RNG order. [Official setup](https://foursouls.com/rules/extended-rulebook/#setup) gives three loot cards and 3¢, but the demo still assigns characters itself, so a 3¢ balance does not make it an official setup. |
 | Complexity and evidence | M. PR with parity digests and the 3¢ round-trip. |
+
+### Alongside NOW: Serial and parallel timing
+
+Track C, S. Decisions 4b and 5c in the [CI table](#engineering-quality-and-cicd) rest on a suite of 1,050 cases that took 3–4 s. At `d594306` the CI pytest step took 23 s for 1,622 cases. Start the existing manual xdist workflow and add the serial, parallel and install times to the technical reference. **Done when** the numbers are recorded with a proposal to keep or reopen 5c. The decisions stand until the maintainer changes them.
+
+### Alongside NOW: CI 2b — Fixture scope check
+
+Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already holds before opening it: run the affected unit files alone, together and in reverse order, and confirm that each test gets its own state and RNG. **If current scopes suffice, close it without a code change** and record the evidence. [Procedure](docs/PYTEST_CICD_ROADMAP.md#2-fixture-e-isolamento)
+
+## NEXT
 
 ### R18.1–3 + R18.6 — Verifiable batch runs
 
@@ -196,8 +128,8 @@ Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already
 | Field | Content |
 |---|---|
 | Outcome | More certified designs, each closed end to end. |
-| Priority | Continuous lane on track B after task 2. Task 3 no longer blocks group-damage designs. |
-| Prerequisites | All other requirements of the chosen design are proven in code. The identity check from task 2 applies to every card, including the [46 designs without a destination](EFFECT_INVENTORY.md#base-game-v2-delivery-routing). |
+| Priority | Continuous lane on track B. Chest identity and group damage are delivered, so neither blocks a design. |
+| Prerequisites | All other requirements of the chosen design are proven in code. The identity check used for the two [Chest printings](EFFECT_INVENTORY.md#r26-chest-variants) applies to every card, including the [46 designs without a destination](EFFECT_INVENTORY.md#base-game-v2-delivery-routing). |
 | Selection rule | Count only designs whose other conditions are all met. On a tie, prefer the higher correctness risk, then a second user of the same capability, then the smaller surface. Propose the smallest coherent set and wait for the maintainer's choice before coding. |
 | Non-goals | Default demo changes, a language that can express every card, and designs whose other needs are missing. |
 | Deliverables | YAML definitions, the smallest shared primitive, public acceptance, and updated inventory rows. |
@@ -212,7 +144,7 @@ Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already
 2. **The remaining cents parts:** theft, computed amounts, costs and an each-player selector. Most of these designs need another capability too, so apply the selection rule before choosing.
 3. **Pile and slot variants**, starting with the shared "one on top, the rest on the bottom" operation of IV The Emperor, IX The Hermit and XVIII The Moon.
 4. **Item recharge, temporary player stats, and the damage-to-controller condition.**
-5. **Group damage selectors**, unblocked by [task 3](#3-r24-and-r173--multi-target-damage-investigation).
+5. **Group damage selectors**, unblocked by the [group-damage migrations](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis).
 6. **Counters, "if you do", cancelling everything unresolved, and item-to-soul.** These come before the characters, which depend on their starting items.
 7. **Characters**, then **copies** last.
 
@@ -417,11 +349,9 @@ flowchart LR
   B --> E[R19: exposure pilot]
   E --> C[R19: 500-game comparison]
 
-  T2[NOW 2: Chest identity] --> I[R26: increments]
-  T3[NOW 3: group damage] --> G[R26: group-damage designs]
-  I --> F[R20-R22, R25: residual families]
+  I[R26: increments] --> F[R20-R22, R25: residual families]
   I --> Z[R26: Base V2 closure]
-  G --> Z
+  G[R26: group-damage designs] --> Z
   F --> Z
   P --> Z
 
@@ -444,12 +374,12 @@ flowchart LR
 | Goal | Critical path | Free to run in parallel |
 |---|---|---|
 | First comparison | 0¢ extraction → profile selection and replay → batch runs → exposure pilot → comparison. The pilot also needs the scoring policy | The scoring policy and the 3¢ CLI default. No GUI or full catalog is needed. |
-| Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings, Chest and the damage diagnosis. Task 3 no longer blocks group-damage cards. |
+| Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings and group-damage cards |
 | Rooms | 0¢ profile extraction → room deck → room cards | Choosing the first pack |
 | Package | 6a → 6c. Separately, 6a + 1c → 6b if justified | 2b and mutation targets |
 | Client | R17, a profile and the interaction prototype → alpha → beta → release with R18.6, R26 and packaging | The prototype and licence checks |
 
-This is an order of dependencies, not a time estimate. Delivered foundations (the replay baseline, R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
+This is an order of dependencies, not a time estimate. Delivered foundations (the replay baseline, Chest identity, the group-damage migrations, R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
 
 ## Engineering quality and CI/CD
 
@@ -604,6 +534,7 @@ git diff --check
 
 - Update only the documents that own the changed facts, in the same PR.
 - Move a task only when all its exit criteria have evidence, and keep one line with the PR in the traceability table. Remove finished detail from the queue. Git keeps it.
+- **Never leave NOW without an open task.** The PR that closes the last one moves the first NEXT item whose prerequisites pass into NOW, with `**Status:** ready`. This follows the existing order, so it needs no separate approval (maintainer directive, 22 December 2026).
 - If a test contradicts a closed item, reopen the smallest failing case.
 - Refresh the baseline table when its values change.
 - Do not start a second queue in another document. The [Four Online Souls study](docs/research/four-online-souls/README.md) stays historical research. What the client takes from it is decided in [R27.1](#r271--graphical-interaction-prototype).
@@ -626,7 +557,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R16 metadata, sequences and cancellation | Completed, [#11](https://github.com/alepiaz/FourSouls/pull/11), [#15](https://github.com/alepiaz/FourSouls/pull/15), [#19](https://github.com/alepiaz/FourSouls/pull/19). R16.5–6 reserved | [Evidence](IMPL_STATUS.md#r1637-cancellation-and-item-activation), Battery Bum and The Bone in NEXT |
 | R17.1–3 viewer, menus and passing | Completed, [#23](https://github.com/alepiaz/FourSouls/pull/23), [#30](https://github.com/alepiaz/FourSouls/pull/30), [#42](https://github.com/alepiaz/FourSouls/pull/42) | [Evidence](IMPL_STATUS.md#r17-early-viewer-and-cli-slice) |
 | R17.3 names, labels, preview and damage outcome | Completed, [#78](https://github.com/alepiaz/FourSouls/pull/78)–[#81](https://github.com/alepiaz/FourSouls/pull/81). Review items split out | [Open follow-ups](#open-follow-ups) |
-| R17.3 note on area damage | Modified: from a display note to a rules investigation. Diagnosis and both migrations delivered | [NOW 3](#3-r24-and-r173--multi-target-damage-investigation) |
+| R17.3 note on area damage | Modified: from a display note to a rules investigation. Completed: diagnosis [#104](https://github.com/alepiaz/FourSouls/pull/104), Blank Rune [#105](https://github.com/alepiaz/FourSouls/pull/105), Mama Mega [#106](https://github.com/alepiaz/FourSouls/pull/106) | [Evidence](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) |
 | R17.6 integrated CLI exit | Completed, [#47](https://github.com/alepiaz/FourSouls/pull/47) | [Evidence](IMPL_STATUS.md#r176-integrated-cli-exit) |
 | R17.1 table talk, R17.2 undo and optional passing | Deferred | [LATER](#r171-and-r172--all-human-table-options) |
 | Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
@@ -648,14 +579,16 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R26 packs A, B and C | Completed and certified, [#86](https://github.com/alepiaz/FourSouls/pull/86), [#90](https://github.com/alepiaz/FourSouls/pull/90), [#92](https://github.com/alepiaz/FourSouls/pull/92) | [Inventory](EFFECT_INVENTORY.md#r26-roll-trigger-monster-pack) |
 | R26 ready designs A, B and C | Completed and certified, [#94](https://github.com/alepiaz/FourSouls/pull/94), [#96](https://github.com/alepiaz/FourSouls/pull/96), [#98](https://github.com/alepiaz/FourSouls/pull/98). All 20 eligible designs used | [Inventory](EFFECT_INVENTORY.md#r26-ready-designs-pack-a) |
 | R26 cents pack | Completed and certified, [#100](https://github.com/alepiaz/FourSouls/pull/100) | [Inventory](EFFECT_INVENTORY.md#r26-cents-pack) |
-| Seven designs not ready, and Monster Manual | Retained. Chest (loot) moved to NOW, Pay To Play and Contract From Below first in NEXT, the others under the selection rule | [Readiness list](EFFECT_INVENTORY.md#other-designs) |
+| Replay baseline | Completed, [#102](https://github.com/alepiaz/FourSouls/pull/102) | [Baseline](#current-verified-baseline) |
+| R26 Chest variant and identity | Completed and certified, [#103](https://github.com/alepiaz/FourSouls/pull/103) | [Inventory](EFFECT_INVENTORY.md#r26-chest-variants) |
+| Seven designs not ready, and Monster Manual | Retained. Chest (loot) completed, Pay To Play and Contract From Below first in NEXT, the others under the selection rule | [Readiness list](EFFECT_INVENTORY.md#other-designs) |
 | Routing of 241 designs | Consolidated in the inventory. 46 unrouted IDs added | [Routing](EFFECT_INVENTORY.md#base-game-v2-delivery-routing) |
 | R26 maps by missing capability | Consolidated in the inventory. Order stays here | [Maps](EFFECT_INVENTORY.md#remaining-designs-by-missing-capability) |
 | R26 closure exit | Retained | [LATER](#r26--base-game-v2-closure) |
 | R27 graphical client | Retained as alpha, beta and release. The interaction prototype moved ahead of the alpha, and a local web page joined the technology comparison | [NEXT](#r271--graphical-interaction-prototype), [LATER](#r2715--graphical-alpha) |
 | Shared execution contracts and migration choice | Consolidated in IMPL_STATUS | [Contracts](IMPL_STATUS.md#shared-execution-contracts) |
 | Dependency order and graph | Superseded | [Dependency map](#dependency-map-and-critical-path), [previous graph][prev-dep] |
-| Engineering findings table | Superseded. The engine findings went to R17 and R20–R25, now delivered. Replay and research gaps stay under R18 and R19, group damage under NOW 3 | [Previous table][prev-find] |
+| Engineering findings table | Superseded. The engine findings went to R17 and R20–R25, now delivered. Replay and research gaps stay under R18 and R19, group damage is completed | [Previous table][prev-find] |
 | Test layers, regression gate and audit accounting | Consolidated. Generated command sequences moved to R18 | [Definition of Done](#definition-of-done), [batch runs](#r1813--r186--verifiable-batch-runs), R26 closure |
 | Open rules and assumptions | Retained | [Decisions](#decisions) |
 | Status snapshots of 28 and 30 November | Removed as current status | [Baseline](#current-verified-baseline), [old snapshot][prev-snap] |
