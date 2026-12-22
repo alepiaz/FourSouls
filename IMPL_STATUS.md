@@ -1050,7 +1050,7 @@ The rules that depend on this zone:
 
 **All room card rules.**
 - ❌ Entirely absent. Rooms (from the Requiem expansion) are an optional system. No `RoomDef`, no room slot zone, no end-phase discard logic, no room abilities.
-  [Complex] — a self-contained expansion module. Requires: new card type + deck zone, a room slot, activated-ability-only-for-active-player restriction, end-phase "discard if monster died" option, and stale-room auto-discard after a full round.
+  [Complex] — a self-contained expansion module. Requires: new card type + deck zone, a room slot, activated-ability-only-for-active-player restriction, and the end-phase "discard if monster died" option. Discarding a room that has not changed for a full round belongs only to the solitaire and co-op rules. Planned as [R22.2 and R22.5](ROADMAP.md#r222-and-r225--room-deck-and-first-room-cards).
 
 ---
 
