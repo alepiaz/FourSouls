@@ -234,7 +234,8 @@ class _TreasureEntry(BaseModel):
             if effect is not None
         )
 
-    def build_activations(self, card_id: CardId) -> tuple[ItemActivation, ...]:
+    def _validate_group_damage(self, card_id: CardId) -> None:
+        """Only the printed sequence of a source-destroying tap can run it."""
         if any(ability.effect.type == "aoe_damage" for ability in self.activations) or (
             self.tap_effect is not None
             and self.tap_effect.type == "aoe_damage"
@@ -243,6 +244,9 @@ class _TreasureEntry(BaseModel):
             raise ValueError(
                 f"aoe_damage on {card_id} requires a tap that destroys its source"
             )
+
+    def build_activations(self, card_id: CardId) -> tuple[ItemActivation, ...]:
+        self._validate_group_damage(card_id)
         ids = [ability.ability_id for ability in self.activations]
         if self.tap_effect is not None:
             ids.append("tap")
