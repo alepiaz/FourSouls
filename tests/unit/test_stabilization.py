@@ -20,7 +20,7 @@ from foursouls.cards.monsters import (
     get_monster_def,
 )
 from foursouls.cards.treasures import MAMA_MEGA, TREASURE_REGISTRY
-from foursouls.cli.app import _loot_deck, _monster_deck, _treasure_deck, build_demo_game
+from foursouls.cli.app import build_demo_game
 from foursouls.model.commands import (
     ActivateItem,
     AttackMonster,
@@ -33,6 +33,7 @@ from foursouls.model.commands import (
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.target import StackItemTarget
+from foursouls.profiles import MIXED_EDITION_DEMO
 
 
 def _action_game():
@@ -90,7 +91,11 @@ def test_cancelled_loot_is_discarded_once():
 
 
 def test_demo_decks_are_populated():
-    loot, monsters, treasures = _loot_deck(), _monster_deck(), _treasure_deck()
+    loot, monsters, treasures = (
+        MIXED_EDITION_DEMO.deck("loot"),
+        MIXED_EDITION_DEMO.deck("monster"),
+        MIXED_EDITION_DEMO.deck("treasure"),
+    )
     assert len(loot) == 40
     assert len(monsters) == 35
     assert len(treasures) == 12
@@ -106,7 +111,7 @@ def test_demo_decks_are_populated():
 
 
 def test_v2_demo_distribution_and_soul_supply():
-    loot, monsters = _loot_deck(), _monster_deck()
+    loot, monsters = MIXED_EDITION_DEMO.deck("loot"), MIXED_EDITION_DEMO.deck("monster")
     loot_counts = Counter(c.card_id for c in loot)
     monster_counts = Counter(c.card_id for c in monsters)
     assert loot_counts[DIME] == 1 and loot_counts[LOOT_COIN] == 11
@@ -123,9 +128,9 @@ def test_v2_demo_distribution_and_soul_supply():
         HEADLESS_HORSEMAN: 3,
     }
     # Stable pre-shuffle ordering and physical IDs across independent builds.
-    assert loot == _loot_deck()
-    assert monsters == _monster_deck()
-    assert _treasure_deck() == _treasure_deck()
+    assert loot == MIXED_EDITION_DEMO.deck("loot")
+    assert monsters == MIXED_EDITION_DEMO.deck("monster")
+    assert MIXED_EDITION_DEMO.deck("treasure") == MIXED_EDITION_DEMO.deck("treasure")
 
 
 def _setup_snapshot(game):

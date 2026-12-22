@@ -20,44 +20,6 @@ import argparse
 from collections.abc import Sequence
 from typing import List, Optional
 
-from foursouls.cards.characters import CAIN, EVE, ISAAC, MAGDALENE, get_character_def
-from foursouls.cards.loot import (
-    BLANK_RUNE,
-    BOMB_BANG,
-    BUTTER_BEAN,
-    DIME,
-    FOUR_CENTS,
-    GOLD_BOMB_BANG_BANG,
-    LOOT_COIN,
-    NICKEL,
-    SOUL_HEART,
-    THREE_CENTS,
-    TWO_CENTS,
-)
-from foursouls.cards.monsters import (
-    ATTACK_FLY,
-    BIG_SPIDER,
-    BONY,
-    BOOM_FLY,
-    CARRION_QUEEN,
-    CLOTTY,
-    CURSED_CHEST,
-    CURSED_GAPER,
-    DINGA,
-    DIP,
-    FLY,
-    GAPER,
-    HEADLESS_HORSEMAN,
-    HORF,
-    MEGA_FATTY,
-    MONSTRO,
-    MULLIBOIL,
-    PALE_FATTY,
-    RED_HOST,
-    SPIDER,
-    WE_NEED_TO_GO_DEEPER,
-)
-from foursouls.cards.treasures import DRY_BABY, MAMA_MEGA, MEAT_BANG
 from foursouls.cli.controller import (
     clear_private_view,
     display_board,
@@ -70,80 +32,8 @@ from foursouls.cli.controller import (
 )
 from foursouls.engine.events import Event, GameWon
 from foursouls.engine.game_loop import Game
-from foursouls.engine.rng import RNG
-from foursouls.model.game_state import GameState
-from foursouls.model.item_in_play import ItemInPlay
-from foursouls.model.player_state import PlayerState
-from foursouls.model.refs import CardRef, InstanceId, PlayerId
-from foursouls.rulesets.common.setup import setup_game
-
-# ─── Deck builders ────────────────────────────────────────────────────────────
-
-
-def _make_deck(prefix: str, pool: list[tuple]) -> List[CardRef]:
-    """Build distinct runtime cards from an explicit demo distribution."""
-    return [
-        CardRef(InstanceId(f"{prefix}-{index}"), card_id)
-        for index, card_id in enumerate(
-            card_id for card_id, count in pool for _ in range(count)
-        )
-    ]
-
-
-def _loot_deck() -> List[CardRef]:
-    """40-card demo deck covering all implemented loot definitions."""
-    return _make_deck(
-        "loot",
-        [
-            (LOOT_COIN, 11),
-            (DIME, 1),
-            (TWO_CENTS, 6),
-            (THREE_CENTS, 4),
-            (FOUR_CENTS, 3),
-            (NICKEL, 2),
-            (BOMB_BANG, 4),
-            (GOLD_BOMB_BANG_BANG, 1),
-            (SOUL_HEART, 3),
-            (BLANK_RUNE, 2),
-            (BUTTER_BEAN, 3),
-        ],
-    )
-
-
-def _treasure_deck() -> List[CardRef]:
-    """Demo treasures with functional effects; starting eternals stay separate."""
-    return _make_deck("treasure", [(DRY_BABY, 4), (MEAT_BANG, 4), (MAMA_MEGA, 4)])
-
-
-def _monster_deck() -> List[CardRef]:
-    """35-card demo pool (nine soul-bearing copies); not an official distribution."""
-    return _make_deck(
-        "monster",
-        [
-            (FLY, 2),
-            (DIP, 1),
-            (BONY, 1),
-            (GAPER, 1),
-            (CURSED_GAPER, 1),
-            (RED_HOST, 1),
-            (SPIDER, 2),
-            (PALE_FATTY, 1),
-            (HORF, 2),
-            (DINGA, 2),
-            (ATTACK_FLY, 2),
-            (BOOM_FLY, 2),
-            (CLOTTY, 2),
-            (MULLIBOIL, 2),
-            (BIG_SPIDER, 2),
-            (MONSTRO, 2),
-            (MEGA_FATTY, 1),
-            (CARRION_QUEEN, 3),
-            (HEADLESS_HORSEMAN, 3),
-            (CURSED_CHEST, 1),
-            (WE_NEED_TO_GO_DEEPER, 1),
-        ],
-    )
-
+from foursouls.model.refs import PlayerId
+from foursouls.profiles import MIXED_EDITION_DEMO, build_game
 
 # ─── Game factory ─────────────────────────────────────────────────────────────
 
@@ -155,7 +45,7 @@ def build_demo_game(
     check_conservation: bool = False,
 ) -> Game:
     """
-    Build a fully initialized game ready for the first step.
+    Build a ``mixed-edition-demo`` game ready for the first step.
 
     Parameters
     ----------
@@ -166,36 +56,10 @@ def build_demo_game(
     check_conservation:
         Enable physical-card assertions at setup and every completed command.
     """
-    if player_ids is None:
-        player_ids = ["P1", "P2"]
-
-    _CHAR_POOL = [ISAAC, MAGDALENE, CAIN, EVE]
-
-    players = []
-    for i, pid in enumerate(player_ids):
-        char_card_id = _CHAR_POOL[i % len(_CHAR_POOL)]
-        char_def = get_character_def(char_card_id)
-        p = PlayerState(
-            player_id=PlayerId(pid),
-            max_hp=char_def.base_hp,
-            hp=char_def.base_hp,
-            attack=char_def.attack,
-        )
-        p.character = ItemInPlay(
-            card_ref=CardRef(InstanceId(f"char-{i}"), char_card_id), eternal=True
-        )
-        players.append(p)
-    state = GameState.from_players(players)
-
-    return setup_game(
-        state,
-        loot_cards=_loot_deck(),
-        treasure_cards=_treasure_deck(),
-        monster_cards=_monster_deck(),
-        rng=RNG(seed=seed),
-        starting_hand_size=3,
-        shop_size=2,
-        monster_slot_count=2,
+    return build_game(
+        MIXED_EDITION_DEMO,
+        player_ids,
+        seed=seed,
         check_conservation=check_conservation,
     )
 

@@ -380,6 +380,14 @@ Limitations: seed 14 ends with a Cursed Chest effect still stacked after victory
 
 After correctness gates, at R15/R17/R18 compare median commands/s, games/s, cap rate and peak memory on the same seed panel, machine, Python and log policy; retain raw counts and replay mismatches. Cap results separately from wins. Profile `Game.emit` (currently scans every slot to sync) and per-command action/observation construction. Prefer registration on enter/exit and event-type indexed dispatch; compare to current idempotent sync under identical traces before removing the scan. Project only the acting seat on demand. Stream aggregate records for million-game runs, retain detailed logs only for selected seeds. Stop a performance optimization if ordered events or outcomes diverge.
 
+### R23.4 and R18 game profiles
+
+[profiles.py](foursouls/profiles.py) defines a new game except for its RNG seed: ordered decks with counts, seats, characters by seat, starting seat, starting hand, shop and monster slots, and starting cents. `build_game()` turns a profile and a seed into a game through `setup_game()`. Deck order and counts fix the physical card IDs, and the shuffles consume the RNG in their previous order.
+
+One profile is registered: `mixed-edition-demo`, at 0¢. `build_demo_game()` in the CLI keeps its signature and builds that profile. `python -m foursouls.diagnostics` and `python -m foursouls.scenario capture` accept `--profile ID`. Replay reads the ID from the trace, whose format is still version 1. An unknown ID is rejected before setup. The diagnostic report names the profile ID and its starting cents. Callers of `setup_game()` keep the balances of the state they pass.
+
+A profile assigns characters by seat. It does not follow the official setup, and it has no fields for bonus souls or rooms. [Tests](tests/unit/test_profiles.py)
+
 ### Local onboarding verification
 
 On Windows with Python 3.12.14, the merged Demo Pack revision `7c8454ad` passed 690 tests with one existing empty Sprint 10 parameter set skipped. The fixed panel completed all 20 seeds per repetition in 14,767 commands (241–1,675 per game), with 10 wins per seat and zero caps, runtime errors, conservation failures, or replay divergences. Every per-seed command count and winner matched the table above. The diagnostic invocation took about 11 seconds including both repetitions, conservation checks, replay comparison, and report generation. Python 3.11 coverage is recorded in the final review CI above.
