@@ -48,7 +48,7 @@ python -m pytest -m smoke
 python -m foursouls.diagnostics --output diagnostic-report
 ```
 
-The diagnostic replays seeds 0–19 twice with two combat-policy seats and a 4,000-command cap per game. It writes per-seed outcomes and replay evidence to `diagnostic-report/report.json`. `--profile ID` selects a [game profile](foursouls/profiles.py). The default is `mixed-edition-demo`, where players start with 0¢.
+The diagnostic replays seeds 0–19 twice with two combat-policy seats and a 4,000-command cap per game. It writes per-seed outcomes and replay evidence to `diagnostic-report/report.json`. `--profile ID` selects a [game profile](foursouls/profiles.py). The fixed panel uses the default, `mixed-edition-demo`, where players start with 0¢. Compare runs of `mixed-edition-demo-3c`, which has the same decks and seats but starts with 3¢, only with each other.
 
 ### Play interactively (CLI)
 
@@ -56,18 +56,19 @@ The diagnostic replays seeds 0–19 twice with two combat-policy seats and a 4,0
 python -m foursouls.cli
 ```
 
-You will be prompted for the number of players, their names, and an RNG seed. The board is rendered in the terminal after each action and you pick moves from a numbered menu. The demo uses a deliberately small, non-official card distribution with registered loot, monsters and functional non-eternal treasures. Starting eternals and several rules remain incomplete.
+You will be prompted for the number of players, their names, and an RNG seed. The board is rendered in the terminal after each action and you pick moves from a numbered menu. New games use the `mixed-edition-demo-3c` profile, so each player starts with three loot cards and 3¢. The demo uses a deliberately small, non-official card distribution with registered loot, monsters and functional non-eternal treasures. Starting eternals and several rules remain incomplete.
 
 ### Start a game from code
 
 ```python
-from foursouls.cli.app import build_demo_game, run
+from foursouls.cli.app import run
+from foursouls.profiles import MIXED_EDITION_DEMO_3C, build_game
 
-game = build_demo_game(["Alice", "Bob"], seed=42)
+game = build_game(MIXED_EDITION_DEMO_3C, ["Alice", "Bob"], seed=42)
 run(game)          # interactive loop
 ```
 
-`build_demo_game` accepts any number of player name strings and an integer seed for full reproducibility.
+`build_game` accepts a profile, any number of player name strings and an integer seed for full reproducibility. `build_demo_game` in `foursouls.cli.app` builds the 0¢ demo that the tests use.
 
 ### Available bots
 
@@ -444,4 +445,4 @@ That is the current mission of the project.
 
 ## Fixed Demo Pack diagnostics
 
-Run `python -m foursouls.diagnostics --output diagnostic-report` from the repository root (after installing the project). The default panel uses seeds 0–19, P1/P2, the current mixed-edition demo decks, the unchanged combat bot, conservation enabled and a 4,000-command cap per game. Each seed is run twice; ordered actor/command/event records and final state summaries must match. JSON evidence includes the revision, profile ID, starting cents, exact deck distribution/order, policy, results, cap evidence, trace hashes and replayable command prefixes for caps/errors/divergences. Use `--seed N` for a single reproducer or `--cap N` for a shorter investigation. This is a correctness panel, not a research simulator or throughput benchmark. Cap classifications are evidence for review, not automatic proof of correctness. CI uploads the report for Python 3.12.
+Run `python -m foursouls.diagnostics --output diagnostic-report` from the repository root (after installing the project). The fixed panel uses the `mixed-edition-demo` profile at 0¢, seeds 0–19, P1/P2, the unchanged combat bot, conservation enabled and a 4,000-command cap per game. Each seed is run twice; ordered actor/command/event records and final state summaries must match. JSON evidence includes the revision, profile ID, starting cents, exact deck distribution/order, policy, results, cap evidence, trace hashes and replayable command prefixes for caps/errors/divergences. Use `--seed N` for a single reproducer or `--cap N` for a shorter investigation. This is a correctness panel, not a research simulator or throughput benchmark. Cap classifications are evidence for review, not automatic proof of correctness. CI uploads the report for Python 3.12.

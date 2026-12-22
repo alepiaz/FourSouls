@@ -9,8 +9,9 @@ Usage
 
 Programmatic usage::
 
-    from foursouls.cli.app import build_demo_game, run
-    game = build_demo_game(["Alice", "Bob"], seed=42)
+    from foursouls.cli.app import run
+    from foursouls.profiles import MIXED_EDITION_DEMO_3C, build_game
+    game = build_game(MIXED_EDITION_DEMO_3C, ["Alice", "Bob"], seed=42)
     run(game)
 """
 
@@ -33,7 +34,7 @@ from foursouls.cli.controller import (
 from foursouls.engine.events import Event, GameWon
 from foursouls.engine.game_loop import Game
 from foursouls.model.refs import PlayerId
-from foursouls.profiles import MIXED_EDITION_DEMO, build_game
+from foursouls.profiles import MIXED_EDITION_DEMO, MIXED_EDITION_DEMO_3C, build_game
 
 # ─── Game factory ─────────────────────────────────────────────────────────────
 
@@ -45,7 +46,9 @@ def build_demo_game(
     check_conservation: bool = False,
 ) -> Game:
     """
-    Build a ``mixed-edition-demo`` game ready for the first step.
+    Build a ``mixed-edition-demo`` game, at 0 cents, ready for the first step.
+
+    New interactive games start from ``mixed-edition-demo-3c`` instead.
 
     Parameters
     ----------
@@ -71,8 +74,8 @@ def run(game: Game | None = None, *, debug: bool = False) -> None:
     """
     Run the interactive CLI game loop.
 
-    If *game* is None the user is prompted for setup and a demo game
-    is constructed via :func:`build_demo_game`. ``debug`` adds internal
+    If *game* is None the user is prompted for setup and a game of the
+    ``mixed-edition-demo-3c`` profile is built. ``debug`` adds internal
     identifiers to the same seat-bound presentation.
     """
     if game is None:
@@ -90,7 +93,7 @@ def run(game: Game | None = None, *, debug: bool = False) -> None:
         seed = prompt_seed()
         print()
 
-        game = build_demo_game(player_ids, seed=seed)
+        game = build_game(MIXED_EDITION_DEMO_3C, player_ids, seed=seed)
 
     _play(game, debug)
 

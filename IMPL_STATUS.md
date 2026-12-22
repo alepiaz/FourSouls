@@ -384,7 +384,7 @@ After correctness gates, at R15/R17/R18 compare median commands/s, games/s, cap 
 
 [profiles.py](foursouls/profiles.py) defines a new game except for its RNG seed: ordered decks with counts, seats, characters by seat, starting seat, starting hand, shop and monster slots, and starting cents. `build_game()` turns a profile and a seed into a game through `setup_game()`. Deck order and counts fix the physical card IDs, and the shuffles consume the RNG in their previous order.
 
-One profile is registered: `mixed-edition-demo`, at 0¢. `build_demo_game()` in the CLI keeps its signature and builds that profile. `python -m foursouls.diagnostics` and `python -m foursouls.scenario capture` accept `--profile ID`. Replay reads the ID from the trace, whose format is still version 1. An unknown ID is rejected before setup. The diagnostic report names the profile ID and its starting cents. Callers of `setup_game()` keep the balances of the state they pass.
+Two profiles are registered, with the same decks, seats and characters. `mixed-edition-demo` starts at 0¢: `build_demo_game()` builds it, and it is the default for diagnostics and capture and the profile of the fixed panel. `mixed-edition-demo-3c` starts at 3¢, and new interactive CLI games use it. `python -m foursouls.diagnostics` and `python -m foursouls.scenario capture` accept `--profile ID`. Replay reads the ID from the trace, whose format is still version 1. An unknown ID is rejected before setup. The diagnostic report names the profile ID and its starting cents, and compares its totals with the recorded historical ones only for the full fixed panel. Callers of `setup_game()` keep the balances of the state they pass.
 
 A profile assigns characters by seat. It does not follow the official setup, and it has no fields for bonus souls or rooms. [Tests](tests/unit/test_profiles.py)
 
@@ -920,7 +920,7 @@ The rules that depend on this zone:
 - ⚠️ `_assign_starting_eternals()` calls `fire_on_enters_play()` for each eternal item. This bypasses the stack (correct), but the "no priority" guarantee is implicit rather than explicitly enforced — if `on_enters_play` pushed something to the stack it would silently accumulate before the first START phase. Eden (whose character ability triggers at game start) is not yet a card in the set. [Easy] — add an assertion or explicit comment that on_enters_play at setup must not push to the stack.
 
 **"Deal 3 loot cards and 3¢ to each player."**
-- ✅ `setup_game()` deals 3 loot cards into each player's hand and sets `player_state.cents = 3`.
+- ✅ `setup_game()` deals 3 loot cards into each player's hand by default. The 3¢ come from the game profile: new CLI games use `mixed-edition-demo-3c`, while `mixed-edition-demo` stays at 0¢ for the fixed panel. `setup_game()` itself keeps the balances it receives.
 
 **"The first player will be the saddest player (or use any fair randomisation)."**
 - ⚠️ First player is always player 0. No randomisation is applied. [Trivial] — `RNG.choice()` on player indices before the first START phase.

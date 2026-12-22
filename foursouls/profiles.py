@@ -8,7 +8,7 @@ prepare their own state do not go through a profile.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from foursouls.cards.characters import CAIN, EVE, ISAAC, MAGDALENE, get_character_def
 from foursouls.cards.loot import (
@@ -136,7 +136,16 @@ MIXED_EDITION_DEMO = GameProfile(
     starting_cents=0,
 )
 
-PROFILES = {profile.profile_id: profile for profile in (MIXED_EDITION_DEMO,)}
+# The same game with the 3 cents that the official setup deals to each player.
+# Characters are still assigned by seat, so this is not an official setup.
+MIXED_EDITION_DEMO_3C = replace(
+    MIXED_EDITION_DEMO, profile_id="mixed-edition-demo-3c", starting_cents=3
+)
+
+PROFILES = {
+    profile.profile_id: profile
+    for profile in (MIXED_EDITION_DEMO, MIXED_EDITION_DEMO_3C)
+}
 
 
 def get_profile(profile_id: str) -> GameProfile:
