@@ -275,7 +275,7 @@ def test_mama_mega_controller_orders_the_monsters(monkeypatch):
 
 
 def test_reference_damage_follows_the_same_expectations(monkeypatch):
-    """Bomb! passes the checks above, so they measure the rule, not the setup."""
+    """Bomb! waits on the stack, can be replaced and logs its outcome."""
     bomb = ref("bomb", BOMB_BANG)
     game = make_game(monkeypatch, hands=[(A, bomb)], monsters=(THE_DUKE_OF_FLIES,))
     duke = game.zones.monster_slots.get(0)
