@@ -80,6 +80,21 @@ Two candidates: first the 0¢ extraction, which changes nothing in play, then th
 | Risks | A hidden change of RNG order. [Official setup](https://foursouls.com/rules/extended-rulebook/#setup) gives three loot cards and 3¢, but the demo still assigns characters itself, so a 3¢ balance does not make it an official setup. |
 | Complexity and evidence | M. PR with parity digests and the 3¢ round-trip. |
 
+### Alongside NOW: R19 — Scoring policy
+
+**Status:** ready · **Track:** A · **Complexity:** M
+
+Moved here by maintainer decision on 22 December 2026. It needs only R17 observations, so it runs in parallel with the profiles.
+
+| Field | Content |
+|---|---|
+| Outcome | A bot that buys, activates and plays loot, so that games exercise the cards. |
+| Why now | No command in the [fixed panel](#current-verified-baseline) buys, activates or plays loot, so the panel gives card work little protection. |
+| Scope | The three bots take the first command of a preferred type. The new policy scores the offered commands and decisions, including off-turn choices, from its `Observation` alone and with its own RNG. |
+| Non-goals | Reinforcement learning, bot strength as a release gate, and any change to the combat policy or the fixed panel. |
+| Acceptance | It plays full games with only offered commands, uses the chosen mechanic, and two states that differ only in secrets give the same choice. The same seed gives the same game. |
+| Verify | New policy tests, a seeded run that reports purchases, activations and loot played, and the unchanged fixed panel. |
+
 ### Alongside NOW: Serial and parallel timing
 
 Track C, S. Decisions 4b and 5c in the [CI table](#engineering-quality-and-cicd) rest on a suite of 1,050 cases that took 3–4 s. At `d594306` the CI pytest step took 23 s for 1,622 cases. Start the existing manual xdist workflow and add the serial, parallel and install times to the technical reference. **Done when** the numbers are recorded with a proposal to keep or reopen 5c. The decisions stand until the maintainer changes them.
@@ -97,15 +112,52 @@ Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already
 | Outcome | Many headless games with streamed totals that can be trusted and reproduced. |
 | Priority | R19 cannot report a result without it. |
 | Prerequisites | Reproducible game profiles. Fair comparisons also use R17 observations, already delivered. |
-| Scope | Reuse `run_seed` and scenario replay. Record revision, profile and deck hash, seed derivation, seats, policies, configuration, cap policy, winners, turns, termination reason and selected traces. In a trace, record each command's actor, stable command and decision IDs, and choices. Derive each game's RNG from a master seed and game index, never from worker or execution order. Keep policy RNG apart from referee RNG. Add a small seeded generator of bounded command sequences that checks invariants beyond what a bot reaches. |
+| Scope | Reuse `run_seed` and scenario replay. Record revision, profile and deck hash, seed derivation, seats, policies, configuration, cap policy, winners, turns, termination reason and selected traces. In a trace, record each command's actor, stable command and decision IDs, and choices. Derive each game's RNG from a master seed and game index, never from worker or execution order. Keep policy RNG apart from referee RNG. |
 | Non-goals | Throughput work, multiprocessing and million-game runs, which belong to [LATER](#r1845-and-r1945--performance-and-variants). |
 | Acceptance | The same seeds twice give identical outcomes and digests. One batch equals its shards joined in order. Wins + ties + caps + errors = attempts. |
-| Acceptance: generated sequences | They check conservation, stale targets and subscriptions, priority and actor validity, once-only outcomes and progress. A failure saves its seed and commands so it can be replayed. |
-| Failure cases | Inject a stall, an illegal command, a logical timeout and an altered trace. Classify referee no-progress as an engine error, and separate the observed reason from its diagnosis. Replay a selected failure without running the policy again. |
 | Reporting | Peak memory in summary mode at growing batch sizes, and games and commands per second with machine, Python and log settings. No minimum rate is required. Summary mode does not keep every game in memory. |
 | Verify | New runner tests, the fixed panel, and a check of which state fields the final digest does not cover. |
 | Risks | `run_seed` is already a [tracked hotspot](CODE_QUALITY.md#ranked-hotspots-and-tracked-debt). Extract only the path being changed and compare traces. |
-| Complexity and evidence | L. PR with shard equivalence, injected failures and a memory record. |
+| Complexity and evidence | M. PR with shard equivalence and a memory record. |
+
+### R18.1–3 + R18.6 — Failure injection and generated sequences
+
+| Field | Content |
+|---|---|
+| Outcome | Batch runs stay trustworthy when a game fails, and tests reach states that no bot reaches. |
+| Priority | Split from the batch runs by maintainer decision on 22 December 2026. The pilot does not wait for it. The 500-game comparison does. |
+| Prerequisites | [Verifiable batch runs](#r1813--r186--verifiable-batch-runs). |
+| Scope | A small seeded generator of bounded command sequences that checks invariants beyond what a bot reaches, and the failure cases below. |
+| Non-goals | Engine corrections. A defect found here gets its own candidate. |
+| Acceptance: generated sequences | They check conservation, stale targets and subscriptions, priority and actor validity, once-only outcomes and progress. A failure saves its seed and commands so it can be replayed. |
+| Failure cases | Inject a stall, an illegal command, a logical timeout and an altered trace. Classify referee no-progress as an engine error, and separate the observed reason from its diagnosis. Replay a selected failure without running the policy again. |
+| Verify | New generator and failure tests, and the fixed panel. |
+| Complexity and evidence | M. PR with the injected failures and one replayed generated failure. |
+
+### Rules corrections before the first comparison
+
+| Field | Content |
+|---|---|
+| Outcome | The engine follows the rulebook in the seven known places where it does not, so a comparison measures the real game. |
+| Priority | Scheduled by maintainer decision on 22 December 2026. Before, these items had no place in the order. |
+| Prerequisites | None in the engine. Each correction needs its rule citation, and a ruling where the text is unclear. |
+| Scope | The rows marked **Rules change** in [Open follow-ups](#open-follow-ups), under their original owners. Proposed order: end-of-turn discard chosen by the player, purchase declaration window, actions between a death trigger and its rewards, the game as damage source, the player-count filter at setup, the mandatory extra attack, and Bony. |
+| Non-goals | New cards, and parity refactors in the same candidate. |
+| Acceptance | Each correction has a public-command test that failed before it, covers the wrong actor and an invalid choice, and explains every seeded change in the panel. Recapture the replay baseline only with that explanation. |
+| Verify | The new tests, then the [delivery checks](#definition-of-done). |
+| Risks | They touch the stack, setup and turn end, which are shared surfaces. Run one at a time. |
+| Complexity and evidence | L as a line. One candidate for each correction. |
+
+### R19 — Exposure pilot
+
+| Field | Content |
+|---|---|
+| Outcome | A measure of how often a chosen card is offered, obtained and used. |
+| Prerequisites | Batch runs and the [scoring policy](#alongside-now-r19--scoring-policy). |
+| Scope | Run on the mixed-edition demo profile. The pilot tests the method and says nothing about the strength of a card in the real game. |
+| Stop rule | **If the pilot shows no exposure, no effect can be estimated.** Stop the analysis and fix the policy or the scenario. |
+| Verify | A second run reproduces the counts. |
+| Complexity and evidence | S. PR with the protocol and the counts. |
 
 ### R19.1–3 + R19.6 — First controlled comparison
 
@@ -113,15 +165,14 @@ Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already
 |---|---|
 | Outcome | One reproducible 500-game comparison with stated uncertainty. |
 | Priority | First direct attempt at the project's question. |
-| Prerequisites | Batch runs for the pilot and the comparison. The scoring policy needs only R17 observations, so it can be built in parallel with them. |
-| Scope | **First, a scoring policy.** The three bots take the first command of a preferred type, and the combat bot never buys, activates or plays loot in the panel. The new policy scores the offered commands and decisions, including off-turn choices, from its `Observation` alone and with its own RNG. **Then a pilot:** measure how often the card is offered, obtained and used. **Then the comparison:** run paired seeds with reversed seats. Fix the intervention, comparator, legal profile, policy, outcome and estimand before running. |
+| Prerequisites | The exposure pilot, the failure cases of the batch runs, the [rules corrections](#rules-corrections-before-the-first-comparison) and the profile below. |
+| Profile | Not the mixed-edition demo. Use a profile closer to the real game, built from certified cards of one edition. The maintainer approves its list first. It is labelled as partial until [Base V2 closes](#r26--base-game-v2-closure). |
+| Scope | Run paired seeds with reversed seats. Fix the intervention, comparator, legal profile, policy, outcome and estimand before running. |
 | Non-goals | Reinforcement learning, bot strength as a release gate, and general claims about a card. |
 | Acceptance | Publish the protocol, wins, losses, ties, caps and errors, the seat split, uncertainty per pair, and sensitivity to caps and errors. A second run reproduces the totals. The old plan's 55% target stays an experiment, not a pass mark. |
-| Acceptance: policy | It plays full games with only offered commands, uses the chosen mechanic, and two states that differ only in secrets give the same choice. |
-| Stop rule | **If the pilot shows no exposure, no effect can be estimated.** Stop the analysis and fix the policy or the scenario. |
 | Risks | Ownership follows from winning as much as it causes it, so correlation is not evidence of strength. Paired seeds reduce variance but do not match later draws once commands differ. Comparing two bots is a different question from comparing a card. |
 | Verify | Rerun the published protocol from its revision, profile, seeds and policies. |
-| Complexity and evidence | L. Versioned protocol and aggregates. |
+| Complexity and evidence | M. Versioned protocol and aggregates. |
 
 ### R26 — Next Base Game V2 increments
 
@@ -290,6 +341,39 @@ Skipped seats get no handoff, so the mode relies on fair play. It is a presentat
 
 **Optional passing (R17.1).** This one is not limited to all-human tables. Investigate opt-in, revocable response preferences. A preference submits only the offered `PassPriority` for its own seat, keeps the offered action set, is checked again at each window and stops for mandatory choices. Test opt-out, off-turn responses, changed stack or roll state, and exact replay. The existing sole-pass helper stays the baseline.
 
+### R17 and R18.6 — Save and resume
+
+M. **Enter when** profiles and versioned traces are delivered. Requested by the maintainer on 22 December 2026.
+
+- **Deliver** a way to stop a game and continue it later, first in the CLI and then in the graphical client.
+- Save the profile ID, seed, commands and policy state. Rebuild the game by replaying them, as undo does. Do not save state in place.
+- Reject a file from another version or profile, or a damaged one, with a clear message and no partial game.
+- The file contains hidden information. Say so when saving, and show each seat only its own view after loading.
+
+*Test* saving during a pending decision and with a stack in progress, equal digests after loading, and the same ending as a game that was never interrupted.
+
+### R27 — Tutorial
+
+L. **Enter when** the graphical alpha is done. Requested by the maintainer on 22 December 2026.
+
+- **Deliver** a guided first game for someone who does not know the rules: turn, loot, purchase, attack, priority and souls.
+- Use a fixed profile and seed with the normal engine and offered commands. The tutorial adds no rules.
+- Each step cites the rule it teaches. The player can skip or leave at any time.
+
+*Test* the whole guided game from start to end, a wrong action at each step, and leaving in the middle.
+
+### R17.3 and R27 — Languages
+
+L. **Enter when** the graphical technology is chosen. New screens use text keys from the start. Requested by the maintainer on 22 December 2026.
+
+- **Deliver** the interface in English, Italian and Spanish, for the CLI and the graphical client.
+- Keep each language in its own file. Adding a language means adding one file, with no code change.
+- A missing text falls back to English, and a check lists missing or unused keys.
+- The language never reaches the engine: commands, events, traces and digests are identical in every language.
+- Card names and card text stay in English until a translation source and its rights are approved.
+
+*Test* complete files for the three languages, plurals and values inside sentences, long labels, and one seeded game with equal digests in each language.
+
 ### R18.4–5 and R19.4–5 — Performance and variants
 
 M. **Enter when** correctness contracts are stable and there is a measurable question.
@@ -348,6 +432,9 @@ flowchart LR
   Q[R19: scoring policy] --> E
   B --> E[R19: exposure pilot]
   E --> C[R19: 500-game comparison]
+  B --> FI[R18: failure injection]
+  FI --> C
+  RF[Rules corrections] --> C
 
   I[R26: increments] --> F[R20-R22, R25: residual families]
   I --> Z[R26: Base V2 closure]
@@ -364,6 +451,9 @@ flowchart LR
   P --> GA[R27.1-5: alpha]
   X[R27.1: interaction prototype] --> GA
   GA --> GB[R27.6-8: beta]
+  P --> SR[R17 + R18.6: save and resume]
+  GA --> TU[R27: tutorial]
+  X --> LG[R17.3 + R27: languages]
   GB --> GR[R27.9-10: release]
   C -.difficulty labels.-> GB
   B --> GR
@@ -373,7 +463,7 @@ flowchart LR
 
 | Goal | Critical path | Free to run in parallel |
 |---|---|---|
-| First comparison | 0¢ extraction → profile selection and replay → batch runs → exposure pilot → comparison. The pilot also needs the scoring policy | The scoring policy and the 3¢ CLI default. No GUI or full catalog is needed. |
+| First comparison | 0¢ extraction → profile selection and replay → batch runs → exposure pilot → comparison. The pilot also needs the scoring policy. The comparison also needs failure injection, the rules corrections and an approved profile | The scoring policy, the rules corrections and the 3¢ CLI default. No GUI or full catalog is needed. |
 | Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings and group-damage cards |
 | Rooms | 0¢ profile extraction → room deck → room cards | Choosing the first pack |
 | Package | 6a → 6c. Separately, 6a + 1c → 6b if justified | 2b and mutation targets |
