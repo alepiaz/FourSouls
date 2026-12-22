@@ -534,7 +534,7 @@ git diff --check
 
 - Update only the documents that own the changed facts, in the same PR.
 - Move a task only when all its exit criteria have evidence, and keep one line with the PR in the traceability table. Remove finished detail from the queue. Git keeps it.
-- **Never leave NOW without an open task.** The PR that closes the last one moves the first NEXT item whose prerequisites pass into NOW, with `**Status:** ready`. This follows the existing order, so it needs no separate approval (maintainer directive, 22 December 2026).
+- **Never leave NOW without an open task.** When a PR closes the last one, first review the whole roadmap for tasks to split, changes of direction, big gaps and priority. Then discuss the findings with the maintainer: which wanted tasks or milestones are missing, and what to remove or reorder. Then the same PR adds what was approved and moves the first NEXT item whose prerequisites pass into NOW, with `**Status:** ready`. This follows the existing order, so it needs no separate approval (maintainer directive, 22 December 2026).
 - If a test contradicts a closed item, reopen the smallest failing case.
 - Refresh the baseline table when its values change.
 - Do not start a second queue in another document. The [Four Online Souls study](docs/research/four-online-souls/README.md) stays historical research. What the client takes from it is decided in [R27.1](#r271--graphical-interaction-prototype).
