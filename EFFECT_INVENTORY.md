@@ -20,7 +20,7 @@ For a milestone, take the union of requirements across **all** rows of each desi
 
 ## Wiring at the pinned implementation
 
-The following are matches to grouped V2 designs by intent or name, including known mismatches in behavior. Checked against the three YAML registries, `cards/characters.py`, `cli/app.py` deck builders and `common/setup.py`. A design absent from these cohorts lacks a matching V2 entry in the normal demo. The audit supplies edition and behavior details for each.
+The following are matches to grouped V2 designs by intent or name, including known mismatches in behavior. Checked against the three YAML registries, `cards/characters.py`, the demo decks (then in `cli/app.py`, now in [profiles.py](foursouls/profiles.py)) and `common/setup.py`. A design absent from these cohorts lacks a matching V2 entry in the normal demo. The audit supplies edition and behavior details for each.
 
 | Entry point | Present in demo (including incomplete implementations) | Registered outside demo | Verification boundary |
 |---|---|---|---|

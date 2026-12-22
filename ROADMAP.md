@@ -35,7 +35,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Panel coverage | 45,216 of 49,563 commands (91.2%) are PASS. The rest are attacks, target choices, revealed-monster placement and end of turn. **No command buys, activates or plays loot**, so the panel proves repeatability on that path and says nothing about card strength. |
-| Replay | [`foursouls/scenario.py`](foursouls/scenario.py) captures and replays one profile. It rejects an unknown profile and reports the first mismatching boundary. The suite replays [demo-v1.json](tests/unit/fixtures/demo-v1.json), 60 commands of seed 0 captured at `c4abc65`, with `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch needs an explanation from the commits in between before anyone captures again. The fixture names hidden cards, so do not present it as player-visible data. |
+| Replay | [`foursouls/scenario.py`](foursouls/scenario.py) captures and replays a profile chosen by ID. It rejects an unknown profile and reports the first mismatching boundary. The suite replays [demo-v1.json](tests/unit/fixtures/demo-v1.json), 60 commands of seed 0 captured at `c4abc65`, with `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch needs an explanation from the commits in between before anyone captures again. The fixture names hidden cards, so do not present it as player-visible data. |
 | Playable game | Two or more seats play the seeded CLI demo to four souls through seat-specific views. The three CPU policies receive an `Observation`, not the mutable `Game`. Demo decks are hand-built and mix editions. |
 | Catalog scope | 370 audit rows and 287 distinct designs. 241 have a delivery destination and 46 do not. 20 representative IDs are provisional, and 53 more copies are needed to reach 340 physical entries. |
 | Certification | The maintainer has certified 51 designs by name, listed in the [inventory](EFFECT_INVENTORY.md#what-the-numbers-measure). R26 still has to reconcile that count with the audit IDs, so publish no completion percentage. |
@@ -67,7 +67,7 @@ Two candidates: first the 0¢ extraction, which changes nothing in play, then th
 | Field | Content |
 |---|---|
 | Outcome | A named profile fully describes a game, for the CLI, diagnostics and replay alike. |
-| Priority | First on track A, and ready to start. The CLI currently decides what a simulation contains: diagnostics imports its private deck builders, and scenario replay knows one profile. |
+| Priority | First on track A, and in progress. The 0¢ extraction is done: [profiles.py](foursouls/profiles.py) defines `mixed-edition-demo`, and the CLI, diagnostics and replay build their games from it. The 3¢ profile and the new CLI default remain. |
 | Prerequisites | Met. The [replay baseline](#current-verified-baseline) was recorded on [#102](https://github.com/alepiaz/FourSouls/pull/102). |
 | Scope | Move ordered decks with counts, seats, character assignment, starting-seat policy, hand size, shop and monster slots, and starting cents out of [cli/app.py](foursouls/cli/app.py) into a shared profile. Extract the 0¢ profile first, then add a 3¢ profile with its own ID and the same decks and seats. Keep the `mixed-edition-demo` ID at 0¢ and the existing trace format. |
 | Non-goals | Changing the `PlayerState` default, the Base V2 deck composition and character-specific setup (R26), and the wider R18.6 exit. |
@@ -652,7 +652,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R17.1 table talk, R17.2 undo and optional passing | Deferred | [LATER](#r171-and-r172--all-human-table-options) |
 | Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
 | R18 statistics pipeline | Split into baseline, profiles, batch and performance. Baseline completed | NEXT, LATER |
-| R23.4 starting coins and profile | Split: baseline first, then extraction, then 3¢. Baseline completed | NEXT |
+| R23.4 starting coins and profile | Split: baseline first, then extraction, then 3¢. Baseline and extraction completed | NEXT |
 | R18.6 and R23.4 replay compatibility baseline | Completed, [#102](https://github.com/alepiaz/FourSouls/pull/102) | [Baseline](#current-verified-baseline), [replay test](tests/unit/test_scenario.py) |
 | R19 heuristic bot and comparison | Modified: scoring policy, then an exposure pilot, then the comparison | [NEXT](#r1913--r196--first-controlled-comparison) |
 | R20.1, R20.2, R20.3 and R20.6 | Completed, [#12](https://github.com/alepiaz/FourSouls/pull/12), [#24](https://github.com/alepiaz/FourSouls/pull/24), [#48](https://github.com/alepiaz/FourSouls/pull/48)–[#50](https://github.com/alepiaz/FourSouls/pull/50) | [Evidence](IMPL_STATUS.md#r201-movement-and-pile-operations) |

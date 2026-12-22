@@ -6,7 +6,7 @@ import pytest
 
 from foursouls.cards.characters import ISAAC
 from foursouls.cards.loot import DIME, LOOT_COIN
-from foursouls.cli.app import _loot_deck, _monster_deck, _treasure_deck, build_demo_game
+from foursouls.cli.app import build_demo_game
 from foursouls.engine.conservation import CardConservationError, physical_locations
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import PassPriority
@@ -14,13 +14,18 @@ from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.profiles import MIXED_EDITION_DEMO
 from foursouls.rulesets.common.setup import setup_game
 
 
 @pytest.mark.parametrize("n_players", [2, 4])
 def test_manifest_matches_real_demo_profile(n_players):
     game = build_demo_game([f"P{i}" for i in range(n_players)], check_conservation=True)
-    expected = _loot_deck() + _monster_deck() + _treasure_deck()
+    expected = (
+        MIXED_EDITION_DEMO.deck("loot")
+        + MIXED_EDITION_DEMO.deck("monster")
+        + MIXED_EDITION_DEMO.deck("treasure")
+    )
     manifest = game.physical_manifest
     assert manifest is not None
     assert len(manifest.cards) == len(expected) + 2 * n_players
@@ -35,7 +40,7 @@ def test_manifest_matches_real_demo_profile(n_players):
 def test_duplicate_initial_instance_rejected_before_dealing():
     player = PlayerState(player_id=PlayerId("P1"), max_hp=2, hp=2)
     state = GameState.from_players([player])
-    loot = _loot_deck()
+    loot = MIXED_EDITION_DEMO.deck("loot")
     with pytest.raises(CardConservationError, match="duplicate input instance.*loot-0"):
         setup_game(
             state,

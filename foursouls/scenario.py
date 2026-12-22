@@ -1,4 +1,4 @@
-"""Capture and replay a bounded trace of the supported demo profile."""
+"""Capture and replay a bounded trace of a named game profile."""
 
 import argparse
 import json
@@ -7,17 +7,17 @@ from pathlib import Path
 
 from foursouls.diagnostics import (
     CAP,
+    DEFAULT_PROFILE,
     _check_board,
     _digest,
     _json,
     _revision,
     _summary,
-    build_demo_game,
     run_seed,
 )
+from foursouls.profiles import PROFILES, build_game, get_profile
 
 VERSION = 1
-PROFILE = "mixed-edition-demo"
 
 
 def _matches_command(command: object, encoded: str) -> bool:
@@ -37,8 +37,8 @@ def _matching_commands(game, recorded):
     ]
 
 
-def _replay(seed, trace):
-    game = build_demo_game(seed=seed, check_conservation=True)
+def _replay(profile, seed, trace):
+    game = build_game(profile, seed=seed, check_conservation=True)
     _check_board(game)
     yield {
         "setup": [asdict(event) for event in game.log.events],
@@ -62,15 +62,15 @@ def _replay(seed, trace):
     yield _digest(_summary(game))
 
 
-def capture(seed: int, commands: int):
+def capture(seed: int, commands: int, profile_id: str = DEFAULT_PROFILE):
     if not 1 <= commands <= CAP:
         raise ValueError(f"commands must be between 1 and {CAP}")
-    run = run_seed(seed, cap=commands)
+    run = run_seed(seed, cap=commands, profile_id=profile_id)
     if run.summary["error"] is not None:
         raise ValueError(f"capture failed: {run.summary['error']}")
     return {
         "version": VERSION,
-        "profile": PROFILE,
+        "profile": profile_id,
         "revision": _revision(),
         "seed": seed,
         "trace": run.trace,
@@ -80,12 +80,13 @@ def capture(seed: int, commands: int):
 
 def replay(fixture):
     """Return the first mismatching boundary, or None for a matching trace."""
-    if fixture["version"] != VERSION or fixture["profile"] != PROFILE:
-        raise ValueError("unsupported scenario version or profile")
+    if fixture["version"] != VERSION:
+        raise ValueError("unsupported scenario version")
+    profile = get_profile(fixture["profile"])
     trace = fixture["trace"]
     if not 2 <= len(trace) <= CAP + 1:
         raise ValueError("scenario must contain setup and a bounded command trace")
-    actual_entries = _replay(fixture["seed"], trace)
+    actual_entries = _replay(profile, fixture["seed"], trace)
     for boundary, expected in enumerate(trace):
         actual = next(actual_entries, None)
         if _json(expected) != _json(actual):
@@ -107,12 +108,13 @@ def main():
     record.add_argument("path", type=Path)
     record.add_argument("--seed", type=int, default=0)
     record.add_argument("--commands", type=int, default=60)
+    record.add_argument("--profile", choices=PROFILES, default=DEFAULT_PROFILE)
     play = actions.add_parser("replay")
     play.add_argument("path", type=Path)
     args = parser.parse_args()
     try:
         if args.action == "capture":
-            fixture = capture(args.seed, args.commands)
+            fixture = capture(args.seed, args.commands, args.profile)
             with args.path.open("x", encoding="utf-8") as output:
                 output.write(_json(fixture) + "\n")
             return 0
