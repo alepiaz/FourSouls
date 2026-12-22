@@ -383,8 +383,9 @@ def test_gaper_granted_attack_outlives_the_departed_stoney_aura(monkeypatch):
     game.assert_card_conservation()
 
 
-def test_simultaneous_deaths_kill_and_pay_each_monster_once(monkeypatch):
-    """Mama Mega deals 3 to every monster: Stoney and Clotty die together."""
+@pytest.mark.parametrize("first", ["clotty", "stoney"])
+def test_group_damage_kills_and_pays_each_monster_once(monkeypatch, first):
+    """Mama Mega damages Clotty and Stoney one at a time, in the chosen order."""
     monkeypatch.setattr(RNG, "shuffle", lambda *_: None)
     player = PlayerState(P1, 5, 5)
     mama = _ref("mama", "MAMA_MEGA")
@@ -402,19 +403,35 @@ def test_simultaneous_deaths_kill_and_pay_each_monster_once(monkeypatch):
     reach_action(game)
     hand, cents = len(player.hand), player.cents
 
-    events = [
-        *game.step(ActivateItem(mama.instance_id), actor=game.acting_seat).events,
-        *_settle(game),
+    game.step(ActivateItem(mama.instance_id), actor=game.acting_seat)
+    pass_cycle(game)
+    (choice,) = [
+        command
+        for command in game.legal_commands(actor=P1)
+        if command.target.card_ref.instance_id == first
     ]
+    events = [*game.step(choice, actor=P1).events, *_settle(game)]
 
-    assert _deaths(events) == ["clotty", "stoney"]
-    # Stoney's trigger is placed for Clotty's death and fizzles: it is already dying.
-    (pushed,) = [
+    triggers = [
         e for e in events if isinstance(e, StackItemPushed) and TRIGGER in e.label
     ]
-    assert [e.stack_id for e in events if isinstance(e, EffectFizzled)] == [
-        pushed.stack_id
+    fizzled = [e.label for e in events if isinstance(e, EffectFizzled)]
+    hits = [
+        e.target_card_ref.instance_id
+        for e in events
+        if isinstance(e, DamageDealt) and e.target_card_ref is not None
     ]
+    if first == "clotty":
+        # Stoney dies to its own trigger. The damage waiting for it fizzles and
+        # does not reach the monster that refilled its slot.
+        assert _deaths(events) == ["clotty", "stoney"]
+        assert (hits, len(triggers), fizzled) == (["clotty"], 1, ["AbilityDamage"])
+    else:
+        assert _deaths(events) == ["stoney", "clotty"]
+        assert (hits, triggers, fizzled) == (["stoney", "clotty"], [], [])
+    slots = game.zones.monster_slots
+    refills = [slots.get(index) for index in slots.filled_indices()]
+    assert all(monster.current_hp == monster.base_hp for monster in refills)
     rewards = sorted(
         e.card_ref.instance_id for e in events if isinstance(e, MonsterRewardsGained)
     )

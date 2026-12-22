@@ -997,10 +997,8 @@ def test_mega_fatty_reward_with_bounded_supply(monkeypatch, available, discard_c
 
 
 @pytest.mark.parametrize("replacement_ids", [(), (FLY,), (FLY, CURSED_CHEST)])
-def test_simultaneous_monster_and_player_deaths_preserve_refill_events(
-    monkeypatch, replacement_ids
-):
-    """Resolve the monster death before both player deaths, preserving refill events."""
+def test_group_damage_deaths_preserve_refill_events(monkeypatch, replacement_ids):
+    """The monster dies and refills before either player takes Mama Mega's damage."""
     monkeypatch.setattr(RNG, "shuffle", lambda self, items: None)
     mama = CardRef(InstanceId("mama"), MAMA_MEGA)
     player = PlayerState(
@@ -1032,10 +1030,16 @@ def test_simultaneous_monster_and_player_deaths_preserve_refill_events(
         ability_instance_id="mama:item:1:tap",
         activation_mode=ActivationMode.TAP,
     )
-    events = _pass_round(game)
-    assert player.hp == opponent.hp == 0
+    _pass_round(game)
+    decision = game.pending_decision
+    survivor = ChooseTarget(decision.decision_id, game.monster_target(0))
+    game.step(survivor, actor=player.player_id)
+    damage = game.stack.items()
+    assert [item.metadata.kind for item in damage] == [StackKind.ABILITY_DAMAGE] * 4
+    _pass_round(game)
+    assert game.stack.items() == damage[:3]
+    _pass_round(game)
     assert game.stack.top().metadata.kind is StackKind.DEATH
-    assert not any(isinstance(event, PlayerDied) for event in events)
     events = _pass_round(game)
     assert any(isinstance(event, MonsterDied) for event in events)
     choose_event_order(game)
@@ -1050,7 +1054,11 @@ def test_simultaneous_monster_and_player_deaths_preserve_refill_events(
         monkeypatch.setattr(RNG, "roll_d6", lambda self: 6)
         _pass_round(game)
         pass_die(game)
-    events = pass_death(game)
+    assert game.stack.items() == damage[:2]
+    assert player.hp == opponent.hp == 2
+    events = []
+    while not game.stack.empty():
+        events += [*_pass_round(game), *pass_death(game)]
     assert [event.player_id for event in events if isinstance(event, PlayerDied)] == [
         player.player_id,
         opponent.player_id,

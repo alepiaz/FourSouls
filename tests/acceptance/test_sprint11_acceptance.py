@@ -39,7 +39,6 @@ from tests.roll_support import (
     choose_attack,
     complete_turn,
     pass_cycle,
-    pass_death,
     pass_die,
     place_die,
     reach_action,
@@ -101,6 +100,21 @@ def _resolve(g: Game) -> None:
     g.step(PassPriority())
 
 
+def _settle(g: Game) -> list:
+    """Take the first offered choice or pass until the stack is empty."""
+    events = []
+    for _ in range(60):
+        decision = g.pending_decision
+        if decision is not None:
+            command = g.legal_commands(actor=decision.owner_id)[0]
+            events.extend(g.step(command, actor=decision.owner_id).events)
+        elif g.stack.empty():
+            return events
+        else:
+            events.extend(g.step(PassPriority()).events)
+    raise AssertionError("the stack did not settle")
+
+
 # ---------------------------------------------------------------------------
 # R11.2 — ActivateItem legality
 # ---------------------------------------------------------------------------
@@ -156,7 +170,7 @@ def test_mama_mega_deals_3_damage_to_all_players():
     h1, h2 = p1.hp, p2.hp
 
     g.step(ActivateItem(instance_id=InstanceId("mama-d")))
-    _resolve(g)
+    _settle(g)
 
     assert p1.hp == h1 - 3
     assert p2.hp == h2 - 3
@@ -173,12 +187,10 @@ def test_mama_mega_deals_3_damage_to_all_monsters():
         for idx in slots.filled_indices()
     }
 
-    g.step(ActivateItem(instance_id=InstanceId("mama-m")))
-    _resolve(g)
-
     from foursouls.engine.events import MonsterDied
 
-    died_refs = {e.card_ref for e in pass_death(g) if isinstance(e, MonsterDied)}
+    g.step(ActivateItem(instance_id=InstanceId("mama-m")))
+    died_refs = {e.card_ref for e in _settle(g) if isinstance(e, MonsterDied)}
 
     for idx, (ref, hp) in before.items():
         remaining = hp - 3

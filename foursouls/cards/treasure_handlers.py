@@ -6,6 +6,7 @@ if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
     from foursouls.model.effects import Effect
     from foursouls.model.target import AnyTarget
+    from foursouls.rulesets.common.effects import AoDamageEffect
 
 
 # ── Tap effect factories ──────────────────────────────────────────────────────
@@ -13,10 +14,10 @@ if TYPE_CHECKING:
 
 
 def _make_aoe_damage(amount):
-    def make_tap_effect(target: "AnyTarget", game: "Game") -> "Effect":
+    def make_tap_effect(target: "AnyTarget", game: "Game") -> "AoDamageEffect":
         from foursouls.rulesets.common.effects import AoDamageEffect
 
-        return AoDamageEffect(amount=amount, monster_slots=game.zones.monster_slots)
+        return AoDamageEffect(amount=amount, game=game)
 
     return make_tap_effect
 

@@ -74,7 +74,7 @@ from foursouls.rulesets.common.combat import (
 )
 from foursouls.rulesets.common.effects import CancelStackItemEffect
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import complete_turn, pass_death, reach_action
+from tests.roll_support import complete_turn, reach_action
 
 A, B, C = map(PlayerId, ("A", "B", "C"))
 
@@ -289,13 +289,20 @@ def test_yaml_one_use_item_resolves_as_one_activation():
         "destroy_source",
         "tap_effect",
     )
-    events = _round(game)
+    events = [*_round(game), *_order_monsters(game)]
     assert [
         event.stack_id for event in events if isinstance(event, StackItemResolved)
     ] == [
         entry.stack_id,
     ]
-    assert game.state.get_player(A).hp == game.state.get_player(B).hp == 2
+    # The activation resolves once and leaves one damage entry per recipient.
+    waiting = game.stack.items()
+    assert {item.metadata.kind for item in waiting} == {StackKind.ABILITY_DAMAGE}
+    assert len(waiting) == 5
+    assert game.state.get_player(A).hp == game.state.get_player(B).hp == 5
+    while not game.stack.empty():
+        _round(game)
+    assert [game.state.get_player(seat).hp for seat in (A, B, C)] == [2, 2, 2]
     assert game.zones.treasure_discard.cards.count(mama) == 1
     game.assert_card_conservation()
 
@@ -406,6 +413,15 @@ def test_sequence_adapter_returns_waits_and_resumes_the_same_instruction():
 def _activate_off_turn(game, mama):
     game.step(PassPriority(), actor=A)
     game.step(ActivateItem(mama.instance_id), actor=B)
+
+
+def _order_monsters(game):
+    """Take Mama Mega's monsters in the order offered."""
+    events = []
+    while (decision := game.pending_decision) is not None:
+        command = game.legal_commands(actor=decision.owner_id)[0]
+        events.extend(game.step(command, actor=decision.owner_id).events)
+    return events
 
 
 def _snapshot(game):
@@ -1147,7 +1163,9 @@ def test_forced_end_preserves_an_unrelated_entry_until_it_resolves():
     assert game.state.active_player_id == A
     assert game.stack.items() == (underneath,)
     _round(game)
-    pass_death(game)
+    _order_monsters(game)
+    while not game.stack.empty():  # the damage and deaths it left on the stack
+        _round(game)
     assert game.state.active_player_id == A
     _round(game)
     assert game.state.active_player_id == B

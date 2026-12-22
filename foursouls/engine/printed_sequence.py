@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from foursouls.cards.names import pretty_name
 from foursouls.engine.continuation import (
     Complete,
     Continuation,
     ExecutionFrame,
+    InstructionOutcome,
     InstructionRunner,
     InterruptionResult,
     Stop,
@@ -30,6 +31,7 @@ from foursouls.model.abilities import (
 )
 from foursouls.model.decisions import BindingStage, DecisionOutcome, DecisionResult
 from foursouls.model.effects import Effect
+from foursouls.model.game_state import GameState
 from foursouls.model.target import (
     AnyTarget,
     HandCardTarget,
@@ -45,12 +47,23 @@ if TYPE_CHECKING:
     from foursouls.engine.stack import StackItem
 
 
+@runtime_checkable
+class InteractiveInstruction(Protocol):
+    """An instruction that may ask for decisions before it takes effect."""
+
+    def validate(self, ctx: GameState) -> bool: ...
+
+    def run_instruction(
+        self, frame: ExecutionFrame, key: str, response: InterruptionResult | None
+    ) -> InstructionOutcome: ...
+
+
 @dataclass(frozen=True, slots=True)
 class PreparedInstruction:
     """Compatibility adapter for effects produced by existing card factories."""
 
     type: str
-    effect: Effect
+    effect: Effect | InteractiveInstruction
     invalid_is_noop: bool = False
     requires_previous_success: bool = False
 
@@ -73,7 +86,9 @@ class ResolutionGroup:
         return self.selector.type
 
 
-def apply_printed_instruction(effect: Effect, frame: ExecutionFrame, game: Game):
+def apply_printed_instruction(
+    effect: Effect | InteractiveInstruction, frame: ExecutionFrame, game: Game
+) -> InstructionOutcome:
     from foursouls.engine.replacement import (
         ReplaceableResource,
         ResourceBatch,
@@ -82,6 +97,8 @@ def apply_printed_instruction(effect: Effect, frame: ExecutionFrame, game: Game)
         resource_replacement_runner,
     )
 
+    if isinstance(effect, InteractiveInstruction):
+        return effect.run_instruction(frame, frame.instructions[frame.cursor], None)
     if isinstance(effect, ResourceBatch):
         return resource_batch_runner(effect, game)(
             frame, frame.instructions[frame.cursor], None

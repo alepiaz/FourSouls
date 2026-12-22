@@ -5,6 +5,13 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Optional
 
+from foursouls.engine.continuation import (
+    Complete,
+    ExecutionFrame,
+    InstructionOutcome,
+    InterruptionResult,
+    WaitForDecision,
+)
 from foursouls.engine.controlled_effects import damage_cap, player_max_hp
 from foursouls.engine.dice import attack_roll_is_live
 from foursouls.engine.events import (
@@ -19,14 +26,17 @@ from foursouls.engine.events import (
 )
 from foursouls.engine.monster_stats import monster_max_hp
 from foursouls.engine.replacement import DamageReplacementResult
+from foursouls.engine.target_resolver import TargetResolver
 from foursouls.engine.zones import DiscardZone, SlotsZone
 from foursouls.model.abilities import (
     AbilityInstance,
     AbilitySource,
+    AllMonstersSelector,
     ModifyEventAmountEffect,
     PreventDamageOnRollEffect,
     PreventEventEffect,
 )
+from foursouls.model.decisions import BindingStage, DecisionResult
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
 from foursouls.model.monster_in_play import MonsterInPlay
@@ -1082,30 +1092,85 @@ class GrantExtraLootPlayEffect:
 
 @dataclass(slots=True)
 class AoDamageEffect:
-    """Deal damage to every player and every live monster in all slots.
+    """Put one damage instance per living monster and per player on the stack.
 
-    skip_player_id: if set, that player is excluded (used when the source is
-    the controlling player e.g. Mama Mega — in Four Souls Mama Mega hits
-    everyone including the controller, so skip_player_id is normally None).
+    The monsters take their damage first, in the order the ability's controller
+    chooses, then the players in turn order from the controller. The resolving
+    card deals the damage, so it is the source.
     """
 
     amount: int
-    monster_slots: object  # SlotsZone[MonsterInPlay]
-    skip_player_id: Optional[PlayerId] = None
+    game: Game
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
 
-    def apply(self, ctx: GameState) -> None:
-        for pid in ctx.turn_order:
-            if self.skip_player_id is not None and pid == self.skip_player_id:
-                continue
-            _commit_player_damage(ctx.get_player(pid), self.amount)
+    def run_instruction(
+        self, frame: ExecutionFrame, key: str, response: InterruptionResult | None
+    ) -> InstructionOutcome:
+        """Ask for the next monster while the order is open, then stack the damage."""
+        context = frame.context
+        stage = BindingStage.RESOLUTION
+        monsters = (
+            TargetResolver(self.game.zone_identities)
+            .resolve(AllMonstersSelector(stage=stage), context, self.game, stage=stage)
+            .selected
+        )
+        chosen = tuple(
+            entry.result.target
+            for entry in frame.received
+            if entry.cursor == frame.cursor
+            and isinstance(entry.result, DecisionResult)
+            and isinstance(entry.result.target, MonsterTarget)
+        )
+        remaining = tuple(target for target in monsters if target not in chosen)
+        if len(remaining) > 1:
+            decision = self.game.ability_engine.resolution_options(
+                context, context.controller_id, frame.stack_id, remaining
+            )
+            return WaitForDecision(decision, resume=self.run_instruction)
+        self._stack_damage(frame, (*chosen, *remaining))
+        return Complete(True)
 
-        for idx in self.monster_slots.filled_indices():  # type: ignore[union-attr]
-            monster = self.monster_slots.get(idx)  # type: ignore[union-attr]
-            if monster is not None and not monster.is_event:
-                monster.take_damage(self.amount)
+    def _stack_damage(
+        self, frame: ExecutionFrame, monsters: tuple[MonsterTarget, ...]
+    ) -> None:
+        """Push in reverse, so the first recipient ends on top of the stack."""
+        ctx = self.game.state
+        controller_id = frame.context.controller_id
+        source = frame.context.source
+        metadata = StackMetadata(
+            StackKind.ABILITY_DAMAGE,
+            frame.metadata.source_kind,
+            source.card_ref,
+            zone_entry_id=source.zone_entry_id,
+        )
+        damages: list[DealDamageEffect | DealDamageToMonsterEffect] = [
+            DealDamageToMonsterEffect(
+                target.slot_index,
+                self.amount,
+                self.game.zones.monster_slots,
+                target=target,
+                game=self.game,
+                controller_id=controller_id,
+                source_card_ref=source.card_ref,
+            )
+            for target in monsters
+        ]
+        damages.extend(
+            DealDamageEffect(
+                pid,
+                self.amount,
+                game=self.game,
+                controller_id=controller_id,
+                source_card_ref=source.card_ref,
+            )
+            for pid in _each_player_order(ctx, controller_id)
+        )
+        for damage in reversed(damages):
+            QueueAbilityDamageEffect(self.game, controller_id, metadata, damage).apply(
+                ctx
+            )
 
 
 @dataclass(slots=True)
