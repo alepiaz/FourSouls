@@ -217,7 +217,7 @@ A green Engineering quality workflow does not cover this check. It runs separate
 |---|---|
 | Outcome | A measure of how often a chosen card is offered, obtained and used. |
 | Prerequisites | The first candidate of the batch runs, the [scoring policy](#alongside-now-r19--scoring-policy) and the [purchase declaration](#rules-correction--purchase-declaration). |
-| Scope | Run on the mixed-edition demo profile. The pilot tests the method and says nothing about the strength of a card in the real game. |
+| Scope | Run on `mixed-edition-demo-3c`, because the starting balance affects purchases. The pilot tests the method and says nothing about the strength of a card in the real game. |
 | Stop rule | **If the pilot shows no exposure, no effect can be estimated.** Stop the analysis and fix the policy or the scenario. |
 | Verify | A second run reproduces the counts. |
 | Complexity and evidence | S. PR with the protocol and the counts. |
@@ -566,7 +566,7 @@ For other per-card ambiguities the audit row records the dispute. Add the offici
 
 | Risk | Signal | Response |
 |---|---|---|
-| Incompatible replay | Divergence at setup or at a command | R18 blocks the default change, keeps the first difference and compares state, events, legal actions and configuration. Never recompute the expected value. |
+| Incompatible replay | Divergence at setup or at a command | R18 blocks the change that caused it, keeps the first difference and compares state, events, legal actions and configuration. Never recompute the expected value. |
 | Hidden information leak | A private source enters `DamageOutcome.used`, or an unauthorized seat can tell two secret states apart | R17 checks serialization, logs and legal actions before that source is enabled. |
 | Wrong denominator | One name with several keys, or a 3+ card counted as missing at two seats | R26 separates design status from profile inclusion. |
 | Biased inference | No use of the card, a large seat gap or many caps | R19 publishes exposure and denominators, and fixes unit, precision and censoring rules in advance. |
