@@ -82,7 +82,7 @@ A green Engineering quality workflow does not cover this check. It runs separate
 
 ## NEXT
 
-Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
+Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
 
 ### CI 2b and 5c — Fixture scope and suite timing
 
@@ -187,7 +187,7 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Non-goals | Any change to the fixed panel or its values, a stronger bot, and the larger panel in [LATER](#r1845-and-r1945--performance-and-variants). |
 | Acceptance | The games contain purchases, item activations and loot plays. A deliberate defect in each of the three makes the command fail and name the first seed that changed. The two repetitions match. |
 | Verify | New diagnostics tests, both panels, and the CI run. |
-| Risks | A change to the bot's prices also moves this panel. The PR that changes them explains it and updates the values, as for the fixed panel. |
+| Risks | A change to the bot's prices also moves this panel. The PR that changes them explains it and updates the values, as for the fixed panel. R28 adds policies beside `scoring` and does not change it. |
 | Complexity and evidence | S to M. One PR. |
 
 ### Rules correction — Purchase declaration
@@ -216,6 +216,56 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Acceptance | The protocol says when a card counts as offered, obtained and used. For purchases, item activations and loot plays, the counts by card add up to the counts by kind. Recording changes no command, event or digest. |
 | Verify | A second run reproduces the counts. |
 | Complexity and evidence | M. PR with the record, the protocol and the counts. |
+
+### R28.1 — Table facts in the view
+
+| Field | Content |
+|---|---|
+| Outcome | A seat's `Observation` holds every public fact that decides what can happen next. |
+| Priority | Approved by the maintainer with R28 on 23 December 2026, after the exposure pilot. The card reader and the look-ahead need these facts. |
+| Prerequisites | The [purchase declaration](#rules-correction--purchase-declaration), which changes the purchase facts. |
+| Current state | The view lacks the turn allowances, the abilities already used, queued extra and skipped turns, and the order in which cards entered play. It gives the cost of an ability with its own ID only as text. |
+| Scope | Add those facts as typed fields, and give those costs and effects as data. |
+| Non-goals | Deck lists, a new bot, and any change to what a card does. |
+| Acceptance | A public-command test shows each fact before and after it changes. Two games that differ only in hidden cards still give equal views. The CLI text, both panels and the reference batches do not change. |
+| Verify | The new tests, both panels, and the reference batches of the [scoring policy](IMPL_STATUS.md#r19-scoring-policy). |
+| Risks | The CLI prints the same card text that the bots read. |
+| Complexity and evidence | S to M. One PR. |
+
+### R28.2 — Card reader
+
+| Field | Content |
+|---|---|
+| Outcome | A `reader` policy that knows what a card gives to or takes from each player in the current position. |
+| Priority | Approved by the maintainer with R28. Correct reading is the requirement. Strength only has to be no worse. |
+| Prerequisites | [R28.1](#r281--table-facts-in-the-view). The per-card record of the [exposure pilot](#r19--exposure-pilot) shows which cards the bot never uses. |
+| Current state | The scoring bot prices 8 of 43 effect types and ignores monster abilities. It attacked Carrion Queen in 34 of 36 sampled positions, where the engine gives a 5% chance to win. |
+| Scope | Read each effect by type into outcomes. Each outcome has a chance, a time, and the change for every seat in cents, loot, items, souls, HP and death. Cover the immediate effects of the demo profiles, monster abilities in fights, rerolls, shields and the choice of a player. Value every outcome with one position value, which counts how close each seat is to winning. List each effect that is not read, with its reason. |
+| Non-goals | Any change to `scoring`, which stays the yardstick. Votes, a price for each shop item, and legality, which stays in the engine. |
+| Acceptance: agreement | For each effect read, the outcomes match the engine for every die face and every seat, with two and three seats. For each monster ability read, the chance to win is within 3 points of 1,600 seeded engine fights. CI runs a smaller fixed sample. |
+| Acceptance: coverage | A test fails when a registered card is neither read nor listed as unread. |
+| Acceptance: strength | In 1,000 paired games against `scoring` on `mixed-edition-demo-3c`, with new seeds, the lower end of the 95% interval is above 47%. |
+| Verify | The new tests, the published duel, both panels and the reference batches, which do not change. |
+| Risks | The reader is a second model of the rules. The agreement tests catch a difference. In a prototype it won 55.5% ± 3.6 on the demo, but 46.8% ± 5.1 with every registered card, most of them unread. |
+| Complexity and evidence | M to L. One PR with the duel and the list of unread effects. |
+
+### R28.3 — Look-ahead on imagined games
+
+| Field | Content |
+|---|---|
+| Outcome | A `lookahead` policy that tries its moves to the end of its turn before it chooses. |
+| Priority | Approved by the maintainer with R28, right after the reader. The first comparison does not wait for it. |
+| Prerequisites | [R28.2](#r282--card-reader). |
+| Scope | Build a playable game from one `Observation`, beside the engine. Visible cards keep their place, and so do hidden cards that the seat has looked at. The policy's own RNG draws the others from the designs seen in this game, and also from the registered designs while fewer than four cards of that kind are visible. On the seat's own turn with an empty stack, try each different offer on the same imagined games. The reader plays every seat there and makes all other choices. |
+| Limits | Counted in games and commands, never in seconds: 4 games for each offer, 200 commands for each game, 64 games for each decision. |
+| Deck lists | A second policy may know which cards the decks contain, for the highest difficulty level. An optional field of the view carries the list and is empty for every other seat. It never shows order or hands. |
+| Non-goals | Choices with something on the stack, the turn of a rival, reinforcement learning, and a copy of the real game. |
+| Acceptance: fidelity | With the true hidden cards restored by the test, the imagined game makes the same offers and continues identically for 80 commands, on the demo and on a test deck with every registered card. |
+| Acceptance: secrecy | Two games that differ only in hidden cards give the same choice. The same seeds give the same game. |
+| Acceptance: strength | In 500 paired games against `reader`, with new seeds, the lower end of the 95% interval is above 50%. If not, do not deliver the policy, and record the result. This is an exception to the rule that bot strength is not a gate, and it covers this task only. |
+| Verify | The new tests, the published duels with time for each game, and both panels, which do not change. |
+| Risks | Games are much slower: in a prototype, about 16 seconds of processor time with one look-ahead seat against 1.4 without. Each new zone or turn fact must join the imagined game, and the fidelity test shows when one is missing. |
+| Complexity and evidence | L. One PR. Prototype: 64.0% ± 6.5 against the reader prototype in 200 games. |
 
 ### R18.1–3 + R18.6 — Failure injection and generated sequences
 
@@ -263,15 +313,15 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 
 | Field | Content |
 |---|---|
-| Outcome | A versioned profile of certified cards from one edition, which the scoring bot can play. |
+| Outcome | A versioned profile of certified cards from one edition, which the `reader` policy can play. |
 | Priority | Approved by the maintainer on 23 December 2026. The comparison needs this profile, and no task built it. |
-| Prerequisites | Met for the list. The [game profiles](IMPL_STATUS.md#r234-and-r18-game-profiles) exist. Each card also needs its certification, and the check of the bot needs the per-card record of the [exposure pilot](#r19--exposure-pilot). |
+| Prerequisites | Met for the list. The [game profiles](IMPL_STATUS.md#r234-and-r18-game-profiles) exist. Each card also needs its certification, and the check of the bot needs the per-card record of the [exposure pilot](#r19--exposure-pilot) and the [card reader](#r282--card-reader). |
 | Current state | The demo mixes editions and has three treasure designs. The certified designs are Trinkets, curses, monsters, events and treasures. No coin, bomb or other basic loot is certified, and no character. |
-| Scope | Propose the exact list of cards and copies, and wait for the maintainer's approval. Certify the designs that are missing, under the rules of [R26](#r26--next-base-game-v2-increments). Check that the bot can price the effects in the list, including the abilities of its monsters, and teach it those it cannot. |
+| Scope | Propose the exact list of cards and copies, and wait for the maintainer's approval. Certify the designs that are missing, under the rules of [R26](#r26--next-base-game-v2-increments). Check the list against the unread effects of [R28.2](#r282--card-reader), including monster abilities. Each package adds the readings that its cards need, with their agreement tests. |
 | Non-goals | The full Base V2 catalog, a change to the default demo, and bot strength as a requirement. |
 | Acceptance | The maintainer has approved the list, and every design in it is certified. Whole seeded games end without errors and replay. The per-card record of the [exposure pilot](#r19--exposure-pilot) shows which cards are used, and each card that never is has a stated reason. |
 | Verify | The certification evidence, a seeded batch on the profile, and both panels. |
-| Risks | The missing certifications may be the largest part of the work. Teaching the bot moves the second panel. |
+| Risks | The missing certifications may be the largest part of the work. New readings change `reader` only, so the second panel does not move. |
 | Complexity and evidence | M to L. The approved list, then one PR for each package. |
 
 ### R19.1–3 + R19.6 — First controlled comparison
@@ -282,7 +332,7 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Priority | First direct attempt at the project's question. |
 | Prerequisites | The exposure pilot, the failure cases of the batch runs, the [rules corrections](#rules-corrections-before-the-first-comparison), the [coverage check](#rulebook-coverage-check) and the [comparison profile](#r19--comparison-profile). |
 | Profile | Not the mixed-edition demo. Use the comparison profile, which is closer to the real game. It is labelled as partial until [Base V2 closes](#r26--base-game-v2-closure). |
-| Scope | Run paired seeds with reversed seats. Fix the intervention, comparator, legal profile, policy, outcome and estimand before running. |
+| Scope | Run paired seeds with reversed seats. Fix the intervention, comparator, legal profile, policy, outcome and estimand before running. If [R28.3](#r283--look-ahead-on-imagined-games) is merged, the protocol may repeat the comparison with `lookahead` as a second policy. |
 | Non-goals | Reinforcement learning, bot strength as a release gate, and general claims about a card. |
 | Acceptance | Publish the protocol, wins, losses, ties, caps and errors, the seat split, uncertainty per pair, and sensitivity to caps and errors. A second run reproduces the totals. The old plan's 55% target stays an experiment, not a pass mark. |
 | Risks | Ownership follows from winning as much as it causes it, so correlation is not evidence of strength. Paired seeds reduce variance but do not match later draws once commands differ. Comparing two bots is a different question from comparing a card. |
@@ -459,12 +509,19 @@ XL, split by bot. **Enter when** the [first controlled comparison](#r1913--r196-
 
 - **Learned evaluation.** A simple statistical model, such as a regression, estimates the chance of winning from what the seat can see. The bot picks the command that raises it most. Train the model on recorded batch games and test it on games it has not seen. Save its version and a reference to its training data. The same seed and model give the same game.
 - **Limit of the learned model.** It may support the [card values](#r19--expected-card-value-in-cents), but its estimates come from correlation, so on their own they are not evidence of a card's value.
-- **Monte Carlo.** Simulate with hidden cards sampled from what the seat can know, never from a copy of the real game. Use a separate seeded RNG and a budget counted in simulations, not in time, so the same seed gives the same game. One full game takes [about a second](IMPL_STATUS.md#r19-scoring-policy) today with the scoring bot, so measure the cost first and consider short simulations that end with the learned model's estimate.
+- **Monte Carlo.** Go beyond the [look-ahead](#r283--look-ahead-on-imagined-games) and reuse its imagined games, without a second simulator. Sample hidden cards from what the seat can know, never from a copy of the real game. Use a separate seeded RNG and a budget counted in simulations, not in time, so the same seed gives the same game. One full game takes [about a second](IMPL_STATUS.md#r19-scoring-policy) today with the scoring bot, so measure the cost first and consider short simulations that end with the learned model's estimate.
 - **LLM.** Its answers are not reproducible, so save the model version, the prompt and every choice, and replay from the saved commands without calling the model. An invalid answer falls back to the scoring bot and is counted. This bot is optional and stays out of CI and the panels. It has a cost limit per game, and API keys never enter the repository or the traces.
 - **Options, only if a measured need appears.** Tune the scoring bot's prices by playing variants against each other, as a cheap baseline. Calculate dice outcomes exactly for short decisions such as attacks, as a component of another bot. Tuned prices are not evidence of a card's value either.
 - **Reinforcement learning** stays [out of scope](#out-of-scope). The learned bot trains on recorded games of existing bots, not by playing against itself.
 
 **Exit.** Compare each bot with the scoring bot on paired seeds with reversed seats. Publish the result and the cost per decision, even if the bot is weaker. Then repeat the card values with the strongest reproducible bot, to see which ones depend on the bot.
+
+### R28.4 — Longer look-ahead
+
+XL. Split it before it starts. **Enter when** [R28.3](#r283--look-ahead-on-imagined-games) is merged and a measured case shows that the end of the turn is too early to stop. Approved by the maintainer with R28 on 23 December 2026.
+
+- Try answers while something is on the stack. The imagined game must then rebuild the stack and its pending choices.
+- Look through the turn of a rival. A prototype with 4 games for each offer won 42% ± 15 of 52 games against `scoring`, so it needs more games or a better value at the end.
 
 ### R27.1–5 — Graphical alpha
 
@@ -488,7 +545,7 @@ XL. **Enter when** the alpha is done and effect feedback, accessibility and conf
 |---|---|
 | R27.6 Card states | Beyond the basic states of R27.3: selected, targeted and affected states with icons or text as well as colour. Eternal state, counters, modifiers and their durations. No hidden effect sources. |
 | R27.7 Usability | Inspection, tooltips, target links, animations, full history, complete keyboard use, reduced motion and colour-independent cues. Skipping animation changes no outcome. |
-| R27.8 Match setup | Profile, seed, seats, policies and pacing. Label incomplete profiles. Difficulty labels need measured behaviour (R19). |
+| R27.8 Match setup | Profile, seed, seats, policies and pacing. Label incomplete profiles. Difficulty labels need measured behaviour (R19). Only the highest level may know the deck lists ([R28.3](#r283--look-ahead-on-imagined-games)). |
 | R27.9 Replay tools | Step through R18.6 traces, find a divergence and export a bug report. Privileged views stay separate, and the AI is not run again. |
 | R27.10 Release | Certified Base V2 profile, packaging and licences checked, platform instructions, automated and manual UI acceptance. |
 
@@ -533,6 +590,14 @@ flowchart LR
   RF[Rules corrections] --> C
   AU[Rulebook coverage check] --> C
 
+  E -.cards never used.-> KR[R28.2: card reader]
+  PU --> V1[R28.1: table facts in the view]
+  V1 --> KR
+  KR --> CP
+  KR --> LA[R28.3: look-ahead]
+  LA -.second policy.-> C
+  LA --> LL[R28.4: longer look-ahead]
+
   I[R26: increments] --> F[R20-R22, R25: residual families]
   I --> Z[R26: Base V2 closure]
   G[R26: group-damage designs] --> Z
@@ -550,6 +615,7 @@ flowchart LR
   X --> LG[R17.3 + R27: languages]
   GB --> GR[R27.9-10: release]
   C -.difficulty labels.-> GB
+  LA -.highest difficulty level.-> GB
   Z --> GR
   C6 --> GR
 
@@ -563,7 +629,7 @@ flowchart LR
 
 | Goal | Critical path | Free to run in parallel |
 |---|---|---|
-| First comparison | Second panel → purchase declaration → exposure pilot → comparison profile → comparison. The comparison also needs failure injection, the rules corrections and the coverage check | The rules corrections, the coverage check, and the list and certifications of the comparison profile. No GUI or full catalog is needed. |
+| First comparison | Second panel → purchase declaration → exposure pilot → R28.1 → R28.2 → comparison profile → comparison. The comparison also needs failure injection, the rules corrections and the coverage check | R28.3, the rules corrections, the coverage check, and the list and certifications of the comparison profile. No GUI or full catalog is needed. |
 | Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings and group-damage cards |
 | Rooms | Room deck → room cards | Choosing the first pack |
 | Package | 6a → 6c. Separately, 6a + 1c → 6b if justified | 2b, 5c and mutation targets |
@@ -627,6 +693,8 @@ For other per-card ambiguities the audit row records the dispute. Add the offici
 **Settled ruling (R24, 22 December 2026).** When one ability damages each monster and each player, as Mama Mega does, the monsters take their damage before the players. The rulebook settles the order inside each half but not between them. The maintainer followed its rule for "each player and each monster dies", which puts monsters first.
 
 **Settled ruling (R25.4).** A cancelled attack roll does not use up "first attack roll". Count finalized attack rolls per roller each turn, including misses. A reroll keeps the original roll's identity.
+
+**Settled decision (R28, 23 December 2026).** The [rulebook](https://foursouls.com/rules/extended-rulebook/) does not say whether players may know which cards the decks contain. A bot imagines hidden cards from those it has seen. Only the highest difficulty level may know the deck lists, and never their order or a rival's hand.
 
 ### Risks
 
@@ -759,7 +827,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R18.1–3 and R18.6 batch runs | Completed: runner, seeds, totals and merge [#111](https://github.com/alepiaz/FourSouls/pull/111), then the summary mode with its measurements [#112](https://github.com/alepiaz/FourSouls/pull/112) | [Evidence](IMPL_STATUS.md#r1813-and-r186-batch-runs) |
 | R23.4 starting coins and profile, with R18.1–3 and R18.6 | Completed: baseline [#102](https://github.com/alepiaz/FourSouls/pull/102), extraction [#109](https://github.com/alepiaz/FourSouls/pull/109), then the 3¢ profile and CLI default [#110](https://github.com/alepiaz/FourSouls/pull/110) | [Evidence](IMPL_STATUS.md#r234-and-r18-game-profiles) |
 | R18.6 and R23.4 replay compatibility baseline | Completed, [#102](https://github.com/alepiaz/FourSouls/pull/102) | [Baseline](#current-verified-baseline), [replay test](tests/unit/test_scenario.py) |
-| R19 heuristic bot and comparison | Modified: scoring policy, exposure pilot, comparison profile, then the comparison. The first is completed | [NEXT](#r19--exposure-pilot) |
+| R19 heuristic bot and comparison | Modified: scoring policy, exposure pilot, comparison profile, then the comparison. The first is completed. Card reading moved to R28 | [NEXT](#r19--exposure-pilot) |
 | R19 scoring policy | Completed (R19-scoring-policy) | [Evidence](IMPL_STATUS.md#r19-scoring-policy) |
 | R20.1, R20.2, R20.3 and R20.6 | Completed, [#12](https://github.com/alepiaz/FourSouls/pull/12), [#24](https://github.com/alepiaz/FourSouls/pull/24), [#48](https://github.com/alepiaz/FourSouls/pull/48)–[#50](https://github.com/alepiaz/FourSouls/pull/50) | [Evidence](IMPL_STATUS.md#r201-movement-and-pile-operations) |
 | R20 Trinkets | Five certified on [#82](https://github.com/alepiaz/FourSouls/pull/82). Five retained | [NEXT](#r20-r21-r22-and-r25--residual-card-families) |
@@ -782,6 +850,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R26 maps by missing capability | Consolidated in the inventory. Order stays here | [Maps](EFFECT_INVENTORY.md#remaining-designs-by-missing-capability) |
 | R26 closure exit | Retained | [LATER](#r26--base-game-v2-closure) |
 | R27 graphical client | Retained as alpha, beta and release. The interaction prototype moved ahead of the alpha, and a local web page joined the technology comparison | [NEXT](#r271--graphical-interaction-prototype), [LATER](#r2715--graphical-alpha) |
+| R28 card reading and look-ahead | New, with the maintainer's approval. Split into R28.1–R28.3 in NEXT and R28.4 in LATER. The hand-written turn plan of the draft was dropped, because R28.3 covers it | [NEXT](#r281--table-facts-in-the-view), [LATER](#r284--longer-look-ahead) |
 | Shared execution contracts and migration choice | Consolidated in IMPL_STATUS | [Contracts](IMPL_STATUS.md#shared-execution-contracts) |
 | Dependency order and graph | Superseded | [Dependency map](#dependency-map-and-critical-path), [previous graph][prev-dep] |
 | Engineering findings table | Superseded. The engine findings went to R17 and R20–R25, now delivered. Replay and research gaps stay under R18 and R19, group damage is completed | [Previous table][prev-find] |
