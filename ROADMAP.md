@@ -27,14 +27,15 @@ Tracks A and B meet at the certified Base V2 profile. The first experiments do n
 
 ## Current verified baseline
 
-Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#109](https://github.com/alepiaz/FourSouls/pull/109) and with the 3¢ profile added. Update this table when a merged PR changes it.
+Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#110](https://github.com/alepiaz/FourSouls/pull/110) and with the batch runner added. Update this table when a merged PR changes it.
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,697 passed, on Python 3.12, with the 3¢ profile. Its PR holds the CI runs. The base, `a110f97`, had 1,693. |
+| Tests | 1,725 passed, on Python 3.12, with the batch runner. Its PR holds the CI runs. The base, `995dd9a`, had 1,697. |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Panel coverage | 45,216 of 49,563 commands (91.2%) are PASS. The rest are attacks, target choices, revealed-monster placement and end of turn. **No command buys, activates or plays loot**, so the panel proves repeatability on that path and says nothing about card strength. |
+| Batch runs | 100 games of master seed 0 with the combat bot on both seats: 85 wins, 15 caps, no ties or errors. The capped games were still fighting at 4,000 commands. [Totals and digest](IMPL_STATUS.md#r1813-and-r186-batch-runs) |
 | Replay | [`foursouls/scenario.py`](foursouls/scenario.py) captures and replays a profile chosen by ID. It rejects an unknown profile and reports the first mismatching boundary. The suite replays [demo-v1.json](tests/unit/fixtures/demo-v1.json), 60 commands of seed 0 captured at `c4abc65`, with `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch needs an explanation from the commits in between before anyone captures again. The fixture names hidden cards, so do not present it as player-visible data. |
 | Playable game | Two or more seats play the seeded CLI demo to four souls through seat-specific views. New games start at 3¢, with `mixed-edition-demo-3c`. The three CPU policies receive an `Observation`, not the mutable `Game`. Demo decks are hand-built and mix editions. |
 | Catalog scope | 370 audit rows and 287 distinct designs. 241 have a delivery destination and 46 do not. 20 representative IDs are provisional, and 53 more copies are needed to reach 340 physical entries. |
@@ -64,25 +65,26 @@ This section holds open work only. Finished tasks move to [Historical milestone 
 
 Two candidates. The first runs the games and adds up the results. The second adds the summary mode and its measurements. The task stays here until both are merged.
 
+**First candidate delivered** (R18-batch-runs-1): policies by seat, seeds derived from a master seed and the game index, results by game, totals, merge, selected traces and the digest coverage check. [Evidence](IMPL_STATUS.md#r1813-and-r186-batch-runs). **Still open:** the second candidate.
+
 | Field | Content |
 |---|---|
 | Outcome | Many headless games with streamed totals that can be trusted and reproduced. |
 | Priority | First on track A. R19 cannot report a result without it. |
 | Prerequisites | Met. The [game profiles](IMPL_STATUS.md#r234-and-r18-game-profiles) and the R17 observations are delivered. |
-| Scope | **First candidate.** Let a run choose the policy of each seat. Today `run_seed` always uses the combat bot. Reuse `run_seed` and scenario replay. Record revision, profile and deck hash, seed derivation, seats, policies, configuration, cap policy, winners, turns, termination reason and selected traces. A trace already holds each command's actor, content and pending decision, so add only what is missing. Derive each game's RNG from a master seed and game index, never from worker or execution order. Keep policy RNG apart from referee RNG. **Second candidate.** Summary mode, memory and speed, as described under Reporting. |
+| Scope | **Second candidate.** Summary mode, memory and speed, as described under Reporting. |
 | Non-goals | Throughput work, multiprocessing and million-game runs, which belong to [LATER](#r1845-and-r1945--performance-and-variants). |
-| Acceptance | The same seeds twice give identical outcomes and digests. One batch equals its shards joined in order. Wins + ties + caps + errors = attempts. |
+| Acceptance | The first candidate's guarantees also hold in summary mode: the same seeds twice give identical outcomes and digests, one batch equals its shards joined in order, and wins + ties + caps + errors = attempts. |
 | Reporting | Peak memory in summary mode at growing batch sizes, and games and commands per second with machine, Python and log settings. No minimum rate is required. Summary mode does not keep every game in memory. |
-| Order inside | With the combat bot on both seats, the fixed panel stays identical for every seed. Prove it in the first candidate. |
-| Verify | New runner tests, the fixed panel, and a check of which state fields the final digest does not cover. |
+| Verify | [Runner tests](tests/unit/test_batch.py), the fixed panel, identical for every seed, and the memory record. |
 | Risks | `run_seed` is already a [tracked hotspot](CODE_QUALITY.md#ranked-hotspots-and-tracked-debt). Extract only the path being changed and compare traces. |
-| Complexity and evidence | M. First PR with shard equivalence. Second PR with a memory record. |
+| Complexity and evidence | M. Second PR with a memory record. |
 
 ### Alongside NOW: R19 — Scoring policy
 
 **Status:** ready · **Track:** A · **Complexity:** M
 
-Moved here by maintainer decision on 22 December 2026. It needs only R17 observations, so it runs in parallel with the batch runs. Its seeded run needs a way to choose the policy, which the [first batch candidate](#r1813--r186--verifiable-batch-runs) adds.
+Moved here by maintainer decision on 22 December 2026. It needs only R17 observations, so it runs in parallel with the batch runs. Its seeded run can choose the policy by name and give it its own RNG through the delivered [batch runner](IMPL_STATUS.md#r1813-and-r186-batch-runs).
 
 | Field | Content |
 |---|---|
@@ -216,7 +218,7 @@ A green Engineering quality workflow does not cover this check. It runs separate
 | Field | Content |
 |---|---|
 | Outcome | A measure of how often a chosen card is offered, obtained and used. |
-| Prerequisites | The first candidate of the batch runs, the [scoring policy](#alongside-now-r19--scoring-policy) and the [purchase declaration](#rules-correction--purchase-declaration). |
+| Prerequisites | Met: the first candidate of the batch runs. Still needed: the [scoring policy](#alongside-now-r19--scoring-policy) and the [purchase declaration](#rules-correction--purchase-declaration). |
 | Scope | Run on `mixed-edition-demo-3c`, because the starting balance affects purchases. The pilot tests the method and says nothing about the strength of a card in the real game. |
 | Stop rule | **If the pilot shows no exposure, no effect can be estimated.** Stop the analysis and fix the policy or the scenario. |
 | Verify | A second run reproduces the counts. |
@@ -569,7 +571,7 @@ For other per-card ambiguities the audit row records the dispute. Add the offici
 | Incompatible replay | Divergence at setup or at a command | R18 blocks the change that caused it, keeps the first difference and compares state, events, legal actions and configuration. Never recompute the expected value. |
 | Hidden information leak | A private source enters `DamageOutcome.used`, or an unauthorized seat can tell two secret states apart | R17 checks serialization, logs and legal actions before that source is enabled. |
 | Wrong denominator | One name with several keys, or a 3+ card counted as missing at two seats | R26 separates design status from profile inclusion. |
-| Biased inference | No use of the card, a large seat gap or many caps | R19 publishes exposure and denominators, and fixes unit, precision and censoring rules in advance. |
+| Biased inference | No use of the card, a large seat gap or many caps. The combat bot reaches the cap in [15 games of 100](IMPL_STATUS.md#r1813-and-r186-batch-runs) | R19 publishes exposure and denominators, and fixes unit, precision and censoring rules in advance. |
 | Growing debt | More complexity in `run_seed`, or new imports from the CLI | R18 checks the [baseline](CODE_QUALITY.md) and extracts only the changed path. |
 | Conflicting work | `main`, an open PR or a delivery checkpoint disagree | Stop before writing and reconcile. |
 
@@ -688,8 +690,8 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R17.6 integrated CLI exit | Completed, [#47](https://github.com/alepiaz/FourSouls/pull/47) | [Evidence](IMPL_STATUS.md#r176-integrated-cli-exit) |
 | R17.1 table talk, R17.2 undo and optional passing | Deferred | [LATER](#r171-and-r172--all-human-table-options) |
 | Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
-| R18 statistics pipeline | Split into baseline, profiles, batch and performance. Baseline and profiles completed | NOW, NEXT, LATER |
-| R23.4 starting coins and profile, with R18.1–3 and R18.6 | Completed: baseline [#102](https://github.com/alepiaz/FourSouls/pull/102), extraction [#109](https://github.com/alepiaz/FourSouls/pull/109), then the 3¢ profile and CLI default (R23.4-R18-profile-3c) | [Evidence](IMPL_STATUS.md#r234-and-r18-game-profiles) |
+| R18 statistics pipeline | Split into baseline, profiles, batch and performance. Baseline, profiles and the first batch candidate (R18-batch-runs-1) completed | NOW, NEXT, LATER |
+| R23.4 starting coins and profile, with R18.1–3 and R18.6 | Completed: baseline [#102](https://github.com/alepiaz/FourSouls/pull/102), extraction [#109](https://github.com/alepiaz/FourSouls/pull/109), then the 3¢ profile and CLI default [#110](https://github.com/alepiaz/FourSouls/pull/110) | [Evidence](IMPL_STATUS.md#r234-and-r18-game-profiles) |
 | R18.6 and R23.4 replay compatibility baseline | Completed, [#102](https://github.com/alepiaz/FourSouls/pull/102) | [Baseline](#current-verified-baseline), [replay test](tests/unit/test_scenario.py) |
 | R19 heuristic bot and comparison | Modified: scoring policy, then an exposure pilot, then the comparison | [Policy](#alongside-now-r19--scoring-policy) in NOW, the rest in [NEXT](#r1913--r196--first-controlled-comparison) |
 | R20.1, R20.2, R20.3 and R20.6 | Completed, [#12](https://github.com/alepiaz/FourSouls/pull/12), [#24](https://github.com/alepiaz/FourSouls/pull/24), [#48](https://github.com/alepiaz/FourSouls/pull/48)–[#50](https://github.com/alepiaz/FourSouls/pull/50) | [Evidence](IMPL_STATUS.md#r201-movement-and-pile-operations) |
