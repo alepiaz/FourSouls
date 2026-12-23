@@ -27,13 +27,14 @@ Tracks A and B meet at the certified Base V2 profile. The first experiments do n
 
 ## Current verified baseline
 
-Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#111](https://github.com/alepiaz/FourSouls/pull/111) and with the summary mode of the batch runs. Update this table when a merged PR changes it.
+Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#111](https://github.com/alepiaz/FourSouls/pull/111) and [#112](https://github.com/alepiaz/FourSouls/pull/112). Update this table when a merged PR changes it.
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,737 passed, on Python 3.12, with the summary mode. Its PR holds the CI runs. The base, `6f686d5`, had 1,726. |
+| Tests | 1,752 passed, on Python 3.12, with the expected panel. Its PR holds the CI runs. The base, `460ae48`, had 1,737. |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
+| Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
 | Panel coverage | 45,216 of 49,563 commands (91.2%) are PASS. The rest are attacks, target choices, revealed-monster placement and end of turn. **No command buys, activates or plays loot**, so the panel proves repeatability on that path and says nothing about card strength. |
 | Batch runs | 100 games of master seed 0 with the combat bot on both seats: 85 wins, 15 caps, no ties or errors. With a higher cap those 15 also end in a win. Peak memory is 44 MiB and does not grow with the number of games. The speed is about 1,400 commands per second. [Totals, digest, cause and measurements](IMPL_STATUS.md#r1813-and-r186-batch-runs) |
 | Replay | [`foursouls/scenario.py`](foursouls/scenario.py) captures and replays a profile chosen by ID. It rejects an unknown profile and reports the first mismatching boundary. The suite replays [demo-v1.json](tests/unit/fixtures/demo-v1.json), 60 commands of seed 0 captured at `c4abc65`, with `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch needs an explanation from the commits in between before anyone captures again. The fixture names hidden cards, so do not present it as player-visible data. |
@@ -41,7 +42,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 | Catalog scope | 370 audit rows and 287 distinct designs. 241 have a delivery destination and 46 do not. 20 representative IDs are provisional, and 53 more copies are needed to reach 340 physical entries. |
 | Certification | The maintainer has certified 51 designs by name, listed in the [inventory](EFFECT_INVENTORY.md#what-the-numbers-measure). R26 still has to reconcile that count with the audit IDs, so publish no completion percentage. |
 
-The runner's built-in `HISTORICAL` totals (13 wins, 7 caps, 38,101 commands) describe an old engine. Do not edit them to remove the reported delta. The [expected digest](#engineering-quality--expected-panel-digest) will replace them.
+**Changing the panel.** A candidate that changes the panel on purpose updates the expected values in the same PR and explains the change. Never update them only to pass. [How to update them](IMPL_STATUS.md#expected-values-of-the-fixed-panel)
 
 ## Delivery principles
 
@@ -59,27 +60,11 @@ Complexity is relative: **S** is one local path, **M** several modules under an 
 
 This section holds open work only, in order. Finished tasks move to [Historical milestone traceability](#historical-milestone-traceability).
 
-### Engineering quality — Expected panel digest
-
-**Status:** ready · **Track:** C · **Complexity:** S
-
-| Field | Content |
-|---|---|
-| Outcome | CI fails when the fixed panel changes and nobody declared it. |
-| Priority | Approved by the maintainer on 23 December 2026. CI runs the panel, but only a person compares its digest with the [baseline](#current-verified-baseline). |
-| Prerequisites | None. |
-| Scope | Commit the expected commands, winner and digests of each seed for `mixed-edition-demo` at 0¢, and compare every full fixed panel with them. Remove the `HISTORICAL` totals, which describe an old engine. |
-| Non-goals | Expected values for other profiles, seeds or caps, and any change to the panel itself. |
-| Acceptance | The current panel passes. One changed digest makes the command fail and names the first seed that differs. A partial panel or another profile is not compared. |
-| Rule | A candidate that changes the panel on purpose updates the expected values in the same PR and explains the change. Never update them only to pass. |
-| Verify | `python -m pytest tests/unit/test_diagnostics.py tests/unit/test_profiles.py`, and the fixed panel locally and in CI. |
-| Complexity and evidence | S. PR with one passing run and one run that fails on an altered value. |
-
 ### R19 — Scoring policy
 
 **Status:** ready · **Track:** A · **Complexity:** M
 
-Second in NOW by maintainer decision on 23 December 2026, because no other bot both buys and attacks, so the [exposure pilot](#r19--exposure-pilot) waits for it. It needs only R17 observations. Its seeded run can choose the policy by name and give it its own RNG through the delivered [batch runner](IMPL_STATUS.md#r1813-and-r186-batch-runs).
+In NOW by maintainer decision on 23 December 2026, because no other bot both buys and attacks, so the [exposure pilot](#r19--exposure-pilot) waits for it. It needs only R17 observations. Its seeded run can choose the policy by name and give it its own RNG through the delivered [batch runner](IMPL_STATUS.md#r1813-and-r186-batch-runs).
 
 | Field | Content |
 |---|---|
@@ -616,7 +601,7 @@ git diff --check
 ```
 
 - [ ] The quality runner passes. Its coverage pass counts as the full suite.
-- [ ] For gameplay or simulation, the fixed panel is compared with its parent for every seed. Explain each intended change and investigate any error, cap or divergence.
+- [ ] For gameplay or simulation, the fixed panel is compared with its parent for every seed. Explain each intended change, update the [expected values](IMPL_STATUS.md#expected-values-of-the-fixed-panel) in the same PR, and investigate any error, cap or divergence.
 - [ ] The CLI is exercised when interaction changes.
 - [ ] The full diff is reviewed with [CODE_REVIEW.md](CODE_REVIEW.md), with a disposition for each critical finding.
 - [ ] CI passes on the PR head. Local and CI results are reported separately.
@@ -668,6 +653,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | V2 Demo Pack | Completed, [#9](https://github.com/alepiaz/FourSouls/pull/9) | [Evidence](IMPL_STATUS.md#demo-pack-diagnostic-results) |
 | R15 dice | Completed, [#17](https://github.com/alepiaz/FourSouls/pull/17). R15.6–7 reserved | [Evidence](IMPL_STATUS.md#r15-dice-on-stack-and-roll-control) |
 | Engineering quality checkpoint | Completed, [#18](https://github.com/alepiaz/FourSouls/pull/18). Mutation repair split out | [Quality section](#engineering-quality-and-cicd) |
+| Engineering quality, expected panel digest | Completed (EQ-expected-panel-digest) | [Baseline](#current-verified-baseline), [evidence](IMPL_STATUS.md#expected-values-of-the-fixed-panel) |
 | R16 metadata, sequences and cancellation | Completed, [#11](https://github.com/alepiaz/FourSouls/pull/11), [#15](https://github.com/alepiaz/FourSouls/pull/15), [#19](https://github.com/alepiaz/FourSouls/pull/19). R16.5–6 reserved | [Evidence](IMPL_STATUS.md#r1637-cancellation-and-item-activation), Battery Bum and The Bone in NEXT |
 | R17.1–3 viewer, menus and passing | Completed, [#23](https://github.com/alepiaz/FourSouls/pull/23), [#30](https://github.com/alepiaz/FourSouls/pull/30), [#42](https://github.com/alepiaz/FourSouls/pull/42) | [Evidence](IMPL_STATUS.md#r17-early-viewer-and-cli-slice) |
 | R17.3 names, labels, preview and damage outcome | Completed, [#78](https://github.com/alepiaz/FourSouls/pull/78)–[#81](https://github.com/alepiaz/FourSouls/pull/81). Review items split out | [Open follow-ups](#open-follow-ups) |
@@ -676,7 +662,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R17.1 table talk, R17.2 undo and optional passing | Deferred | [LATER](#r171-and-r172--all-human-table-options) |
 | Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
 | R18 statistics pipeline | Split into baseline, profiles, batch, failure injection and performance. The first three are completed | [NEXT](#r1813--r186--failure-injection-and-generated-sequences), [LATER](#r1845-and-r1945--performance-and-variants) |
-| R18.1–3 and R18.6 batch runs | Completed: runner, seeds, totals and merge [#111](https://github.com/alepiaz/FourSouls/pull/111), then the summary mode with its measurements (R18-batch-runs-2) | [Evidence](IMPL_STATUS.md#r1813-and-r186-batch-runs) |
+| R18.1–3 and R18.6 batch runs | Completed: runner, seeds, totals and merge [#111](https://github.com/alepiaz/FourSouls/pull/111), then the summary mode with its measurements [#112](https://github.com/alepiaz/FourSouls/pull/112) | [Evidence](IMPL_STATUS.md#r1813-and-r186-batch-runs) |
 | R23.4 starting coins and profile, with R18.1–3 and R18.6 | Completed: baseline [#102](https://github.com/alepiaz/FourSouls/pull/102), extraction [#109](https://github.com/alepiaz/FourSouls/pull/109), then the 3¢ profile and CLI default [#110](https://github.com/alepiaz/FourSouls/pull/110) | [Evidence](IMPL_STATUS.md#r234-and-r18-game-profiles) |
 | R18.6 and R23.4 replay compatibility baseline | Completed, [#102](https://github.com/alepiaz/FourSouls/pull/102) | [Baseline](#current-verified-baseline), [replay test](tests/unit/test_scenario.py) |
 | R19 heuristic bot and comparison | Modified: scoring policy, then an exposure pilot, then the comparison | [Policy](#r19--scoring-policy) in NOW, the rest in [NEXT](#r1913--r196--first-controlled-comparison) |
