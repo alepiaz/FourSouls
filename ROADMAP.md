@@ -31,11 +31,11 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,725 passed, on Python 3.12, with the batch runner. Its PR holds the CI runs. The base, `995dd9a`, had 1,697. |
+| Tests | 1,726 passed, on Python 3.12, with the batch runner. Its PR holds the CI runs. The base, `995dd9a`, had 1,697. |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Panel coverage | 45,216 of 49,563 commands (91.2%) are PASS. The rest are attacks, target choices, revealed-monster placement and end of turn. **No command buys, activates or plays loot**, so the panel proves repeatability on that path and says nothing about card strength. |
-| Batch runs | 100 games of master seed 0 with the combat bot on both seats: 85 wins, 15 caps, no ties or errors. The capped games were still fighting at 4,000 commands. [Totals and digest](IMPL_STATUS.md#r1813-and-r186-batch-runs) |
+| Batch runs | 100 games of master seed 0 with the combat bot on both seats: 85 wins, 15 caps, no ties or errors. With a higher cap those 15 also end in a win. [Totals, digest and cause](IMPL_STATUS.md#r1813-and-r186-batch-runs) |
 | Replay | [`foursouls/scenario.py`](foursouls/scenario.py) captures and replays a profile chosen by ID. It rejects an unknown profile and reports the first mismatching boundary. The suite replays [demo-v1.json](tests/unit/fixtures/demo-v1.json), 60 commands of seed 0 captured at `c4abc65`, with `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch needs an explanation from the commits in between before anyone captures again. The fixture names hidden cards, so do not present it as player-visible data. |
 | Playable game | Two or more seats play the seeded CLI demo to four souls through seat-specific views. New games start at 3¢, with `mixed-edition-demo-3c`. The three CPU policies receive an `Observation`, not the mutable `Game`. Demo decks are hand-built and mix editions. |
 | Catalog scope | 370 audit rows and 287 distinct designs. 241 have a delivery destination and 46 do not. 20 representative IDs are provisional, and 53 more copies are needed to reach 340 physical entries. |

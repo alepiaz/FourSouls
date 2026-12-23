@@ -126,7 +126,8 @@ def _save(
             lines.write(line)
             digest.update(line)
             outcomes[row["outcome"]] += 1
-            winners[row["winner"]] += 1
+            if row["outcome"] == "win":  # a won game can still end in an error
+                winners[row["winner"]] += 1
             commands.update(row["command_counts"])
     totals = {
         "attempts": games,
@@ -204,6 +205,8 @@ def merge(shards: Sequence[Path], output: Path) -> dict:
     """Join adjacent shards, given in order, into the batch they are parts of."""
     manifests = [_read_manifest(shard) for shard in shards]
     config, start = manifests[0]["config"], manifests[0]["start"]
+    if config["revision"] == "unavailable":
+        raise ValueError("shards of an unknown revision may come from different code")
     games = 0
     for shard, manifest in zip(shards, manifests, strict=True):
         if manifest["config"] != config:

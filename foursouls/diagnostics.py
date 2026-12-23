@@ -436,7 +436,10 @@ def _revision():
         return os.environ["GITHUB_SHA"]
     try:
         return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL
+            ["git", "rev-parse", "HEAD"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            cwd=Path(__file__).parent,  # the code that runs, wherever it runs from
         ).strip()
     except (OSError, subprocess.CalledProcessError):
         return "unavailable"

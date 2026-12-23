@@ -1,6 +1,7 @@
 """Batches give the same files for the same games, however they are split."""
 
 import json
+import platform
 from dataclasses import replace
 
 import pytest
@@ -9,12 +10,19 @@ from agents.combat_bot import choose_command
 from agents.registry import POLICIES
 from foursouls import batch
 from foursouls.batch import BatchConfig, derive_seed, main, merge, play, run_batch
+from foursouls.cards.loot import LOOT_COIN
 from foursouls.diagnostics import Run, first_divergence, run_seed
 from foursouls.engine.observation import Observation
 from foursouls.model.commands import AttackMonster
+from foursouls.profiles import MIXED_EDITION_DEMO, PROFILES
 from foursouls.scenario import replay
 
 MIXED = BatchConfig(master_seed=7, policies=("combat", "economy"), cap=40)
+
+
+@pytest.fixture(autouse=True)
+def known_revision(monkeypatch):
+    monkeypatch.setenv("GITHUB_SHA", "a-revision")
 
 
 def _files(directory):
@@ -149,7 +157,7 @@ def test_every_attempt_has_exactly_one_outcome(tmp_path, monkeypatch):
         ("win", "P2"),
         ("tie", None),
         ("cap", None),
-        ("error", None),
+        ("error", "P1"),  # won, but its final summary failed
         ("win", "P2"),
     )
     totals = run_batch(MIXED, 5, tmp_path)["totals"]
@@ -169,15 +177,21 @@ def test_unknown_outcome_leaves_the_batch_unfinished(tmp_path, monkeypatch):
 
 
 def test_batch_records_its_configuration(tmp_path, monkeypatch):
-    monkeypatch.setenv("GITHUB_SHA", "a-revision")
     config = run_batch(MIXED, 1, tmp_path)["config"]
     assert config["revision"] == "a-revision"
+    assert config["python"] == platform.python_version()
+    assert config["seed_derivation"] == "sha256-v1"
+    assert config["conservation"] is True
     assert config["policies"] == {"P1": "combat", "P2": "economy"}
     assert (config["master_seed"], config["cap"]) == (7, 40)
     assert config["profile"]["profile_id"] == "mixed-edition-demo"
     three_cents = replace(MIXED, profile_id="mixed-edition-demo-3c").describe()
     assert three_cents["profile"] != config["profile"]
     assert three_cents["deck_sha256"] == config["deck_sha256"]
+    coins = replace(MIXED_EDITION_DEMO, profile_id="coins", loot=((LOOT_COIN, 40),))
+    monkeypatch.setitem(PROFILES, "coins", coins)
+    other_deck = replace(MIXED, profile_id="coins").describe()
+    assert other_deck["deck_sha256"] != config["deck_sha256"]
 
 
 def test_selected_trace_replays_without_its_policies(tmp_path):
@@ -242,6 +256,13 @@ def test_merge_refuses_another_configuration(tmp_path):
     other = _shard(tmp_path, 1, 1, replace(MIXED, policies=("economy", "combat")))
     with pytest.raises(ValueError, match="different configuration"):
         merge([first, other], tmp_path / "joined")
+
+
+def test_merge_refuses_shards_of_unknown_code(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_SHA", "unavailable")
+    shards = [_shard(tmp_path, 0, 1), _shard(tmp_path, 1, 1)]
+    with pytest.raises(ValueError, match="unknown revision"):
+        merge(shards, tmp_path / "joined")
 
 
 def _edit_manifest(shard, **changes):

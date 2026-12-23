@@ -1,5 +1,7 @@
 """The diagnostic contract, independently of the full CI panel."""
 
+from pathlib import Path
+
 from foursouls import diagnostics
 from foursouls.cards.loot import LOOT_COIN
 from foursouls.engine.events import CardDiscarded, GameWon
@@ -54,8 +56,9 @@ def test_panel_records_simultaneous_winners_as_a_tie(tmp_path, monkeypatch):
 def test_panel_records_local_git_revision(tmp_path, monkeypatch):
     monkeypatch.delenv("GITHUB_SHA", raising=False)
 
-    def git_revision(args, *, text, stderr):
+    def git_revision(args, *, text, stderr, cwd):
         assert args == ["git", "rev-parse", "HEAD"]
+        assert cwd == Path(diagnostics.__file__).parent
         assert text is True
         return "local-revision\n"
 
