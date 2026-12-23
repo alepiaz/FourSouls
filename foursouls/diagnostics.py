@@ -7,7 +7,7 @@ import json
 import os
 import platform
 import subprocess
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from enum import Enum
@@ -32,6 +32,7 @@ if TYPE_CHECKING:
 
 SEEDS = tuple(range(20))
 CAP = 4000
+TAIL = 200  # last commands that explain why a game reached its cap
 DEFAULT_PROFILE = MIXED_EDITION_DEMO.profile_id
 HISTORICAL = {"wins": 13, "ties": 0, "caps": 7, "errors": 0, "commands": 38101}
 
@@ -253,7 +254,35 @@ def _combat_progress(command, events):
 @dataclass
 class Run:
     summary: dict
-    trace: list[dict]
+    trace: list[dict]  # empty when the run kept only its summary
+
+
+class _Trace:
+    """Digest entries as they arrive, and keep them only when asked.
+
+    The digest is the ``_digest`` of the whole list, kept or not.
+    """
+
+    def __init__(self, *, keep: bool) -> None:
+        self.entries: list[dict] = []
+        self.tail: deque[str] = deque(maxlen=TAIL)  # kinds of the last commands
+        self._keep = keep
+        self._sha256 = sha256(b"[")
+        self._separator = b""
+
+    def append(self, entry: dict) -> None:
+        # Encode first, so an entry that cannot be digested is not recorded at all.
+        self._sha256.update(self._separator + _json(entry).encode())
+        self._separator = b","
+        if "command" in entry:
+            self.tail.append(entry["command"]["kind"])
+        if self._keep:
+            self.entries.append(entry)
+
+    def digest(self) -> str:
+        whole = self._sha256.copy()
+        whole.update(b"]")
+        return whole.hexdigest()
 
 
 def _ask_policy(game, policies: Mapping[str, Policy] | None):
@@ -268,17 +297,20 @@ def run_seed(
     cap: int = CAP,
     profile_id: str = DEFAULT_PROFILE,
     policies: Mapping[str, Policy] | None = None,
+    *,
+    keep_trace: bool = True,
 ) -> Run:
-    """Retain a bounded ordered command/event prefix for deterministic comparison.
+    """Play one bounded game and digest its ordered commands and events.
 
     ``policies`` gives every seat its policy. Without it, all seats use the combat
-    policy of the fixed panel.
+    policy of the fixed panel. Without ``keep_trace`` the run has the same summary,
+    but the trace is dropped as the game goes on.
     """
     if cap < 1:
         raise ValueError("cap must be positive")
     game_profile = get_profile(profile_id)
     game = None
-    trace = []
+    trace = _Trace(keep=keep_trace)
     error = None
     winners: list[str] = []
     attempted = None
@@ -313,9 +345,9 @@ def run_seed(
                 declined_deck += 1
                 last_declined_deck = index
             result = game.step(cmd, actor=actor)
+            trace.append({**attempted, "events": [asdict(e) for e in result.events]})
             completed = index
             counts[cmd.kind] += 1
-            trace.append({**attempted, "events": [asdict(e) for e in result.events]})
             attempted = None
             for event in result.events:
                 if isinstance(event, GameWon):
@@ -360,16 +392,14 @@ def run_seed(
     reason = None
     owner = None
     if status == "cap":
-        tail = Counter(
-            row["command"]["kind"] for row in trace[-200:] if "command" in row
-        )
+        tail = Counter(trace.tail)
         if final["deck_sizes"]["monster_deck"] == 0 and all(
             m is None for m in final["board"]
         ):
             reason, owner = "exhausted_monster_supply", "R20.1 deck recycling"
         elif (
             last_declined_deck is not None
-            and last_declined_deck > completed - 200
+            and last_declined_deck > completed - TAIL
             and not (
                 tail["ATTACK_MONSTER"]
                 or tail["ATTACK_MONSTER_DECK"]
@@ -377,7 +407,7 @@ def run_seed(
             )
         ):
             reason, owner = "policy_declines_optional_deck_attack", "R19 combat policy"
-        elif last_progress > completed - 200:
+        elif last_progress > completed - TAIL:
             reason, owner = (
                 "continued_combat_at_cap_review_required",
                 "Demo cap review / R19",
@@ -407,11 +437,11 @@ def run_seed(
             "owner": owner,
             "cap_evidence": cap_evidence,
             "command_counts": dict(counts),
-            "trace_sha256": _digest(trace),
+            "trace_sha256": trace.digest(),
             "final_sha256": _digest(final),
             "final": final,
         },
-        trace,
+        trace.entries,
     )
 
 

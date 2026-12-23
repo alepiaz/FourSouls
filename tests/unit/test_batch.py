@@ -2,6 +2,7 @@
 
 import json
 import platform
+import weakref
 from dataclasses import replace
 
 import pytest
@@ -143,8 +144,8 @@ def test_policy_rng_is_private_reproducible_and_apart_from_the_referee(monkeypat
 def _script_outcomes(monkeypatch, *outcomes):
     results = iter(outcomes)
 
-    def scripted(*args):
-        run = run_seed(*args)
+    def scripted(*args, **options):
+        run = run_seed(*args, **options)
         outcome, winner = next(results)
         return Run({**run.summary, "outcome": outcome, "winner": winner}, run.trace)
 
@@ -201,6 +202,45 @@ def test_selected_trace_replays_without_its_policies(tmp_path):
     assert scenario["final_state"] == _rows(tmp_path / "traced")[1]["final_sha256"]
     assert not (tmp_path / "traced/game-4.json").exists()
     assert run_batch(MIXED, 2, tmp_path / "plain", start=4) == traced
+
+
+# ── Summary mode and measurements ───────────────────────────────────────────
+
+
+def test_batch_keeps_only_the_chosen_trace_and_one_game_at_a_time(
+    tmp_path, monkeypatch
+):
+    kept, runs = [], []
+
+    def watched(*args, **options):
+        assert [run() for run in runs] == [None] * len(runs)  # earlier runs are gone
+        run = run_seed(*args, **options)
+        kept.append(len(run.trace))
+        runs.append(weakref.ref(run))
+        return run
+
+    monkeypatch.setattr(batch, "run_seed", watched)
+    run_batch(MIXED, 4, tmp_path, traces=[2])
+    assert kept == [0, 0, MIXED.cap + 1, 0]
+
+
+def test_measurement_is_written_beside_an_unchanged_batch(tmp_path, monkeypatch):
+    options = ["--games", 2, "--start", 3, "--cap", 30, "--trace", 4]
+    assert _main(monkeypatch, "run", tmp_path / "plain", *options) == 0
+    assert not (tmp_path / "plain" / batch.PERFORMANCE).exists()
+    clock = iter([10.0, 14.0])
+    monkeypatch.setattr(batch, "perf_counter", lambda: next(clock))
+    assert _main(monkeypatch, "run", tmp_path / "timed", *options, "--measure") == 0
+    assert _files(tmp_path / "timed") == _files(tmp_path / "plain")
+    record = json.loads((tmp_path / "timed" / batch.PERFORMANCE).read_text("utf-8"))
+    assert (record["start"], record["games"], record["commands"]) == (3, 2, 60)
+    assert record["seconds"] == 4
+    assert (record["games_per_second"], record["commands_per_second"]) == (0.5, 15)
+    assert record["config"]["python"] == platform.python_version()
+    assert record["machine"]["system"] == platform.platform()
+    assert record["log"]["full_traces"] == [4]
+    # A Python process needs more than 8 MiB, and this suite far less than 8 GiB.
+    assert 2**23 < record["peak_memory_bytes"] < 2**33
 
 
 # ── Refusals ────────────────────────────────────────────────────────────────

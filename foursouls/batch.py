@@ -6,6 +6,10 @@ machines, and ``merge`` then gives the files that one single batch would give.
 
 A batch directory holds ``games.jsonl``, one line for each game in index order,
 and ``batch.json``, written last: a directory without it is an unfinished batch.
+
+A batch works in summary mode: it digests the commands and events of a game while
+it is played and drops them, so memory does not grow with the number of games.
+Only a game chosen with ``traces`` keeps its whole trace, until it is saved.
 """
 
 from __future__ import annotations
@@ -19,6 +23,7 @@ from dataclasses import asdict, dataclass
 from hashlib import file_digest, sha256
 from itertools import chain
 from pathlib import Path
+from time import perf_counter
 
 from agents.registry import POLICIES, Policy
 from foursouls.diagnostics import (
@@ -31,6 +36,7 @@ from foursouls.diagnostics import (
     run_seed,
 )
 from foursouls.engine.rng import RNG
+from foursouls.performance import performance
 from foursouls.profiles import PROFILES, get_profile
 from foursouls.scenario import as_scenario
 
@@ -38,6 +44,7 @@ VERSION = 1
 SEED_DERIVATION = "sha256-v1"
 GAMES = "games.jsonl"
 MANIFEST = "batch.json"
+PERFORMANCE = "performance.json"  # beside the batch: it differs in every run
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,7 +100,7 @@ def derive_seed(master_seed: int, index: int, stream: str) -> int:
     return int.from_bytes(sha256(key.encode()).digest()[:8], "big")
 
 
-def play(config: BatchConfig, index: int) -> Run:
+def play(config: BatchConfig, index: int, *, keep_trace: bool = True) -> Run:
     """Play one game of the batch."""
     policies: dict[str, Policy] = {}
     seats = get_profile(config.profile_id).seats
@@ -101,7 +108,9 @@ def play(config: BatchConfig, index: int) -> Run:
         seed = derive_seed(config.master_seed, index, f"policy-{position}")
         policies[seat] = POLICIES[name](RNG(seed=seed))
     seed = derive_seed(config.master_seed, index, "referee")
-    return run_seed(seed, config.cap, config.profile_id, policies)
+    return run_seed(
+        seed, config.cap, config.profile_id, policies, keep_trace=keep_trace
+    )
 
 
 def _row(index: int, summary: dict) -> dict:
@@ -152,15 +161,13 @@ def _save(
     return manifest
 
 
-def _play_all(
-    config: BatchConfig, indexes: range, output: Path, traces: Collection[int]
-) -> Iterator[dict]:
-    for index in indexes:
-        run = play(config, index)
-        if index in traces:
-            scenario = _json(as_scenario(run, config.profile_id)) + "\n"
-            (output / f"game-{index}.json").write_bytes(scenario.encode())
-        yield _row(index, run.summary)
+def _play_row(config: BatchConfig, index: int, output: Path, *, traced: bool) -> dict:
+    """Play one game and return its row, releasing the run before the next game."""
+    run = play(config, index, keep_trace=traced)
+    if traced:
+        scenario = _json(as_scenario(run, config.profile_id)) + "\n"
+        (output / f"game-{index}.json").write_bytes(scenario.encode())
+    return _row(index, run.summary)
 
 
 def run_batch(
@@ -182,7 +189,9 @@ def run_batch(
     outside = sorted(game for game in traces if game not in indexes)
     if outside:
         raise ValueError(f"traced games are not in this batch: {outside}")
-    rows = _play_all(config, indexes, output, traces)
+    rows = (
+        _play_row(config, index, output, traced=index in traces) for index in indexes
+    )
     return _save(output, config.describe(), start, games, rows)
 
 
@@ -245,6 +254,11 @@ def main() -> int:
         default=[],
         help="also save this game for foursouls.scenario replay; repeat for more",
     )
+    run.add_argument(
+        "--measure",
+        action="store_true",
+        help=f"also write {PERFORMANCE}: speed, peak memory, machine and log settings",
+    )
     join = actions.add_parser("merge", help="join adjacent shards, given in order")
     join.add_argument("output", type=Path)
     join.add_argument("shards", type=Path, nargs="+")
@@ -256,9 +270,14 @@ def main() -> int:
             seats = get_profile(args.profile).seats
             policies = tuple(args.policies or ["combat"] * len(seats))
             config = BatchConfig(args.master_seed, policies, args.profile, args.cap)
+            started = perf_counter()
             manifest = run_batch(
                 config, args.games, args.output, start=args.start, traces=args.trace
             )
+            if args.measure:
+                record = performance(manifest, perf_counter() - started, args.trace)
+                line = _json(record) + "\n"
+                (args.output / PERFORMANCE).write_bytes(line.encode())
     except (OSError, ValueError, KeyError) as error:
         parser.exit(2, f"{error}\n")
     print(_json({key: manifest[key] for key in ("games_sha256", "totals")}))
