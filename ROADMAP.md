@@ -27,15 +27,15 @@ Tracks A and B meet at the certified Base V2 profile. The first experiments do n
 
 ## Current verified baseline
 
-Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#110](https://github.com/alepiaz/FourSouls/pull/110) and with the batch runner added. Update this table when a merged PR changes it.
+Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#111](https://github.com/alepiaz/FourSouls/pull/111) and with the summary mode of the batch runs. Update this table when a merged PR changes it.
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,726 passed, on Python 3.12, with the batch runner. Its PR holds the CI runs. The base, `995dd9a`, had 1,697. |
+| Tests | 1,737 passed, on Python 3.12, with the summary mode. Its PR holds the CI runs. The base, `6f686d5`, had 1,726. |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Panel coverage | 45,216 of 49,563 commands (91.2%) are PASS. The rest are attacks, target choices, revealed-monster placement and end of turn. **No command buys, activates or plays loot**, so the panel proves repeatability on that path and says nothing about card strength. |
-| Batch runs | 100 games of master seed 0 with the combat bot on both seats: 85 wins, 15 caps, no ties or errors. With a higher cap those 15 also end in a win. [Totals, digest and cause](IMPL_STATUS.md#r1813-and-r186-batch-runs) |
+| Batch runs | 100 games of master seed 0 with the combat bot on both seats: 85 wins, 15 caps, no ties or errors. With a higher cap those 15 also end in a win. Peak memory is 44 MiB and does not grow with the number of games. The speed is about 1,400 commands per second. [Totals, digest, cause and measurements](IMPL_STATUS.md#r1813-and-r186-batch-runs) |
 | Replay | [`foursouls/scenario.py`](foursouls/scenario.py) captures and replays a profile chosen by ID. It rejects an unknown profile and reports the first mismatching boundary. The suite replays [demo-v1.json](tests/unit/fixtures/demo-v1.json), 60 commands of seed 0 captured at `c4abc65`, with `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch needs an explanation from the commits in between before anyone captures again. The fixture names hidden cards, so do not present it as player-visible data. |
 | Playable game | Two or more seats play the seeded CLI demo to four souls through seat-specific views. New games start at 3¢, with `mixed-edition-demo-3c`. The three CPU policies receive an `Observation`, not the mutable `Game`. Demo decks are hand-built and mix editions. |
 | Catalog scope | 370 audit rows and 287 distinct designs. 241 have a delivery destination and 46 do not. 20 representative IDs are provisional, and 53 more copies are needed to reach 340 physical entries. |
@@ -57,69 +57,42 @@ Complexity is relative: **S** is one local path, **M** several modules under an 
 
 ## NOW
 
-This section holds open work only. Finished tasks move to [Historical milestone traceability](#historical-milestone-traceability).
-
-### R18.1–3 + R18.6 — Verifiable batch runs
-
-**Status:** ready · **Track:** A · **Complexity:** M
-
-Two candidates. The first runs the games and adds up the results. The second adds the summary mode and its measurements. The task stays here until both are merged.
-
-**First candidate delivered** (R18-batch-runs-1): policies by seat, seeds derived from a master seed and the game index, results by game, totals, merge, selected traces and the digest coverage check. [Evidence](IMPL_STATUS.md#r1813-and-r186-batch-runs). **Still open:** the second candidate.
-
-| Field | Content |
-|---|---|
-| Outcome | Many headless games with streamed totals that can be trusted and reproduced. |
-| Priority | First on track A. R19 cannot report a result without it. |
-| Prerequisites | Met. The [game profiles](IMPL_STATUS.md#r234-and-r18-game-profiles) and the R17 observations are delivered. |
-| Scope | **Second candidate.** Summary mode, memory and speed, as described under Reporting. |
-| Non-goals | Throughput work, multiprocessing and million-game runs, which belong to [LATER](#r1845-and-r1945--performance-and-variants). |
-| Acceptance | The first candidate's guarantees also hold in summary mode: the same seeds twice give identical outcomes and digests, one batch equals its shards joined in order, and wins + ties + caps + errors = attempts. |
-| Reporting | Peak memory in summary mode at growing batch sizes, and games and commands per second with machine, Python and log settings. No minimum rate is required. Summary mode does not keep every game in memory. |
-| Verify | [Runner tests](tests/unit/test_batch.py), the fixed panel, identical for every seed, and the memory record. |
-| Risks | `run_seed` is already a [tracked hotspot](CODE_QUALITY.md#ranked-hotspots-and-tracked-debt). Extract only the path being changed and compare traces. |
-| Complexity and evidence | M. Second PR with a memory record. |
-
-### Alongside NOW: R19 — Scoring policy
-
-**Status:** ready · **Track:** A · **Complexity:** M
-
-Moved here by maintainer decision on 22 December 2026. It needs only R17 observations, so it runs in parallel with the batch runs. Its seeded run can choose the policy by name and give it its own RNG through the delivered [batch runner](IMPL_STATUS.md#r1813-and-r186-batch-runs).
-
-| Field | Content |
-|---|---|
-| Outcome | A bot that buys, activates and plays loot, so that games exercise the cards. |
-| Why now | No command in the [fixed panel](#current-verified-baseline) buys, activates or plays loot, so the panel gives card work little protection. |
-| Scope | The three bots take the first command of a preferred type. The new policy scores the offered commands and decisions, including off-turn choices, from its `Observation` alone and with its own RNG. |
-| Non-goals | Reinforcement learning, bot strength as a release gate, and any change to the combat policy or the fixed panel. |
-| Acceptance | It plays full games with only offered commands, uses the chosen mechanic, and two states that differ only in secrets give the same choice. The same seed gives the same game. |
-| Verify | New policy tests, a seeded run that reports purchases, activations and loot played, and the unchanged fixed panel. |
-
-### Alongside NOW: Serial and parallel timing
-
-Track C, S. Decisions 4b and 5c in the [CI table](#engineering-quality-and-cicd) rest on a suite of 1,050 cases that took 3–4 s. At `d594306` the CI pytest step took 23 s for 1,622 cases. Start the existing manual xdist workflow and add the serial, parallel and install times to the technical reference. **Done when** the numbers are recorded with a proposal to keep or reopen 5c. The decisions stand until the maintainer changes them.
-
-### Alongside NOW: CI 2b — Fixture scope check
-
-Track C, S. Step 2a shares one two-player fixture. Check whether step 2b already holds before opening it: run the affected unit files alone, together and in reverse order, and confirm that each test gets its own state and RNG. **If current scopes suffice, close it without a code change** and record the evidence. [Procedure](docs/PYTEST_CICD_ROADMAP.md#2-fixture-e-isolamento)
-
-## NEXT
-
-Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
+This section holds open work only, in order. Finished tasks move to [Historical milestone traceability](#historical-milestone-traceability).
 
 ### Engineering quality — Expected panel digest
+
+**Status:** ready · **Track:** C · **Complexity:** S
 
 | Field | Content |
 |---|---|
 | Outcome | CI fails when the fixed panel changes and nobody declared it. |
 | Priority | Approved by the maintainer on 23 December 2026. CI runs the panel, but only a person compares its digest with the [baseline](#current-verified-baseline). |
-| Prerequisites | None. It touches [diagnostics.py](foursouls/diagnostics.py), so do not run it beside a batch candidate. |
+| Prerequisites | None. |
 | Scope | Commit the expected commands, winner and digests of each seed for `mixed-edition-demo` at 0¢, and compare every full fixed panel with them. Remove the `HISTORICAL` totals, which describe an old engine. |
 | Non-goals | Expected values for other profiles, seeds or caps, and any change to the panel itself. |
 | Acceptance | The current panel passes. One changed digest makes the command fail and names the first seed that differs. A partial panel or another profile is not compared. |
 | Rule | A candidate that changes the panel on purpose updates the expected values in the same PR and explains the change. Never update them only to pass. |
 | Verify | `python -m pytest tests/unit/test_diagnostics.py tests/unit/test_profiles.py`, and the fixed panel locally and in CI. |
 | Complexity and evidence | S. PR with one passing run and one run that fails on an altered value. |
+
+### R19 — Scoring policy
+
+**Status:** ready · **Track:** A · **Complexity:** M
+
+Second in NOW by maintainer decision on 23 December 2026, because no other bot both buys and attacks, so the [exposure pilot](#r19--exposure-pilot) waits for it. It needs only R17 observations. Its seeded run can choose the policy by name and give it its own RNG through the delivered [batch runner](IMPL_STATUS.md#r1813-and-r186-batch-runs).
+
+| Field | Content |
+|---|---|
+| Outcome | A bot that buys, activates and plays loot, so that games exercise the cards. |
+| Why now | No command in the [fixed panel](#current-verified-baseline) buys, activates or plays loot, so the panel gives card work little protection. The economy bot buys and plays loot but never attacks: games 0–9 of master seed 0 with it on both seats all stop at the cap. |
+| Scope | The three bots take the first command of a preferred type. The new policy scores the offered commands and decisions, including off-turn choices, from its `Observation` alone and with its own RNG. |
+| Non-goals | Reinforcement learning, bot strength as a release gate, and any change to the combat policy or the fixed panel. |
+| Acceptance | It plays full games with only offered commands, uses the chosen mechanic, and two states that differ only in secrets give the same choice. The same seed gives the same game. |
+| Verify | New policy tests, a seeded run that reports purchases, activations and loot played, and the unchanged fixed panel. |
+
+## NEXT
+
+Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
 
 ### Engineering quality — Mutation targets
 
@@ -136,6 +109,20 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Complexity and evidence | M. The mutation report for all 26 targets. |
 
 A green Engineering quality workflow does not cover this check. It runs separately.
+
+### CI 2b and 5c — Fixture scope and suite timing
+
+| Field | Content |
+|---|---|
+| Outcome | Two old CI questions are closed with evidence from the current suite. |
+| Priority | Joined into one task by maintainer decision on 23 December 2026. |
+| Prerequisites | None. |
+| Scope of 2b | Step 2a shares one two-player fixture. Run the affected unit files alone, together and in reverse order, and confirm that each test gets its own state and RNG. If current scopes suffice, close 2b without a code change. [Procedure](docs/PYTEST_CICD_ROADMAP.md#2-fixture-e-isolamento) |
+| Scope of 5c | Decisions 4b and 5c rest on a suite of 1,050 cases that took 3–4 s. At `d594306` the CI pytest step took 23 s for 1,622 cases. Start the existing manual xdist workflow and record the serial, parallel and install times. |
+| Non-goals | Changing decisions 4b and 5c. They stand until the maintainer changes them. |
+| Acceptance | The technical reference has the evidence for 2b, the new times, and a proposal to keep or reopen 5c. |
+| Verify | The runs named above, and working links. |
+| Complexity and evidence | S. One documentation PR. |
 
 ### CI 6a and CI 6c — Verified package artifact
 
@@ -159,7 +146,7 @@ A green Engineering quality workflow does not cover this check. It runs separate
 |---|---|
 | Outcome | One person can play a full CLI game against bots, without waiting for the graphical client. |
 | Priority | Approved by the maintainer on 23 December 2026, ahead of the pilot. Today every CLI seat is human. |
-| Prerequisites | Met. It needs only the R17 viewer and the bots in `agents/`. The [scoring policy](#alongside-now-r19--scoring-policy) can join later as one more choice. |
+| Prerequisites | Met. It needs only the R17 viewer and the bots in `agents/`. The [scoring policy](#r19--scoring-policy) can join later as one more choice. |
 | Scope | At setup, choose human or bot for each seat, and which bot. A bot seat acts from its own `Observation` and offered commands. The terminal shows what it did, without a handoff. |
 | Non-goals | Stronger bots, difficulty labels, pacing, table talk and undo. |
 | Acceptance | A game with one human and one bot goes from setup to victory, and so does one with four seats. The human sees no hidden card of a bot. No handoff appears for a bot seat. A game with only human seats is unchanged. |
@@ -218,7 +205,7 @@ A green Engineering quality workflow does not cover this check. It runs separate
 | Field | Content |
 |---|---|
 | Outcome | A measure of how often a chosen card is offered, obtained and used. |
-| Prerequisites | Met: the first candidate of the batch runs. Still needed: the [scoring policy](#alongside-now-r19--scoring-policy) and the [purchase declaration](#rules-correction--purchase-declaration). |
+| Prerequisites | Met: the [batch runs](IMPL_STATUS.md#r1813-and-r186-batch-runs). Still needed: the [scoring policy](#r19--scoring-policy) and the [purchase declaration](#rules-correction--purchase-declaration). |
 | Scope | Run on `mixed-edition-demo-3c`, because the starting balance affects purchases. The pilot tests the method and says nothing about the strength of a card in the real game. |
 | Stop rule | **If the pilot shows no exposure, no effect can be estimated.** Stop the analysis and fix the policy or the scenario. |
 | Verify | A second run reproduces the counts. |
@@ -230,10 +217,11 @@ A green Engineering quality workflow does not cover this check. It runs separate
 |---|---|
 | Outcome | Batch runs stay trustworthy when a game fails, and tests reach states that no bot reaches. |
 | Priority | Split from the batch runs by maintainer decision on 22 December 2026. The pilot does not wait for it. The 500-game comparison does. |
-| Prerequisites | [Verifiable batch runs](#r1813--r186--verifiable-batch-runs). |
-| Scope | A small seeded generator of bounded command sequences that checks invariants beyond what a bot reaches, and the failure cases below. |
+| Prerequisites | Met: the [batch runs](IMPL_STATUS.md#r1813-and-r186-batch-runs). |
+| Scope | A small seeded generator of bounded command sequences that checks invariants beyond what a bot reaches, the failure cases below, and a higher command cap for batch runs. |
 | Non-goals | Engine corrections. A defect found here gets its own candidate. |
 | Acceptance: generated sequences | They check conservation, stale targets and subscriptions, priority and actor validity, once-only outcomes and progress. A failure saves its seed and commands so it can be replayed. |
+| Higher cap | Added by maintainer decision on 23 December 2026. Batch runs and replay refuse more than 4,000 commands, so the comparison could not test its cap. With a higher cap, the 15 capped games of the [reference batch](IMPL_STATUS.md#r1813-and-r186-batch-runs) end and their traces replay. The fixed panel and the default cap stay at 4,000. |
 | Failure cases | Inject a stall, an illegal command, a logical timeout and an altered trace. Classify referee no-progress as an engine error, and separate the observed reason from its diagnosis. Replay a selected failure without running the policy again. |
 | Verify | New generator and failure tests, and the fixed panel. |
 | Complexity and evidence | M. PR with the injected failures and one replayed generated failure. |
@@ -420,7 +408,7 @@ L. **Enter when** the graphical technology is chosen. New screens use text keys 
 M. **Enter when** correctness contracts are stable and there is a measurable question.
 
 - Add a larger, versioned correctness panel beside the fixed 20 seeds. Choose seeds that exercise long games, other starting seats and policies, short piles, decisions and known failures. Publish the composition and cap rationale first. It adds to card acceptance and never replaces it.
-- Million-game runs and multiprocessing belong here.
+- Million-game runs and multiprocessing belong here. The first comparison does not need them: at the [measured speed](IMPL_STATUS.md#r1813-and-r186-batch-runs), 500 games take about 16 minutes in one process, and shards can run side by side.
 - Measure on controlled hardware, log settings and profiles. Adopt only measured gains with identical outcomes and digests.
 
 ### R27.1–5 — Graphical alpha
@@ -470,11 +458,9 @@ These create no work until a concrete case and maintainer approval exist:
 ```mermaid
 flowchart LR
   Q[R19: scoring policy] --> E[R19: exposure pilot]
-  B[R18: batch runs] --> E
   PU[Purchase declaration] --> E
   E --> C[R19: 500-game comparison]
-  B --> FI[R18: failure injection]
-  FI --> C
+  FI[R18: failure injection] --> C
   RF[Rules corrections] --> C
   AU[Rulebook coverage check] --> C
 
@@ -494,20 +480,19 @@ flowchart LR
   X --> LG[R17.3 + R27: languages]
   GB --> GR[R27.9-10: release]
   C -.difficulty labels.-> GB
-  B --> GR
   Z --> GR
   C6 --> GR
 ```
 
 | Goal | Critical path | Free to run in parallel |
 |---|---|---|
-| First comparison | Batch runs → exposure pilot → comparison. The pilot also needs the scoring policy and the purchase declaration. The comparison also needs failure injection, the rules corrections, the coverage check and an approved profile | The scoring policy, the rules corrections and the coverage check. No GUI or full catalog is needed. |
+| First comparison | Scoring policy → exposure pilot → comparison. The pilot also needs the purchase declaration. The comparison also needs failure injection, the rules corrections, the coverage check and an approved profile | The rules corrections and the coverage check. No GUI or full catalog is needed. |
 | Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings and group-damage cards |
 | Rooms | Room deck → room cards | Choosing the first pack |
-| Package | 6a → 6c. Separately, 6a + 1c → 6b if justified | 2b and mutation targets |
+| Package | 6a → 6c. Separately, 6a + 1c → 6b if justified | 2b, 5c and mutation targets |
 | Client | R17, a profile and the interaction prototype → alpha → beta → release with R18.6, R26 and packaging | The prototype and licence checks |
 
-This is an order of dependencies, not a time estimate. Delivered foundations (the replay baseline, the game profiles, Chest identity, the group-damage migrations, R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
+This is an order of dependencies, not a time estimate. Delivered foundations (the replay baseline, the game profiles, the batch runs, Chest identity, the group-damage migrations, R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
 
 ## Engineering quality and CI/CD
 
@@ -519,7 +504,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | 1b Empty parameters | Done, [#67](https://github.com/alepiaz/FourSouls/pull/67) | An empty parameter set fails at collection. |
 | 1c `importlib` mode | Done, [#68](https://github.com/alepiaz/FourSouls/pull/68) | Test helpers resolve locally and in CI. |
 | 2a Shared setup fixture | Done, [#69](https://github.com/alepiaz/FourSouls/pull/69) | Each test builds its own state. |
-| 2b Scope and teardown | **Open**, [alongside NOW](#alongside-now-ci-2b--fixture-scope-check) | Close without a diff if the evidence is sufficient. |
+| 2b Scope and teardown | **Open**, [NEXT](#ci-2b-and-5c--fixture-scope-and-suite-timing) | Close without a diff if the evidence is sufficient. |
 | 3a Case names | Done, [#70](https://github.com/alepiaz/FourSouls/pull/70) | One readable ID per case for the chosen group. |
 | 3b Verified duplication | Done, [#71](https://github.com/alepiaz/FourSouls/pull/71) | Merge cases only when setup, action and assertions match. |
 | 4a Local smoke | Done, [#72](https://github.com/alepiaz/FourSouls/pull/72) | `python -m pytest -m smoke` selects 3 tests. |
@@ -531,7 +516,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | 6b `src/` layout | **Deferred**, [LATER](#ci-6b--src-layout) | Needs 6a, 1c and a documented benefit. |
 | 6c Verified artifact | **Open**, [NEXT](#ci-6a-and-ci-6c--verified-package-artifact) | Follows 6a directly. It no longer waits for 6b. |
 
-**Re-measurement is due.** The suite has grown since decisions 4b and 5c, and the plan says to measure again when its size changes. See [the task alongside NOW](#alongside-now-serial-and-parallel-timing).
+**Re-measurement is due.** The suite has grown since decisions 4b and 5c, and the plan says to measure again when its size changes. See [the task in NEXT](#ci-2b-and-5c--fixture-scope-and-suite-timing).
 
 **Controls to keep.** Changing any of these needs a stated reason in the PR and maintainer approval:
 
@@ -690,10 +675,11 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | R17.6 integrated CLI exit | Completed, [#47](https://github.com/alepiaz/FourSouls/pull/47) | [Evidence](IMPL_STATUS.md#r176-integrated-cli-exit) |
 | R17.1 table talk, R17.2 undo and optional passing | Deferred | [LATER](#r171-and-r172--all-human-table-options) |
 | Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
-| R18 statistics pipeline | Split into baseline, profiles, batch and performance. Baseline, profiles and the first batch candidate (R18-batch-runs-1) completed | NOW, NEXT, LATER |
+| R18 statistics pipeline | Split into baseline, profiles, batch, failure injection and performance. The first three are completed | [NEXT](#r1813--r186--failure-injection-and-generated-sequences), [LATER](#r1845-and-r1945--performance-and-variants) |
+| R18.1–3 and R18.6 batch runs | Completed: runner, seeds, totals and merge [#111](https://github.com/alepiaz/FourSouls/pull/111), then the summary mode with its measurements (R18-batch-runs-2) | [Evidence](IMPL_STATUS.md#r1813-and-r186-batch-runs) |
 | R23.4 starting coins and profile, with R18.1–3 and R18.6 | Completed: baseline [#102](https://github.com/alepiaz/FourSouls/pull/102), extraction [#109](https://github.com/alepiaz/FourSouls/pull/109), then the 3¢ profile and CLI default [#110](https://github.com/alepiaz/FourSouls/pull/110) | [Evidence](IMPL_STATUS.md#r234-and-r18-game-profiles) |
 | R18.6 and R23.4 replay compatibility baseline | Completed, [#102](https://github.com/alepiaz/FourSouls/pull/102) | [Baseline](#current-verified-baseline), [replay test](tests/unit/test_scenario.py) |
-| R19 heuristic bot and comparison | Modified: scoring policy, then an exposure pilot, then the comparison | [Policy](#alongside-now-r19--scoring-policy) in NOW, the rest in [NEXT](#r1913--r196--first-controlled-comparison) |
+| R19 heuristic bot and comparison | Modified: scoring policy, then an exposure pilot, then the comparison | [Policy](#r19--scoring-policy) in NOW, the rest in [NEXT](#r1913--r196--first-controlled-comparison) |
 | R20.1, R20.2, R20.3 and R20.6 | Completed, [#12](https://github.com/alepiaz/FourSouls/pull/12), [#24](https://github.com/alepiaz/FourSouls/pull/24), [#48](https://github.com/alepiaz/FourSouls/pull/48)–[#50](https://github.com/alepiaz/FourSouls/pull/50) | [Evidence](IMPL_STATUS.md#r201-movement-and-pile-operations) |
 | R20 Trinkets | Five certified on [#82](https://github.com/alepiaz/FourSouls/pull/82). Five retained | [NEXT](#r20-r21-r22-and-r25--residual-card-families) |
 | R21.1–3 and R21.6 | Completed, [#51](https://github.com/alepiaz/FourSouls/pull/51)–[#54](https://github.com/alepiaz/FourSouls/pull/54) | [Evidence](IMPL_STATUS.md#r213-base-game-v2-interaction-pack) |
@@ -718,7 +704,7 @@ Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidat
 | Shared execution contracts and migration choice | Consolidated in IMPL_STATUS | [Contracts](IMPL_STATUS.md#shared-execution-contracts) |
 | Dependency order and graph | Superseded | [Dependency map](#dependency-map-and-critical-path), [previous graph][prev-dep] |
 | Engineering findings table | Superseded. The engine findings went to R17 and R20–R25, now delivered. Replay and research gaps stay under R18 and R19, group damage is completed | [Previous table][prev-find] |
-| Test layers, regression gate and audit accounting | Consolidated. Generated command sequences moved to R18 | [Definition of Done](#definition-of-done), [batch runs](#r1813--r186--verifiable-batch-runs), R26 closure |
+| Test layers, regression gate and audit accounting | Consolidated. Generated command sequences moved to R18 | [Definition of Done](#definition-of-done), [generated sequences](#r1813--r186--failure-injection-and-generated-sequences), R26 closure |
 | Open rules and assumptions | Retained | [Decisions](#decisions) |
 | Status snapshots of 28 and 30 November | Removed as current status | [Baseline](#current-verified-baseline), [old snapshot][prev-snap] |
 | Pytest and CI/CD plan, steps 1a–6c | Consolidated for status and order. 6c modified to follow 6a | [CI table](#engineering-quality-and-cicd) |
