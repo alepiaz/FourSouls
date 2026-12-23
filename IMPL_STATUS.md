@@ -388,6 +388,34 @@ Two profiles are registered, with the same decks, seats and characters. `mixed-e
 
 A profile assigns characters by seat. It does not follow the official setup, and it has no fields for bonus souls or rooms. [Tests](tests/unit/test_profiles.py)
 
+### R18.1–3 and R18.6 batch runs
+
+[batch.py](foursouls/batch.py) plays a range of game indexes without an interface and adds up the results. `run_seed` now takes one policy for each seat. Without that argument every seat uses the combat bot, so the fixed panel does not change. A policy receives only the `Observation` of its own seat. [registry.py](agents/registry.py) gives the three bots the names that a batch records.
+
+**Seeds.** Each RNG seed is the first 8 bytes of the SHA-256 of `master seed/game index/stream`. The stream is `referee`, or `policy-N` for the seat at position N. A game therefore does not depend on the games before it, and a policy that draws numbers cannot move the dice or the shuffles. The current bots draw none. Two batches with the same master seed use the same referee seeds whatever their policies, which is what a paired comparison needs.
+
+**Files.** `games.jsonl` has one line for each game: index, seed, turns, commands by kind, outcome, winner, cap or error evidence, and the trace and final digests. The outcome is the observed reason for the end of the game: win, tie, cap or error. `batch.json` has the revision, Python version, full profile, deck hash, policies, master seed, cap, totals, and the SHA-256 of `games.jsonl`. It is written last, so a directory without it is an unfinished batch. A finished batch is never overwritten.
+
+**Merge.** Shards must be adjacent, in order, and have the same configuration, revision and Python version. `merge` checks the digest of each shard and counts the totals again from the games. It refuses shards whose revision is `unavailable`, because they may come from different code. The result has the same bytes as one single batch. Wins, ties, caps and errors must add up to the games requested, otherwise the batch stays unfinished. Wins by seat count only games whose outcome is a win.
+
+**Traces.** `--trace N` saves game N in the version 1 scenario format, so replay checks it without running the policies again. The trace of a game that failed stops before the failing command, and its replay can report a different final state. A game that fails on its first command has no command to replay, so replay refuses its trace. Traces are not part of the batch files. Any game can be played again alone with `--start N --games 1`.
+
+**Measured on 23 December 2026.** Games 0–99 of master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats: 85 wins (P1 39, P2 46), 15 caps, no ties or errors, 261,981 commands. The SHA-256 of `games.jsonl` is `4f81e9553214f3bb91341732a273d7cafd9ed70abb5baeb7c82e9088bfd75f9f`. The 15 capped games are long, not stalled: with a higher cap each one ends in a win, after 4,128 to 6,636 commands. In all 15 the monster fought most is Carrion Queen, which takes combat damage only on a roll of 6, and the combat bot keeps attacking the first monster it is offered. In one game no monster dies in the last 2,985 commands before the cap. Seeds 0–19 of the fixed panel do not show this.
+
+**What the final digest does not cover.** Two games with the same final digest can still differ in the fields below. The trace digest covers every command and event, so compare both.
+
+- the RNG state
+- extra turns, skipped turns and the next regular seat
+- shop refills still waiting
+- which ability listeners are registered and for whom, how often each ability was used and when
+- what the queued triggers are, because only their number is covered
+- the parameters of effects still on the stack, such as a pending damage amount
+- the rewards printed on a monster, and the internal ID counters
+
+This was checked by changing one field at a time in the states after 0, 137 and 701 commands of seed 0. Fields that those states do not use were not tested.
+
+**Limits.** The revision is that of the checkout that holds the code, or `GITHUB_SHA` when it is set. It does not show uncommitted changes, so run a batch from a clean checkout. The cap cannot exceed the 4,000 commands that replay accepts. [Tests](tests/unit/test_batch.py)
+
 ### Local onboarding verification
 
 On Windows with Python 3.12.14, the merged Demo Pack revision `7c8454ad` passed 690 tests with one existing empty Sprint 10 parameter set skipped. The fixed panel completed all 20 seeds per repetition in 14,767 commands (241–1,675 per game), with 10 wins per seat and zero caps, runtime errors, conservation failures, or replay divergences. Every per-seed command count and winner matched the table above. The diagnostic invocation took about 11 seconds including both repetitions, conservation checks, replay comparison, and report generation. Python 3.11 coverage is recorded in the final review CI above.

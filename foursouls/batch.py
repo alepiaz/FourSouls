@@ -1,0 +1,269 @@
+"""Run many headless games and add up reproducible results.
+
+A batch is a configuration and a range of game indexes. Each game depends only on
+the configuration and its own index, so shards can run in any order or on several
+machines, and ``merge`` then gives the files that one single batch would give.
+
+A batch directory holds ``games.jsonl``, one line for each game in index order,
+and ``batch.json``, written last: a directory without it is an unfinished batch.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import platform
+from collections import Counter
+from collections.abc import Collection, Iterable, Iterator, Sequence
+from dataclasses import asdict, dataclass
+from hashlib import file_digest, sha256
+from itertools import chain
+from pathlib import Path
+
+from agents.registry import POLICIES, Policy
+from foursouls.diagnostics import (
+    CAP,
+    DEFAULT_PROFILE,
+    Run,
+    _digest,
+    _json,
+    _revision,
+    run_seed,
+)
+from foursouls.engine.rng import RNG
+from foursouls.profiles import PROFILES, get_profile
+from foursouls.scenario import as_scenario
+
+VERSION = 1
+SEED_DERIVATION = "sha256-v1"
+GAMES = "games.jsonl"
+MANIFEST = "batch.json"
+
+
+@dataclass(frozen=True, slots=True)
+class BatchConfig:
+    """Everything that decides the result of a game, except its index."""
+
+    master_seed: int
+    policies: tuple[str, ...]  # names from the registry, in seat order
+    profile_id: str = DEFAULT_PROFILE
+    cap: int = CAP  # commands in one game, which then counts as a cap
+
+    def __post_init__(self) -> None:
+        seats = get_profile(self.profile_id).seats
+        if len(self.policies) != len(seats):
+            raise ValueError(f"{self.profile_id} needs one policy for each of {seats}")
+        unknown = sorted(set(self.policies) - POLICIES.keys())
+        if unknown:
+            raise ValueError(f"unknown policies: {unknown}")
+        # The bound that scenario replay accepts, so every trace can be replayed.
+        if not 1 <= self.cap <= CAP:
+            raise ValueError(f"cap must be between 1 and {CAP}")
+
+    def describe(self) -> dict:
+        """Record what is needed to run the same games again."""
+        profile = get_profile(self.profile_id)
+        decks = {
+            kind: [asdict(ref) for ref in profile.deck(kind)]
+            for kind in ("loot", "treasure", "monster")
+        }
+        described = {
+            "version": VERSION,
+            "revision": _revision(),
+            "python": platform.python_version(),
+            "profile": asdict(profile),
+            "deck_sha256": _digest(decks),
+            "policies": dict(zip(profile.seats, self.policies, strict=True)),
+            "master_seed": self.master_seed,
+            "seed_derivation": SEED_DERIVATION,
+            "cap": self.cap,
+            "conservation": True,
+        }
+        # Same types as a manifest read back from disk, so the two compare equal.
+        return json.loads(_json(described))
+
+
+def derive_seed(master_seed: int, index: int, stream: str) -> int:
+    """Derive one RNG seed of one game, whatever ran before it.
+
+    ``stream`` is ``referee`` or ``policy-N``, where N is a position in seat order.
+    Changing this function changes every batch, so it needs a new SEED_DERIVATION.
+    """
+    key = f"{master_seed}/{index}/{stream}"
+    return int.from_bytes(sha256(key.encode()).digest()[:8], "big")
+
+
+def play(config: BatchConfig, index: int) -> Run:
+    """Play one game of the batch."""
+    policies: dict[str, Policy] = {}
+    seats = get_profile(config.profile_id).seats
+    for position, (seat, name) in enumerate(zip(seats, config.policies, strict=True)):
+        seed = derive_seed(config.master_seed, index, f"policy-{position}")
+        policies[seat] = POLICIES[name](RNG(seed=seed))
+    seed = derive_seed(config.master_seed, index, "referee")
+    return run_seed(seed, config.cap, config.profile_id, policies)
+
+
+def _row(index: int, summary: dict) -> dict:
+    """Keep the result of a game, with its digests in place of the final state."""
+    final = summary["final"]
+    kept = {key: val for key, val in summary.items() if key not in ("cap", "final")}
+    return {"index": index, "turns": final["turn"] if final else None, **kept}
+
+
+def _save(
+    output: Path, config: dict, start: int, games: int, rows: Iterable[dict]
+) -> dict:
+    """Write each game as it arrives, then the manifest with the totals."""
+    outcomes, winners, commands = Counter(), Counter(), Counter()
+    digest = sha256()
+    output.mkdir(parents=True, exist_ok=True)
+    with (output / GAMES).open("xb") as lines:
+        for index, row in enumerate(rows, start):
+            if row["index"] != index:
+                raise ValueError(f"expected game {index}, got {row['index']}")
+            line = (_json(row) + "\n").encode()
+            lines.write(line)
+            digest.update(line)
+            outcomes[row["outcome"]] += 1
+            if row["outcome"] == "win":  # a won game can still end in an error
+                winners[row["winner"]] += 1
+            commands.update(row["command_counts"])
+    totals = {
+        "attempts": games,
+        "wins": outcomes["win"],
+        "ties": outcomes["tie"],
+        "caps": outcomes["cap"],
+        "errors": outcomes["error"],
+        "wins_by_seat": {seat: winners[seat] for seat in config["policies"]},
+        "commands": commands.total(),
+        "command_counts": dict(commands),
+    }
+    if sum(totals[key] for key in ("wins", "ties", "caps", "errors")) != games:
+        raise ValueError(f"{dict(outcomes)} do not add up to {games} games")
+    manifest = {
+        "config": config,
+        "start": start,
+        "games": games,
+        "games_sha256": digest.hexdigest(),
+        "totals": totals,
+    }
+    (output / MANIFEST).write_bytes((_json(manifest) + "\n").encode())
+    return manifest
+
+
+def _play_all(
+    config: BatchConfig, indexes: range, output: Path, traces: Collection[int]
+) -> Iterator[dict]:
+    for index in indexes:
+        run = play(config, index)
+        if index in traces:
+            scenario = _json(as_scenario(run, config.profile_id)) + "\n"
+            (output / f"game-{index}.json").write_bytes(scenario.encode())
+        yield _row(index, run.summary)
+
+
+def run_batch(
+    config: BatchConfig,
+    games: int,
+    output: Path,
+    *,
+    start: int = 0,
+    traces: Collection[int] = (),
+) -> dict:
+    """Play games ``start`` to ``start + games - 1`` and return the manifest.
+
+    ``traces`` names the games to save as scenarios too. They are evidence beside
+    the batch, so they change neither its files nor its digest.
+    """
+    if start < 0 or games < 1:
+        raise ValueError("a batch needs at least one game and a start from 0")
+    indexes = range(start, start + games)
+    outside = sorted(game for game in traces if game not in indexes)
+    if outside:
+        raise ValueError(f"traced games are not in this batch: {outside}")
+    rows = _play_all(config, indexes, output, traces)
+    return _save(output, config.describe(), start, games, rows)
+
+
+def _read_manifest(shard: Path) -> dict:
+    manifest = json.loads((shard / MANIFEST).read_text(encoding="utf-8"))
+    if manifest["config"]["version"] != VERSION:
+        raise ValueError(f"{shard}: unsupported batch version")
+    with (shard / GAMES).open("rb") as lines:
+        if file_digest(lines, "sha256").hexdigest() != manifest["games_sha256"]:
+            raise ValueError(f"{shard}: games do not match their recorded digest")
+    return manifest
+
+
+def _read_games(shard: Path) -> Iterator[dict]:
+    with (shard / GAMES).open(encoding="utf-8") as lines:
+        yield from map(json.loads, lines)
+
+
+def merge(shards: Sequence[Path], output: Path) -> dict:
+    """Join adjacent shards, given in order, into the batch they are parts of."""
+    manifests = [_read_manifest(shard) for shard in shards]
+    config, start = manifests[0]["config"], manifests[0]["start"]
+    if config["revision"] == "unavailable":
+        raise ValueError("shards of an unknown revision may come from different code")
+    games = 0
+    for shard, manifest in zip(shards, manifests, strict=True):
+        if manifest["config"] != config:
+            raise ValueError(f"{shard}: different configuration from {shards[0]}")
+        if manifest["start"] != start + games:
+            raise ValueError(
+                f"{shard}: starts at game {manifest['start']}, expected {start + games}"
+            )
+        games += manifest["games"]
+    rows = chain.from_iterable(map(_read_games, shards))
+    return _save(output, config, start, games, rows)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Run many headless games, or merge the shards of one batch."
+    )
+    actions = parser.add_subparsers(dest="action", required=True)
+    run = actions.add_parser("run", help="play a range of games")
+    run.add_argument("output", type=Path)
+    run.add_argument("--games", type=int, required=True)
+    run.add_argument("--start", type=int, default=0, help="index of the first game")
+    run.add_argument("--master-seed", type=int, default=0)
+    run.add_argument(
+        "--policies",
+        nargs="+",
+        choices=POLICIES,
+        help="one for each seat, in seat order (default: combat for all)",
+    )
+    run.add_argument("--profile", choices=PROFILES, default=DEFAULT_PROFILE)
+    run.add_argument("--cap", type=int, default=CAP)
+    run.add_argument(
+        "--trace",
+        type=int,
+        action="append",
+        default=[],
+        help="also save this game for foursouls.scenario replay; repeat for more",
+    )
+    join = actions.add_parser("merge", help="join adjacent shards, given in order")
+    join.add_argument("output", type=Path)
+    join.add_argument("shards", type=Path, nargs="+")
+    args = parser.parse_args()
+    try:
+        if args.action == "merge":
+            manifest = merge(args.shards, args.output)
+        else:
+            seats = get_profile(args.profile).seats
+            policies = tuple(args.policies or ["combat"] * len(seats))
+            config = BatchConfig(args.master_seed, policies, args.profile, args.cap)
+            manifest = run_batch(
+                config, args.games, args.output, start=args.start, traces=args.trace
+            )
+    except (OSError, ValueError, KeyError) as error:
+        parser.exit(2, f"{error}\n")
+    print(_json({key: manifest[key] for key in ("games_sha256", "totals")}))
+    return int(manifest["totals"]["errors"] > 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

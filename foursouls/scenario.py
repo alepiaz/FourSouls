@@ -8,6 +8,7 @@ from pathlib import Path
 from foursouls.diagnostics import (
     CAP,
     DEFAULT_PROFILE,
+    Run,
     _check_board,
     _digest,
     _json,
@@ -62,20 +63,25 @@ def _replay(profile, seed, trace):
     yield _digest(_summary(game))
 
 
+def as_scenario(run: Run, profile_id: str):
+    """Wrap a finished run in the format that ``replay`` reads."""
+    return {
+        "version": VERSION,
+        "profile": profile_id,
+        "revision": _revision(),
+        "seed": run.summary["seed"],
+        "trace": run.trace,
+        "final_state": run.summary["final_sha256"],
+    }
+
+
 def capture(seed: int, commands: int, profile_id: str = DEFAULT_PROFILE):
     if not 1 <= commands <= CAP:
         raise ValueError(f"commands must be between 1 and {CAP}")
     run = run_seed(seed, cap=commands, profile_id=profile_id)
     if run.summary["error"] is not None:
         raise ValueError(f"capture failed: {run.summary['error']}")
-    return {
-        "version": VERSION,
-        "profile": profile_id,
-        "revision": _revision(),
-        "seed": seed,
-        "trace": run.trace,
-        "final_state": run.summary["final_sha256"],
-    }
+    return as_scenario(run, profile_id)
 
 
 def replay(fixture):

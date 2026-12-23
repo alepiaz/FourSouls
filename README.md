@@ -50,6 +50,16 @@ python -m foursouls.diagnostics --output diagnostic-report
 
 The diagnostic replays seeds 0–19 twice with two combat-policy seats and a 4,000-command cap per game. It writes per-seed outcomes and replay evidence to `diagnostic-report/report.json`. `--profile ID` selects a [game profile](foursouls/profiles.py). The fixed panel uses the default, `mixed-edition-demo`, where players start with 0¢. Compare runs of `mixed-edition-demo-3c`, which has the same decks and seats but starts with 3¢, only with each other.
 
+### Run a batch of games
+
+```bash
+python -m foursouls.batch run reports/a --games 50 --policies combat economy
+python -m foursouls.batch run reports/b --games 50 --start 50 --policies combat economy
+python -m foursouls.batch merge reports/all reports/a reports/b
+```
+
+The first two commands play games 0–49 and 50–99 of the same batch, at the same time if you like. The third joins them into the files that one batch of 100 games would give. `--policies` takes one name for each seat, in seat order: `combat`, `economy` or `pass`. `games.jsonl` has one line for each game and `batch.json` has the configuration and the totals. `--trace N` also saves game N, which `python -m foursouls.scenario replay` can check. [How it works](IMPL_STATUS.md#r1813-and-r186-batch-runs)
+
 ### Play interactively (CLI)
 
 ```bash

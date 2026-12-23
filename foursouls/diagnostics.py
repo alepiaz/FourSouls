@@ -8,6 +8,7 @@ import os
 import platform
 import subprocess
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from enum import Enum
 from hashlib import sha256
@@ -26,6 +27,7 @@ from foursouls.model.commands import (
 from foursouls.profiles import MIXED_EDITION_DEMO, PROFILES, build_game, get_profile
 
 if TYPE_CHECKING:
+    from agents.registry import Policy
     from foursouls.engine.continuation import Continuation
 
 SEEDS = tuple(range(20))
@@ -254,8 +256,24 @@ class Run:
     trace: list[dict]
 
 
-def run_seed(seed: int, cap: int = CAP, profile_id: str = DEFAULT_PROFILE) -> Run:
-    """Retain a bounded ordered command/event prefix for deterministic comparison."""
+def _ask_policy(game, policies: Mapping[str, Policy] | None):
+    """Ask the acting seat's policy, which receives only that seat's view."""
+    seat = game.acting_seat
+    policy = choose_command if policies is None else policies[seat]
+    return seat, policy(game.observe(seat))
+
+
+def run_seed(
+    seed: int,
+    cap: int = CAP,
+    profile_id: str = DEFAULT_PROFILE,
+    policies: Mapping[str, Policy] | None = None,
+) -> Run:
+    """Retain a bounded ordered command/event prefix for deterministic comparison.
+
+    ``policies`` gives every seat its policy. Without it, all seats use the combat
+    policy of the fixed panel.
+    """
     if cap < 1:
         raise ValueError("cap must be positive")
     game_profile = get_profile(profile_id)
@@ -285,8 +303,7 @@ def run_seed(seed: int, cap: int = CAP, profile_id: str = DEFAULT_PROFILE) -> Ru
             legal = game.legal_commands()
             if not legal:
                 raise AssertionError("no legal commands before game over")
-            cmd = choose_command(game.observe(game.acting_seat))
-            actor = game.acting_seat
+            actor, cmd = _ask_policy(game, policies)
             attempted = {"actor": actor, "command": asdict(cmd)}
             if game.pending_decision is not None:
                 attempted["decision"] = asdict(game.pending_decision)
@@ -419,7 +436,10 @@ def _revision():
         return os.environ["GITHUB_SHA"]
     try:
         return subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL
+            ["git", "rev-parse", "HEAD"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            cwd=Path(__file__).parent,  # the code that runs, wherever it runs from
         ).strip()
     except (OSError, subprocess.CalledProcessError):
         return "unavailable"
