@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from functools import cache
 from typing import Any
 
@@ -294,7 +295,7 @@ def _price(view: Observation, command: Command) -> float:
         case PlayLoot(card_ref, target):
             return _use(view, _held(view.hand, card_ref.instance_id), target)
         case ActivateItem(instance_id, target, ability_id=None):
-            return _use(view, _held(_me(view).items, instance_id), target)
+            return _tap_item(view, _held(_me(view).items, instance_id), target)
         case ActivateItem():
             return USELESS  # an ability with its own ID
         case ActivateCharacterAbility():
@@ -322,6 +323,18 @@ def _held(cards: tuple[CardView, ...], instance_id: InstanceId) -> CardView:
     return next(card for card in cards if card.ref.instance_id == instance_id)
 
 
+def _tap_item(view: Observation, item: CardView, target: AnyTarget | None) -> float:
+    """Price the tap of an item, and the item too when the tap destroys it."""
+    # Area damage is the only tap here that costs the item. The loader requires it.
+    if all(rule.get("type") != "aoe_damage" for rule in _rules(item.instructions)):
+        return _use(view, item, target)
+    # A death that follows can take only what is left.
+    me = _me(view)
+    left = replace(me, items=tuple(other for other in me.items if other is not item))
+    players = tuple(left if player is me else player for player in view.players)
+    return _use(replace(view, players=players), item, target) - TREASURE
+
+
 def _tap_character(view: Observation) -> float:
     """Ask for another loot play on its own turn, once it cannot play more."""
     playable = any(isinstance(action.command, PlayLoot) for action in view.actions)
@@ -339,7 +352,10 @@ def _worth(view: Observation, target: HandCardTarget) -> float:
 
 
 def _choose(view: Observation, target: DecisionTarget) -> float:
-    """Keep its own cards and take from rivals. Other choices are equal."""
+    """Keep its own cards and take from rivals. Other choices are equal.
+
+    It does not work out what the choice of a player or a vote will do.
+    """
     match target:
         case HandCardTarget():
             price = _worth(view, target)

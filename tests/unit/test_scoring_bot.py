@@ -7,6 +7,8 @@ import pytest
 from agents.scoring_bot import (
     NEVER,
     _blows,
+    _death_cost,
+    _fight_value,
     _hit_faces,
     _reward,
     _win_chance,
@@ -50,6 +52,7 @@ from foursouls.model.commands import (
     BuyShop,
     ChooseTarget,
     DeclareAttack,
+    DeclineDecision,
     EndTurn,
     PassPriority,
     PlaceRevealedMonster,
@@ -170,7 +173,8 @@ def test_equal_offers_are_settled_by_the_seat_rng():
 # ── Its own turn ────────────────────────────────────────────────────────────
 
 
-def test_turn_order_is_loot_then_purchase_then_character_then_attack():
+def test_turn_uses_every_play_before_the_attack():
+    # The Dime pays for the item, so it must come first.
     game = setup(
         hand=(DIME, TWO_CENTS),
         shop=(DRY_BABY, DRY_BABY),
@@ -192,6 +196,13 @@ def test_turn_order_is_loot_then_purchase_then_character_then_attack():
         PlayLoot,
         DeclareAttack,
     ]
+
+
+def test_most_valuable_play_comes_first():
+    game = setup(cents=10, hand=(TWO_CENTS, BOMB_BANG), shop=(DRY_BABY, DRY_BABY))
+    assert {type(choice(game, seed=seed)) for seed in range(20)} == {BuyShop}
+    game.state.get_player(A).cents = 0
+    assert choice(game).card_ref.card_id == TWO_CENTS
 
 
 def test_bot_ends_the_turn_when_nothing_is_left():
@@ -275,6 +286,31 @@ def test_blows_that_kill_a_player_with_3_hp(table, damage, blows):
     assert _blows(player, damage) == blows
 
 
+def test_bonuses_change_the_value_of_a_fight():
+    view = setup().observe(A)
+    clotty, (me, rival) = view.monsters[0], view.players
+    value = _fight_value(view, clotty)
+    assert _fight_value(view, replace(clotty, attack_bonus=1)) < value
+    assert _fight_value(view, replace(clotty, evade_bonus=1)) < value
+    stronger = replace(view, players=(replace(me, attack_bonus=1), rival))
+    assert _fight_value(stronger, clotty) > value
+
+
+@pytest.mark.parametrize(
+    ("items", "has", "cost"),
+    [
+        ((), {}, 1),
+        ((), {"cents": 5}, 2),
+        ((), {"hand_size": 2}, 4),
+        ((DRY_BABY, DRY_BABY), {}, 11),
+        ((YUM_HEART,), {}, 1),
+    ],
+)
+def test_death_costs_a_wound_a_cent_a_loot_card_and_an_item(items, has, cost):
+    rival = setup(rival=items).observe(A).players[1]
+    assert _death_cost(replace(rival, **{"hand_size": 0, **has})) == cost
+
+
 def test_reward_is_priced_in_cents():
     monster = setup().observe(A).monsters[0]
     prizes = replace(monster, reward=(2, 1, 1, True))
@@ -336,12 +372,23 @@ def test_gold_bomb_goes_where_it_is_worth_more():
     assert choice(rival).target == PlayerTarget(B)
 
 
-def test_mama_mega_waits_until_it_gives_more_than_it_takes():
-    # It kills both players and the monster. A loses the item it paid with anyway.
-    good = setup(items=(MAMA_MEGA,), monsters=(CARRION_QUEEN,))
-    assert isinstance(choice(good), ActivateItem)
-    bad = setup(items=(MAMA_MEGA,), monsters=(FLY,))
-    assert choice(bad) == DeclareAttack()
+@pytest.mark.parametrize(
+    ("table", "used"),
+    [
+        ({"monsters": (CARRION_QUEEN,)}, True),
+        ({"monsters": (FLY,)}, False),
+        # With 6 HP nobody dies, so only the item and a wound are lost.
+        ({"monsters": (CARRION_QUEEN,), "hp": 6, "items": (DRY_BABY,)}, True),
+        ({"monsters": (CLOTTY,), "hp": 6}, False),
+        # With 2 HP the death takes a second item, or the only one of the rival.
+        ({"monsters": (FLY,), "items": (DRY_BABY,)}, False),
+        ({"monsters": (DIP,), "items": (MEAT_BANG,), "rival": (MEAT_BANG,)}, False),
+        ({"monsters": (DIP,), "rival": (MEAT_BANG,)}, True),
+    ],
+)
+def test_mama_mega_waits_until_it_gives_more_than_it_takes(table, used):
+    game = setup(**{**table, "items": (MAMA_MEGA, *table.get("items", ()))})
+    assert isinstance(choice(game), ActivateItem) is used
 
 
 def test_unknown_effect_is_used_only_without_a_target(monkeypatch):
@@ -390,6 +437,15 @@ def test_bot_rerolls_only_the_attack_roll(monkeypatch):
     view = game.observe(A)
     other = replace(view.combat_preview, roll_stack_id=99)
     chosen = scoring_policy(RNG(seed=0))(replace(view, combat_preview=other))
+    assert chosen == PassPriority()
+
+
+def test_bot_keeps_a_reroll_that_cannot_hit(monkeypatch):
+    game = setup(items=(THE_D6,))
+    attack(game, monkeypatch, 1)
+    view = game.observe(A)
+    hopeless = replace(view.combat_preview, required_roll=7)
+    chosen = scoring_policy(RNG(seed=0))(replace(view, combat_preview=hopeless))
     assert chosen == PassPriority()
 
 
@@ -480,8 +536,17 @@ def test_choice_between_cards_takes_from_rivals():
     game = setup(items=(DRY_BABY,), rival=(DRY_BABY,))
     view = game.observe(A)
     mine, theirs = (player.items[0].ref for player in view.players)
+
+    def chosen(*commands):
+        actions = tuple(replace(view.actions[0], command=item) for item in commands)
+        offers = replace(view, actions=actions)
+        return {scoring_policy(RNG(seed=seed))(offers) for seed in range(20)}
+
+    decline = DeclineDecision(1)
     for kind in (ItemTarget, SoulTarget):
-        targets = [ChooseTarget(1, kind(A, mine)), ChooseTarget(1, kind(B, theirs))]
-        actions = tuple(replace(view.actions[0], command=target) for target in targets)
-        chosen = scoring_policy(RNG(seed=0))(replace(view, actions=actions))
-        assert chosen.target.player_id == B
+        own, other = ChooseTarget(1, kind(A, mine)), ChooseTarget(1, kind(B, theirs))
+        assert chosen(own, other, decline) == {other}
+        assert chosen(own, decline) == {decline}
+    # It cannot tell what the choice of a player does, so it may pick itself.
+    unknown = [ChooseTarget(1, PlayerTarget(seat)) for seat in (A, B)]
+    assert chosen(*unknown, decline) == {*unknown, decline}
