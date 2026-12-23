@@ -48,7 +48,7 @@ python -m pytest -m smoke
 python -m foursouls.diagnostics --output diagnostic-report
 ```
 
-The diagnostic replays seeds 0–19 twice with two combat-policy seats and a 4,000-command cap per game. It writes per-seed outcomes and replay evidence to `diagnostic-report/report.json`. `--profile ID` selects a [game profile](foursouls/profiles.py). The fixed panel uses the default, `mixed-edition-demo`, where players start with 0¢. Compare runs of `mixed-edition-demo-3c`, which has the same decks and seats but starts with 3¢, only with each other.
+The diagnostic replays seeds 0–19 twice with two combat-policy seats and a 4,000-command cap per game. It writes per-seed outcomes and replay evidence to `diagnostic-report/report.json`. The command fails if a game differs from [its expected values](foursouls/data/fixed_panel.json), and names the first seed that changed. A run with other seeds, another cap or another profile is not compared. [How to update the values](IMPL_STATUS.md#expected-values-of-the-fixed-panel). `--profile ID` selects a [game profile](foursouls/profiles.py). The fixed panel uses the default, `mixed-edition-demo`, where players start with 0¢. Compare runs of `mixed-edition-demo-3c`, which has the same decks and seats but starts with 3¢, only with each other.
 
 ### Run a batch of games
 

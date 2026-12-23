@@ -1,0 +1,22 @@
+[
+{"seed": 0, "commands": 2006, "winner": "P1", "trace_sha256": "efe0ad4fb8a8bbb23383ef466b6b8bcc1cab7bc6b336ecef0eae11906983bb2c", "final_sha256": "635216f27ab3c1822c80dc6a768d811e933fc6cd0f3d7b036a6f5f1fcfe22266"},
+{"seed": 1, "commands": 3971, "winner": "P2", "trace_sha256": "95334b420b51e47f6b89a56b1e97b49860a8fdc346fbe07715b156b69e6645cf", "final_sha256": "e4d2c3ec8923bbedc999340dbb84b52f5eb7549b1befde7ca15674fb3326326e"},
+{"seed": 2, "commands": 2491, "winner": "P2", "trace_sha256": "9deffa2c32435a11783e516a1a1fe81e3d5afb653fbefb6ad9b667952604a3b6", "final_sha256": "d78a16d3ef1b646522f97de66a893fb87f4bad2cea155ee603353d8f2f62c91d"},
+{"seed": 3, "commands": 1841, "winner": "P1", "trace_sha256": "842eb9fe88767988dbdc332e70c0c6cd84005e1a9a1ee897b4de846ef72c7ba2", "final_sha256": "82d192fad1ae97581b2457121a2b69ce2fa6c43acbcd5a167ae8fb91594a3e89"},
+{"seed": 4, "commands": 3002, "winner": "P1", "trace_sha256": "d6d3e5c729ed45548bb22f9ebba9f8cf5164d99cee05cd4e030b43e129d72013", "final_sha256": "25bd063b04ed252d6993fb910517d8a14e79854a70ec2713343a8aa5f42746b7"},
+{"seed": 5, "commands": 3061, "winner": "P2", "trace_sha256": "ca6375029124d5b81132c9a30246f31973fc2e1a6541446cc1a054fd66f9e409", "final_sha256": "15a62cd023cd0bdd71f33f04ae15b2aed4450ad99efc83eda19eb297bdb5c706"},
+{"seed": 6, "commands": 2072, "winner": "P1", "trace_sha256": "9d881344b3d06432c015fe410e3d068f3089bfae2949c9c46e20da8b357877f7", "final_sha256": "db52cbf6b5be1d092786701a624554ecc47b9251c7fa9173289fd2f702409faf"},
+{"seed": 7, "commands": 3300, "winner": "P1", "trace_sha256": "ff9675ef65b96c09233f4c0dc355b78a9bfedf4b0ffbab23b425eccf72b80beb", "final_sha256": "6c7f43d531b509bba108b98a58cb70ceebe7e4fdac9f6ea0f93ca87a8b90b62e"},
+{"seed": 8, "commands": 3329, "winner": "P2", "trace_sha256": "af391986e3f5ff9823bda3cc601412ef10ee439438765f7330d2e17fcf0165d2", "final_sha256": "71a0a918a5a0384854e434bba11552748df96eb6f6dbe870ee9d0a64b87b5205"},
+{"seed": 9, "commands": 3439, "winner": "P2", "trace_sha256": "7830cdf3142cf2b3fdd15dde44a88f8f0da908b4849ff6d64fe0ff673e74167b", "final_sha256": "86bf6585949fc3fcec46e8936b1c1a18da1e12f90fd5a4f7c778a3c1daf5741d"},
+{"seed": 10, "commands": 3108, "winner": "P2", "trace_sha256": "40299c1e04ca1c746cc50849378cdd95b0d9a9b4a2f5fb3ccd51637fc97600bb", "final_sha256": "9a28786afce4c5b53e8a2d79dac7f4a4918f85ff48e45e82d338b1d9c4adc75d"},
+{"seed": 11, "commands": 1048, "winner": "P1", "trace_sha256": "2b0ae3667e3b37e436a4b1c030f7b54cbd84bb7ec49d712445986e4e47f875f7", "final_sha256": "c961419008095c55434d0d841e629c8017928bc699bab3f343c2da4093c3f70f"},
+{"seed": 12, "commands": 978, "winner": "P1", "trace_sha256": "a0bb4bce6bb307d044f0e1c2913464c364f2df4bffbc2c60f0288dea3ed201be", "final_sha256": "42505c6e690606a8be2a4a75d1fa6a039cb5181067172b51016ccd740b3375d0"},
+{"seed": 13, "commands": 2047, "winner": "P2", "trace_sha256": "68d0236da5b64940e566daeeb01354dd9830d12cd4b95d6ed6a528f10900acdc", "final_sha256": "8849e79247f26184a403af9cdb49d5f2cd1c877bcfd4dc0c193a5c1e069ebea1"},
+{"seed": 14, "commands": 3937, "winner": "P2", "trace_sha256": "441df46cc6d5155e67414970bc512d63b3d87a940833a165ea9003396f3d0fc3", "final_sha256": "c7e885b92bad15dc73301e171ccb40bc316b8483b13ef66eb444dc5bf4ca5d2f"},
+{"seed": 15, "commands": 1295, "winner": "P2", "trace_sha256": "1df3f3948a425dacb35ecf2e68091a924445d8f9ef2d8e56f69d2191a5f93eb4", "final_sha256": "63e1d61b4c78d4b91f386fc990495083f85ba877df71a045279b8fa2a0709286"},
+{"seed": 16, "commands": 2632, "winner": "P1", "trace_sha256": "582ed807f55bb30f07b2aaf361eef3776e6580b8ee130142c90a5a00e7275013", "final_sha256": "22bee4c7dbed22bd2bfefd8d73d60646b60a4b853e5703211f55c8701c0f9597"},
+{"seed": 17, "commands": 1740, "winner": "P2", "trace_sha256": "a738d04926b597f1cb3ffa9e089c8856be122591928fc596d7d218ef18aa2e9c", "final_sha256": "7b435e766b21b3b9cd3b34e37f675943ea0d04a0d1bcc91c9e73f2b7dad75c8c"},
+{"seed": 18, "commands": 2189, "winner": "P2", "trace_sha256": "bd03f5b44ee2bd79b8bb09ad49c61a9b9461354ca552eba163129536daaf08ba", "final_sha256": "908ceff84f88fe6785c55aaeb78f7f8628375762aab2dc494d8d696934f594ec"},
+{"seed": 19, "commands": 2077, "winner": "P2", "trace_sha256": "9a7aacc69027c5f302d85d54f0bd0c43528216afb843388596a8f6527c99989e", "final_sha256": "0ad16e4446e00054e4beb9d65f4a0eb0ba3501bd5b845f62d3140ee8a5c180e0"}
+]

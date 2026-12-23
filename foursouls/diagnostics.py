@@ -34,7 +34,11 @@ SEEDS = tuple(range(20))
 CAP = 4000
 TAIL = 200  # last commands that explain why a game reached its cap
 DEFAULT_PROFILE = MIXED_EDITION_DEMO.profile_id
-HISTORICAL = {"wins": 13, "ties": 0, "caps": 7, "errors": 0, "commands": 38101}
+# What each game of the fixed panel must give: DEFAULT_PROFILE, SEEDS and CAP.
+EXPECTED_PANEL = Path(__file__).parent / "data" / "fixed_panel.json"
+# The games of a run, never named like the expected file: no output overwrites it.
+ACTUAL_PANEL = "actual_panel.json"
+EXPECTED_FIELDS = ("seed", "commands", "winner", "trace_sha256", "final_sha256")
 
 
 def _json(value):
@@ -475,13 +479,34 @@ def _revision():
         return "unavailable"
 
 
-def _historical(profile, totals):
-    """Compare with the recorded totals, which describe only the full fixed panel."""
+def _expected_panel(profile):
+    """Read the expected games, or return None for a run that is not the fixed panel."""
     panel = (profile["profile"], tuple(profile["seeds"]), profile["cap"])
     if panel != (DEFAULT_PROFILE, SEEDS, CAP):
-        return {"historical": None}
-    delta = {key: totals[key] - HISTORICAL[key] for key in totals}
-    return {"historical": HISTORICAL, "delta": delta}
+        return None
+    expected = json.loads(EXPECTED_PANEL.read_text(encoding="utf-8"))
+    if [row["seed"] for row in expected] != list(SEEDS):
+        raise ValueError(f"{EXPECTED_PANEL} must have one row for each panel seed")
+    return expected
+
+
+def _panel_changes(expected, results, output):
+    """List the games that differ from the expected ones, in seed order.
+
+    The games of this run are saved in the output directory, in the same format.
+    Nothing here writes the expected file: only a person replaces it, on purpose.
+    """
+    if expected is None:
+        return None
+    actual = [{key: row[key] for key in EXPECTED_FIELDS} for row in results]
+    # One line for each game, so a diff shows which ones changed.
+    lines = ",\n".join(json.dumps(row) for row in actual)
+    (output / ACTUAL_PANEL).write_bytes(f"[\n{lines}\n]\n".encode())
+    return [
+        {"seed": now["seed"], "expected": before, "actual": now}
+        for before, now in zip(expected, actual, strict=True)
+        if before != now
+    ]
 
 
 def run_panel(seeds=SEEDS, cap=CAP, *, output: Path, profile_id: str = DEFAULT_PROFILE):
@@ -503,6 +528,7 @@ def run_panel(seeds=SEEDS, cap=CAP, *, output: Path, profile_id: str = DEFAULT_P
             "monster": [asdict(ref) for ref in game_profile.deck("monster")],
         },
     }
+    expected = _expected_panel(profile)  # a missing file stops the run at once
     results, divergences = [], []
     for seed in profile["seeds"]:
         first = run_seed(seed, cap, profile_id)
@@ -542,19 +568,18 @@ def run_panel(seeds=SEEDS, cap=CAP, *, output: Path, profile_id: str = DEFAULT_P
         "errors": outcomes["error"],
         "commands": sum(r["commands"] for r in results),
     }
+    changes = _panel_changes(expected, results, output)
     report = {
         "profile": profile,
         "totals": totals,
         "results": results,
         "divergences": divergences,
-        **_historical(profile, totals),
+        "panel_changes": changes,
     }
     (output / "report.json").write_text(_json(report), encoding="utf-8")
     print(
         "DEMO_TOTALS "
-        + _json(
-            {**totals, "divergences": len(divergences), "delta": report.get("delta")}
-        ),
+        + _json({**totals, "divergences": len(divergences), "panel_changes": changes}),
         flush=True,
     )
     return report
@@ -578,7 +603,16 @@ def main():
     blocked = any(
         r["cap_reason"] == "unexplained_no_combat_progress" for r in report["results"]
     )
-    return int(bool(report["totals"]["errors"] or report["divergences"] or blocked))
+    changes = report["panel_changes"]
+    if changes:
+        print(
+            f"PANEL_CHANGED first at seed {changes[0]['seed']}, "
+            f"{len(changes)} of {len(SEEDS)} games. If this is intended, replace "
+            f"{EXPECTED_PANEL} with {args.output / ACTUAL_PANEL} "
+            "and explain the change in the same PR."
+        )
+    failed = report["totals"]["errors"] or report["divergences"] or blocked or changes
+    return int(bool(failed))
 
 
 if __name__ == "__main__":

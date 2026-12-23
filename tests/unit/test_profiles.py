@@ -174,26 +174,6 @@ def test_reports_name_the_selected_profile_and_balance(tmp_path):
     assert not demo["divergences"] and not other["divergences"]
 
 
-def test_only_the_fixed_panel_is_compared_with_the_historical_totals(
-    tmp_path, monkeypatch
-):
-    monkeypatch.setattr(diagnostics, "SEEDS", (0,))
-    monkeypatch.setattr(diagnostics, "CAP", 2)
-    demo = diagnostics.run_panel([0], 2, output=tmp_path / "demo")
-    assert demo["historical"] == diagnostics.HISTORICAL
-    assert demo["delta"]["commands"] == 2 - diagnostics.HISTORICAL["commands"]
-    for seeds, cap, profile_id in (
-        ([0], 2, THREE_CENTS_ID),
-        ([1], 2, MIXED_EDITION_DEMO.profile_id),
-        ([0], 1, MIXED_EDITION_DEMO.profile_id),
-    ):
-        report = diagnostics.run_panel(
-            seeds, cap, output=tmp_path / "other", profile_id=profile_id
-        )
-        assert report["historical"] is None
-        assert "delta" not in report
-
-
 def test_command_line_selects_the_profile(tmp_path, monkeypatch):
     path = tmp_path / "trace.json"
     options = ["--profile", THREE_CENTS_ID]

@@ -384,9 +384,17 @@ After correctness gates, at R15/R17/R18 compare median commands/s, games/s, cap 
 
 [profiles.py](foursouls/profiles.py) defines a new game except for its RNG seed: ordered decks with counts, seats, characters by seat, starting seat, starting hand, shop and monster slots, and starting cents. `build_game()` turns a profile and a seed into a game through `setup_game()`. Deck order and counts fix the physical card IDs, and the shuffles consume the RNG in their previous order.
 
-Two profiles are registered, with the same decks, seats and characters. `mixed-edition-demo` starts at 0¢: `build_demo_game()` builds it, and it is the default for diagnostics and capture and the profile of the fixed panel. `mixed-edition-demo-3c` starts at 3¢, and new interactive CLI games use it. `python -m foursouls.diagnostics` and `python -m foursouls.scenario capture` accept `--profile ID`. Replay reads the ID from the trace, whose format is still version 1. An unknown ID is rejected before setup. The diagnostic report names the profile ID and its starting cents, and compares its totals with the recorded historical ones only for the full fixed panel. Callers of `setup_game()` keep the balances of the state they pass.
+Two profiles are registered, with the same decks, seats and characters. `mixed-edition-demo` starts at 0¢: `build_demo_game()` builds it, and it is the default for diagnostics and capture and the profile of the fixed panel. `mixed-edition-demo-3c` starts at 3¢, and new interactive CLI games use it. `python -m foursouls.diagnostics` and `python -m foursouls.scenario capture` accept `--profile ID`. Replay reads the ID from the trace, whose format is still version 1. An unknown ID is rejected before setup. The diagnostic report names the profile ID and its starting cents. Callers of `setup_game()` keep the balances of the state they pass.
 
 A profile assigns characters by seat. It does not follow the official setup, and it has no fields for bonus souls or rooms. [Tests](tests/unit/test_profiles.py)
+
+### Expected values of the fixed panel
+
+[fixed_panel.json](foursouls/data/fixed_panel.json) has one line for each seed of the fixed panel: commands, winner, trace digest and final digest. `python -m foursouls.diagnostics` compares the panel with it when the run is `mixed-edition-demo`, seeds 0–19 in order, 4,000-command cap. Any difference makes the command fail, and CI with it. The output names the first seed that differs, and `panel_changes` in `report.json` has the expected and actual values of each changed game. In a run with other seeds, another cap or another profile, `panel_changes` is `null` and nothing is compared. Replay divergences, errors and unexplained caps still fail the command on their own.
+
+**Updating the values.** The command never writes the expected file, whatever the output directory. Each full fixed panel saves its own values, in the same format, as `actual_panel.json` in the output directory, which CI uploads. When a change is intended, copy that file over the expected one in the same PR and explain the change. The diff shows which games moved.
+
+**Limits.** The digests cover commands, events and the final state as they are written, so a new field in an event changes them even when the game plays the same. The fields that the final digest leaves out are [listed below](#r1813-and-r186-batch-runs). The comparison replaced the totals of an old engine (13 wins, 7 caps, 38,101 commands), which were reported and never made the command fail. [Tests](tests/unit/test_diagnostics.py)
 
 ### R18.1–3 and R18.6 batch runs
 
@@ -408,7 +416,7 @@ A profile assigns characters by seat. It does not follow the official setup, and
 
 Peak memory, with one process for each row. Master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats, conservation on:
 
-| Games | Commands | Keeping each trace (`6f686d5`) | Summary mode (R18-batch-runs-2) |
+| Games | Commands | Keeping each trace (`6f686d5`) | Summary mode ([#112](https://github.com/alepiaz/FourSouls/pull/112)) |
 |---|---|---|---|
 | 1 | 4,000 | 45.3 MiB | 40.2 MiB |
 | 25 | 69,745 | 52.2 MiB | 43.3 MiB |
