@@ -425,6 +425,15 @@ def _revision():
         return "unavailable"
 
 
+def _historical(profile, totals):
+    """Compare with the recorded totals, which describe only the full fixed panel."""
+    panel = (profile["profile"], tuple(profile["seeds"]), profile["cap"])
+    if panel != (DEFAULT_PROFILE, SEEDS, CAP):
+        return {"historical": None}
+    delta = {key: totals[key] - HISTORICAL[key] for key in totals}
+    return {"historical": HISTORICAL, "delta": delta}
+
+
 def run_panel(seeds=SEEDS, cap=CAP, *, output: Path, profile_id: str = DEFAULT_PROFILE):
     game_profile = get_profile(profile_id)
     output.mkdir(parents=True, exist_ok=True)
@@ -488,11 +497,8 @@ def run_panel(seeds=SEEDS, cap=CAP, *, output: Path, profile_id: str = DEFAULT_P
         "totals": totals,
         "results": results,
         "divergences": divergences,
-        "historical": None,
+        **_historical(profile, totals),
     }
-    if tuple(profile["seeds"]) == SEEDS and cap == CAP:
-        report["historical"] = HISTORICAL
-        report["delta"] = {k: totals[k] - HISTORICAL[k] for k in totals}
     (output / "report.json").write_text(_json(report), encoding="utf-8")
     print(
         "DEMO_TOTALS "
