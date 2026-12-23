@@ -31,7 +31,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,818 passed, on Python 3.12, with the scoring policy. Its PR holds the CI runs. The base, `f9fc43f`, had 1,752. |
+| Tests | 1,819 passed, on Python 3.12, with the scoring policy. Its PR holds the CI runs. The base, `f9fc43f`, had 1,752. |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
@@ -267,7 +267,7 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Priority | Approved by the maintainer on 23 December 2026. The comparison needs this profile, and no task built it. |
 | Prerequisites | Met for the list. The [game profiles](IMPL_STATUS.md#r234-and-r18-game-profiles) exist. Each card also needs its certification, and the check of the bot needs the per-card record of the [exposure pilot](#r19--exposure-pilot). |
 | Current state | The demo mixes editions and has three treasure designs. The certified designs are Trinkets, curses, monsters, events and treasures. No coin, bomb or other basic loot is certified, and no character. |
-| Scope | Propose the exact list of cards and copies, and wait for the maintainer's approval. Certify the designs that are missing, under the rules of [R26](#r26--next-base-game-v2-increments). Check that the bot can price the effects in the list, and teach it those it cannot. |
+| Scope | Propose the exact list of cards and copies, and wait for the maintainer's approval. Certify the designs that are missing, under the rules of [R26](#r26--next-base-game-v2-increments). Check that the bot can price the effects in the list, including the abilities of its monsters, and teach it those it cannot. |
 | Non-goals | The full Base V2 catalog, a change to the default demo, and bot strength as a requirement. |
 | Acceptance | The maintainer has approved the list, and every design in it is certified. Whole seeded games end without errors and replay. The per-card record of the [exposure pilot](#r19--exposure-pilot) shows which cards are used, and each card that never is has a stated reason. |
 | Verify | The certification evidence, a seeded batch on the profile, and both panels. |

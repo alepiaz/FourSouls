@@ -7,7 +7,8 @@ no card has a rule of its own here.
 
 It prices the effects in ``_EFFECTS``. Loot and taps with any other effect are used
 when they need no target. Of an item it uses only the plain tap: an ability with its
-own ID can have a price, which the view does not give as a number.
+own ID can have a price, which the view does not give as a number. It estimates fights
+and kills from the numbers in play, without the abilities of the monster.
 """
 
 from __future__ import annotations

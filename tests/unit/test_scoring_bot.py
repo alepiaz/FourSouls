@@ -222,6 +222,16 @@ def test_one_card_at_a_time():
     assert choice(game).card_ref.card_id == TWO_CENTS
 
 
+def test_one_ability_at_a_time(monkeypatch):
+    game = setup(items=(THE_D6,), hand=(DICE_SHARD,))
+    attack(game, monkeypatch, 1, 1)
+    offers = [action.command for action in game.observe(A).actions]
+    game.step(next(c for c in offers if isinstance(c, ActivateItem)), actor=A)
+    offered = {type(action.command) for action in game.observe(A).actions}
+    assert PlayLoot in offered  # the Dice Shard could reroll the same miss
+    assert choice(game) == PassPriority()
+
+
 @pytest.mark.parametrize(
     ("faces", "hits", "misses", "chance"),
     [(3, 1, 1, 0.5), (3, 4, 2, 0.1875), (6, 9, 1, 1), (0, 1, 9, 0), (4, 2, 1, 4 / 9)],

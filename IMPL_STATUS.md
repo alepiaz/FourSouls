@@ -447,13 +447,13 @@ This was checked by changing one field at a time in the states after 0, 137 and 
 
 | Situation | Choice |
 |---|---|
-| Its own turn | First a purchase, loot and items with a use, the most valuable first. A purchase counts as 10 cents, so it comes before most loot. Then the character's extra loot play, an attack and the end of the turn. While its own card or ability waits on the stack, it passes. |
-| Attack | It always attacks when it can. It compares the chance to win and the reward with the cost of a death, and takes the best monster. When every fight in play loses value, it attacks the monster deck. |
-| Revealed monster | It covers the worst monster to fight. |
-| Damage from its own cards | It aims where the rewards or the losses of a rival are worth most, and does not use a card that costs it more than it gives. For Mama Mega it also counts the item, which the tap destroys. |
+| Its own turn | First a purchase, loot and items with a use, the highest score first. A purchase counts as 10 cents, so it comes before most loot. Then the character's extra loot play, an attack and the end of the turn. While its own card or ability waits on the stack, it passes. |
+| Attack | It always attacks when it can. It estimates each fight from the numbers in play (HP, attack, the roll needed, bonuses and shields) and compares the reward with the cost of a death. It takes the best estimate. When every estimate is negative, it attacks the monster deck. |
+| Revealed monster | It covers the monster with the worst estimate. |
+| Damage from its own cards | It adds up the rewards of the monsters that should die, the losses of its rivals and its own losses. It takes the best target, and keeps the card when the total is not positive. For Mama Mega it also counts the item, which the tap destroys. |
 | Attack rolls | It rerolls its own misses and the hits of its rivals, counting the bonus of the items in play. |
-| Shields | It uses one only against attack damage that already waits on the stack, and only if the shield changes the result. |
-| Cancelling | It cancels only cards and abilities of rivals. |
+| Shields | It uses one only against attack damage that already waits on the stack, and only if the shield changes the estimate. It protects itself, and on the turn of a rival the monster under attack. |
+| Cancelling | It cancels cards and abilities of rivals, whatever they do, and never its own. |
 | Decisions | It gives up its cheapest loot card. When it chooses an item, a soul or a loot card, it takes from rivals before itself. Every other choice is random. |
 
 **Reference batches, 23 December 2026.** Games 0–99 of master seed 0, scoring bot on both seats, 4,000-command cap, conservation on. No ties, caps or errors in either batch.
@@ -473,10 +473,12 @@ One game at 0¢ has no purchase. In runs made one after the other on the [machin
 **Limits.**
 
 - A batch counts commands by kind, not by card. It does not show which cards were offered, bought or used.
+- It does not read the abilities of monsters, so some estimates are wrong. The clearest cases are two cards of the demo decks, with three copies each. It counts a 4 and a 5 as hits on Carrion Queen, who prevents that combat damage, so it fights her more often than she is worth. It counts Headless Horseman as dead the first time his HP run out in a turn, although he prevents that death. So it can spend Mama Mega or Gold Bomb!! on him and get no reward.
+- The estimates use what is on the table now. They leave out responses, later rerolls and abilities that trigger on a death.
 - Loot with an effect that the bot cannot price is played only when it needs no target. The same holds for the plain tap of an item. It never uses an item ability that has its own ID, because the view does not give its cost as a number.
 - It does not work out what the choice of a player or a vote will do, so it chooses at random and can choose itself. Mulliboom, Greedling and Death ask for such a choice. No card of the two demo profiles does.
 - It does not answer damage from outside combat, and it ignores roll bonuses that have a condition.
-- The reference batches have two seats. With three or four, some games pass 4,000 commands, and some can never end: the demo decks hold nine souls, so all of them can be taken while nobody has four. In 24 games of seeds 0–11 at 0¢, 8 passed 4,000 commands. Two of them were still running at 30,000, with all nine souls taken.
+- The reference batches have two seats. With three or four, some games pass 4,000 commands, and some can never end: the demo decks hold nine souls, so all of them can be taken while nobody has four. One example has three seats, 0¢, referee seed 4 and policy seeds 4000, 4001 and 4002. After 30,000 commands it was still running, with three souls for each seat.
 - The prices are estimates. Nothing here measures how strong the bot is, and a win rate from these batches says nothing about a card.
 
 The fixed panel still uses the combat bot and did not change. [Tests](tests/unit/test_scoring_bot.py)
