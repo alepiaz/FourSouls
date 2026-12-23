@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from functools import cache
+from typing import Any
 
 from foursouls.engine.observation import (
     ActionView,
@@ -39,9 +40,11 @@ from foursouls.model.commands import (
     PlaceRevealedMonster,
     PlayLoot,
 )
-from foursouls.model.refs import PlayerId
+from foursouls.model.refs import InstanceId, PlayerId
 from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import (
+    AnyTarget,
+    DecisionTarget,
     HandCardTarget,
     ItemTarget,
     MonsterTarget,
@@ -59,7 +62,6 @@ UNPRICED = 1  # an effect that this bot does not know
 WOUND = 1  # damage that does not kill: it heals at the end of the turn
 NEVER = 50  # blows needed by an attack that deals no damage
 
-Target = object | None
 Fighter = PlayerView | MonsterView
 
 
@@ -90,7 +92,7 @@ def _score(view: Observation, action: ActionView) -> float:
         action.command, (PlayLoot, ActivateItem, ActivateCharacterAbility)
     ):
         return USELESS
-    return _COMMANDS[type(action.command)](view, action)
+    return _price(view, action.command)
 
 
 # ── Printed rules ───────────────────────────────────────────────────────────
@@ -184,7 +186,7 @@ def _slot_value(view: Observation, slot: int) -> float:
 
 
 def _damage_value(view: Observation, target: Fighter, amount: int) -> float:
-    """Price ``amount`` damage: good on rivals and on the monsters of my turn."""
+    """Price ``amount`` damage: a loss for the seat itself, a gain for its rivals."""
     shielded = target.prevent_damage_instances or amount <= target.prevent_damage
     if shielded or target.hp <= 0:
         return 0
@@ -193,35 +195,38 @@ def _damage_value(view: Observation, target: Fighter, amount: int) -> float:
         return (-1 if target.seat == view.viewer else 1) * (
             _death_cost(target) if lethal else WOUND
         )
-    # The active player gets the rewards of a monster, however it dies.
+    # A monster gives its rewards to the active player, however it dies.
     return (1 if view.active == view.viewer else -1) * (
         _reward(target) if lethal else WOUND
     )
 
 
-def _fighter(view: Observation, target: Target) -> Fighter:
+def _fighter(view: Observation, target: PlayerTarget | MonsterTarget) -> Fighter:
     if isinstance(target, PlayerTarget):
         return _player(view, target.player_id)
-    assert isinstance(target, MonsterTarget)
     return next(m for m in view.monsters if m.slot == target.slot_index)
 
 
-def _gain(_view: Observation, effect: dict, _target: Target) -> float:
+def _gain(_view: Observation, effect: dict, _target: None) -> float:
     return effect["amount"]
 
 
-def _damage(view: Observation, effect: dict, target: Target) -> float:
+def _damage(
+    view: Observation, effect: dict, target: PlayerTarget | MonsterTarget
+) -> float:
     return _damage_value(view, _fighter(view, target), effect["amount"])
 
 
-def _damage_all(view: Observation, effect: dict, _target: Target) -> float:
+def _damage_all(view: Observation, effect: dict, _target: None) -> float:
     return sum(
         _damage_value(view, target, effect["amount"])
         for target in (*view.players, *view.monsters)
     )
 
 
-def _prevent(view: Observation, effect: dict, target: Target) -> float:
+def _prevent(
+    view: Observation, effect: dict, target: PlayerTarget | MonsterTarget
+) -> float:
     """Price a shield by the attack damage that waits on the stack."""
     attack = view.combat_preview
     if attack is None or not attack.finalized:
@@ -240,10 +245,9 @@ def _prevent(view: Observation, effect: dict, target: Target) -> float:
     )
 
 
-def _reroll(view: Observation, effect: dict, target: Target) -> float:
+def _reroll(view: Observation, effect: dict, target: RollTarget) -> float:
     """Price another attack roll by the faces that would turn a bad one."""
     attack = view.combat_preview
-    assert isinstance(target, RollTarget)
     if effect.get("operation", "reroll") != "reroll":
         return USELESS
     if attack is None or attack.roll is None or attack.roll_stack_id != target.stack_id:
@@ -256,13 +260,13 @@ def _reroll(view: Observation, effect: dict, target: Target) -> float:
     return faces if mine else 6 - faces
 
 
-def _cancel(view: Observation, _effect: dict, target: Target) -> float:
-    assert isinstance(target, StackItemTarget)
+def _cancel(view: Observation, _effect: dict, target: StackItemTarget) -> float:
     entry = next(entry for entry in view.stack if entry.stack_id == target.stack_id)
     return USELESS if entry.controller == view.viewer else LOOT
 
 
-_EFFECTS: dict[str, Callable[[Observation, dict, Target], float]] = {
+# The engine offers each effect only with the kind of target that it takes.
+_EFFECTS: dict[str, Callable[[Observation, dict, Any], float]] = {
     "gain_cents": _gain,
     "deal_damage_to_target": _damage,
     "aoe_damage": _damage_all,
@@ -273,8 +277,9 @@ _EFFECTS: dict[str, Callable[[Observation, dict, Target], float]] = {
 }
 
 
-def _use(view: Observation, rules: tuple[dict, ...], target: Target) -> float:
+def _use(view: Observation, card: CardView, target: AnyTarget | None) -> float:
     """Price the use of a card on a target."""
+    rules = _rules(card.instructions)
     known = [rule for rule in rules if rule.get("type") in _EFFECTS]
     if not known:
         return UNPRICED if target is None else USELESS
@@ -284,77 +289,64 @@ def _use(view: Observation, rules: tuple[dict, ...], target: Target) -> float:
 # ── Commands ────────────────────────────────────────────────────────────────
 
 
-def _play_loot(view: Observation, action: ActionView) -> float:
-    command = action.command
-    assert isinstance(command, PlayLoot)
-    card = next(card for card in view.hand if card.ref == command.card_ref)
-    return _use(view, _rules(card.instructions), command.target)
+def _price(view: Observation, command: Command) -> float:
+    match command:
+        case PlayLoot(card_ref, target):
+            return _use(view, _held(view.hand, card_ref.instance_id), target)
+        case ActivateItem(instance_id, target, ability_id=None):
+            return _use(view, _held(_me(view).items, instance_id), target)
+        case ActivateItem():
+            return USELESS  # an ability with its own ID
+        case ActivateCharacterAbility():
+            return _tap_character(view)
+        case AttackMonster(slot):
+            return _slot_value(view, slot)
+        case PlaceRevealedMonster(slot):
+            return -_slot_value(view, slot)  # cover the worst monster to fight
+        case ChooseTarget(target=target):
+            return _choose(view, target)
+    return _FIXED[type(command)]
 
 
-def _activate_item(view: Observation, action: ActionView) -> float:
-    command = action.command
-    assert isinstance(command, ActivateItem)
-    if action.ability != "tap":
-        return USELESS
-    item = next(i for i in _me(view).items if i.ref.instance_id == command.instance_id)
-    return _use(view, _rules(item.instructions), command.target)
+_FIXED: dict[type[Command], float] = {
+    PassPriority: PASS,
+    EndTurn: END_TURN,
+    DeclareAttack: ATTACK,
+    AttackMonsterDeck: 0,  # better than a losing fight
+    BuyShop: TREASURE,
+    DeclineDecision: 0,
+}
 
 
-def _tap_character(view: Observation, _action: ActionView) -> float:
+def _held(cards: tuple[CardView, ...], instance_id: InstanceId) -> CardView:
+    return next(card for card in cards if card.ref.instance_id == instance_id)
+
+
+def _tap_character(view: Observation) -> float:
     """Ask for another loot play on its own turn, once it cannot play more."""
     playable = any(isinstance(action.command, PlayLoot) for action in view.actions)
     needed = view.active == view.viewer and view.hand and not playable
     return TAP_CHARACTER if needed else USELESS
 
 
-def _attack(view: Observation, action: ActionView) -> float:
-    command = action.command
-    assert isinstance(command, AttackMonster)
-    return _slot_value(view, command.slot_index)
-
-
-def _place(view: Observation, action: ActionView) -> float:
-    """Cover the monster that is the worst to fight."""
-    command = action.command
-    assert isinstance(command, PlaceRevealedMonster)
-    return -_slot_value(view, command.slot_index)
-
-
-def _worth(view: Observation, card: CardView) -> float:
-    """Price a loot card in hand by the cents it gives, or as any loot card."""
-    rules = _rules(card.instructions)
-    cents = sum(r["amount"] for r in rules if r.get("type") == "gain_cents")
+def _worth(view: Observation, target: HandCardTarget) -> float:
+    """Price a loot card by the cents it gives, or like any other loot card."""
+    # The hand of a rival is hidden, so its cards all have the same price.
+    own = (card.instructions for card in view.hand if card.ref == target.card_ref)
+    rules = _rules(next(own, ()))
+    cents = sum(rule["amount"] for rule in rules if rule.get("type") == "gain_cents")
     return cents or LOOT
 
 
-def _choose(view: Observation, action: ActionView) -> float:
+def _choose(view: Observation, target: DecisionTarget) -> float:
     """Keep its own cards and take from rivals. Other choices are equal."""
-    command = action.command
-    assert isinstance(command, ChooseTarget)
-    target = command.target
-    if isinstance(target, HandCardTarget):
-        # A rival's hand is hidden, so its cards all have the same price.
-        own = (card for card in view.hand if card.ref == target.card_ref)
-        card = next(own, None)
-        price = LOOT if card is None else _worth(view, card)
-    elif isinstance(target, (ItemTarget, SoulTarget)):
-        price = TREASURE if isinstance(target, ItemTarget) else SOUL
-    else:
-        return 0
+    match target:
+        case HandCardTarget():
+            price = _worth(view, target)
+        case ItemTarget():
+            price = TREASURE
+        case SoulTarget():
+            price = SOUL
+        case _:
+            return 0
     return -price if target.player_id == view.viewer else price
-
-
-_COMMANDS: dict[type[Command], Callable[[Observation, ActionView], float]] = {
-    PassPriority: lambda _view, _action: PASS,
-    EndTurn: lambda _view, _action: END_TURN,
-    DeclareAttack: lambda _view, _action: ATTACK,
-    AttackMonsterDeck: lambda _view, _action: 0,  # better than a losing fight
-    DeclineDecision: lambda _view, _action: 0,
-    AttackMonster: _attack,
-    PlaceRevealedMonster: _place,
-    BuyShop: lambda _view, _action: TREASURE,
-    PlayLoot: _play_loot,
-    ActivateItem: _activate_item,
-    ActivateCharacterAbility: _tap_character,
-    ChooseTarget: _choose,
-}
