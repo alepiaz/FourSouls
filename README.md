@@ -58,7 +58,7 @@ python -m foursouls.batch run reports/b --games 50 --start 50 --policies combat 
 python -m foursouls.batch merge reports/all reports/a reports/b
 ```
 
-The first two commands play games 0–49 and 50–99 of the same batch, at the same time if you like. The third joins them into the files that one batch of 100 games would give. `--policies` takes one name for each seat, in seat order: `combat`, `economy` or `pass`. `games.jsonl` has one line for each game and `batch.json` has the configuration and the totals. `--trace N` also saves game N, which `python -m foursouls.scenario replay` can check. `--measure` also writes `performance.json` with the speed and peak memory of the run. [How it works](IMPL_STATUS.md#r1813-and-r186-batch-runs)
+The first two commands play games 0–49 and 50–99 of the same batch, at the same time if you like. The third joins them into the files that one batch of 100 games would give. `--policies` takes one name for each seat, in seat order: `combat`, `economy`, `pass` or `scoring`. `games.jsonl` has one line for each game and `batch.json` has the configuration and the totals. `--trace N` also saves game N, which `python -m foursouls.scenario replay` can check. `--measure` also writes `performance.json` with the speed and peak memory of the run. [How it works](IMPL_STATUS.md#r1813-and-r186-batch-runs)
 
 ### Play interactively (CLI)
 
@@ -82,13 +82,14 @@ run(game)          # interactive loop
 
 ### Available bots
 
-Bots live in `agents/` and can be used to drive the game programmatically. Each policy receives the acting seat's `Observation`, with the same offered commands as the CLI and no hidden cards. They are simple test policies. The combat bot, for example, never buys, activates items or plays loot in the fixed panel, so its games say nothing about card strength.
+Bots live in `agents/` and can be used to drive the game programmatically. Each policy receives the acting seat's `Observation`, with the same offered commands as the CLI and no hidden cards. They are test policies, not strong players. The combat bot never buys, activates items or plays loot in the fixed panel, so its games say nothing about card strength. The scoring bot does all of these.
 
 | Bot | File | Behaviour |
 |-----|------|-----------|
 | `combat_bot` | `agents/combat_bot.py` | Always attacks when possible |
 | `economy_bot` | `agents/economy_bot.py` | Prioritises buying and looting |
 | `pass_bot` | `agents/pass_bot.py` | Always passes priority (useful in tests) |
+| `scoring_bot` | `agents/scoring_bot.py` | Scores every offered command and takes the best: plays loot, buys, uses items and attacks. [How it decides](IMPL_STATUS.md#r19-scoring-policy) |
 
 ```python
 from agents.combat_bot import choose_command
@@ -101,6 +102,8 @@ for _ in range(4_000):
 
 print("won" if game.game_over else "command cap reached")
 ```
+
+The scoring bot needs an RNG for each seat, to choose between equal offers. `scoring_policy(RNG(1))` returns the function to call instead of `choose_command`.
 
 ---
 

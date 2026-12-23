@@ -398,9 +398,9 @@ A profile assigns characters by seat. It does not follow the official setup, and
 
 ### R18.1–3 and R18.6 batch runs
 
-[batch.py](foursouls/batch.py) plays a range of game indexes without an interface and adds up the results. `run_seed` now takes one policy for each seat. Without that argument every seat uses the combat bot, so the fixed panel does not change. A policy receives only the `Observation` of its own seat. [registry.py](agents/registry.py) gives the three bots the names that a batch records.
+[batch.py](foursouls/batch.py) plays a range of game indexes without an interface and adds up the results. `run_seed` now takes one policy for each seat. Without that argument every seat uses the combat bot, so the fixed panel does not change. A policy receives only the `Observation` of its own seat. [registry.py](agents/registry.py) gives the four bots the names that a batch records.
 
-**Seeds.** Each RNG seed is the first 8 bytes of the SHA-256 of `master seed/game index/stream`. The stream is `referee`, or `policy-N` for the seat at position N. A game therefore does not depend on the games before it, and a policy that draws numbers cannot move the dice or the shuffles. The current bots draw none. Two batches with the same master seed use the same referee seeds whatever their policies, which is what a paired comparison needs.
+**Seeds.** Each RNG seed is the first 8 bytes of the SHA-256 of `master seed/game index/stream`. The stream is `referee`, or `policy-N` for the seat at position N. A game therefore does not depend on the games before it, and a policy that draws numbers cannot move the dice or the shuffles. Only the [scoring bot](#r19-scoring-policy) draws numbers, to choose between equal offers. Two batches with the same master seed use the same referee seeds whatever their policies, which is what a paired comparison needs.
 
 **Files.** `games.jsonl` has one line for each game: index, seed, turns, commands by kind, outcome, winner, cap or error evidence, and the trace and final digests. The outcome is the observed reason for the end of the game: win, tie, cap or error. `batch.json` has the revision, Python version, full profile, deck hash, policies, master seed, cap, totals, and the SHA-256 of `games.jsonl`. It is written last, so a directory without it is an unfinished batch. A finished batch is never overwritten.
 
@@ -440,6 +440,48 @@ Speed of games 0–9, 29,258 commands, three runs alone on the machine: 0.47 to 
 This was checked by changing one field at a time in the states after 0, 137 and 701 commands of seed 0. Fields that those states do not use were not tested.
 
 **Limits.** The revision is that of the checkout that holds the code, or `GITHUB_SHA` when it is set. It does not show uncommitted changes, so run a batch from a clean checkout. The cap cannot exceed the 4,000 commands that replay accepts. [Tests](tests/unit/test_batch.py)
+
+### R19 scoring policy
+
+[scoring_bot.py](agents/scoring_bot.py) is the first bot that buys, uses items, plays loot and attacks in the same game. It gives each offered command a score, roughly its worth to the seat in cents, and takes the highest. Its own RNG settles a tie. It reads only its seat's `Observation`. What a card does comes from the rules on the visible card, so no card has a rule of its own in the bot.
+
+| Situation | Choice |
+|---|---|
+| Its own turn | First a purchase, loot and items with a use, the highest score first. A purchase counts as 10 cents, so it comes before most loot. Then the character's extra loot play, an attack and the end of the turn. While its own card or ability waits on the stack, it passes. |
+| Attack | It always attacks when it can. It estimates each fight from the numbers in play (HP, attack, the roll needed, bonuses and shields) and compares the reward with the cost of a death. It takes the best estimate. When every estimate is negative, it attacks the monster deck. |
+| Revealed monster | It covers the monster with the worst estimate. |
+| Damage from its own cards | It adds up the rewards of the monsters that should die, the losses of its rivals and its own losses. It takes the best target, and keeps the card when the total is not positive. For Mama Mega it also counts the item, which the tap destroys. |
+| Attack rolls | It rerolls its own misses and the hits of its rivals, counting the bonus of the items in play. |
+| Shields | It uses one only against attack damage that already waits on the stack, and only if the shield changes the estimate. It protects itself, and on the turn of a rival the monster under attack. |
+| Cancelling | It cancels cards and abilities of rivals, whatever they do, and never its own. |
+| Decisions | It gives up its cheapest loot card. When it chooses an item, a soul or a loot card, it takes from rivals before itself. Every other choice is random. |
+
+**Reference batches, 23 December 2026.** Games 0–99 of master seed 0, scoring bot on both seats, 4,000-command cap, conservation on. No ties, caps or errors in either batch.
+
+| | `mixed-edition-demo` at 0¢ | `mixed-edition-demo-3c` |
+|---|---|---|
+| Wins | 100 (P1 52, P2 48) | 100 (P1 49, P2 51) |
+| Commands | 117,482 | 115,449 |
+| Commands per game, lowest, median and highest | 307, 1,070.5 and 2,647 | 316, 1,054.5 and 2,692 |
+| Purchases | 803 | 865 |
+| Item activations | 3,447 | 3,380 |
+| Loot plays | 3,060 | 2,979 |
+| SHA-256 of `games.jsonl` | `44b8dc6b93df542788026fa8cade827a967d35b115ecac4d232c8f2f8cc119f5` | `0084afebfabc6648b43de0c68024a6a0c57f84e1947d802e78852508cee43b35` |
+
+One game at 0¢ has no purchase. In runs made one after the other on the [machine above](#r1813-and-r186-batch-runs), the scoring bot played about as many commands per second as the combat bot: 904 and 1,091 against 922 and 887, on battery power. Its games need fewer commands, on average 1,175 at 0¢ against 2,620. Peak memory was 42 MiB.
+
+**Limits.**
+
+- A batch counts commands by kind, not by card. It does not show which cards were offered, bought or used.
+- It does not read the abilities of monsters, so some estimates are wrong. The clearest cases are two cards of the demo decks, with three copies each. It counts a 4 and a 5 as hits on Carrion Queen, who prevents that combat damage, so it fights her more often than she is worth. It counts Headless Horseman as dead the first time his HP run out in a turn, although he prevents that death. So it can spend Mama Mega or Gold Bomb!! on him and get no reward.
+- The estimates use what is on the table now. They leave out responses, later rerolls and abilities that trigger on a death.
+- Loot with an effect that the bot cannot price is played only when it needs no target. The same holds for the plain tap of an item. It never uses an item ability that has its own ID, because the view does not give its cost as a number.
+- It does not work out what the choice of a player or a vote will do, so it chooses at random and can choose itself. Mulliboom, Greedling and Death ask for such a choice. No card of the two demo profiles does.
+- It does not answer damage from outside combat, and it ignores roll bonuses that have a condition.
+- The reference batches have two seats. With three or four, some games pass 4,000 commands, and some can never end: the demo decks hold nine souls, so all of them can be taken while nobody has four. One example has three seats, 0¢, referee seed 4 and policy seeds 4000, 4001 and 4002. After 30,000 commands it was still running, with three souls for each seat.
+- The prices are estimates. Nothing here measures how strong the bot is, and a win rate from these batches says nothing about a card.
+
+The fixed panel still uses the combat bot and did not change. [Tests](tests/unit/test_scoring_bot.py)
 
 ### Local onboarding verification
 
