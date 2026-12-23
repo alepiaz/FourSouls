@@ -501,15 +501,14 @@ The steps, in order:
 
 *Test* that A Penny! gives 1¢ and 2 Cents! gives 2¢ within the stated uncertainty, or explain the gap, for example by the loot play they use. A second run reproduces the values. Recording changes no command, event or digest.
 
-### R19 — Learned, search and language-model bots
+### R19 — Learned and language-model bots
 
 XL, split by bot. **Enter when** the [first controlled comparison](#r1913--r196--first-controlled-comparison) is published. Requested by the maintainer on 23 December 2026.
 
-**Goal.** Stronger bots, as separate deliveries in this order: a learned evaluation bot, a Monte Carlo bot, then one driven by a language model (LLM). All of them read only their seat's `Observation` and choose only among the offered commands.
+**Goal.** Stronger bots, as separate deliveries in this order: a learned evaluation bot, then one driven by a language model (LLM). The Monte Carlo bot is [R28.4](#r284--longer-look-ahead). Both bots here read only their seat's `Observation` and choose only among the offered commands.
 
 - **Learned evaluation.** A simple statistical model, such as a regression, estimates the chance of winning from what the seat can see. The bot picks the command that raises it most. Train the model on recorded batch games and test it on games it has not seen. Save its version and a reference to its training data. The same seed and model give the same game.
 - **Limit of the learned model.** It may support the [card values](#r19--expected-card-value-in-cents), but its estimates come from correlation, so on their own they are not evidence of a card's value.
-- **Monte Carlo.** Go beyond the [look-ahead](#r283--look-ahead-on-imagined-games) and reuse its imagined games, without a second simulator. Sample hidden cards from what the seat can know, never from a copy of the real game. Use a separate seeded RNG and a budget counted in simulations, not in time, so the same seed gives the same game. One full game takes [about a second](IMPL_STATUS.md#r19-scoring-policy) today with the scoring bot, so measure the cost first and consider short simulations that end with the learned model's estimate.
 - **LLM.** Its answers are not reproducible, so save the model version, the prompt and every choice, and replay from the saved commands without calling the model. An invalid answer falls back to the scoring bot and is counted. This bot is optional and stays out of CI and the panels. It has a cost limit per game, and API keys never enter the repository or the traces.
 - **Options, only if a measured need appears.** Tune the scoring bot's prices by playing variants against each other, as a cheap baseline. Calculate dice outcomes exactly for short decisions such as attacks, as a component of another bot. Tuned prices are not evidence of a card's value either.
 - **Reinforcement learning** stays [out of scope](#out-of-scope). The learned bot trains on recorded games of existing bots, not by playing against itself.
@@ -518,10 +517,14 @@ XL, split by bot. **Enter when** the [first controlled comparison](#r1913--r196-
 
 ### R28.4 — Longer look-ahead
 
-XL. Split it before it starts. **Enter when** [R28.3](#r283--look-ahead-on-imagined-games) is merged and a measured case shows that the end of the turn is too early to stop. Approved by the maintainer with R28 on 23 December 2026.
+XL. This is the Monte Carlo bot. Split it before it starts. **Enter when** [R28.3](#r283--look-ahead-on-imagined-games) is merged and a measured case shows that the end of the turn is too early to stop. Approved by the maintainer with R28 on 23 December 2026.
 
 - Try answers while something is on the stack. The imagined game must then rebuild the stack and its pending choices.
 - Look through the turn of a rival. A prototype with 4 games for each offer won 42% ± 15 of 52 games against `scoring`, so it needs more games or a better value at the end.
+- Reuse the imagined games of R28.3, without a second simulator. Hidden cards still come from what the seat can know, never from a copy of the real game. The policy keeps its own seeded RNG and a budget counted in simulations, not in time, so the same seed gives the same game.
+- Measure the cost first. One full game takes [about a second](IMPL_STATUS.md#r19-scoring-policy) today with the scoring bot, so consider short simulations that end with the estimate of the [learned model](#r19--learned-and-language-model-bots), if it exists by then.
+
+**Exit.** Compare it with `scoring` and `lookahead` on paired seeds with reversed seats. Publish the result and the cost per decision, even if the bot is weaker.
 
 ### R27.1–5 — Graphical alpha
 
