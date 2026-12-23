@@ -432,6 +432,40 @@ M. **Enter when** correctness contracts are stable and there is a measurable que
 - Million-game runs and multiprocessing belong here. The first comparison does not need them: at the [measured speed](IMPL_STATUS.md#r1813-and-r186-batch-runs), 500 games take about 16 minutes in one process with the combat bot and about 7 with the scoring bot, and shards can run side by side.
 - Measure on controlled hardware, log settings and profiles. Adopt only measured gains with identical outcomes and digests.
 
+### R19 — Expected card value in cents
+
+XL, split into the three steps below. **Enter when** the [first controlled comparison](#r1913--r196--first-controlled-comparison) is published. Requested by the maintainer on 23 December 2026.
+
+**Goal.** Give every card a value in one unit, where A Penny! (`b2-a_penny`) is worth 1¢. The idea comes from expected goals (xG) in football: estimate what a card should be worth in a situation, then compare it with what the card produced.
+
+- **Working definition,** which the study must test: a card is worth the number of cents that would raise its owner's chance of winning by the same amount.
+- **Record.** For each card, save the expected value, the value produced, the sample size and the uncertainty, split by situation, for example turn, cents and souls. Each value names its profile, bot and number of seats, because it can change with them. Build on the per-card record of the [exposure pilot](#r19--exposure-pilot), without widening the pilot.
+- **Method.** Compare games with and without the card on paired seeds. A win rate among the games where the card appeared is not enough, because owning cards also follows from winning. A [paper on Magic drafts](https://arxiv.org/abs/2604.18314) explains why such win rates can be heavily biased, even though players find them useful. A ranking built from correlation alone stays [out of scope](#out-of-scope).
+- **Bot prices are not evidence.** The [scoring bot](IMPL_STATUS.md#r19-scoring-policy) already uses prices in cents, such as 10 for a purchase. They are assumptions and never show what a card is worth.
+
+The steps, in order:
+
+1. **Loot and treasure items.**
+2. **Monsters and events,** after [deciding](#decisions) whose value is measured and how to count rewards, souls and the risk of death.
+3. **Rooms,** after [R22.5](#r222-and-r225--room-deck-and-first-room-cards). A room affects the whole table for a variable time, so "no single number is meaningful" is a valid result.
+
+*Test* that A Penny! gives 1¢ and 2 Cents! gives 2¢ within the stated uncertainty, or explain the gap, for example by the loot play they use. A second run reproduces the values. Recording changes no command, event or digest.
+
+### R19 — Learned, search and language-model bots
+
+XL, split by bot. **Enter when** the [first controlled comparison](#r1913--r196--first-controlled-comparison) is published. Requested by the maintainer on 23 December 2026.
+
+**Goal.** Stronger bots, as separate deliveries in this order: a learned evaluation bot, a Monte Carlo bot, then one driven by a language model (LLM). All of them read only their seat's `Observation` and choose only among the offered commands.
+
+- **Learned evaluation.** A simple statistical model, such as a regression, estimates the chance of winning from what the seat can see. The bot picks the command that raises it most. Train the model on recorded batch games and test it on games it has not seen. Save its version and a reference to its training data. The same seed and model give the same game.
+- **Limit of the learned model.** It may support the [card values](#r19--expected-card-value-in-cents), but its estimates come from correlation, so on their own they are not evidence of a card's value.
+- **Monte Carlo.** Simulate with hidden cards sampled from what the seat can know, never from a copy of the real game. Use a separate seeded RNG and a budget counted in simulations, not in time, so the same seed gives the same game. One full game takes [about a second](IMPL_STATUS.md#r19-scoring-policy) today with the scoring bot, so measure the cost first and consider short simulations that end with the learned model's estimate.
+- **LLM.** Its answers are not reproducible, so save the model version, the prompt and every choice, and replay from the saved commands without calling the model. An invalid answer falls back to the scoring bot and is counted. This bot is optional and stays out of CI and the panels. It has a cost limit per game, and API keys never enter the repository or the traces.
+- **Options, only if a measured need appears.** Tune the scoring bot's prices by playing variants against each other, as a cheap baseline. Calculate dice outcomes exactly for short decisions such as attacks, as a component of another bot. Tuned prices are not evidence of a card's value either.
+- **Reinforcement learning** stays [out of scope](#out-of-scope). The learned bot trains on recorded games of existing bots, not by playing against itself.
+
+**Exit.** Compare each bot with the scoring bot on paired seeds with reversed seats. Publish the result and the cost per decision, even if the bot is weaker. Then repeat the card values with the strongest reproducible bot, to see which ones depend on the bot.
+
 ### R27.1–5 — Graphical alpha
 
 L. **Enter when** R17 views and a stable profile exist and the human value is confirmed. It needs no full catalog. Licence checks may start earlier. So may the [interaction prototype](#r271--graphical-interaction-prototype), which is in NEXT and sets the layout for this slice. Full task wording is in the [previous roadmap][prev-r27].
@@ -463,6 +497,19 @@ XL. **Enter when** the alpha is done and effect feedback, accessibility and conf
 ### CI 6b — `src/` layout
 
 L. **Enter when** 6a and 1c are done **and** a documented benefit justifies the move. One atomic PR moves `foursouls` and `agents` and aligns setuptools, package data, Pyright, tests, scripts, helpers and the quality runner. Editable install and wheel pass, thresholds stay equivalent, fingerprints change only by path, and the panel matches for every seed.
+
+### Four Souls Rebalanced — Feasibility study
+
+XL. **Enter when** the [R27.10 release](#r27610--graphical-beta-and-release) is done and [card values](#r19--expected-card-value-in-cents) exist with at least two different bots. Requested by the maintainer on 23 December 2026. It has no milestone ID, like the Engineering quality tasks.
+
+**Goal.** At the very end of the project, use the collected statistics to decide whether a rebalanced version of Four Souls is worth making.
+
+- **Deliver first** a report for the maintainer's decision: which cards or rules are out of line, by how much and with what uncertainty. "Change nothing" is a valid outcome.
+- **If the maintainer approves,** propose small changes to the text or numbers of single cards, or to single gameplay rules. Each has its evidence and expected effect, and is tested alone before being combined.
+- **Official cards and rules stay unchanged.** Variants use the existing loaders and rulesets, with their own IDs and profile. They never count towards the 287 designs and are never presented as official.
+- **Publishing** it outside the repository needs a rights check and a separate decision.
+
+*Test* each change on new seeds, not those that revealed the problem, and check its effect on other cards. Add games between people, because statistics do not measure fun.
 
 ## OUT OF SCOPE
 
@@ -505,6 +552,13 @@ flowchart LR
   C -.difficulty labels.-> GB
   Z --> GR
   C6 --> GR
+
+  C --> CV[R19: card values]
+  C --> SB[R19: stronger bots]
+  RC -.rooms step.-> CV
+  CV --> RB[Rebalanced: feasibility study]
+  SB --> RB
+  GR --> RB
 ```
 
 | Goal | Critical path | Free to run in parallel |
@@ -514,6 +568,7 @@ flowchart LR
 | Rooms | Room deck → room cards | Choosing the first pack |
 | Package | 6a → 6c. Separately, 6a + 1c → 6b if justified | 2b, 5c and mutation targets |
 | Client | R17.3 targets and prompts → interaction prototype → alpha, which also needs a profile → beta → release with R18.6, R26 and packaging | Targets and prompts, the prototype and licence checks |
+| Card values and rebalancing | Comparison → card values and stronger bots → feasibility study, which also needs the R27 release. The rooms step of the card values needs the room cards | Card values and stronger bots, once the comparison is published |
 
 This is an order of dependencies, not a time estimate. Delivered foundations (the replay baseline, the game profiles, the batch runs, the scoring policy, Chest identity, the group-damage migrations, R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
 
@@ -565,6 +620,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | Does an "enters play" ability of the starting room trigger during setup, and does it resolve before the first turn? | R22.2, before a room such as Dice Room 1. The rulebook does not say. |
 | Who are the attacker and defender in Satan!'s text? | R26, before the card. |
 | Is Conjoined Fatty a Base Game V2 design? | R26, before certification. The official entry found was Summer of Isaac. |
+| Whose value is measured for a monster, an event or a room? | R19, before step 2 of the [card values](#r19--expected-card-value-in-cents). Decide also how to count rewards, souls and the risk of death. |
 
 For other per-card ambiguities the audit row records the dispute. Add the official citation and a test that tells the readings apart. Unresolved designs stay out of certified totals.
 
