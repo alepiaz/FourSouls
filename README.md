@@ -58,7 +58,7 @@ python -m foursouls.batch run reports/b --games 50 --start 50 --policies combat 
 python -m foursouls.batch merge reports/all reports/a reports/b
 ```
 
-The first two commands play games 0–49 and 50–99 of the same batch, at the same time if you like. The third joins them into the files that one batch of 100 games would give. `--policies` takes one name for each seat, in seat order: `combat`, `economy` or `pass`. `games.jsonl` has one line for each game and `batch.json` has the configuration and the totals. `--trace N` also saves game N, which `python -m foursouls.scenario replay` can check. [How it works](IMPL_STATUS.md#r1813-and-r186-batch-runs)
+The first two commands play games 0–49 and 50–99 of the same batch, at the same time if you like. The third joins them into the files that one batch of 100 games would give. `--policies` takes one name for each seat, in seat order: `combat`, `economy` or `pass`. `games.jsonl` has one line for each game and `batch.json` has the configuration and the totals. `--trace N` also saves game N, which `python -m foursouls.scenario replay` can check. `--measure` also writes `performance.json` with the speed and peak memory of the run. [How it works](IMPL_STATUS.md#r1813-and-r186-batch-runs)
 
 ### Play interactively (CLI)
 
