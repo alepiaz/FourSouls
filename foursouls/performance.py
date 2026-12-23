@@ -58,6 +58,6 @@ def performance(manifest: dict, seconds: float, traces: Collection[int]) -> dict
         "log": {
             "events_in_memory": "last command",
             "trace": "digest",
-            "full_traces": sorted(traces),
+            "full_traces": sorted(set(traces)),
         },
     }

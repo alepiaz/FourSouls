@@ -225,7 +225,7 @@ def test_batch_keeps_only_the_chosen_trace_and_one_game_at_a_time(
 
 
 def test_measurement_is_written_beside_an_unchanged_batch(tmp_path, monkeypatch):
-    options = ["--games", 2, "--start", 3, "--cap", 30, "--trace", 4]
+    options = ["--games", 2, "--start", 3, "--cap", 30, "--trace", 4, "--trace", 4]
     assert _main(monkeypatch, "run", tmp_path / "plain", *options) == 0
     assert not (tmp_path / "plain" / batch.PERFORMANCE).exists()
     clock = iter([10.0, 14.0])
