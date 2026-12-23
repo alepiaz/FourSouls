@@ -36,6 +36,8 @@ TAIL = 200  # last commands that explain why a game reached its cap
 DEFAULT_PROFILE = MIXED_EDITION_DEMO.profile_id
 # What each game of the fixed panel must give: DEFAULT_PROFILE, SEEDS and CAP.
 EXPECTED_PANEL = Path(__file__).parent / "data" / "fixed_panel.json"
+# The games of a run, never named like the expected file: no output overwrites it.
+ACTUAL_PANEL = "actual_panel.json"
 EXPECTED_FIELDS = ("seed", "commands", "winner", "trace_sha256", "final_sha256")
 
 
@@ -499,7 +501,7 @@ def _panel_changes(expected, results, output):
     actual = [{key: row[key] for key in EXPECTED_FIELDS} for row in results]
     # One line for each game, so a diff shows which ones changed.
     lines = ",\n".join(json.dumps(row) for row in actual)
-    (output / EXPECTED_PANEL.name).write_bytes(f"[\n{lines}\n]\n".encode())
+    (output / ACTUAL_PANEL).write_bytes(f"[\n{lines}\n]\n".encode())
     return [
         {"seed": now["seed"], "expected": before, "actual": now}
         for before, now in zip(expected, actual, strict=True)
@@ -606,7 +608,7 @@ def main():
         print(
             f"PANEL_CHANGED first at seed {changes[0]['seed']}, "
             f"{len(changes)} of {len(SEEDS)} games. If this is intended, replace "
-            f"{EXPECTED_PANEL} with {args.output / EXPECTED_PANEL.name} "
+            f"{EXPECTED_PANEL} with {args.output / ACTUAL_PANEL} "
             "and explain the change in the same PR."
         )
     failed = report["totals"]["errors"] or report["divergences"] or blocked or changes

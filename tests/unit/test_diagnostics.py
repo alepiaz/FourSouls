@@ -124,7 +124,8 @@ def test_one_altered_value_fails_and_names_its_seed(
     expected_panel.write_text(json.dumps(altered), encoding="utf-8")
     before = expected_panel.read_bytes()
 
-    code, report = _panel_command(monkeypatch, tmp_path / "report")
+    # Even when the output directory is the one that holds the expected file.
+    code, report = _panel_command(monkeypatch, expected_panel.parent)
     assert code == 1
     assert report["panel_changes"] == [
         {"seed": 1, "expected": altered[1], "actual": right[1]}
@@ -133,8 +134,8 @@ def test_one_altered_value_fails_and_names_its_seed(
     assert expected_panel.read_bytes() == before  # the command never updates it
 
     # A person accepts the change by copying the values of that run.
-    copy = tmp_path / "report" / expected_panel.name
-    expected_panel.write_bytes(copy.read_bytes())
+    actual = expected_panel.with_name(diagnostics.ACTUAL_PANEL)
+    expected_panel.write_bytes(actual.read_bytes())
     assert _panel_command(monkeypatch, tmp_path / "again")[0] == 0
 
 
@@ -163,7 +164,7 @@ def test_any_other_panel_is_not_compared(
     expected_panel.unlink()  # not even read
     code, report = _panel_command(monkeypatch, tmp_path / "report", *options)
     assert (code, report["panel_changes"]) == (0, None)
-    assert not (tmp_path / "report" / expected_panel.name).exists()
+    assert not (tmp_path / "report" / diagnostics.ACTUAL_PANEL).exists()
 
 
 def test_incomplete_expected_panel_stops_before_the_first_game(
@@ -183,7 +184,8 @@ def test_committed_panel_has_the_layout_that_the_command_writes(tmp_path):
     rows = json.loads(committed)
     assert [row["seed"] for row in rows] == list(range(20))
     assert diagnostics._panel_changes(rows, rows, tmp_path) == []
-    assert (tmp_path / "fixed_panel.json").read_text(encoding="utf-8") == committed
+    actual = tmp_path / diagnostics.ACTUAL_PANEL
+    assert actual.read_text(encoding="utf-8") == committed
 
 
 @pytest.mark.parametrize(
