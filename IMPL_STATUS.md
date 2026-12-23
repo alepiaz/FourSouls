@@ -396,11 +396,28 @@ A profile assigns characters by seat. It does not follow the official setup, and
 
 **Files.** `games.jsonl` has one line for each game: index, seed, turns, commands by kind, outcome, winner, cap or error evidence, and the trace and final digests. The outcome is the observed reason for the end of the game: win, tie, cap or error. `batch.json` has the revision, Python version, full profile, deck hash, policies, master seed, cap, totals, and the SHA-256 of `games.jsonl`. It is written last, so a directory without it is an unfinished batch. A finished batch is never overwritten.
 
+**Summary mode.** A batch does not keep the commands and events of a game. `run_seed` adds each one to the trace digest as it is played and keeps only the kinds of the last 200 commands, which the diagnosis of a capped game reads. The digest is the same as the digest of the whole trace, so batch files, fixed panel and scenarios have the same bytes as before. The engine's own event log holds only the events of the last command. A command whose events cannot be written as JSON now ends its game as an error, with the commands before it still counted. Before, it stopped the whole batch.
+
 **Merge.** Shards must be adjacent, in order, and have the same configuration, revision and Python version. `merge` checks the digest of each shard and counts the totals again from the games. It refuses shards whose revision is `unavailable`, because they may come from different code. The result has the same bytes as one single batch. Wins, ties, caps and errors must add up to the games requested, otherwise the batch stays unfinished. Wins by seat count only games whose outcome is a win.
 
-**Traces.** `--trace N` saves game N in the version 1 scenario format, so replay checks it without running the policies again. The trace of a game that failed stops before the failing command, and its replay can report a different final state. A game that fails on its first command has no command to replay, so replay refuses its trace. Traces are not part of the batch files. Any game can be played again alone with `--start N --games 1`.
+**Traces.** `--trace N` keeps the whole trace of game N, only until it is saved in the version 1 scenario format, so replay checks it without running the policies again. The trace of a game that failed stops before the failing command, and its replay can report a different final state. A game that fails on its first command has no command to replay, so replay refuses its trace. Traces are not part of the batch files. Any game can be played again alone with `--start N --games 1`.
 
-**Measured on 23 December 2026.** Games 0–99 of master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats: 85 wins (P1 39, P2 46), 15 caps, no ties or errors, 261,981 commands. The SHA-256 of `games.jsonl` is `4f81e9553214f3bb91341732a273d7cafd9ed70abb5baeb7c82e9088bfd75f9f`. The 15 capped games are long, not stalled: with a higher cap each one ends in a win, after 4,128 to 6,636 commands. In all 15 the monster fought most is Carrion Queen, which takes combat damage only on a roll of 6, and the combat bot keeps attacking the first monster it is offered. In one game no monster dies in the last 2,985 commands before the cap. Seeds 0–19 of the fixed panel do not show this.
+**Reference batch, 23 December 2026.** Games 0–99 of master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats: 85 wins (P1 39, P2 46), 15 caps, no ties or errors, 261,981 commands. The SHA-256 of `games.jsonl` is `4f81e9553214f3bb91341732a273d7cafd9ed70abb5baeb7c82e9088bfd75f9f`. The 15 capped games are long, not stalled: with a higher cap each one ends in a win, after 4,128 to 6,636 commands. In all 15 the monster fought most is Carrion Queen, which takes combat damage only on a roll of 6, and the combat bot keeps attacking the first monster it is offered. In one game no monster dies in the last 2,985 commands before the cap. Seeds 0–19 of the fixed panel do not show this.
+
+**Memory and speed.** `run --measure` also writes `performance.json` with the games and commands per second, the peak memory of the process, the machine, the Python version and the log settings. It is not part of the batch files, because it differs in every run, and `merge` ignores it. For a true peak, run one batch in each process. [performance.py](foursouls/performance.py)
+
+Peak memory, with one process for each row. Master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats, conservation on:
+
+| Games | Commands | Keeping each trace (`6f686d5`) | Summary mode (R18-batch-runs-2) |
+|---|---|---|---|
+| 1 | 4,000 | 45.3 MiB | 40.2 MiB |
+| 25 | 69,745 | 52.2 MiB | 43.3 MiB |
+| 50 | 131,352 | 52.9 MiB | 43.1 MiB |
+| 100 | 261,981 | not measured | 43.8 MiB |
+
+Peak memory stops growing after the first games. It did not grow with the batch before either, because rows were already written one at a time. The saving is the trace of the longest games. Game 0 alone with `--trace 0` needs 48.0 MiB. Both versions wrote the same `games.jsonl` for 1, 25 and 50 games.
+
+Speed of games 0–9, 29,258 commands, three runs alone on the machine: 0.47 to 0.49 games and 1,378 to 1,425 commands per second. The machine is an AMD Ryzen 7 5700U with 16 logical CPUs, Windows 11 and Python 3.12.16, with no full traces. The memory runs shared the machine, so their speed is not a reference.
 
 **What the final digest does not cover.** Two games with the same final digest can still differ in the fields below. The trace digest covers every command and event, so compare both.
 

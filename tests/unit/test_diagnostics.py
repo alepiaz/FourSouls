@@ -1,6 +1,9 @@
 """The diagnostic contract, independently of the full CI panel."""
 
+from collections import Counter
 from pathlib import Path
+
+import pytest
 
 from foursouls import diagnostics
 from foursouls.cards.loot import LOOT_COIN
@@ -85,6 +88,63 @@ def test_diagnostic_detects_illegal_policy(monkeypatch):
     assert result.summary["commands"] == 0
     assert "illegal command" in result.summary["error"]["message"]
     assert result.summary["error"]["attempted"]["command"]["slot_index"] == 99
+
+
+@pytest.mark.parametrize("commands", [1, 199, 200, 201, 320])
+def test_summary_run_equals_the_run_that_keeps_its_trace(commands):
+    full = diagnostics.run_seed(3, commands)
+    summary = diagnostics.run_seed(3, commands, keep_trace=False)
+    assert summary.summary == full.summary
+    assert summary.trace == []
+    assert len(full.trace) == commands + 1  # setup, then every command
+    assert full.summary["trace_sha256"] == diagnostics._digest(full.trace)
+    last = [row["command"]["kind"] for row in full.trace[1:]][-200:]
+    assert full.summary["cap_evidence"]["tail_commands"] == Counter(last)
+
+
+def test_summary_run_of_a_won_game_equals_the_full_run():
+    full = diagnostics.run_seed(10)
+    assert full.summary["outcome"] == "win"
+    assert diagnostics.run_seed(10, keep_trace=False).summary == full.summary
+    assert full.summary["trace_sha256"] == diagnostics._digest(full.trace)
+
+
+def test_run_that_fails_at_setup_has_an_empty_trace(monkeypatch):
+    def broken_setup(*args, **options):
+        raise RuntimeError("no game")
+
+    monkeypatch.setattr(diagnostics, "build_game", broken_setup)
+    result = diagnostics.run_seed(0, 2)
+    assert (result.summary["outcome"], result.trace) == ("error", [])
+    assert result.summary["trace_sha256"] == diagnostics._digest([])
+
+
+@pytest.mark.parametrize("keep_trace", [True, False])
+def test_command_that_cannot_be_recorded_ends_the_game_in_error(
+    monkeypatch, keep_trace
+):
+    step = Game.step
+
+    def unreadable_third_step(game, command, *, actor=None):
+        nonlocal steps
+        steps += 1
+        result = step(game, command, actor=actor)
+        if steps == 3:
+            discarded = CardDiscarded(actor, {"not", "JSON"}, "loot", "test")
+            return StepResult(events=(*result.events, discarded))
+        return result
+
+    steps = 0
+    monkeypatch.setattr(Game, "step", unreadable_third_step)
+    result = diagnostics.run_seed(0, 5, keep_trace=keep_trace)
+    summary = result.summary
+    assert (summary["outcome"], summary["commands"]) == ("error", 2)
+    assert summary["error"]["type"] == "TypeError"
+    assert summary["error"]["command_index"] == 3
+    assert summary["error"]["attempted"]["command"]["kind"] == "PASS"
+    assert sum(summary["command_counts"].values()) == 2
+    assert len(result.trace) == (3 if keep_trace else 0)
+    assert summary["final"] is not None
 
 
 def test_first_divergence_reports_boundary():
