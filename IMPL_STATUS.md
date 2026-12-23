@@ -447,34 +447,36 @@ This was checked by changing one field at a time in the states after 0, 137 and 
 
 | Situation | Choice |
 |---|---|
-| Its own turn | Loot and items with a use first, then a purchase, then the character's extra loot play, then an attack, then end of turn. While its own card or ability waits on the stack, it passes. |
+| Its own turn | First a purchase, loot and items with a use, the most valuable first. A purchase counts as 10 cents, so it comes before most loot. Then the character's extra loot play, an attack and the end of the turn. While its own card or ability waits on the stack, it passes. |
 | Attack | It always attacks when it can. It compares the chance to win and the reward with the cost of a death, and takes the best monster. When every fight in play loses value, it attacks the monster deck. |
 | Revealed monster | It covers the worst monster to fight. |
-| Damage | It aims where the rewards or the losses of a rival are worth most, and never where it loses more than it gains. |
+| Damage from its own cards | It aims where the rewards or the losses of a rival are worth most, and does not use a card that costs it more than it gives. For Mama Mega it also counts the item, which the tap destroys. |
 | Attack rolls | It rerolls its own misses and the hits of its rivals, counting the bonus of the items in play. |
 | Shields | It uses one only against attack damage that already waits on the stack, and only if the shield changes the result. |
 | Cancelling | It cancels only cards and abilities of rivals. |
-| Decisions | It gives up its cheapest loot card, and takes from rivals before itself. |
+| Decisions | It gives up its cheapest loot card. When it chooses an item, a soul or a loot card, it takes from rivals before itself. Every other choice is random. |
 
 **Reference batches, 23 December 2026.** Games 0–99 of master seed 0, scoring bot on both seats, 4,000-command cap, conservation on. No ties, caps or errors in either batch.
 
 | | `mixed-edition-demo` at 0¢ | `mixed-edition-demo-3c` |
 |---|---|---|
-| Wins | 100 (P1 53, P2 47) | 100 (P1 58, P2 42) |
-| Commands | 118,437 | 118,670 |
-| Commands per game, lowest, median and highest | 307, 1,071 and 3,971 | 316, 1,115.5 and 2,811 |
-| Purchases | 798 | 851 |
-| Item activations | 3,471 | 3,535 |
-| Loot plays | 2,981 | 2,970 |
-| SHA-256 of `games.jsonl` | `099d11f2e28c1c2ce4e892e2fb76d9123fe33548b5468acac578927295c5e982` | `5f2ae84aea37ae977641776e6b36aed900dbb653c61b68e908c1e68bf1ba9bb6` |
+| Wins | 100 (P1 52, P2 48) | 100 (P1 49, P2 51) |
+| Commands | 117,482 | 115,449 |
+| Commands per game, lowest, median and highest | 307, 1,070.5 and 2,647 | 316, 1,054.5 and 2,692 |
+| Purchases | 803 | 865 |
+| Item activations | 3,447 | 3,380 |
+| Loot plays | 3,060 | 2,979 |
+| SHA-256 of `games.jsonl` | `44b8dc6b93df542788026fa8cade827a967d35b115ecac4d232c8f2f8cc119f5` | `0084afebfabc6648b43de0c68024a6a0c57f84e1947d802e78852508cee43b35` |
 
-One game at 0¢ has no purchase. Speed of games 0–19 at 0¢ on the [machine above](#r1813-and-r186-batch-runs), in one process: 1.17 games and 1,518 commands per second, with a peak memory of 41.7 MiB.
+One game at 0¢ has no purchase. In runs made one after the other on the [machine above](#r1813-and-r186-batch-runs), the scoring bot played about as many commands per second as the combat bot: 904 and 1,091 against 922 and 887, on battery power. Its games need fewer commands, on average 1,175 at 0¢ against 2,620. Peak memory was 42 MiB.
 
 **Limits.**
 
 - A batch counts commands by kind, not by card. It does not show which cards were offered, bought or used.
 - Loot with an effect that the bot cannot price is played only when it needs no target. The same holds for the plain tap of an item. It never uses an item ability that has its own ID, because the view does not give its cost as a number.
+- It does not work out what the choice of a player or a vote will do, so it chooses at random and can choose itself. Mulliboom, Greedling and Death ask for such a choice. No card of the two demo profiles does.
 - It does not answer damage from outside combat, and it ignores roll bonuses that have a condition.
+- The reference batches have two seats. With three or four, some games pass 4,000 commands, and some can never end: the demo decks hold nine souls, so all of them can be taken while nobody has four. In 24 games of seeds 0–11 at 0¢, 8 passed 4,000 commands. Two of them were still running at 30,000, with all nine souls taken.
 - The prices are estimates. Nothing here measures how strong the bot is, and a win rate from these batches says nothing about a card.
 
 The fixed panel still uses the combat bot and did not change. [Tests](tests/unit/test_scoring_bot.py)
