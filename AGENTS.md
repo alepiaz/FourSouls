@@ -8,6 +8,15 @@ Build a rules-faithful, deterministic card engine that can support large-scale s
 - Use [IMPL_STATUS.md](IMPL_STATUS.md) for architecture and implementation evidence and [EFFECT_INVENTORY.md](EFFECT_INVENTORY.md) for capability and card status. Distinguish an available primitive, demo wiring, and verified card behavior. Preserve [BASE_GAME_V2_AUDIT.md](BASE_GAME_V2_AUDIT.md) as a historical snapshot.
 - Resolve rules questions against the [official extended rulebook](https://foursouls.com/rules/extended-rulebook/) and official card text for the relevant edition. Treat [Rules.md](Rules.md) as a local summary. State any unresolved interpretation, deliberate deviation, or current limitation. Preserve timing and behavior during refactors.
 
+## Read by section
+
+The project documents are long. List the headings with `grep -n '^#' FILE`, or search for an ID or a name, then read only the parts that match. Follow a link or search again when a part points elsewhere.
+
+- **Roadmap task:** in ROADMAP.md, its entry, the entries it needs, the rows of its owner in Open follow-ups and Decisions, Delivery principles, Definition of Done, and Roadmap maintenance and agent handoff. Read the whole file only to change the queue, such as a new entry or a new order.
+- **Card:** every line of EFFECT_INVENTORY.md and BASE_GAME_V2_AUDIT.md with its `b2-…` ID or its name.
+- **Engine or rules:** in IMPL_STATUS.md, Shared execution contracts and the section of the owner or topic. In Rules.md, the topic. The rule-by-rule sections of IMPL_STATUS.md and the engine notes of the audit are historical, so check them against the code.
+- **Checks:** Reproduce and verify in CODE_QUALITY.md.
+
 ## Engine contracts
 
 - Keep declarative card data in `foursouls/data/` and use the loaders, validation, registries, and builders in `foursouls/cards/` and `foursouls/engine/`. Keep definitions separate from runtime objects. Preserve physical card IDs across movement and use deterministic zone incarnations, ability identities, and stack entry identities where the relevant contract provides them.
