@@ -106,6 +106,39 @@ python -m pytest tests/acceptance/test_dice_on_stack.py tests/acceptance/test_pl
 python -m foursouls.diagnostics --output diagnostic-report
 ```
 
+### Package check
+
+The [Package workflow](.github/workflows/package.yml) runs on every PR and on `main`. It
+builds a wheel from the commit under review, installs it in a new environment outside
+the checkout and runs [check_package.py](scripts/check_package.py) there:
+
+1. The wheel has the same files as `foursouls` and `agents` in the checkout, and the
+   installation has the same files as the wheel.
+2. Every module is imported, and none comes from outside the installation.
+3. The CLI starts with two people, and with a person and a bot.
+4. The 20 games of the fixed panel match [the expected values](foursouls/data/fixed_panel.json)
+   in the wheel. They are played once each, in four processes. The Tests job still runs
+   the whole panel in series, with its replay.
+
+The first problem stops the job before the upload, so the `tested-wheel` artifact always
+passed. A second job downloads it and compares its SHA-256 with the tested one. Nothing
+is published outside GitHub.
+
+To repeat it, start from the repository root. Remove `build` first, because setuptools
+reuses it and can put deleted files in the new wheel:
+
+```bash
+rm -rf build dist
+python -m pip wheel --no-deps --wheel-dir dist .
+OUTSIDE=$(mktemp -d)
+python -m venv "$OUTSIDE/clean"
+"$OUTSIDE/clean/bin/python" -m pip install dist/*.whl
+REPOSITORY=$PWD
+(cd "$OUTSIDE" && clean/bin/python "$REPOSITORY/scripts/check_package.py" "$REPOSITORY"/dist/*.whl)
+```
+
+On Windows the folder is `clean/Scripts` instead of `clean/bin`.
+
 ### Mutation review
 
 `python scripts/mutation_review.py` inserts 26 known defects, one at a time, and

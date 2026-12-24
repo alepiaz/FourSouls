@@ -127,3 +127,21 @@ In quattro casi su cinque il job Tests è finito prima di `static-and-coverage`.
 | 6a. Prova della wheel attuale | Baseline | Aggiungere un job che costruisce la wheel, la installa in un ambiente pulito e lancia uno smoke test da una directory esterna al checkout. | Su Python 3.12 gli import provengono dall'installazione e la prova fallisce se ricadono sul repository. La CLI si avvia e il profilo demo carica gli YAML dalla wheel. |
 | 6b. Migrazione atomica dei package, solo con un beneficio documentato | 6a, 1c | Spostare `foursouls` e `agents` in `src/`. Nella stessa PR allineare setuptools, package data, Pyright, runner di qualità, percorsi dei test e script. Verificare l'uso di `pythonpath = ["."]` da parte degli helper prima di cambiarlo. | Wheel, installazione editable, CI e qualità sono verdi. Le soglie restano equivalenti e gli eventuali fingerprint cambiano solo per il percorso. Il pannello deterministico coincide con la base. |
 | 6c. Verifica dell'artefatto da distribuire | 6a (in origine 6b) | Caricare in CI la wheel verificata dallo stesso job che la costruisce. Per eventuali rilasci futuri, consumare quell'artefatto dopo i gate esistenti. | La wheel caricata ha lo stesso hash di quella provata. Dopo il merge, ripetere il flusso su `main`, e di nuovo dopo un'eventuale 6b. La pubblicazione esterna richiede una decisione separata. |
+
+### Esito dei passi 6a e 6c
+
+Il [workflow Package](../.github/workflows/package.yml) costruisce la wheel dal commit della PR, la installa in un ambiente pulito fuori dal checkout ed esegue lì [check_package.py](../scripts/check_package.py). Carica poi lo stesso file che ha provato, e un secondo job ne confronta l'hash dopo il download. Il flusso si ripete su `main` dopo ogni merge. [Controlli e comandi](../CODE_QUALITY.md#package-check)
+
+Il 24 dicembre 2026, in locale su Windows con Python 3.12.16, la prova passa sulla wheel completa in 23 s. Il pannello eseguito dall'installazione dà le 20 partite attese.
+
+Difetti introdotti di proposito, in locale. Ognuno fa fallire la prova:
+
+| Difetto | Messaggio |
+| --- | --- |
+| Wheel costruita senza `data/*.yaml` in `package-data` | `missing from the wheel: foursouls/data/bonus_souls.yaml`, poi gli altri tre YAML |
+| `loot.yaml` tolto dall'installazione | `missing from the installation: foursouls/data/loot.yaml` |
+| Repository in `PYTHONPATH` | `imported from outside the installation: agents`, poi gli altri moduli |
+| Installazione editable al posto della wheel | `missing from the installation: agents/__init__.py`, poi gli altri file |
+| Un byte aggiunto alla wheel dopo la prova | Falliscono il controllo prima del caricamento e quello dopo il download |
+
+Con il confronto dei file disattivato, la prova fallisce comunque se manca uno dei quattro YAML, `fixed_panel.json` o `agents/scoring_bot.py`. I [test](../tests/unit/test_check_package.py) coprono ogni controllo dello script. La pubblicazione esterna resta una decisione separata.
