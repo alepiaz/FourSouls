@@ -1,14 +1,24 @@
-"""Run focused mutation scenarios on an isolated copy of the gameplay sources."""
+"""Run focused mutation scenarios on isolated copies of the gameplay sources.
+
+Each defect gets its own copy, so the checked-out sources are never edited.
+Only a failed test counts as a detection. A timeout, a collection error or a
+broken fixture is reported as such and makes the review fail. A test that fails
+because of the environment still looks like a detection, so read its name.
+"""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "reports" / "mutations"
+TIMEOUT_SECONDS = 90
+WORKERS = max(1, min(8, (os.cpu_count() or 2) // 2))
 COMBAT = "foursouls/rulesets/common/combat.py"
 TESTS = (
     "tests/acceptance/test_dice_on_stack.py",
@@ -24,7 +34,11 @@ TESTS = (
     "tests/unit/test_game_pass_window.py",
 )
 MUTATIONS = {
-    "reverse_hit": (COMBAT, "roll >= effective_evade", "roll < effective_evade"),
+    "reverse_hit": (
+        COMBAT,
+        "is_hit = roll >= required_roll",
+        "is_hit = roll < required_roll",
+    ),
     "expose_private_draw": (
         "foursouls/engine/observation.py",
         'event.player_id == viewer or event.source == "monster_kill_treasure"',
@@ -37,23 +51,25 @@ MUTATIONS = {
     ),
     "expose_private_pile": (
         "foursouls/engine/observation.py",
-        "isinstance(event, ev.PileObserved) and event.viewer in (None, viewer)",
-        "isinstance(event, ev.PileObserved)",
+        "return event.viewer in (None, viewer)",
+        "return True",
     ),
     "collapse_physical_copies": (
         "foursouls/cli/menus.py",
-        "            for card in cards\n        ),",
-        "            for card in cards[:1]\n        ),",
+        "for index, card in enumerate(cards, 1)",
+        "for index, card in enumerate(cards[:1], 1)",
     ),
     "skip_live_target_check": (
         "foursouls/engine/ability_engine.py",
-        "            if _decision_target_is_live(target, game, resolver)\n",
+        "            if _decision_target_is_live(target, game, resolver, decision.kind)\n",
         "",
     ),
+    # Every kill pays one cent more than the logged CoinsGained amount.
     "wrong_reward": (
         COMBAT,
-        "attacker.cents += dead_monster.reward_coin",
-        "attacker.cents += dead_monster.reward_coin + 1",
+        "        _grant_loot_reward(game, frame)\n\n    rolled =",
+        "        game.state.get_player(frame.recipient_id).cents += 1\n"
+        "        _grant_loot_reward(game, frame)\n\n    rolled =",
     ),
     "skip_actor_check": (
         "foursouls/engine/game_loop.py",
@@ -69,8 +85,8 @@ MUTATIONS = {
     ),
     "lose_dead_monster": (
         COMBAT,
-        "game.zones.monster_discard.add(dead_monster.card_ref)",
-        "pass",
+        'zones.move_held(dead_monster.card_ref.instance_id, "discard", game.rng)',
+        "zones.holding.pop(dead_monster.card_ref.instance_id)",
     ),
     "duplicate_final_roll": (
         "foursouls/engine/dice.py",
@@ -100,10 +116,13 @@ MUTATIONS = {
         "    if previous is not None:\n        unregister_monster_abilities",
         "    if previous is not None and not cover:\n        unregister_monster_abilities",
     ),
+    # Cursed Gaper. Daddy Long Legs has the same selector after another roll.
     "bind_group_at_placement": (
         "foursouls/data/monsters.yaml",
-        "{type: all_monsters, stage: resolution}",
-        "{type: all_monsters, stage: pre_stack}",
+        "- {type: roll_equals, value: 4}\n      targets:\n"
+        "        - {type: all_monsters, stage: resolution}",
+        "- {type: roll_equals, value: 4}\n      targets:\n"
+        "        - {type: all_monsters, stage: pre_stack}",
     ),
     "expire_modifiers_with_source": (
         "foursouls/engine/duration.py",
@@ -162,52 +181,99 @@ MUTATIONS = {
 }
 
 
-def test_scenario(workspace, name):
-    result = subprocess.run(
-        [sys.executable, "-B", "-m", "pytest", *TESTS],
-        cwd=workspace,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        timeout=90,
-        check=False,
+def broken_targets():
+    """Return each mutation whose original text is not in its file exactly once."""
+    counts = {
+        name: (ROOT / filename).read_text(encoding="utf-8").count(original)
+        for name, (filename, original, _) in MUTATIONS.items()
+    }
+    return {name: count for name, count in counts.items() if count != 1}
+
+
+def mutate(workspace, name):
+    filename, original, mutated = MUTATIONS[name]
+    path = workspace / filename
+    replacement = path.read_text(encoding="utf-8").replace(original, mutated)
+    if path.suffix == ".py":
+        compile(replacement, filename, "exec")
+    path.write_text(replacement, encoding="utf-8")
+
+
+def classify(code, output):
+    """Name the outcome of one pytest run and the test that failed in it."""
+    if code == 0:
+        return "survived", None
+    if code != 1:
+        return f"error (exit {code})", None
+    # Pytest also exits with 1 when only fixtures break, as with an unwritable
+    # temporary folder. Its summary calls those cases ERROR, not FAILED.
+    for line in output.splitlines():
+        if line.startswith("FAILED "):
+            return "killed", line.removeprefix("FAILED ").split(" - ")[0]
+    return "error (no failed test)", None
+
+
+def run_scenario(directory, name):
+    workspace = directory / name
+    for folder in ("foursouls", "agents", "tests"):
+        shutil.copytree(
+            ROOT / folder,
+            workspace / folder,
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+    shutil.copyfile(ROOT / "pyproject.toml", workspace / "pyproject.toml")
+    if name in MUTATIONS:
+        mutate(workspace, name)
+    # Stop at the first failure: it proves the detection, and some defects make a
+    # later test loop forever.
+    command = [sys.executable, "-B", "-m", "pytest", "-x", "-p", "no:cacheprovider"]
+    command += ["--color=no", f"--basetemp={workspace / 'tmp'}", *TESTS]
+    path = REPORT / f"{name}.log"
+    with path.open("wb") as log:
+        try:
+            result = subprocess.run(
+                command,
+                cwd=workspace,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                timeout=TIMEOUT_SECONDS,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return f"timeout ({TIMEOUT_SECONDS} s)", None
+    return classify(
+        result.returncode, path.read_text(encoding="utf-8", errors="replace")
     )
-    (REPORT / f"{name}.log").write_bytes(result.stdout)
-    return result.returncode
 
 
 def main():
     REPORT.mkdir(parents=True, exist_ok=True)
+    # A review that stops early must not leave the previous result behind.
+    (REPORT / "outcomes.json").unlink(missing_ok=True)
+    broken = broken_targets()
+    if broken:
+        lines = [f"  {name}: {count} matches" for name, count in broken.items()]
+        raise SystemExit("\n".join(["Refresh these mutation targets:", *lines]))
     outcomes = {}
-    with TemporaryDirectory(dir=REPORT) as directory:
-        workspace = Path(directory)
-        for folder in ("foursouls", "agents", "tests"):
-            shutil.copytree(
-                ROOT / folder,
-                workspace / folder,
-                ignore=shutil.ignore_patterns("__pycache__"),
-            )
-        shutil.copyfile(ROOT / "pyproject.toml", workspace / "pyproject.toml")
-        if test_scenario(workspace, "clean") != 0:
+    with TemporaryDirectory(dir=REPORT, ignore_cleanup_errors=True) as temporary:
+        directory = Path(temporary)
+        if run_scenario(directory, "clean")[0] != "survived":
             raise SystemExit("Clean control failed")
-        for name, (filename, original, mutated) in MUTATIONS.items():
-            path = workspace / filename
-            source = path.read_text(encoding="utf-8")
-            if source.count(original) != 1:
-                raise SystemExit(f"Refresh the {name} mutation for {filename}")
-            try:
-                replacement = source.replace(original, mutated)
-                if path.suffix == ".py":
-                    compile(replacement, filename, "exec")
-                path.write_text(replacement, encoding="utf-8")
-                code = test_scenario(workspace, name)
-            finally:
-                path.write_text(source, encoding="utf-8")
-            outcomes[name] = {0: "survived", 1: "killed"}.get(code, f"error ({code})")
-            print(f"{name}: {outcomes[name]}", flush=True)
+        with ThreadPoolExecutor(WORKERS) as pool:
+            runs = {
+                name: pool.submit(run_scenario, directory, name) for name in MUTATIONS
+            }
+            for name, run in runs.items():
+                outcome, failed = run.result()
+                outcomes[name] = {"outcome": outcome, "failed_test": failed}
+                print(f"{name}: {outcome} {failed or ''}".rstrip(), flush=True)
+        # An environment that broke during the review would look like detections.
+        if run_scenario(directory, "clean_after")[0] != "survived":
+            raise SystemExit("Clean control failed after the mutations")
     (REPORT / "outcomes.json").write_text(
         json.dumps(outcomes, indent=2) + "\n", encoding="utf-8"
     )
-    if any(value != "killed" for value in outcomes.values()):
+    if any(entry["outcome"] != "killed" for entry in outcomes.values()):
         raise SystemExit(1)
 
 
