@@ -66,16 +66,18 @@ The first two commands play games 0–49 and 50–99 of the same batch, at the s
 python -m foursouls.cli
 ```
 
-You will be prompted for the number of players, their names, and an RNG seed. The board is rendered in the terminal after each action and you pick moves from a numbered menu. New games use the `mixed-edition-demo-3c` profile, so each player starts with three loot cards and 3¢. The demo uses a deliberately small, non-official card distribution with registered loot, monsters and functional non-eternal treasures. Starting eternals and several rules remain incomplete.
+You will be prompted for the number of players, the name of each one and who plays that seat, and an RNG seed. Type the name of a [bot](#available-bots) without `_bot`, or press Enter for a person. At least one seat is a person. At a table with bots, [the text on screen is a little different](IMPL_STATUS.md#r17-bot-seats-in-the-cli). The board is rendered in the terminal after each action and you pick moves from a numbered menu. New games use the `mixed-edition-demo-3c` profile, so each player starts with three loot cards and 3¢. The demo uses a deliberately small, non-official card distribution with registered loot, monsters and functional non-eternal treasures. Starting eternals and several rules remain incomplete.
 
 ### Start a game from code
 
 ```python
+from agents.scoring_bot import scoring_policy
 from foursouls.cli.app import run
+from foursouls.engine.rng import RNG
 from foursouls.profiles import MIXED_EDITION_DEMO_3C, build_game
 
 game = build_game(MIXED_EDITION_DEMO_3C, ["Alice", "Bob"], seed=42)
-run(game)          # interactive loop
+run(game, bots={"Bob": scoring_policy(RNG(1))})  # without bots, everyone is a person
 ```
 
 `build_game` accepts a profile, any number of player name strings and an integer seed for full reproducibility. `build_demo_game` in `foursouls.cli.app` builds the 0¢ demo that the tests use.

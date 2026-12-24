@@ -246,6 +246,19 @@ The integrated CLI exit is covered across the viewer/CLI, owner-bound decision, 
 
 After selecting a card or physical copy, the terminal returns its sole offered action or takes the user to the required ability or target choice. Item actions carry a readable cost and effect label from their registered definitions. Multiple modes and the exact referee commands stay distinct, and navigation leaves referee state untouched. [Viewer and terminal acceptance](tests/acceptance/test_viewer_cli.py)
 
+### R17 bot seats in the CLI
+
+At setup each seat goes to a person or to one of the policies in [registry.py](agents/registry.py). One seat must be a person, so the last one is not offered to a bot when all the others have one. `run(game, bots={...})` does the same for a game built from code.
+
+- **What a bot gets.** Its own seat's `Observation`, with the offered commands, like in a batch. Its RNG is separate from the one of the game. The seed comes from the game seed and the seat position, so the same setup and the same choices repeat the game.
+- **Handoff.** With two or more people, the terminal asks for it before the first prompt and at each change from one person to another. With one person it never appears.
+- **What a person reads.** All the events since their own last choice, through their own view, even if another person played in between. A bot's draw appears without the card.
+- **Presentation.** Bots can play hundreds of commands between two prompts. So at a table with bots the events come before the board, and passes are left out. A table of people keeps the old order and text.
+
+**Length of a game.** The demo decks hold nine souls, so with three or more seats all of them can be taken while nobody has four, and that game [never ends](#r19-scoring-policy). Quit with `q`. With the scoring bot on every seat, `mixed-edition-demo-3c` and game seeds 0–9, the ten games with three seats were won in 1,049–3,402 commands. With four seats, nine were won in 1,853–3,988 commands, and the one of seed 8 was still open after 4,000. The four-seat acceptance game uses seed 50, which ends.
+
+[Acceptance tests](tests/acceptance/test_cli_bot_seats.py)
+
 ### R23.6 cross-window timing
 
 A public acceptance scenario runs with two, three and four seats and a non-first active player. An off-turn Blank Rune response clears previous passes, a nested Lucky Foot activation pauses for its owner's roll choice, and a final four produces one Cursed Gaper trigger before the original Dime resolves. The scenario rejects a wrong actor and a repeated decision response, checks single physical destinations, and compares ordered commands, events and final-state digests across seeded runs. It complements the existing registration lifecycle and continuation tests. [Timing acceptance](tests/acceptance/test_r23_timing.py)

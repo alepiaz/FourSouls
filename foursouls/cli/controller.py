@@ -191,6 +191,18 @@ def prompt_player_name(index: int, default: str) -> str:
     return raw if raw else default
 
 
+def prompt_bot(seat: str, bots: Sequence[str]) -> str | None:
+    """Ask who plays a seat. None means a person, also on blank input."""
+    options = ", ".join(("human", *bots))
+    while True:
+        raw = input(f"  Who plays {seat}? ({options}) [human]: ").strip().lower()
+        if raw in ("", "human"):
+            return None
+        if raw in bots:
+            return raw
+        print(f"  Please enter one of: {options}.")
+
+
 def prompt_seed() -> int:
     """Ask for an RNG seed (blank → 0)."""
     raw = input("RNG seed (blank = 0): ").strip()
