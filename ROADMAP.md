@@ -100,7 +100,7 @@ In NOW since 24 December 2026, as the first item of NEXT.
 
 ## NEXT
 
-Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the reviews after the verified package and after the decision prompts, on the same day, the maintainer confirmed this order. Later that day the maintainer moved optional passing back to LATER, and save and resume was delivered. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
+Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the reviews after the verified package and after the decision prompts, on the same day, the maintainer confirmed this order. Later that day the maintainer moved optional passing back to LATER, and save and resume was delivered. In the review that followed, the maintainer moved the end-of-turn discard to the place after the purchase declaration, added a response timer to R27.8, and confirmed the rest of the order. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
 
 ### CI 5c — Parallel coverage pass
 
@@ -145,6 +145,21 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Verify | The new tests, then the [delivery checks](#definition-of-done). The fixed panel buys nothing, so it should not change. The second panel buys, so explain what moves in it. |
 | Risks | It adds a command and a window, so the bots and the CLI menus change with it. |
 | Complexity and evidence | M. One PR. |
+
+### Rules correction — End-of-turn discard
+
+| Field | Content |
+|---|---|
+| Outcome | A player with too many loot cards at the end of the turn chooses which ones to discard. |
+| Priority | Taken out of the other rules corrections by maintainer decision on 24 December 2026, because it affects every game between people. Owner: R23.4. |
+| Prerequisites | None in the engine. It follows the [second panel](#engineering-quality--second-panel-with-the-scoring-bot) and the [purchase declaration](#rules-correction--purchase-declaration), one rules change at a time. |
+| Current state | The engine keeps the first cards of the hand and discards the others by position ([turn.py](foursouls/rulesets/common/turn.py)). |
+| Scope | A mandatory choice of the active player for each excess card, in the end phase, through the existing decision path. [The End Phase](https://foursouls.com/rules/extended-rulebook/) in the rulebook. |
+| Non-goals | New cards, and any change to the hand limit itself. |
+| Acceptance | Public-command tests cover one and several excess cards, a changed hand limit, a hand within the limit, the wrong actor and an invalid card. The other seats do not see the offered cards. |
+| Verify | The new tests, then the [delivery checks](#definition-of-done). Explain every seed that changes in either panel, and recapture the replay baseline only with that explanation. |
+| Risks | It touches the end of the turn, which is a shared surface. The bots need to answer the new choice. |
+| Complexity and evidence | S to M. One PR. |
 
 ### R19 — Exposure pilot
 
@@ -244,7 +259,7 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Outcome | The engine follows the rulebook in the known places where it does not, so a comparison measures the real game. |
 | Priority | Scheduled by maintainer decision on 22 December 2026. Before, these items had no place in the order. |
 | Prerequisites | None in the engine. Each correction needs its rule citation, and a ruling where the text is unclear. |
-| Scope | The rows marked **Rules change** in [Open follow-ups](#open-follow-ups), under their original owners, except the [purchase declaration](#rules-correction--purchase-declaration), which comes before the pilot. Proposed order: end-of-turn discard chosen by the player, a fair choice of the first player, actions between a death trigger and its rewards, the game as damage source, the player-count filter at setup, the mandatory extra attack, and Bony. The [coverage check](#rulebook-coverage-check) may add more. |
+| Scope | The rows marked **Rules change** in [Open follow-ups](#open-follow-ups), under their original owners, except the [purchase declaration](#rules-correction--purchase-declaration), and the [end-of-turn discard](#rules-correction--end-of-turn-discard), which come before the pilot. Proposed order: a fair choice of the first player, actions between a death trigger and its rewards, the game as damage source, the player-count filter at setup, the mandatory extra attack, and Bony. The [coverage check](#rulebook-coverage-check) may add more. |
 | Non-goals | New cards, and parity refactors in the same candidate. |
 | Acceptance | Each correction has a public-command test that failed before it, covers the wrong actor and an invalid choice, and explains every seeded change in the panel. Recapture the replay baseline only with that explanation. |
 | Verify | The new tests, then the [delivery checks](#definition-of-done). |
@@ -373,7 +388,7 @@ Skipped seats get no handoff, so the mode relies on fair play. It is a presentat
 
 *Test* two to four seats with a non-first active seat, an off-turn request, two simultaneous requests, nested responses, the empty-stack label, a pending decision, and one table with a CPU seat.
 
-**Optional passing (R17.1).** A person lets the client pass for them in the windows where they do not want to respond. **Enter when** a graphical client with a response timer exists. On 24 December 2026 the maintainer decided not to build it for the CLI, which keeps asking at every window where a response is possible. A game against a bot does not show what people need against each other, and correct play comes before a shortcut that adds complexity. A preference must submit only the offered `PassPriority` of its own seat, be checked again at each window, stop for mandatory choices, and be revocable. It is not limited to all-human tables.
+**Optional passing (R17.1).** A person lets the client pass for them in the windows where they do not want to respond. **Enter when** a graphical client with a response timer exists ([R27.8](#r27610--graphical-beta-and-release)). On 24 December 2026 the maintainer decided not to build it for the CLI, which keeps asking at every window where a response is possible. A game against a bot does not show what people need against each other, and correct play comes before a shortcut that adds complexity. A preference must submit only the offered `PassPriority` of its own seat, be checked again at each window, stop for mandatory choices, and be revocable. It is not limited to all-human tables.
 
 **Undo (R17.2).** **u undo** joins back, inspect and quit in the CLI. One undo takes back the last table action: the chosen command and every pass recorded after it, including table-talk and forced passes. Repeating it goes further back.
 
@@ -480,7 +495,7 @@ XL. **Enter when** the alpha is done and effect feedback, accessibility and conf
 |---|---|
 | R27.6 Card states | Beyond the basic states of R27.3: selected, targeted and affected states with icons or text as well as colour. Eternal state, counters, modifiers and their durations. No hidden effect sources. |
 | R27.7 Usability | Inspection, tooltips, target links, animations, full history, complete keyboard use, reduced motion and colour-independent cues. Skipping animation changes no outcome. |
-| R27.8 Match setup | Profile, seed, seats, policies and pacing. Continue a game from the same [file](IMPL_STATUS.md#r17-and-r186-save-and-resume) as the CLI. Label incomplete profiles. Difficulty labels need measured behaviour (R19). Only the highest level may know the deck lists ([R28.3](#r283--look-ahead-on-imagined-games)). |
+| R27.8 Match setup | Profile, seed, seats, policies and pacing. Continue a game from the same [file](IMPL_STATUS.md#r17-and-r186-save-and-resume) as the CLI. An optional response timer, off by default, added by the maintainer on 24 December 2026: when it runs out, the client submits the offered `PassPriority` of that seat, and never answers a mandatory choice. The clock stays in the client, so the engine and replay never read it. Label incomplete profiles. Difficulty labels need measured behaviour (R19). Only the highest level may know the deck lists ([R28.3](#r283--look-ahead-on-imagined-games)). |
 | R27.9 Replay tools | Step through R18.6 traces, find a divergence and export a bug report. Privileged views stay separate, and the AI is not run again. |
 | R27.10 Release | Certified Base V2 profile, packaging and licences checked, platform instructions, automated and manual UI acceptance. |
 
@@ -518,6 +533,7 @@ These create no work until a concrete case and maintainer approval exist:
 ```mermaid
 flowchart LR
   SP[Second panel] --> PU[Purchase declaration]
+  PU --> ED[End-of-turn discard]
   PU --> E[R19: exposure pilot]
   E --> CP[R19: comparison profile]
   CP --> C[R19: 500-game comparison]
@@ -663,7 +679,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R23.4 | **Rules change.** `BuyShop` chooses and pays in one command, with no declaration window. Buying the top treasure card is not offered, so Steamy Sale!'s shop-only discount is untested against it. |
 | R23.4 | **Rules change.** The mandatory unrestricted extra attack is not implemented. Test Portal against Monster Manual, an impossible forced grant with forced end of turn, and several grants at once. |
 | R23.4 | **Rules change.** The first seat always starts. The rulebook gives the first turn to the saddest player, or to a random one. Choose fairly in new CLI games. The fixed panel and `mixed-edition-demo` keep their first seat and RNG order. |
-| R23.4 | **Rules change.** At end of turn the engine discards the excess hand by position. The player does not choose. |
+| R23.4 | **Rules change.** At end of turn the engine discards the excess hand by position. The player does not choose. Scheduled as [its own task](#rules-correction--end-of-turn-discard). |
 | R24 | **Rules change.** The rulebook makes the game the source of "take damage". Several events and monsters record the card instead. Add a game-sourced primitive before a card reads that source. |
 | R24 | A player at 0 HP still takes damage, but none is marked (rulebook, Damage). `DamageOutcome.committed` reports the full amount instead of zero. Keep `DamageDealt`, because the player did take damage. |
 | R24 | **Rules change.** No player can act between a death trigger resolving and the rewards. An added slot left empty by an empty supply is not refilled later. |
