@@ -72,16 +72,16 @@ In NOW since 24 December 2026, as the first item of NEXT.
 | Outcome | A player can read who a waiting ability will damage, and what a pending choice asks. |
 | Priority | Approved by the maintainer on 23 December 2026, before the prototype, which needs both. |
 | Prerequisites | Met. |
-| Current state | `StackView` does not say who an ability damage entry will hit, so the entries of one Blank Rune look alike. `DecisionView` carries a stage and a kind, but no readable prompt and no limits. |
-| Scope | Add both to the seat's `Observation`, and show them in the CLI. |
+| Current state | `StackView` does not say who an ability damage entry will hit, so the entries of one Blank Rune look alike. `DecisionView` carries a stage and a kind, but no readable prompt and no limits. The stack panel does not show which deck Sack Head chose, or which mode Incubus chose. |
+| Scope | Add both to the seat's `Observation`, and show them in the CLI. Show the chosen deck and mode on the stack panel too, added by the maintainer on 24 December 2026. |
 | Non-goals | Rules changes, new commands, a graphical client and the other R17.3 [follow-ups](#open-follow-ups). |
-| Acceptance | The entries of one Blank Rune name different targets. Every kind of decision has a prompt and says how many choices it allows and whether it can be declined. A prompt never reveals a hidden card to another seat. Commands, events and digests do not change. |
+| Acceptance | The entries of one Blank Rune name different targets. The entries of Sack Head and Incubus name the chosen deck and mode. Every kind of decision has a prompt and says how many choices it allows and whether it can be declined. A prompt never reveals a hidden card to another seat. Commands, events and digests do not change. |
 | Verify | `python -m pytest tests/acceptance/test_viewer_cli.py`, new tests for each decision kind, and the unchanged fixed panel. |
 | Complexity and evidence | S. One PR. |
 
 ## NEXT
 
-Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
+Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the review after the verified package, on the same day, the maintainer confirmed this order. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
 
 ### R17.1 — Optional passing
 
@@ -105,9 +105,10 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Outcome | A person can stop a game and continue it later, first in the CLI and then in the graphical client. |
 | Priority | Requested by the maintainer on 22 December 2026, and moved out of LATER on 24 December 2026. |
 | Prerequisites | Met: the [game profiles](IMPL_STATUS.md#r234-and-r18-game-profiles) and the versioned traces. |
+| Current state | A game installed from the wheel does not know its code revision: it reports `unavailable`, because it reads the revision from Git. |
 | Scope | Save the profile ID, seed, seats, commands and policy state. Rebuild the game by replaying the commands. Do not save state in place. This task covers the CLI. |
 | Non-goals | Undo, and the graphical client, which reuses the same file later. |
-| Acceptance | Tests cover saving during a pending decision and with a stack in progress, equal digests after loading, and the same ending as a game that was never interrupted, also with bots. A damaged file, or one from another version or profile, is rejected with a clear message and no partial game. |
+| Acceptance | Tests cover saving during a pending decision and with a stack in progress, equal digests after loading, and the same ending as a game that was never interrupted, also with bots. A damaged file, or one from another version or profile, is rejected with a clear message and no partial game. A save from different code is recognised also in an installation without Git, added by the maintainer on 24 December 2026. |
 | Verify | The new tests, and a manual game that is saved and resumed. |
 | Risks | The file contains hidden information. Say so when saving, and show each seat only its own view after loading. |
 | Complexity and evidence | M. One PR. |
@@ -693,8 +694,8 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R17.3 | Debug shows no physical copy ID for a source that has left the board ([render.py](foursouls/cli/render.py)). |
 | R17.3 | The CLI text can say "A roll was cancelled" without naming its owner. It happens when the attacker falls to 0 HP with the attack roll on the stack and the roll is cancelled after the next choice. Rare, with or without bots ([app.py](foursouls/cli/app.py)). |
 | R17.3 | The combat preview does not show when a shield expires. |
-| R17.3 | The stack panel does not show who an ability damage entry will hit, so the entries of one Blank Rune look alike. [Its own task](#r173--damage-targets-and-decision-prompts) is in NEXT. |
-| R17.3 | The stack panel does not show which deck Sack Head chose, or which mode Incubus chose. |
+| R17.3 | The stack panel does not show who an ability damage entry will hit, so the entries of one Blank Rune look alike. [In NOW](#r173--damage-targets-and-decision-prompts). |
+| R17.3 | The stack panel does not show which deck Sack Head chose, or which mode Incubus chose. [In NOW](#r173--damage-targets-and-decision-prompts). |
 | R17.3 | The hand discard in printed sequences records display names in its event payload. No production card uses it yet. |
 | R19 | The scoring bot's [description](IMPL_STATUS.md#r19-scoring-policy) of damage from its own cards leaves out two parts of the price. Damage that does not kill a monster counts as 1 cent, and on a rival's turn the rewards of a killed monster count as a loss. |
 | R19 | No test covers a rival's attack roll that hits on all six faces, which the [scoring bot](agents/scoring_bot.py) must not reroll. Current behavior is correct. |
