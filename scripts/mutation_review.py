@@ -10,7 +10,6 @@ import os
 import shutil
 import subprocess
 import sys
-import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -199,20 +198,18 @@ def mutate(workspace, name):
     path.write_text(replacement, encoding="utf-8")
 
 
-def classify(code, junit):
+def classify(code, output):
     """Name the outcome of one pytest run and the test that failed in it."""
     if code == 0:
         return "survived", None
-    if code != 1 or not junit.is_file():
+    if code != 1:
         return f"error (exit {code})", None
     # Pytest also exits with 1 when only fixtures break, as with an unwritable
-    # temporary folder. JUnit calls those cases errors, not failures.
-    failed = [
-        f"{case.get('classname')}::{case.get('name')}"
-        for case in ET.parse(junit).iter("testcase")
-        if case.find("failure") is not None
-    ]
-    return ("killed", failed[0]) if failed else ("error (no failed test)", None)
+    # temporary folder. Its summary calls those cases ERROR, not FAILED.
+    for line in output.splitlines():
+        if line.startswith("FAILED "):
+            return "killed", line.removeprefix("FAILED ").split(" - ")[0]
+    return "error (no failed test)", None
 
 
 def run_scenario(directory, name):
@@ -226,12 +223,12 @@ def run_scenario(directory, name):
     shutil.copyfile(ROOT / "pyproject.toml", workspace / "pyproject.toml")
     if name in MUTATIONS:
         mutate(workspace, name)
-    junit = workspace / "junit.xml"
     # Stop at the first failure: it proves the detection, and some defects make a
     # later test loop forever.
     command = [sys.executable, "-B", "-m", "pytest", "-x", "-p", "no:cacheprovider"]
-    command += [f"--basetemp={workspace / 'tmp'}", f"--junitxml={junit}", *TESTS]
-    with (REPORT / f"{name}.log").open("wb") as log:
+    command += ["--color=no", f"--basetemp={workspace / 'tmp'}", *TESTS]
+    path = REPORT / f"{name}.log"
+    with path.open("wb") as log:
         try:
             result = subprocess.run(
                 command,
@@ -243,7 +240,9 @@ def run_scenario(directory, name):
             )
         except subprocess.TimeoutExpired:
             return f"timeout ({TIMEOUT_SECONDS} s)", None
-    return classify(result.returncode, junit)
+    return classify(
+        result.returncode, path.read_text(encoding="utf-8", errors="replace")
+    )
 
 
 def main():
