@@ -32,7 +32,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,886 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) ([#122](https://github.com/alepiaz/FourSouls/pull/122)). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
+| Tests | 1,923 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) ([#122](https://github.com/alepiaz/FourSouls/pull/122)). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
@@ -71,7 +71,7 @@ In NOW since 24 December 2026, as the first item of NEXT.
 |---|---|
 | Outcome | A person can let the CLI pass for them in the windows where they do not want to respond. |
 | Priority | Moved out of LATER by the maintainer on 24 December 2026. In 30 simulated games with the scoring bot on every seat, 43–53% of the answers of the first seat were a pass, out of 59–330 prompts in a game. |
-| Prerequisites | Met. It is not limited to all-human tables. |
+| Prerequisites | Met in the code. It is not limited to all-human tables. Before the work starts, the maintainer plays one whole game against a bot and notes the passes that were useless, as decided on 24 December 2026. |
 | Current state | The terminal passes alone only when a pass is the sole offer. |
 | Scope | Investigate opt-in response preferences that a person can revoke. A preference submits only the offered `PassPriority` for its own seat, keeps the offered action set, is checked again at each window and stops for mandatory choices. |
 | Non-goals | Table talk and undo, which stay [in LATER](#r171-and-r172--all-human-table-options). A change to the engine, the bots or the sole-pass helper. |
@@ -82,7 +82,7 @@ In NOW since 24 December 2026, as the first item of NEXT.
 
 ## NEXT
 
-Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the review after the verified package, on the same day, the maintainer confirmed this order. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
+Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the reviews after the verified package and after the decision prompts, on the same day, the maintainer confirmed this order. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
 
 ### R17 and R18.6 — Save and resume
 
@@ -335,7 +335,7 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Field | Content |
 |---|---|
 | Outcome | More certified designs, each closed end to end. |
-| Priority | Continuous lane on track B, in parallel with the numbered tasks. Chest identity and group damage are delivered, so neither blocks a design. |
+| Priority | Continuous lane on track B, in parallel with the numbered tasks. Chest identity and group damage are delivered, so neither blocks a design. By maintainer decision on 24 December 2026, the basic loot and the characters that the [comparison profile](#r19--comparison-profile) needs are certified first. |
 | Prerequisites | All other requirements of the chosen design are proven in code. The identity check used for the two [Chest printings](EFFECT_INVENTORY.md#r26-chest-variants) applies to every card, including the [46 designs without a destination](EFFECT_INVENTORY.md#base-game-v2-delivery-routing). |
 | Selection rule | Count only designs whose other conditions are all met. On a tie, prefer the higher correctness risk, then a second user of the same capability, then the smaller surface. Propose the smallest coherent set and wait for the maintainer's choice before coding. |
 | Non-goals | Default demo changes, a language that can express every card, and designs whose other needs are missing. |
@@ -428,6 +428,7 @@ L. **Enter when** the graphical technology is chosen. New screens use text keys 
 - **Deliver** the interface in English, Italian and Spanish, for the CLI and the graphical client.
 - Keep each language in its own file. Adding a language means adding one file, with no code change.
 - A missing text falls back to English, and a check lists missing or unused keys.
+- Convert the [decision prompts](IMPL_STATUS.md#r173-damage-targets-chosen-modes-and-decision-prompts) too. Today they are English sentences written in [engine code](foursouls/engine/decision_prompts.py). Added by the maintainer on 24 December 2026.
 - The language never reaches the engine: commands, events, traces and digests are identical in every language.
 - Card names and card text stay in English until a translation source and its rights are approved.
 
