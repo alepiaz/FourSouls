@@ -1536,14 +1536,18 @@ The rules that depend on this zone:
 - ⚠️ The monster reward path (`reward_treasure`) draws from the treasure deck and calls `player.gain_treasure()`. There is no general-purpose `GainTreasureEffect` for arbitrary abilities (e.g. a loot card that says "gain 1 treasure"). [Easy] — add `GainTreasureEffect(player_id, count)`.
 
 **"To gain an object in play (e.g. an item or soul), move it under your control."**
-- ⚠️ Souls are appended to `player.souls` on monster death — correct. Moving an already-in-play item from one player to another (give/steal) is not implemented. [Medium] — requires Give/Steal mechanics below.
+- ⚠️ Souls are appended to `player.souls` on monster death — correct. `TransferItemEffect` moves an already-in-play item from one player to another, always as a give (see below). Moving a soul from one player to another is not implemented; the [inventory](EFFECT_INVENTORY.md#remaining-designs-by-missing-capability) lists the cards that need it.
 
 **"Gaining and giving are mechanically distinct. Stealing and swapping count as giving, not gaining."**
-- ❌ No distinction is tracked. There is no event or trigger that fires on "gave" vs "gained"; all item-acquisition paths emit the same events. Abilities that specifically watch for gaining vs giving would have no mechanism to differentiate. [Medium] — add separate `ItemGained` and `ItemGiven` events; trigger checks must distinguish them.
+- ⚠️ Tracked for items, on the give side only. Giving or swapping an item emits `ItemGiven`, and triggered abilities can watch for it. Buying an item or gaining treasure as a reward does not emit it. There is no `ItemGained` event, so an ability cannot trigger on gaining an item. Giving or swapping loot emits no give event. [Medium] — add `ItemGained` for the paths that gain an item, and a give event for loot. [Events](foursouls/engine/events.py), [transfer](foursouls/rulesets/common/movement.py), [acquisition](foursouls/rulesets/common/items.py), [acceptance](tests/acceptance/test_r21_item_control.py)
 
 **Give / Steal / Swap — items, loot, and ¢**
-- ❌ None of these three actions are implemented. There is no `GiveItemEffect`, `StealItemEffect`, `SwapItemEffect`, `GiveLootEffect`, `GiveCentsEffect`, or their steal/swap variants. No command type, no legality path, no effect class.
-  [Medium each] — Give: find object in giver's zone, move to receiver's zone, fire on-give hooks. Steal: same but controller chooses the object. Swap: atomic simultaneous give in both directions. The give/steal/swap distinction for trigger purposes (see above) must be wired at the same time.
+- ✅ Give an item to another player: `transfer_item` builds `TransferItemEffect`, and the `give_items` cost makes a give the payment for an activation. No registered card uses either one yet. [Effect](tests/acceptance/test_r21_item_control.py), [cost](tests/acceptance/test_r16_cancellation.py)
+- ✅ Swap two items between players: the same effect exchanges them atomically. Decoy uses it through `swap_source_item`. The effect does not accept shop items. [R21.1](#r211-item-control-changes), [R21.3](#r213-base-game-v2-interaction-pack)
+- ⚠️ Steal an item: there is no separate steal effect. A triggered ability can give `transfer_item` a chosen item and its own controller as the destination, but no registered card or acceptance test does so. An item activation binds only one target, so it cannot use `transfer_item`. The [roadmap](ROADMAP.md#r26--next-base-game-v2-increments) plans the controller destination. [Registry](foursouls/engine/effect_registry.py), [selectors](foursouls/engine/target_resolver.py)
+- ⚠️ Loot: Chaos gives every hand to the next player clockwise, and Incubus swaps one card between two hands. No effect gives a single chosen loot card or steals one. [Hand operations](foursouls/engine/hand_operations.py), [acceptance](tests/acceptance/test_r21_interaction_pack.py)
+- ❌ ¢: no effect moves ¢ between players. `gain_cents` and `lose_cents` each change the total of one player. [Definitions](foursouls/model/abilities.py)
+  [Medium each] — for a single loot card and for ¢, give: move the card or the amount from the giver to the receiver and record the give. Steal: same, but the controller chooses the loot card.
 
 ---
 
@@ -1769,7 +1773,7 @@ The rules that depend on this zone:
 - ✅ `legality.py` gates `BuyShop` behind `phase == ACTION`, `stack.empty()`, `not purchase_used`. Correct.
 
 **"Priority passes before target is chosen."**
-- ✅ `BuyShop` triggers priority passing before `on_buy_shop()` runs. Correct.
+- ❌ Not followed: a purchase has no declaration step. `legal_commands()` offers one `BuyShop(slot_index)` for each filled shop slot, so the player chooses the item with the command itself. `on_buy_shop()` then pays and moves the item, with no stack entry and no priority window in between. The roadmap plans the change under [Rules correction — Purchase declaration](ROADMAP.md#rules-correction--purchase-declaration). [Purchase](foursouls/rulesets/common/shop.py), [legality](foursouls/rulesets/common/legality.py), [tests](tests/unit/test_buy_shop.py)
 
 **"Can purchase a shop item or the top of the treasure deck."**
 - ❌ Purchasing the top of the treasure deck is not implemented. `legality.py` only generates `BuyShop(slot_index=idx)` for occupied shop slots. [Medium] — add `BuyDeck` command; implement blind draw from treasure deck top, deduct 10¢, call `fire_on_enters_play`.
