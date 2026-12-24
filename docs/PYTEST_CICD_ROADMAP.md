@@ -106,15 +106,15 @@ Le decisioni 4b e 5c si basavano su 1.050 casi. La suite ora ne ha 1.851. Il wor
 
 Il risparmio netto è la differenza tra le mediane, meno l'installazione di xdist. L'installazione del progetto con le dipendenze di test ha richiesto 5,7 s e 8,3 s, e serve in entrambi i casi.
 
-Il motivo della decisione 5c non vale più per questa suite: l'installazione non assorbe più il risparmio. Però una PR aspetta il job più lento, e di solito non è Tests. Questi sono i tempi degli ultimi cinque commit di `main`:
+Il motivo della decisione 5c non vale più per questa suite: l'installazione non assorbe più il risparmio. Però una PR aspetta il job più lento, e di solito non è Tests. Questi sono i tempi degli ultimi cinque commit di `main`. I primi quattro hanno 32 casi in meno:
 
-| Commit | Passo pytest del job Tests | Job Tests | Pytest con copertura, in `static-and-coverage` | Job `static-and-coverage` |
-| --- | ---: | ---: | ---: | ---: |
-| `8a3f108` | 44 s | 127 s | 78 s | 101 s |
-| `68f8018` | 45 s | 126 s | 106 s | 132 s |
-| `124e7d3` | 33 s | 89 s | 80 s | 106 s |
-| `41db251` | 41 s | 121 s | 123 s | 151 s |
-| `d19fbe6` | 32 s | 89 s | 146 s | 178 s |
+| Commit | Casi | Passo pytest del job Tests | Job Tests | Pytest con copertura, in `static-and-coverage` | Job `static-and-coverage` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `8a3f108` | 1.819 | 44 s | 127 s | 78 s | 101 s |
+| `68f8018` | 1.819 | 45 s | 126 s | 106 s | 132 s |
+| `124e7d3` | 1.819 | 33 s | 89 s | 80 s | 106 s |
+| `41db251` | 1.819 | 41 s | 121 s | 123 s | 151 s |
+| `d19fbe6` | 1.851 | 32 s | 89 s | 146 s | 178 s |
 
 In quattro casi su cinque il job Tests è finito prima di `static-and-coverage`. In quei casi, due worker nel solo job Tests non avrebbero accorciato l'attesa. I tempi dello stesso job variano molto da un runner all'altro.
 

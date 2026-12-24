@@ -32,7 +32,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,851 passed, on Python 3.12, at `d19fbe6`, the merge of [#119](https://github.com/alepiaz/FourSouls/pull/119). In CI the serial suite took 32–45 s in the last five runs on `main`. [Times](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
+| Tests | 1,851 passed, on Python 3.12, at `d19fbe6`, the merge of [#119](https://github.com/alepiaz/FourSouls/pull/119). In CI the serial suite took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
@@ -658,7 +658,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 - The engineering quality ratchet, with coverage floors, complexity limits and fingerprints.
 - The dependency audit and the Git history secret scan.
 - Smoke as a local shortcut only. It never replaces the suite.
-- Random order and xdist as manual experiments.
+- Random order and xdist as manual experiments. The one exception under study is the coverage pass, in [CI 5c](#ci-5c--parallel-coverage-pass).
 - [Mutation review](CODE_QUALITY.md#mutation-review) as a separate check, started by hand. The suite only checks that its targets still match the code.
 
 ## Open decisions and risks
