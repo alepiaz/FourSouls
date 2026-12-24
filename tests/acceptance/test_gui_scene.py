@@ -13,6 +13,7 @@ from foursouls.cards.loot import BOMB_BANG, DIME, LOOT_COIN
 from foursouls.cards.monsters import FLY
 from foursouls.cards.names import pretty_name
 from foursouls.gui import web
+from foursouls.gui.__main__ import main
 from foursouls.gui.scene import draw
 from foursouls.gui.session import Session
 from foursouls.hosting import new_table
@@ -221,6 +222,24 @@ def test_page_runs_only_its_own_files_and_names_every_control(server):
     assert b"http" not in body  # nothing is loaded from another site
     script = ask(server, "GET", "/scene.js")[1].decode()
     assert "innerHTML" not in script and "aria-label" in script
+
+
+def test_program_shows_a_link_for_each_person_and_stops(monkeypatch, capsys):
+    def stop(_server):
+        raise KeyboardInterrupt
+
+    opened = []
+    monkeypatch.setattr(web.SceneServer, "serve_forever", stop)
+    monkeypatch.setattr("webbrowser.open", opened.append)
+    main([])
+    (link,) = opened
+    shown = capsys.readouterr().out
+    assert f"Ann: {link}" in shown and "Bob:" not in shown
+    assert "The game was closed." in shown
+    main(["--two-people", "--no-browser", "--seed", "3"])
+    shown = capsys.readouterr().out
+    assert "Ann: http://127.0.0.1:" in shown and "Bob: http://127.0.0.1:" in shown
+    assert len(opened) == 1
 
 
 def test_cli_and_web_client_start_without_graphical_dependencies():
