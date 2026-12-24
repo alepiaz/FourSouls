@@ -175,6 +175,14 @@ def test_a_failed_write_keeps_the_previous_save(monkeypatch, tmp_path):
     assert list(tmp_path.iterdir()) == [path]
 
 
+def test_a_save_is_not_written_among_the_code(monkeypatch, tmp_path, capsys):
+    inside, path = ROOT / "foursouls" / "data" / "game.json", tmp_path / "game.json"
+    start(monkeypatch, BOT_TABLE, quit_at=3, save_as=[str(inside), str(path)])
+    assert "choose a folder outside the code" in capsys.readouterr().out
+    assert not inside.exists()
+    assert path.exists()
+
+
 def test_quitting_without_a_name_saves_nothing(monkeypatch, tmp_path, capsys):
     monkeypatch.chdir(tmp_path)
     start(monkeypatch, BOT_TABLE, quit_at=3, save_as=[""])

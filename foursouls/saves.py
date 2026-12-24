@@ -36,6 +36,9 @@ FORMAT = "four-souls-save"
 VERSION = 1
 
 
+PACKAGES = tuple(Path(str(package.__file__)).parent for package in (agents, foursouls))
+
+
 class SaveError(ValueError):
     """A saved game that cannot be continued, with a reason for the player."""
 
@@ -91,19 +94,18 @@ def code_fingerprint() -> str:
     change them at checkout.
     """
     digest = sha256()
-    for package in (agents, foursouls):
-        root = Path(str(package.__file__)).parent
+    for root in PACKAGES:
         files = {path.relative_to(root).as_posix(): path for path in root.rglob("*")}
         for name, path in sorted(files.items()):
             if path.is_file() and "__pycache__" not in path.parts:
                 content = path.read_bytes().replace(b"\r\n", b"\n")
-                header = f"{package.__name__}/{name}\0{len(content)}\0"
+                header = f"{root.name}/{name}\0{len(content)}\0"
                 digest.update(header.encode() + content)
     return digest.hexdigest()
 
 
-# Taken when the program starts: the files can change while a game is open, but the
-# game goes on with the code already loaded.
+# Taken when the program starts, because the files can change while a game is open. A
+# few modules load only at first use, so the check of the replayed state still counts.
 RUNNING_CODE = code_fingerprint()
 
 
@@ -111,6 +113,9 @@ def write_save(table: Table, path: Path) -> None:
     """Write the table to a file, which appears only when it is complete."""
     if table.setup is None:
         raise ValueError("a game built from code cannot be saved")
+    # A file there would change the fingerprint and make itself unusable.
+    if any(path.resolve().is_relative_to(root.resolve()) for root in PACKAGES):
+        raise ValueError("choose a folder outside the code of the game")
     content = {
         "format": FORMAT,
         "version": VERSION,

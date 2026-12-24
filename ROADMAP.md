@@ -32,7 +32,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,947 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R17-R18.6-save-resume). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
+| Tests | 1,948 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R17-R18.6-save-resume). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
@@ -287,7 +287,7 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 |---|---|
 | Outcome | One reproducible 500-game comparison with stated uncertainty. |
 | Priority | First direct attempt at the project's question. |
-| Prerequisites | The exposure pilot, the failure cases of the batch runs, the [rules corrections](#rules-corrections-before-the-first-comparison), the [coverage check](#rulebook-coverage-check) and the [comparison profile](#r19--comparison-profile). |
+| Prerequisites | The exposure pilot, the failure cases of the batch runs, the [end-of-turn discard](#rules-correction--end-of-turn-discard), the other [rules corrections](#rules-corrections-before-the-first-comparison), the [coverage check](#rulebook-coverage-check) and the [comparison profile](#r19--comparison-profile). |
 | Profile | Not the mixed-edition demo. Use the comparison profile, which is closer to the real game. It is labelled as partial until [Base V2 closes](#r26--base-game-v2-closure). |
 | Scope | Run paired seeds with reversed seats. Fix the intervention, comparator, legal profile, policy, outcome and estimand before running. If [R28.3](#r283--look-ahead-on-imagined-games) is merged, the protocol may repeat the comparison with `lookahead` as a second policy. |
 | Non-goals | Reinforcement learning, bot strength as a release gate, and general claims about a card. |
@@ -534,6 +534,7 @@ These create no work until a concrete case and maintainer approval exist:
 flowchart LR
   SP[Second panel] --> PU[Purchase declaration]
   PU --> ED[End-of-turn discard]
+  ED --> C
   PU --> E[R19: exposure pilot]
   E --> CP[R19: comparison profile]
   CP --> C[R19: 500-game comparison]
@@ -576,7 +577,7 @@ flowchart LR
 
 | Goal | Critical path | Free to run in parallel |
 |---|---|---|
-| First comparison | Second panel → purchase declaration → exposure pilot → R28.1 → R28.2 → comparison profile → comparison. The comparison also needs failure injection, the rules corrections and the coverage check | R28.3, the rules corrections, the coverage check, and the list and certifications of the comparison profile. No GUI or full catalog is needed. |
+| First comparison | Second panel → purchase declaration → exposure pilot → R28.1 → R28.2 → comparison profile → comparison. The comparison also needs failure injection, the end-of-turn discard, the other rules corrections and the coverage check | R28.3, the rules corrections, the coverage check, and the list and certifications of the comparison profile. No GUI or full catalog is needed. |
 | Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings and group-damage cards |
 | Rooms | Room deck → room cards | Choosing the first pack |
 | Package | Delivered. Only 6b is left, if justified | 5c |

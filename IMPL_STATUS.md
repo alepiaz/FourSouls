@@ -282,7 +282,7 @@ When a person quits a game that was set up in the terminal, the CLI offers to sa
 - **Refused files.** A damaged file, another file format, a profile that does not exist, or different game code. The CLI prints the reason and exits with code 2.
 - **Same code.** The fingerprint covers every file of the `foursouls` and `agents` packages, except `__pycache__`. It does not use Git, so an installed game has it too. It is taken when the program starts, so files that change during a game do not change it. Line ends do not count. Any other change to these files makes older saves unusable, even a change to a text on screen.
 - **Hidden cards.** The file reveals hands and decks to anyone who opens it, and the CLI says so before it asks for a name.
-- **Writing.** An existing file is replaced only after a yes. The new content is written beside it first, so a failed write keeps the old save, and the CLI asks for a name again.
+- **Writing.** An existing file is replaced only after a yes. The new content is written beside it first, so a failed write keeps the old save, and the CLI asks for a name again. A file inside the two package folders is refused, because it would change the fingerprint.
 
 Ctrl+C leaves without offering a save. A game of 1,000 commands gave a file of 55 KB, which loaded in 0.4 s on the maintainer's computer.
 
