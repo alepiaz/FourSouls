@@ -28,18 +28,18 @@ Tracks A and B meet at the certified Base V2 profile. The first experiments do n
 
 ## Current verified baseline
 
-Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#111](https://github.com/alepiaz/FourSouls/pull/111), [#112](https://github.com/alepiaz/FourSouls/pull/112), [#113](https://github.com/alepiaz/FourSouls/pull/113), [#114](https://github.com/alepiaz/FourSouls/pull/114) and [#119](https://github.com/alepiaz/FourSouls/pull/119). Update this table when a merged PR changes it.
+Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#111](https://github.com/alepiaz/FourSouls/pull/111), [#112](https://github.com/alepiaz/FourSouls/pull/112), [#113](https://github.com/alepiaz/FourSouls/pull/113), [#114](https://github.com/alepiaz/FourSouls/pull/114), [#119](https://github.com/alepiaz/FourSouls/pull/119) and the bot seats. Update this table when a merged PR changes it.
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,851 passed, on Python 3.12, at `d19fbe6`, the merge of [#119](https://github.com/alepiaz/FourSouls/pull/119). In CI the serial suite took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
+| Tests | 1,861 passed, on Python 3.12, with the [bot seats](IMPL_STATUS.md#r17-bot-seats-in-the-cli) (R17-cli-bot-seats). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
 | Panel coverage | 45,216 of 49,563 commands (91.2%) are PASS. The rest are attacks, target choices, revealed-monster placement and end of turn. **No command buys, activates or plays loot**, so the panel proves repeatability on that path and says nothing about card strength. The [second panel](#engineering-quality--second-panel-with-the-scoring-bot) will cover the other paths. |
 | Batch runs | 100 games of master seed 0 with the combat bot on both seats: 85 wins, 15 caps, no ties or errors. With a higher cap those 15 also end in a win. Peak memory is 44 MiB and does not grow with the number of games. The speed is about 1,400 commands per second. [Totals, digest, cause and measurements](IMPL_STATUS.md#r1813-and-r186-batch-runs)<br>With the scoring bot on both seats, the same 100 seeds all end in a win, with 803 purchases, 3,447 item activations and 3,060 loot plays. [Totals and limits](IMPL_STATUS.md#r19-scoring-policy) |
 | Replay | [`foursouls/scenario.py`](foursouls/scenario.py) captures and replays a profile chosen by ID. It rejects an unknown profile and reports the first mismatching boundary. The suite replays [demo-v1.json](tests/unit/fixtures/demo-v1.json), 60 commands of seed 0 captured at `c4abc65`, with `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch needs an explanation from the commits in between before anyone captures again. The fixture names hidden cards, so do not present it as player-visible data. |
-| Playable game | Two or more seats play the seeded CLI demo to four souls through seat-specific views. New games start at 3¢, with `mixed-edition-demo-3c`. The four CPU policies receive an `Observation`, not the mutable `Game`. Demo decks are hand-built and mix editions. |
+| Playable game | Two or more seats play the seeded CLI demo to four souls through seat-specific views. Each seat is a person or a [bot](IMPL_STATUS.md#r17-bot-seats-in-the-cli), with at least one person. New games start at 3¢, with `mixed-edition-demo-3c`. The four CPU policies receive an `Observation`, not the mutable `Game`. Demo decks are hand-built and mix editions. |
 | Catalog scope | 370 audit rows and 287 distinct designs. 241 have a delivery destination and 46 do not. 20 representative IDs are provisional, and 53 more copies are needed to reach 340 physical entries. |
 | Certification | The maintainer has certified 51 designs by name, listed in the [inventory](EFFECT_INVENTORY.md#what-the-numbers-measure). R26 still has to reconcile that count with the audit IDs, so publish no completion percentage. |
 
@@ -61,34 +61,16 @@ Complexity is relative: **S** is one local path, **M** several modules under an 
 
 This section holds open work only, in order. Finished tasks move to the [roadmap history](docs/ROADMAP_HISTORY.md).
 
-### R17 — Bot seats in the CLI
-
-**Status:** ready · **Track:** A · **Complexity:** S to M
-
-In NOW since 24 December 2026, by maintainer decision, ahead of the verified package.
-
-| Field | Content |
-|---|---|
-| Outcome | One person can play a full CLI game against bots, without waiting for the graphical client. |
-| Priority | Approved by the maintainer on 23 December 2026, ahead of the pilot. Today every CLI seat is human. |
-| Prerequisites | Met. It needs only the R17 viewer and the bots in `agents/`, including the [scoring bot](IMPL_STATUS.md#r19-scoring-policy). |
-| Scope | At setup, choose human or bot for each seat, and which bot. A bot seat acts from its own `Observation` and offered commands. The terminal shows what it did, without a handoff. |
-| Non-goals | Stronger bots, difficulty labels, pacing, table talk and undo. |
-| Acceptance | A game with one human and one bot goes from setup to victory, and so does one with four seats. The human sees no hidden card of a bot. No handoff appears for a bot seat. A game with only human seats is unchanged. |
-| Verify | `python -m pytest tests/acceptance/test_viewer_cli.py`, new tests for mixed tables, and a manual game. |
-| Risks | With three or more seats a demo game may never end. The decks hold nine souls, so all of them can be taken [while nobody has four](IMPL_STATUS.md#r19-scoring-policy). |
-| Complexity and evidence | S to M. PR with a scripted full game. |
-
-## NEXT
-
-Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
-
 ### CI 6a and CI 6c — Verified package artifact
+
+**Status:** ready · **Track:** C · **Complexity:** M for 6a, S for 6c
+
+In NOW since 24 December 2026, as the first item of NEXT.
 
 | Field | Content |
 |---|---|
 | Outcome | The built wheel works outside the repository, and CI keeps the exact file it tested. |
-| Priority | The checkout can hide files missing from the wheel. No file is missing today: a wheel built locally at `d19fbe6` holds every file of `foursouls` and `agents`. So the maintainer put the [bot seats](#r17--bot-seats-in-the-cli) first on 24 December 2026. |
+| Priority | The checkout can hide files missing from the wheel. No file is missing today: a wheel built locally at `d19fbe6` holds every file of `foursouls` and `agents`. So the maintainer put the [bot seats](docs/ROADMAP_HISTORY.md) first on 24 December 2026, and they are now done. |
 | Prerequisites | None for 6a. 6c needs 6a. |
 | Scope of 6a | Build a wheel from the candidate SHA, install it in a clean environment and run from outside the checkout. |
 | Scope of 6c | Upload the same wheel from the job that tested it. |
@@ -98,6 +80,10 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Verify | The new job on the PR SHA and on `main`. Compare the fixed panel, because packaging changes how the game loads data. |
 | Risks | `pythonpath = ["."]` can hide a broken package if the smoke run starts inside the checkout. |
 | Complexity and evidence | M for 6a, S for 6c. Job logs and artifact hashes. |
+
+## NEXT
+
+Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
 
 ### R17.3 — Damage targets and decision prompts
 
@@ -112,6 +98,35 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Acceptance | The entries of one Blank Rune name different targets. Every kind of decision has a prompt and says how many choices it allows and whether it can be declined. A prompt never reveals a hidden card to another seat. Commands, events and digests do not change. |
 | Verify | `python -m pytest tests/acceptance/test_viewer_cli.py`, new tests for each decision kind, and the unchanged fixed panel. |
 | Complexity and evidence | S. One PR. |
+
+### R17.1 — Optional passing
+
+| Field | Content |
+|---|---|
+| Outcome | A person can let the CLI pass for them in the windows where they do not want to respond. |
+| Priority | Moved out of LATER by the maintainer on 24 December 2026. In 30 simulated games with the scoring bot on every seat, 43–53% of the answers of the first seat were a pass, out of 59–330 prompts in a game. |
+| Prerequisites | Met. It is not limited to all-human tables. |
+| Current state | The terminal passes alone only when a pass is the sole offer. |
+| Scope | Investigate opt-in response preferences that a person can revoke. A preference submits only the offered `PassPriority` for its own seat, keeps the offered action set, is checked again at each window and stops for mandatory choices. |
+| Non-goals | Table talk and undo, which stay [in LATER](#r171-and-r172--all-human-table-options). A change to the engine, the bots or the sole-pass helper. |
+| Acceptance | Without a preference, nothing changes. Tests cover opting out, off-turn responses, a changed stack or roll, and exact replay. |
+| Verify | `python -m pytest tests/acceptance/test_viewer_cli.py tests/acceptance/test_cli_bot_seats.py`, the new tests, and a manual game. |
+| Risks | A preference that is too broad can skip a response that the person wanted. |
+| Complexity and evidence | S to M. One PR. |
+
+### R17 and R18.6 — Save and resume
+
+| Field | Content |
+|---|---|
+| Outcome | A person can stop a game and continue it later, first in the CLI and then in the graphical client. |
+| Priority | Requested by the maintainer on 22 December 2026, and moved out of LATER on 24 December 2026. |
+| Prerequisites | Met: the [game profiles](IMPL_STATUS.md#r234-and-r18-game-profiles) and the versioned traces. |
+| Scope | Save the profile ID, seed, seats, commands and policy state. Rebuild the game by replaying the commands. Do not save state in place. This task covers the CLI. |
+| Non-goals | Undo, and the graphical client, which reuses the same file later. |
+| Acceptance | Tests cover saving during a pending decision and with a stack in progress, equal digests after loading, and the same ending as a game that was never interrupted, also with bots. A damaged file, or one from another version or profile, is rejected with a clear message and no partial game. |
+| Verify | The new tests, and a manual game that is saved and resumed. |
+| Risks | The file contains hidden information. Say so when saving, and show each seat only its own view after loading. |
+| Complexity and evidence | M. One PR. |
 
 ### R27.1 — Graphical interaction prototype
 
@@ -413,7 +428,7 @@ L. **Enter when** the maintainer prioritizes them. Timing and replay are ready. 
 - **Resolve** records `PassPriority` for each remaining seat in turn order until the top entry resolves. With an empty stack it reads **Close window / continue**.
 - **Give priority to** takes every seat that asked aloud. Priority goes to the first in turn order, and the seats before it pass. The list always shows every other seat, so it reveals nothing about hidden hands.
 
-Skipped seats get no handoff, so the mode relies on fair play. It is a presentation shortcut and submits only offered commands, so commands, events and replay match explicit passing. Stop at a pending decision, a new stack entry, game end, or wherever a pass is not offered. Keep it out of the engine rules and CPU policies.
+Skipped seats get no handoff, so the mode relies on fair play. It is a presentation shortcut and submits only offered commands, so commands, events and replay match explicit passing. Stop at a pending decision, a new stack entry, game end, or wherever a pass is not offered. Keep it out of the engine rules and CPU policies. [Optional passing](#r171--optional-passing) is a task of its own in NEXT.
 
 *Test* two to four seats with a non-first active seat, an off-turn request, two simultaneous requests, nested responses, the empty-stack label, a pending decision, and one table with a CPU seat.
 
@@ -424,19 +439,6 @@ Skipped seats get no handoff, so the mode relies on fair play. It is a presentat
 - Undone commands leave the trace. Clear the private view and hand the terminal to the seat that was acting.
 
 *Test* undo after an action, after a Resolve or Give priority batch, repeated undo, nothing to undo, refusal at a roll, draw, reveal and shuffle, equal digests, conservation, and the same outcome when the same command is chosen again.
-
-**Optional passing (R17.1).** This one is not limited to all-human tables. Investigate opt-in, revocable response preferences. A preference submits only the offered `PassPriority` for its own seat, keeps the offered action set, is checked again at each window and stops for mandatory choices. Test opt-out, off-turn responses, changed stack or roll state, and exact replay. The existing sole-pass helper stays the baseline.
-
-### R17 and R18.6 — Save and resume
-
-M. **Enter when** profiles and versioned traces are delivered. Requested by the maintainer on 22 December 2026.
-
-- **Deliver** a way to stop a game and continue it later, first in the CLI and then in the graphical client.
-- Save the profile ID, seed, commands and policy state. Rebuild the game by replaying them, as undo does. Do not save state in place.
-- Reject a file from another version or profile, or a damaged one, with a clear message and no partial game.
-- The file contains hidden information. Say so when saving, and show each seat only its own view after loading.
-
-*Test* saving during a pending decision and with a stack in progress, equal digests after loading, and the same ending as a game that was never interrupted.
 
 ### R27 — Tutorial
 
@@ -638,7 +640,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | 1b Empty parameters | Done, [#67](https://github.com/alepiaz/FourSouls/pull/67) | An empty parameter set fails at collection. |
 | 1c `importlib` mode | Done, [#68](https://github.com/alepiaz/FourSouls/pull/68) | Test helpers resolve locally and in CI. |
 | 2a Shared setup fixture | Done, [#69](https://github.com/alepiaz/FourSouls/pull/69) | Each test builds its own state. |
-| 2b Scope and teardown | Done without a code change (CI-2b-5c) | Every test gets its own state and RNG. [Evidence](docs/PYTEST_CICD_ROADMAP.md#esito-del-passo-2b) |
+| 2b Scope and teardown | Done without a code change, [#120](https://github.com/alepiaz/FourSouls/pull/120) | Every test gets its own state and RNG. [Evidence](docs/PYTEST_CICD_ROADMAP.md#esito-del-passo-2b) |
 | 3a Case names | Done, [#70](https://github.com/alepiaz/FourSouls/pull/70) | One readable ID per case for the chosen group. |
 | 3b Verified duplication | Done, [#71](https://github.com/alepiaz/FourSouls/pull/71) | Merge cases only when setup, action and assertions match. |
 | 4a Local smoke | Done, [#72](https://github.com/alepiaz/FourSouls/pull/72) | `python -m pytest -m smoke` selects 3 tests. |
@@ -646,9 +648,9 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | 5a Random order | Done as a manual experiment, [#74](https://github.com/alepiaz/FourSouls/pull/74) | Pytest seeds 104729 and 130363 passed. They are not game seeds. |
 | 5b Parallel run | Done as a manual experiment, [#75](https://github.com/alepiaz/FourSouls/pull/75) | On 3.12 with 1,050 cases: 3.65 s serial against 3.13 s with two workers plus 0.63 s to install. With 1,851 cases: about 40 s against 25 s plus 0.5–1.0 s. |
 | 5c Decision | Decided, [#76](https://github.com/alepiaz/FourSouls/pull/76). **Reopened** for the coverage pass only, [NEXT](#ci-5c--parallel-coverage-pass) | Serial stays the reference in the Tests job. Both experiments start by hand. |
-| 6a Wheel test | **Open**, [NEXT](#ci-6a-and-ci-6c--verified-package-artifact) | No wheel job exists. |
+| 6a Wheel test | **Open**, [NOW](#ci-6a-and-ci-6c--verified-package-artifact) | No wheel job exists. |
 | 6b `src/` layout | **Deferred**, [LATER](#ci-6b--src-layout) | Needs 6a, 1c and a documented benefit. |
-| 6c Verified artifact | **Open**, [NEXT](#ci-6a-and-ci-6c--verified-package-artifact) | Follows 6a directly. It no longer waits for 6b. |
+| 6c Verified artifact | **Open**, [NOW](#ci-6a-and-ci-6c--verified-package-artifact) | Follows 6a directly. It no longer waits for 6b. |
 
 **Measured again on 24 December 2026.** Installing xdist no longer cancels what two workers save. The Tests job is still seldom the one a PR waits for, so the maintainer reopened 5c only for the coverage pass. Decision 4b stands. [Times](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026)
 
@@ -801,8 +803,8 @@ Dispositions: **Retained**, **Modified**, **Split**, **Consolidated**, **Deferre
 
 | Original initiative | Disposition | Where it is now |
 |---|---|---|
-| R17.1 table talk, R17.2 undo and optional passing | Deferred | [LATER](#r171-and-r172--all-human-table-options) |
-| Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
+| R17.1 table talk, R17.2 undo and optional passing | Split. Table talk and undo deferred, optional passing scheduled | [LATER](#r171-and-r172--all-human-table-options), [NEXT](#r171--optional-passing) |
+| Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred, except optional passing | [Original criteria][prev-cli], LATER |
 | R18 statistics pipeline | Split into baseline, profiles, batch, failure injection and performance. The first three are completed | [NEXT](#r1813--r186--failure-injection-and-generated-sequences), [LATER](#r1845-and-r1945--performance-and-variants) |
 | R19 heuristic bot and comparison | Modified: scoring policy, exposure pilot, comparison profile, then the comparison. The first is completed. Card reading moved to R28 | [NEXT](#r19--exposure-pilot) |
 | R20 Trinkets | Five certified on [#82](https://github.com/alepiaz/FourSouls/pull/82). Five retained | [NEXT](#r20-r21-r22-and-r25--residual-card-families) |
