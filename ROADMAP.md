@@ -32,7 +32,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,863 passed, on Python 3.12, with the [bot seats](IMPL_STATUS.md#r17-bot-seats-in-the-cli) (R17-cli-bot-seats). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
+| Tests | 1,864 passed, on Python 3.12, with the [bot seats](IMPL_STATUS.md#r17-bot-seats-in-the-cli) (R17-cli-bot-seats). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
@@ -711,6 +711,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R17.3 | Hand-card and soul target labels carry no copy number, so equal copies give duplicate menu entries ([actions.py](foursouls/engine/actions.py)). |
 | R17.3 | The label scan matches only `(slot N`, `[slot N`, `slot 0` and `#N`. Extend it or narrow the claim. Its sample also predates the "added" damage wording ([test](tests/acceptance/test_viewer_cli.py)). |
 | R17.3 | Debug shows no physical copy ID for a source that has left the board ([render.py](foursouls/cli/render.py)). |
+| R17.3 | The CLI text can say "A roll was cancelled" without naming its owner. It happens when the attacker falls to 0 HP with the attack roll on the stack and the roll is cancelled after the next choice. Rare, with or without bots ([app.py](foursouls/cli/app.py)). |
 | R17.3 | The combat preview does not show when a shield expires. |
 | R17.3 | The stack panel does not show who an ability damage entry will hit, so the entries of one Blank Rune look alike. [Its own task](#r173--damage-targets-and-decision-prompts) is in NEXT. |
 | R17.3 | The stack panel does not show which deck Sack Head chose, or which mode Incubus chose. |

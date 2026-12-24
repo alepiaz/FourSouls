@@ -64,11 +64,16 @@ class Reading:
 
     def __init__(self, monkeypatch, games, *, mixed):
         self.games, self.mixed = games, mixed
-        self.steps, self.since, self.shown = None, {}, []
+        self.steps, self.since, self.last = None, {}, None
+        self.shown, self.pending = (), ()
         choose = app.prompt_action
 
         def checked(view, *, debug=False):
             assert view.events == self.expected(view.viewer)
+            ballots = view.item_ballots
+            assert self.shown == tuple(e for e in view.events if e not in ballots)
+            assert set(view.rolls) <= set(self.pending)
+            self.last = view.viewer
             chosen = choose(view, debug=debug)
             for seat in (view.viewer,) if mixed else games[0].state.turn_order:
                 self.since[seat] = len(self.steps)
@@ -89,7 +94,7 @@ class Reading:
             return result
 
         def show(events, **kwargs):
-            self.shown = events
+            self.shown, self.pending = events, kwargs.get("pending", ())
             display(events, **kwargs)
 
         monkeypatch.setattr(app, "prompt_action", checked)
@@ -215,6 +220,29 @@ def test_people_share_the_terminal_without_a_handoff_for_the_bot(monkeypatch, ca
         assert len(read) >= 2
         assert read == sorted(set(read))
     assert {view.viewer for view in seen} == {"Bot"}
+
+
+def test_last_screen_is_for_the_person_who_chose_last(monkeypatch, capsys):
+    answers = ["3", "Ann", "", "Bot", "scoring", "Cat", "", "0"]
+    terminal = Terminal(monkeypatch, answers)
+    reading = Reading(monkeypatch, capture_game(monkeypatch), mixed=True)
+    step = Game.step
+
+    def ending(game, command, *, actor=None):
+        result = step(game, command, actor=actor)
+        # Seeded games tend to end on a choice of the first person, so stop here.
+        if actor == "Cat" and len(terminal.views) >= 150:
+            game.game_over = True
+        return result
+
+    monkeypatch.setattr(Game, "step", ending)
+    app.run()
+    assert reading.last == "Cat"
+    assert reading.shown == reading.expected(PlayerId("Cat"))
+    assert reading.shown != reading.expected(PlayerId("Ann"))
+    output = capsys.readouterr().out
+    assert " attack roll from " in output
+    assert "changed a roll from" not in output
 
 
 def test_mixed_table_ends_with_the_board_and_leaves_passes_out(monkeypatch, capsys):
