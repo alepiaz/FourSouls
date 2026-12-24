@@ -45,6 +45,6 @@ button:disabled { color: #8d96a0; background: transparent; border-style: dashed;
 #choices button, #fixed button { display: block; width: 100%; margin-bottom: .4rem; }
 #details { white-space: pre-wrap; max-height: 14rem; overflow: auto; }
 #happened { max-height: 12rem; overflow: auto; padding-left: 1.6rem; margin: 0; }
-#dice { padding-left: 1.2rem; margin: 0; }
+#notes { padding-left: 1.2rem; margin: 0; }
 #pass-note { margin: 0; font-size: .85rem; color: var(--quiet); }
 @media (max-width: 800px) { main, .seat-box { grid-template-columns: 1fr; } }

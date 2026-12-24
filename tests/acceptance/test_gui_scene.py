@@ -19,8 +19,11 @@ from foursouls.gui.__main__ import main
 from foursouls.gui.scene import draw
 from foursouls.gui.session import Session
 from foursouls.hosting import new_table
+from foursouls.model.commands import PassPriority
 from foursouls.model.refs import PlayerId
 from foursouls.saves import Setup, Table
+from tests.acceptance.test_r21_interaction_pack import activate
+from tests.acceptance.test_r21_interaction_pack import setup as item_setup
 from tests.acceptance.test_viewer_cli import ref, setup, snapshot
 from tests.roll_support import reach_action
 
@@ -59,7 +62,7 @@ def test_scene_plays_the_four_actions_against_a_bot():
     assert pick(session, ANN, "ATTACK_MONSTER")
     scene = session.scene(ANN)
     assert [entry.name for entry in scene.stack] == ["Ann: attack roll"]
-    assert scene.dice[0] == "Ann's attack roll: 1"
+    assert scene.notes[0] == "Ann's attack roll: 1"
     assert pick(session, ANN, "PASS")
     scene = session.scene(ANN)
     assert scene.question == "Death penalty: choose a loot card to discard"
@@ -155,6 +158,36 @@ def test_states_that_differ_only_in_secrets_draw_the_same_scene():
         assert draw(game.observe(B), 1).hand[0].name == pretty_name(hidden)
     assert scenes[0] == scenes[1]
     assert "deck-" not in str(scenes) and "hidden" not in str(scenes)
+
+
+def test_each_person_reads_everything_since_their_own_last_choice():
+    played = table(bots={})
+    session, game = Session(played), played.game
+    players = {seat: scoring_policy(RNG(1)) for seat in session.people}
+    read, longest = {ANN: (), BOB: ()}, 0
+    for _ in range(80):
+        seat = game.acting_seat
+        view = game.observe(seat)
+        number = [a.command for a in view.actions].index(players[seat](view))
+        assert session.submit(seat, session.scene(seat).revision, number)
+        read[seat] = ()
+        for reader, before in read.items():
+            happened = session.scene(reader).happened
+            assert happened[: len(before)] == before
+            read[reader] = happened
+            longest = max(longest, len(happened))
+    assert longest > 20
+
+
+def test_votes_in_progress_are_drawn_for_the_next_voter():
+    game, _players, source = item_setup("REMOTE_DETONATOR", controller=B, shop=True)
+    game.step(PassPriority(), actor=A)
+    activate(game, source, "vote")
+    vote = game.observe(B).actions[0].command
+    events = game.step(vote, actor=B).events
+    scene = draw(game.observe(game.acting_seat, events=events), 1)
+    assert [note for note in scene.notes if note.startswith("B votes for ")]
+    assert not any("votes for" in line for line in scene.happened)
 
 
 @pytest.fixture

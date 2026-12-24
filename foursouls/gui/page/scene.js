@@ -9,6 +9,10 @@ const FIXED = { PASS: ["P", "Pass priority, only for me"], END_TURN: ["E", "End 
 let scene = null;
 let picked = ""; // the place chosen first, while its target is still open
 let busy = false;
+let shownAt = 0;
+
+// A second click this soon was aimed at the table before the last action.
+const DOUBLE_CLICK_MS = 500;
 
 function make(tag, text = "", className = "") {
   const node = document.createElement(tag);
@@ -173,7 +177,7 @@ function paint() {
       ? scene.stack.map((entry) => spotButton(entry, "stack"))
       : [make("p", "The stack is empty.")]),
   );
-  byId("dice").replaceChildren(...scene.dice.map((line) => make("li", line)));
+  byId("notes").replaceChildren(...scene.notes.map((line) => make("li", line)));
   byId("happened").replaceChildren(...scene.happened.map((line) => make("li", line)));
   paintChoices();
   numbered().slice(0, 9).forEach((button, index) => {
@@ -185,6 +189,7 @@ function paint() {
 function show(next) {
   const focused = document.activeElement?.dataset?.place;
   scene = next;
+  shownAt = performance.now();
   picked = "";
   paint();
   // Keep the place where the person was if it still offers something.
@@ -195,7 +200,14 @@ function show(next) {
   ((scene.question && answer) || again || card || answer || fixed)?.focus();
 }
 
+// Only a mouse click has a detail. Keys choose as fast as the person likes.
+document.addEventListener("click", (event) => {
+  if (event.detail > 0 && performance.now() - shownAt < DOUBLE_CLICK_MS) event.stopPropagation();
+}, true);
+
 document.addEventListener("keydown", (event) => {
+  // A held key acts once. Without this the browser clicks at every repeat.
+  if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
   if (!scene || event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
   const letter = event.key.toUpperCase();
   const fixed = Object.entries(FIXED).find(([, [name]]) => name === letter);

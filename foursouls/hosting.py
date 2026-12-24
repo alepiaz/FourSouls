@@ -48,12 +48,19 @@ class Story:
 
     The game log keeps only the last command. Bots can play hundreds of commands
     between two prompts, so at a mixed table each person reads everything since
-    their own last choice, without the passes. With only people, everyone reads
-    just what follows the last choice.
+    their own last choice, without the passes. The same holds with only people when
+    each has a screen of their own. On one shared screen, everyone reads just what
+    follows the last choice.
     """
 
-    def __init__(self, game: Game, bots: Mapping[PlayerId, Policy]) -> None:
-        self.mixed = bool(bots)
+    def __init__(
+        self,
+        game: Game,
+        bots: Mapping[PlayerId, Policy],
+        *,
+        own_screens: bool = False,
+    ) -> None:
+        self.mixed = bool(bots) or own_screens
         people = [seat for seat in game.state.turn_order if seat not in bots]
         self.first = people[0]
         self.problem: str | None = None  # why the last turn was not saved

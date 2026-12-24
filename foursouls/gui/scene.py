@@ -6,6 +6,7 @@ An action is named by its position in the offered list, never by an internal ID.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 
 from foursouls.cli.render import (
@@ -17,7 +18,7 @@ from foursouls.cli.render import (
     stack_entry_name,
     stack_target,
 )
-from foursouls.engine.events import GameWon
+from foursouls.engine.events import Event, GameWon
 from foursouls.engine.observation import (
     DAMAGE_KINDS,
     ActionView,
@@ -98,7 +99,7 @@ class Scene:
     piles: tuple[Spot, ...]
     others: tuple[Spot, ...]
     stack: tuple[Spot, ...]
-    dice: tuple[str, ...]
+    notes: tuple[str, ...]  # dice, combat preview and votes in progress
     question: str
     limit: str
     offers: tuple[Offer, ...]
@@ -135,7 +136,7 @@ def draw(
         stack=tuple(
             _entry(view, entry, index) for index, entry in enumerate(view.stack)
         )[::-1],
-        dice=_dice(view),
+        notes=_notes(view),
         question=decision.prompt if decision else "",
         limit=(
             f"Choose {decision.max_choices} of {decision.options}. "
@@ -241,19 +242,25 @@ def _entry(view: Observation, entry: StackView, index: int) -> Spot:
     )
 
 
-def _dice(view: Observation) -> tuple[str, ...]:
+def _notes(view: Observation) -> tuple[str, ...]:
     rolls = tuple(
         f"{die.roller}'s {die.category.value.replace('_', '-')} roll: {die.value}"
         + (f" (initially {die.initial_value})" if die.changes else "")
         for die in view.rolls
     )
     preview = combat_preview_rows(view.combat_preview)
-    return (*rolls, *(row.strip() for row in preview[1:]))
+    return (*rolls, *(row.strip() for row in preview[1:]), *_lines(view.item_ballots))
 
 
 def _happened(view: Observation, pending: tuple[RollView, ...]) -> tuple[str, ...]:
     events = tuple(event for event in view.events if event not in view.item_ballots)
-    text = render_events(events, pending=(*pending, *view.rolls))
+    return _lines(events, (*pending, *view.rolls))
+
+
+def _lines(
+    events: Sequence[Event], pending: tuple[RollView, ...] = ()
+) -> tuple[str, ...]:
+    text = render_events(events, pending=pending)
     return tuple(line.strip().removeprefix("> ") for line in text.splitlines() if line)
 
 

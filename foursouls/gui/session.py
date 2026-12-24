@@ -19,7 +19,7 @@ class Session:
 
     def __init__(self, table: Table) -> None:
         self._table = table
-        self._story = Story(table.game, table.policies)
+        self._story = Story(table.game, table.policies, own_screens=True)
         self._lock = Lock()  # a client may send two requests at once
         self._revision = 1
         self.people: tuple[PlayerId, ...] = tuple(self._story.unread)
