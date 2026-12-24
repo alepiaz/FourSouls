@@ -246,6 +246,19 @@ The integrated CLI exit is covered across the viewer/CLI, owner-bound decision, 
 
 After selecting a card or physical copy, the terminal returns its sole offered action or takes the user to the required ability or target choice. Item actions carry a readable cost and effect label from their registered definitions. Multiple modes and the exact referee commands stay distinct, and navigation leaves referee state untouched. [Viewer and terminal acceptance](tests/acceptance/test_viewer_cli.py)
 
+### R17.3 damage targets, chosen modes and decision prompts
+
+A seat's `Observation` says who a waiting damage entry will hit, which ability of a card was chosen, and what a pending choice asks. The CLI shows all three. Nothing is added to commands, events, traces or `PendingDecision`: the text is read from the live game each time a seat looks.
+
+| Field | Content |
+|---|---|
+| `StackView.targets` | For ability and combat damage, the player or monster that the entry would damage now. It is empty when the damage no longer applies, for example because the monster has left its slot. The CLI then writes "no one, it no longer applies" and never names the monster that took the slot. |
+| `StackView.mode` | The printed description of the chosen ability, for an item that offers more than one. In the current cards these are Sack Head, whose description names the deck, and Incubus. It is empty for every other entry. |
+| `DecisionView.prompt` | One English sentence, for example "Wizoob: choose a soul to destroy". It never names an offered card. The owner reads those in the offered actions. |
+| `DecisionView.options`, `min_choices`, `max_choices` | How many choices are offered, and how many one answer takes. `min_choices` is 0 when the choice can be declined. `max_choices` is always 1, because an effect that takes several asks once for each. The prompt then gives the position, for example "(2 of 4)", when the total is known. |
+
+Only the owner of a choice receives its `DecisionView`. Every choice of a production card or curse has its own wording, and a test fails when a new target choice has none. An unknown one still gets a plain text such as "choose a player". [Prompts](foursouls/engine/decision_prompts.py) · [Acceptance](tests/acceptance/test_decision_prompts.py)
+
 ### R17 bot seats in the CLI
 
 At setup each seat goes to a person or to one of the policies in [registry.py](agents/registry.py). One seat must be a person, so the last one is not offered to a bot when all the others have one. `run(game, bots={...})` does the same for a game built from code.
@@ -297,7 +310,7 @@ When Mama Mega's instruction resolves, `AoDamageEffect` asks its controller whic
 
 `queue_player_deaths` in [combat.py](foursouls/rulesets/common/combat.py) stacks simultaneous player deaths in fixed seat order. With one damage instance per recipient, each death is stacked after its own instance, so that order no longer decides the result for either card.
 
-**Known limits, shared with Bomb! and every other user of `DealDamageEffect`.** Damage to a player already at 0 HP is not marked and does not kill them again, as the rulebook says (Damage). The events still report the full amount as committed. The stack panel names the source of a damage entry and not its recipient, so the entries of one Blank Rune or Mama Mega look alike. The order choice reads "choose" followed by the monster, without saying that the first one chosen takes damage first.
+**Known limits, shared with Bomb! and every other user of `DealDamageEffect`.** Damage to a player already at 0 HP is not marked and does not kill them again, as the rulebook says (Damage). The events still report the full amount as committed. The stack panel names [who each entry will hit](#r173-damage-targets-chosen-modes-and-decision-prompts).
 
 **Maintainer ruling, 22 December 2026.** Mama Mega's monster damage resolves before its player damage. The rulebook does not settle this. The closest rule is "If an ability says 'Each player and each monster dies', monsters would die first, followed by players" (Each), which covers deaths and not damage.
 

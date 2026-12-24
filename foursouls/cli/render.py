@@ -10,6 +10,7 @@ from foursouls.cards.names import display_name, stack_label_name
 from foursouls.cards.names import pretty_name as pretty_name
 from foursouls.cli.menus import group_cards
 from foursouls.engine.observation import (
+    DAMAGE_KINDS,
     CardView,
     CombatPreviewView,
     DecisionView,
@@ -433,14 +434,11 @@ def render_board(view: Observation, *, debug: bool = False) -> str:
 
 
 def _decision_row(decision: DecisionView, debug: bool) -> str:
-    optional = "optional" if decision.optional else "required"
-    stage = (
-        "choose which trigger to stack next"
-        if decision.kind.value == "trigger_order"
-        else decision.stage.value
-    )
+    decline = "can be declined" if decision.optional else "cannot be declined"
     number = f" #{decision.decision_id}" if debug else ""
-    return f"Decision{number} · {optional} · {stage}"
+    stage = f" · {decision.stage.value}" if debug else ""
+    limit = f"choose {decision.max_choices} of {decision.options}"
+    return f"Decision{number} · {limit} · {decline}{stage}\n  {decision.prompt}"
 
 
 def _bonus_soul_rows(view: Observation) -> list[str]:
@@ -534,14 +532,17 @@ def stack_entry_name(entry: StackView) -> str:
 def _stack_label(view: Observation, entry: StackView, debug: bool = False) -> str:
     resolving = " · resolving" if entry.resolving else ""
     targets = ", ".join(_stack_target(view, target, debug) for target in entry.targets)
+    if not targets and entry.kind in DAMAGE_KINDS:
+        targets = "no one, it no longer applies"
     target_text = f" → {targets}" if targets else ""
+    mode = f"\n    Chosen: {entry.mode}" if entry.mode else ""
     kind = entry.kind.value.replace("_", " ")
     identity = f"#{entry.stack_id} " if debug else ""
     name = stack_entry_name(entry)
     internal = f" ({entry.label})" if debug and entry.label != name else ""
     return (
         f"  {identity}{name}{internal} · {entry.controller} [{kind}]"
-        f"{resolving}{target_text}"
+        f"{resolving}{target_text}{mode}"
     )
 
 
