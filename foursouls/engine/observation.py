@@ -14,6 +14,7 @@ from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine import events as ev
 from foursouls.engine.actions import _target_label
 from foursouls.engine.controlled_effects import damage_cap, player_attack, player_max_hp
+from foursouls.engine.decision_prompts import decision_prompt
 from foursouls.engine.monster_stats import (
     arena_evasion_delta,
     monster_attack,
@@ -21,13 +22,13 @@ from foursouls.engine.monster_stats import (
     monster_max_hp,
 )
 from foursouls.model.abilities import LookAtDeckTopPermission
-from foursouls.model.commands import ActivateItem, Command, PlayLoot
+from foursouls.model.commands import ActivateItem, ChooseTarget, Command, PlayLoot
 from foursouls.model.decisions import BindingStage, DecisionKind
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.rolls import RollView
-from foursouls.model.stack_metadata import StackKind, StackSourceKind
-from foursouls.model.target import AnyTarget
+from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
+from foursouls.model.target import AnyTarget, MonsterTarget, PlayerTarget
 
 if TYPE_CHECKING:
     from foursouls.cards.monsters import MonsterDef
@@ -38,6 +39,9 @@ if TYPE_CHECKING:
     from foursouls.model.monster_in_play import MonsterInPlay
     from foursouls.model.piles import DeckKind
     from foursouls.model.player_state import PlayerState
+
+
+DAMAGE_KINDS = (StackKind.COMBAT_DAMAGE, StackKind.ABILITY_DAMAGE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,6 +113,7 @@ class StackView:
     ability: str | None
     targets: tuple[AnyTarget, ...]
     resolving: bool
+    mode: str = ""  # the activation chosen on a card that offers several
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +123,10 @@ class DecisionView:
     stage: BindingStage
     optional: bool
     kind: DecisionKind = DecisionKind.TARGET
+    prompt: str = ""
+    options: int = 0  # offered choices, without declining
+    min_choices: int = 1  # 0 when it can be declined
+    max_choices: int = 1  # an effect that takes several asks once for each
 
 
 @dataclass(frozen=True, slots=True)
@@ -542,11 +551,49 @@ def _public_cards(
     )
 
 
+def _damage_targets(game: Game, item: StackItem) -> tuple[AnyTarget, ...]:
+    """Name who a damage entry will hit, or nobody once it can no longer apply."""
+    from foursouls.engine.replacement import (
+        DamageReplacementSequence,
+        ReplaceableDamage,
+    )
+
+    effect = item.effect
+    if isinstance(effect, DamageReplacementSequence):
+        effect = effect.damage
+    if not isinstance(effect, ReplaceableDamage) or not effect.validate(game.state):
+        return ()
+    proposal = effect.damage_proposal()
+    if proposal.target_player_id is not None:
+        return (PlayerTarget(proposal.target_player_id),)
+    slot = proposal.target_monster_slot
+    if slot is None or game.zones is None:
+        return ()
+    monster = game.zones.monster_slots.get(slot)
+    if monster is None or monster.zone_entry_id is None:
+        return ()
+    return (MonsterTarget(slot, monster.card_ref, monster.zone_entry_id),)
+
+
+def _chosen_mode(meta: StackMetadata) -> str:
+    if meta.kind is not StackKind.ACTIVATED_ABILITY or meta.source_ref is None:
+        return ""
+    card_id = meta.source_ref.card_id
+    treasure = TREASURE_REGISTRY.get(card_id) if card_id is not None else None
+    if treasure is None or len(treasure.activation_options()) < 2:
+        return ""
+    activation = treasure.activation(meta.ability_id)
+    return activation.description if activation is not None else ""
+
+
 def _stack_view(
-    item: StackItem, public: frozenset[CardRef], *, resolving: bool
+    game: Game, item: StackItem, public: frozenset[CardRef], *, resolving: bool
 ) -> StackView:
     meta = item.metadata
-    targets = item.context.selected_targets if item.context is not None else ()
+    if meta.kind in DAMAGE_KINDS:
+        targets = _damage_targets(game, item)
+    else:
+        targets = item.context.selected_targets if item.context is not None else ()
     return StackView(
         item.stack_id,
         item.label,
@@ -561,6 +608,7 @@ def _stack_view(
             if (ref := getattr(target, "card_ref", None)) is None or ref in public
         ),
         resolving,
+        _chosen_mode(meta),
     )
 
 
@@ -593,12 +641,21 @@ def _actions(game: Game, viewer: PlayerId) -> tuple[ActionView, ...]:
     return tuple(actions)
 
 
-def _decision(game: Game, viewer: PlayerId) -> DecisionView | None:
+def _decision(
+    game: Game, viewer: PlayerId, actions: tuple[ActionView, ...]
+) -> DecisionView | None:
     decision = game.pending_decision
     if decision is None or decision.owner_id != viewer:
         return None
     return DecisionView(
-        decision.decision_id, viewer, decision.stage, decision.optional, decision.kind
+        decision.decision_id,
+        viewer,
+        decision.stage,
+        decision.optional,
+        decision.kind,
+        decision_prompt(game, decision),
+        sum(isinstance(action.command, ChooseTarget) for action in actions),
+        min_choices=0 if decision.optional else 1,
     )
 
 
@@ -659,6 +716,7 @@ def observe(
         else ()
     )
     bonus_souls, retired_bonus_soul_count = _bonus_soul_views(game.zones)
+    actions = _actions(game, viewer)
     return Observation(
         viewer,
         game.state.active_player_id,
@@ -675,17 +733,17 @@ def observe(
         _card(game.pending_deck_attack) if game.pending_deck_attack else None,
         (
             *(
-                _stack_view(item, public, resolving=True)
+                _stack_view(game, item, public, resolving=True)
                 for item in game.resolving_items()
             ),
             *(
-                _stack_view(item, public, resolving=False)
+                _stack_view(game, item, public, resolving=False)
                 for item in game.stack.items()
             ),
         ),
         game.pending_rolls(),
-        _decision(game, viewer),
-        _actions(game, viewer),
+        _decision(game, viewer, actions),
+        actions,
         _visible_events(game.log.events if events is None else events, viewer),
         bool(game.state.turn_flags.forced_deck_attacks),
         game.combat is not None and game.combat.from_deck,

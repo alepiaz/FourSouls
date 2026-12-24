@@ -664,6 +664,16 @@ class Game:
             for frame in sequence.execution.frames()
         )
 
+    def waiting_sequence(self) -> tuple[ExecutionFrame, PrintedSequence] | None:
+        """Trusted inspection of the innermost sequence that is resolving."""
+        if not self._sequences:
+            return None
+        item = self._sequences[-1].current
+        effect = self._printed_effect(item)
+        if effect is None:
+            return None
+        return self._sequences[-1].execution.frame(item.stack_id), effect
+
     def resolving_items(self) -> tuple[StackItem, ...]:
         return tuple(item for sequence in self._sequences for item in sequence.chain)
 
