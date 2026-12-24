@@ -255,7 +255,7 @@ A seat's `Observation` says who a waiting damage entry will hit, which ability o
 | `StackView.targets` | For ability and combat damage, the player or monster that the entry would damage now. It is empty when the damage no longer applies, for example because the monster has left its slot. The CLI then writes "no one, it no longer applies" and never names the monster that took the slot. |
 | `StackView.mode` | The printed description of the chosen ability, for an item that offers more than one. In the current cards these are Sack Head, whose description names the deck, and Incubus. It is empty for every other entry. |
 | `DecisionView.prompt` | One English sentence, for example "Wizoob: choose a soul to destroy". The only card it names is the source of the choice. The owner reads the offered cards in the actions. |
-| `DecisionView.options`, `min_choices`, `max_choices` | How many choices are offered, and how many one answer takes. `min_choices` is 0 when the choice can be declined. `max_choices` is always 1, because an effect that takes several asks once for each. For an item payment or a new deck order, the prompt gives the position, for example "(2 of 4)". |
+| `DecisionView.options`, `min_choices`, `max_choices` | How many choices are offered, and how many one answer takes. `min_choices` is 0 when the choice can be declined. `max_choices` is always 1, because an effect that takes several asks once for each. For an item payment or a new deck order, the prompt gives the position, for example "(2 of 4)", only when it asks for more than one. The choice of who receives a given item never has a position. |
 
 Only the owner of a choice receives its `DecisionView`. Every choice of a production card or curse has its own wording, and a test fails when a new target choice has none. An unknown one still gets a plain text such as "choose a player". [Prompts](foursouls/engine/decision_prompts.py) · [Acceptance](tests/acceptance/test_decision_prompts.py)
 
@@ -271,6 +271,22 @@ At setup each seat goes to a person or to one of the policies in [registry.py](a
 **Length of a game.** The demo decks hold nine souls, so with three or more seats all of them can be taken while nobody has four, and that game [never ends](#r19-scoring-policy). Quit with `q`. With the scoring bot on every seat, `mixed-edition-demo-3c` and game seeds 0–9, the ten games with three seats were won in 1,049–3,402 commands. With four seats, nine were won in 1,853–3,988 commands, and the one of seed 8 was still open after 4,000. The four-seat acceptance game uses seed 50, which ends.
 
 [Acceptance tests](tests/acceptance/test_cli_bot_seats.py)
+
+### R17 and R18.6 save and resume
+
+When a person quits a game that was set up in the terminal, the CLI offers to save it. `python -m foursouls.cli --load FILE` continues it. A game passed to `run(game)` from code is not offered a save, because nothing says how to build it again.
+
+- **What the file holds.** The profile ID, the seed, the seats and their bots, every command with its seat, the state of each bot's RNG, a digest of the game state, a fingerprint of the code and a checksum of the file. [Format and replay](foursouls/saves.py)
+- **Loading.** The game is built again and every command is played again, only if the game offers it. The bots are not asked again. Then the state digest must match. Nothing is shown before that check.
+- **After loading.** The person who had to choose sees the same screen, with the events they had yet to read. With two or more people, the terminal first asks for that person.
+- **Refused files.** A damaged file, another file format, a profile that does not exist, or different game code. The CLI prints the reason and exits with code 2.
+- **Same code.** The fingerprint covers every file of the `foursouls` and `agents` packages, except `__pycache__`. It does not use Git, so an installed game has it too. Line ends do not count. Any other change to these files makes older saves unusable, even a change to a text on screen.
+- **Hidden cards.** The file reveals hands and decks to anyone who opens it, and the CLI says so before it asks for a name.
+- **Writing.** An existing file is replaced only after a yes. The new content is written beside it first, so a failed write keeps the old save, and the CLI asks for a name again.
+
+Ctrl+C leaves without offering a save. A game of 1,000 commands gave a file of 55 KB, which loaded in 0.4 s on the maintainer's computer.
+
+[Acceptance tests](tests/acceptance/test_cli_save.py)
 
 ### R23.6 cross-window timing
 
