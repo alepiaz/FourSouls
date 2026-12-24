@@ -195,10 +195,13 @@ def _play(table: Table, story: _Story, debug: bool = False) -> None:
         story.mark_read(view.viewer, view.rolls)
         story.add(table.play(actor, chosen.command))
 
+    if not game.game_over:
+        _quit(table)
+        return
     if story.mixed:  # the bots may end the game before any prompt
         seated = seated or story.first
     reader = seated or story.first
-    _finish(table, seated, story.unread[reader], debug, pending=story.rolls[reader])
+    _finish(game, seated, story.unread[reader], debug, pending=story.rolls[reader])
 
 
 def _advance(table: Table) -> Sequence[Event] | None:
@@ -262,7 +265,7 @@ def _display(view: Observation, story: _Story, *, debug: bool) -> None:
 
 
 def _finish(
-    table: Table,
+    game: Game,
     seated: PlayerId | None,
     events: list[Event],
     debug: bool = False,
@@ -270,12 +273,6 @@ def _finish(
     pending: Sequence[RollView] = (),
 ) -> None:
     clear_private_view()
-    game = table.game
-    if not game.game_over:
-        if table.setup is not None:
-            _offer_save(table)
-        print("Quit. Goodbye.")
-        return
     view = game.observe(seated or game.acting_seat, events=events)
     if seated is not None:
         display_events(view.events, debug=debug, pending=pending)
@@ -288,6 +285,14 @@ def _finish(
         print(f"Game over. {winners[0]} wins!")
     else:
         print("Game over.")
+
+
+def _quit(table: Table) -> None:
+    """Leave a game that is not over, after clearing the last private view."""
+    clear_private_view()
+    if table.setup is not None:
+        _offer_save(table)
+    print("Quit. Goodbye.")
 
 
 def _offer_save(table: Table) -> None:
