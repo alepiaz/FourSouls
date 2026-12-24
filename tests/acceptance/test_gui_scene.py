@@ -9,9 +9,11 @@ from threading import Thread
 
 import pytest
 
+from agents.scoring_bot import scoring_policy
 from foursouls.cards.loot import BOMB_BANG, DIME, LOOT_COIN
 from foursouls.cards.monsters import FLY
 from foursouls.cards.names import pretty_name
+from foursouls.engine.rng import RNG
 from foursouls.gui import web
 from foursouls.gui.__main__ import main
 from foursouls.gui.scene import draw
@@ -65,6 +67,26 @@ def test_scene_plays_the_four_actions_against_a_bot():
     assert {o.at for o in scene.offers} == {"hand:0", "hand:1"}
     assert pick(session, ANN, "CHOOSE_TARGET")
     assert any(move["actor"] == BOB for move in played.moves)
+
+
+@pytest.mark.parametrize("bots", [{"Bob": "scoring"}, {}], ids=["bot", "two-people"])
+def test_a_whole_game_ends_with_a_winner_and_offers_nothing_more(bots):
+    played = table(3, bots)
+    session, game = Session(played), played.game
+    players = {seat: scoring_policy(RNG(1)) for seat in session.people}
+    for _ in range(2_000):
+        if game.game_over:
+            break
+        seat = game.acting_seat
+        view = game.observe(seat)
+        chosen = players[seat](view)
+        number = [action.command for action in view.actions].index(chosen)
+        assert session.submit(seat, session.scene(seat).revision, number)
+    for seat in session.people:
+        scene = session.scene(seat)
+        assert scene.outcome in ("Game over. Ann wins!", "Game over. Bob wins!")
+        assert not scene.your_turn and not scene.offers
+        assert not session.submit(seat, scene.revision, 0)
 
 
 def test_every_offer_is_drawn_once_and_points_at_a_drawn_place():
