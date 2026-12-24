@@ -142,7 +142,10 @@ def write_save(table: Table, path: Path) -> None:
     # Not tempfile: on Windows it retries for ever in a folder that takes no files.
     partial = path.with_name(f".save-{os.getpid()}.tmp")
     try:
-        partial.write_text(text, encoding="utf-8")
+        # Only this user may read it, because it reveals the hidden cards.
+        handle = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with open(handle, "w", encoding="utf-8") as output:
+            output.write(text)
         os.replace(partial, path)
     finally:
         partial.unlink(missing_ok=True)

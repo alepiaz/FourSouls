@@ -222,6 +222,21 @@ def test_the_program_names_the_file_and_says_how_to_continue(monkeypatch, home, 
     assert "Quit. Goodbye." in shown
 
 
+def test_only_the_player_may_read_a_save(monkeypatch, home):
+    modes, create = [], os.open
+
+    def recorded(path, flags, mode=0o777, **options):
+        modes.append(mode)
+        return create(path, flags, mode, **options)
+
+    monkeypatch.setattr("foursouls.saves.os.open", recorded)
+    start(monkeypatch, BOT_TABLE, quit_at=3)
+    (path,) = saves(home)
+    assert modes == [0o600]
+    if os.name != "nt":  # Windows takes the permissions of the folder
+        assert path.stat().st_mode & 0o777 == 0o600
+
+
 def test_two_games_of_the_same_second_have_their_own_files(monkeypatch, home):
     class Stopped(saves_module.datetime):
         @classmethod
