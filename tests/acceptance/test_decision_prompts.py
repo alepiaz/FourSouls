@@ -478,7 +478,20 @@ SCENARIOS = {
             (
                 DecisionKind.TARGET,
                 A,
-                "Lucky Foot: choose how much to add to A's non-attack roll, now 4",
+                "Lucky Foot: choose the change to A's non-attack roll, now 4",
+                3,
+                False,
+            )
+        ],
+    ),
+    "mini-mush": (
+        {"items": [(A, "MINI_MUSH")], "face": 4},
+        lambda game: (_attack(game), pass_cycle(game), use(game)),
+        [
+            (
+                DecisionKind.TARGET,
+                A,
+                "Mini Mush: choose the change to A's attack roll, now 4",
                 3,
                 False,
             )

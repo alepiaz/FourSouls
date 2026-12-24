@@ -254,8 +254,8 @@ A seat's `Observation` says who a waiting damage entry will hit, which ability o
 |---|---|
 | `StackView.targets` | For ability and combat damage, the player or monster that the entry would damage now. It is empty when the damage no longer applies, for example because the monster has left its slot. The CLI then writes "no one, it no longer applies" and never names the monster that took the slot. |
 | `StackView.mode` | The printed description of the chosen ability, for an item that offers more than one. In the current cards these are Sack Head, whose description names the deck, and Incubus. It is empty for every other entry. |
-| `DecisionView.prompt` | One English sentence, for example "Wizoob: choose a soul to destroy". It never names an offered card. The owner reads those in the offered actions. |
-| `DecisionView.options`, `min_choices`, `max_choices` | How many choices are offered, and how many one answer takes. `min_choices` is 0 when the choice can be declined. `max_choices` is always 1, because an effect that takes several asks once for each. The prompt then gives the position, for example "(2 of 4)", when the total is known. |
+| `DecisionView.prompt` | One English sentence, for example "Wizoob: choose a soul to destroy". The only card it names is the source of the choice. The owner reads the offered cards in the actions. |
+| `DecisionView.options`, `min_choices`, `max_choices` | How many choices are offered, and how many one answer takes. `min_choices` is 0 when the choice can be declined. `max_choices` is always 1, because an effect that takes several asks once for each. For an item payment or a new deck order, the prompt gives the position, for example "(2 of 4)". |
 
 Only the owner of a choice receives its `DecisionView`. Every choice of a production card or curse has its own wording, and a test fails when a new target choice has none. An unknown one still gets a plain text such as "choose a player". [Prompts](foursouls/engine/decision_prompts.py) · [Acceptance](tests/acceptance/test_decision_prompts.py)
 

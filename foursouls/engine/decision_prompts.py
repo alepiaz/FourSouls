@@ -2,7 +2,8 @@
 
 The text is read from the live decision and from the instruction that waits for
 it. It is not stored on ``PendingDecision``, because traces record that object.
-It never names an offered card: the owner reads those in the offered actions.
+The only card it names is the source of the choice. The owner reads the offered
+cards in the actions.
 """
 
 from __future__ import annotations
@@ -165,7 +166,7 @@ def _roll_text(game: Game, control: RollControl) -> str:
     )
     name = f"{roll.roller}'s {roll.category.value.replace('_', '-')} roll"
     if control.operation is RollOperation.ADD:
-        return f"choose how much to add to {name}, now {roll.value}"
+        return f"choose the change to {name}, now {roll.value}"
     return f"choose the new value of {name}, now {roll.value}"
 
 
