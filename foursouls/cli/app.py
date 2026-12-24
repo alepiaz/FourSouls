@@ -195,9 +195,16 @@ def _play(table: Table, story: _Story, debug: bool = False) -> None:
         story.mark_read(view.viewer, view.rolls)
         story.add(table.play(actor, chosen.command))
 
-    if not game.game_over:
+    if game.game_over:
+        _show_ending(game, story, seated, debug)
+    else:
         _quit(table)
-        return
+
+
+def _show_ending(
+    game: Game, story: _Story, seated: PlayerId | None, debug: bool
+) -> None:
+    """Tell the last person who chose how the game ended."""
     if story.mixed:  # the bots may end the game before any prompt
         seated = seated or story.first
     reader = seated or story.first
