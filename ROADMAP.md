@@ -1,8 +1,8 @@
 # Delivery roadmap
 
-This file is the only source for priorities, status and execution order. It replaced the sprint-by-sprint roadmap on 21 December 2026 by maintainer decision. The [previous version][prev] keeps the full history, and [Historical milestone traceability](#historical-milestone-traceability) maps each old section to its new place.
+This file is the only source for priorities, status and execution order. It replaced the sprint-by-sprint roadmap on 21 December 2026 by maintainer decision. The [previous version][prev] keeps the full history, and the [roadmap history](docs/ROADMAP_HISTORY.md) lists the finished work.
 
-**To pick work:** take the first open task under [NOW](#now) whose prerequisites pass on current `main`. Read [Maintenance and agent handoff](#roadmap-maintenance-and-agent-handoff) before editing anything.
+**To pick work:** take the first open task under [NOW](#now) whose prerequisites pass on current `main`. Read [Maintenance and agent handoff](#roadmap-maintenance-and-agent-handoff) before editing anything. To build a task you do not need the whole file: [AGENTS.md](AGENTS.md#read-by-section) lists the sections to read.
 
 | Document | Owns |
 |---|---|
@@ -12,6 +12,7 @@ This file is the only source for priorities, status and execution order. It repl
 | [docs/PYTEST_CICD_ROADMAP.md](docs/PYTEST_CICD_ROADMAP.md) | Pytest and packaging procedures, benchmarks and past CI decisions |
 | [CODE_QUALITY.md](CODE_QUALITY.md) | Quality checks, ratchet and measured debt |
 | [BASE_GAME_V2_AUDIT.md](BASE_GAME_V2_AUDIT.md) | Immutable card audit at the Sprint 14 baseline |
+| [docs/ROADMAP_HISTORY.md](docs/ROADMAP_HISTORY.md) | Finished work and its pull requests. No open task |
 
 ## Product vision and engineering goals
 
@@ -58,7 +59,7 @@ Complexity is relative: **S** is one local path, **M** several modules under an 
 
 ## NOW
 
-This section holds open work only, in order. Finished tasks move to [Historical milestone traceability](#historical-milestone-traceability).
+This section holds open work only, in order. Finished tasks move to the [roadmap history](docs/ROADMAP_HISTORY.md).
 
 ### Engineering quality — Mutation targets
 
@@ -797,7 +798,7 @@ git diff --check
 **After each PR**
 
 - Update only the documents that own the changed facts, in the same PR.
-- Move a task only when all its exit criteria have evidence, and keep one line with the PR in the traceability table. Remove finished detail from the queue. Git keeps it.
+- Move a task only when all its exit criteria have evidence, and keep one line with the PR in the [roadmap history](docs/ROADMAP_HISTORY.md), which is the traceability table for finished work. Remove finished detail from the queue. Git keeps it.
 - **Never leave NOW without an open task.** When a PR closes the last one, first review the whole roadmap for tasks to split, changes of direction, big gaps and priority. Then discuss the findings with the maintainer: which wanted tasks or milestones are missing, and what to remove or reorder. Then the same PR adds what was approved and moves the first NEXT item whose prerequisites pass into NOW, with `**Status:** ready`. This follows the existing order, so it needs no separate approval (maintainer directive, 22 December 2026).
 - If a test contradicts a closed item, reopen the smallest failing case.
 - Refresh the baseline table when its values change.
@@ -805,73 +806,33 @@ git diff --check
 
 ## Historical milestone traceability
 
-Dispositions: **Completed**, **Retained**, **Modified**, **Split**, **Consolidated**, **Deferred**, **Removed**, **Superseded**. Completed work keeps its regression tests. Older detail is in the [previous roadmap][prev] and in Git.
+Rows with work that is still open. Finished work is in the [roadmap history](docs/ROADMAP_HISTORY.md), which you do not need to pick or build a task.
+
+Dispositions: **Retained**, **Modified**, **Split**, **Consolidated**, **Deferred**, **Superseded**. Older detail is in the [previous roadmap][prev] and in Git.
 
 | Original initiative | Disposition | Where it is now |
 |---|---|---|
-| Sprints 0–11 | Completed | [Status table][prev-status] and [sprint records](changelogs/) |
-| Sprint 12, characters and ability window | Completed | [Previous section][prev-s12] |
-| Sprint 13, monster abilities. Its release R13.5 is Headless Horseman | Completed, [#4](https://github.com/alepiaz/FourSouls/pull/4) | [Previous section][prev-s13] |
-| Sprint 13.5, ability architecture | Completed, [#5](https://github.com/alepiaz/FourSouls/pull/5) | [Previous section][prev-s135] |
-| Sprint 14, cancellation | Completed, [#6](https://github.com/alepiaz/FourSouls/pull/6). R14.5 stays reserved | [Previous section][prev-s14] |
-| Sprint 14.5, stabilization | Completed, [#3](https://github.com/alepiaz/FourSouls/pull/3) | [Previous section][prev-s145] |
-| V2 Demo Pack | Completed, [#9](https://github.com/alepiaz/FourSouls/pull/9) | [Evidence](IMPL_STATUS.md#demo-pack-diagnostic-results) |
-| R15 dice | Completed, [#17](https://github.com/alepiaz/FourSouls/pull/17). R15.6–7 reserved | [Evidence](IMPL_STATUS.md#r15-dice-on-stack-and-roll-control) |
-| Engineering quality checkpoint | Completed, [#18](https://github.com/alepiaz/FourSouls/pull/18). Mutation repair split out | [Quality section](#engineering-quality-and-cicd) |
-| Engineering quality, expected panel digest | Completed, [#113](https://github.com/alepiaz/FourSouls/pull/113) | [Baseline](#current-verified-baseline), [evidence](IMPL_STATUS.md#expected-values-of-the-fixed-panel) |
-| R16 metadata, sequences and cancellation | Completed, [#11](https://github.com/alepiaz/FourSouls/pull/11), [#15](https://github.com/alepiaz/FourSouls/pull/15), [#19](https://github.com/alepiaz/FourSouls/pull/19). R16.5–6 reserved | [Evidence](IMPL_STATUS.md#r1637-cancellation-and-item-activation), Battery Bum and The Bone in NEXT |
-| R17.1–3 viewer, menus and passing | Completed, [#23](https://github.com/alepiaz/FourSouls/pull/23), [#30](https://github.com/alepiaz/FourSouls/pull/30), [#42](https://github.com/alepiaz/FourSouls/pull/42) | [Evidence](IMPL_STATUS.md#r17-early-viewer-and-cli-slice) |
-| R17.3 names, labels, preview and damage outcome | Completed, [#78](https://github.com/alepiaz/FourSouls/pull/78)–[#81](https://github.com/alepiaz/FourSouls/pull/81). Review items split out | [Open follow-ups](#open-follow-ups) |
-| R17.3 note on area damage | Modified: from a display note to a rules investigation. Completed: diagnosis [#104](https://github.com/alepiaz/FourSouls/pull/104), Blank Rune [#105](https://github.com/alepiaz/FourSouls/pull/105), Mama Mega [#106](https://github.com/alepiaz/FourSouls/pull/106) | [Evidence](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) |
-| R17.6 integrated CLI exit | Completed, [#47](https://github.com/alepiaz/FourSouls/pull/47) | [Evidence](IMPL_STATUS.md#r176-integrated-cli-exit) |
 | R17.1 table talk, R17.2 undo and optional passing | Deferred | [LATER](#r171-and-r172--all-human-table-options) |
 | Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
 | R18 statistics pipeline | Split into baseline, profiles, batch, failure injection and performance. The first three are completed | [NEXT](#r1813--r186--failure-injection-and-generated-sequences), [LATER](#r1845-and-r1945--performance-and-variants) |
-| R18.1–3 and R18.6 batch runs | Completed: runner, seeds, totals and merge [#111](https://github.com/alepiaz/FourSouls/pull/111), then the summary mode with its measurements [#112](https://github.com/alepiaz/FourSouls/pull/112) | [Evidence](IMPL_STATUS.md#r1813-and-r186-batch-runs) |
-| R23.4 starting coins and profile, with R18.1–3 and R18.6 | Completed: baseline [#102](https://github.com/alepiaz/FourSouls/pull/102), extraction [#109](https://github.com/alepiaz/FourSouls/pull/109), then the 3¢ profile and CLI default [#110](https://github.com/alepiaz/FourSouls/pull/110) | [Evidence](IMPL_STATUS.md#r234-and-r18-game-profiles) |
-| R18.6 and R23.4 replay compatibility baseline | Completed, [#102](https://github.com/alepiaz/FourSouls/pull/102) | [Baseline](#current-verified-baseline), [replay test](tests/unit/test_scenario.py) |
 | R19 heuristic bot and comparison | Modified: scoring policy, exposure pilot, comparison profile, then the comparison. The first is completed. Card reading moved to R28 | [NEXT](#r19--exposure-pilot) |
-| R19 scoring policy | Completed (R19-scoring-policy) | [Evidence](IMPL_STATUS.md#r19-scoring-policy) |
-| R20.1, R20.2, R20.3 and R20.6 | Completed, [#12](https://github.com/alepiaz/FourSouls/pull/12), [#24](https://github.com/alepiaz/FourSouls/pull/24), [#48](https://github.com/alepiaz/FourSouls/pull/48)–[#50](https://github.com/alepiaz/FourSouls/pull/50) | [Evidence](IMPL_STATUS.md#r201-movement-and-pile-operations) |
 | R20 Trinkets | Five certified on [#82](https://github.com/alepiaz/FourSouls/pull/82). Five retained | [NEXT](#r20-r21-r22-and-r25--residual-card-families) |
-| R21.1–3 and R21.6 | Completed, [#51](https://github.com/alepiaz/FourSouls/pull/51)–[#54](https://github.com/alepiaz/FourSouls/pull/54) | [Evidence](IMPL_STATUS.md#r213-base-game-v2-interaction-pack) |
-| R22.1, R22.3, R22.4 and R22.6 | Completed, [#55](https://github.com/alepiaz/FourSouls/pull/55)–[#58](https://github.com/alepiaz/FourSouls/pull/58) | [Lifecycle tests](tests/acceptance/test_curse_lifecycle.py), [bonus soul tests](tests/acceptance/test_bonus_soul_claims.py) |
 | R22 curses | Amnesia, Pain and Loss certified on [#85](https://github.com/alepiaz/FourSouls/pull/85), Greed on [#100](https://github.com/alepiaz/FourSouls/pull/100). The Blind retained | NEXT |
 | R22.2 and R22.5 rooms | Modified: back in scope by maintainer decision on 22 December 2026, as an optional deck outside Base V2 | [NEXT](#r222-and-r225--room-deck-and-first-room-cards) |
-| R23.1–3, R23.5 and R23.6 | Completed, [#13](https://github.com/alepiaz/FourSouls/pull/13), [#14](https://github.com/alepiaz/FourSouls/pull/14), [#16](https://github.com/alepiaz/FourSouls/pull/16), [#21](https://github.com/alepiaz/FourSouls/pull/21), [#25](https://github.com/alepiaz/FourSouls/pull/25), [#41](https://github.com/alepiaz/FourSouls/pull/41) | [Timing](IMPL_STATUS.md#r236-cross-window-timing) |
 | R23.4 timing | Completed for scheduling, setup and combat, [#26](https://github.com/alepiaz/FourSouls/pull/26) and [#30](https://github.com/alepiaz/FourSouls/pull/30). Purchase declaration, hand-limit choice, the mandatory extra attack and the obligation ruling retained | [Follow-ups](#open-follow-ups), [decisions](#decisions) |
-| R24.1–5 and Tasks groups 1–3 | Completed, [#27](https://github.com/alepiaz/FourSouls/pull/27), [#28](https://github.com/alepiaz/FourSouls/pull/28), [#33](https://github.com/alepiaz/FourSouls/pull/33)–[#36](https://github.com/alepiaz/FourSouls/pull/36), [#39](https://github.com/alepiaz/FourSouls/pull/39), [#40](https://github.com/alepiaz/FourSouls/pull/40) | [Evidence](IMPL_STATUS.md#r245-integrated-combat-and-death-scenarios) |
 | R25.1–5 and Stoney | Completed, [#45](https://github.com/alepiaz/FourSouls/pull/45), [#59](https://github.com/alepiaz/FourSouls/pull/59)–[#63](https://github.com/alepiaz/FourSouls/pull/63). Stoney certification retained | [Previous section][prev-r25], NEXT backlog |
 | R26 fixed-reward pack and I. The Magician | Completed, [#43](https://github.com/alepiaz/FourSouls/pull/43), [#44](https://github.com/alepiaz/FourSouls/pull/44). Certification retained | NEXT backlog |
-| R26 packs A, B and C | Completed and certified, [#86](https://github.com/alepiaz/FourSouls/pull/86), [#90](https://github.com/alepiaz/FourSouls/pull/90), [#92](https://github.com/alepiaz/FourSouls/pull/92) | [Inventory](EFFECT_INVENTORY.md#r26-roll-trigger-monster-pack) |
-| R26 ready designs A, B and C | Completed and certified, [#94](https://github.com/alepiaz/FourSouls/pull/94), [#96](https://github.com/alepiaz/FourSouls/pull/96), [#98](https://github.com/alepiaz/FourSouls/pull/98). All 20 eligible designs used | [Inventory](EFFECT_INVENTORY.md#r26-ready-designs-pack-a) |
-| R26 cents pack | Completed and certified, [#100](https://github.com/alepiaz/FourSouls/pull/100) | [Inventory](EFFECT_INVENTORY.md#r26-cents-pack) |
-| Replay baseline | Completed, [#102](https://github.com/alepiaz/FourSouls/pull/102) | [Baseline](#current-verified-baseline) |
-| R26 Chest variant and identity | Completed and certified, [#103](https://github.com/alepiaz/FourSouls/pull/103) | [Inventory](EFFECT_INVENTORY.md#r26-chest-variants) |
 | Seven designs not ready, and Monster Manual | Retained. Chest (loot) completed, Pay To Play and Contract From Below first in NEXT, the others under the selection rule | [Readiness list](EFFECT_INVENTORY.md#other-designs) |
-| Routing of 241 designs | Consolidated in the inventory. 46 unrouted IDs added | [Routing](EFFECT_INVENTORY.md#base-game-v2-delivery-routing) |
-| R26 maps by missing capability | Consolidated in the inventory. Order stays here | [Maps](EFFECT_INVENTORY.md#remaining-designs-by-missing-capability) |
 | R26 closure exit | Retained | [LATER](#r26--base-game-v2-closure) |
 | R27 graphical client | Retained as alpha, beta and release. The interaction prototype moved ahead of the alpha, and a local web page joined the technology comparison | [NEXT](#r271--graphical-interaction-prototype), [LATER](#r2715--graphical-alpha) |
 | R28 card reading and look-ahead | New, with the maintainer's approval. Split into R28.1–R28.3 in NEXT and R28.4 in LATER. The hand-written turn plan of the draft was dropped, because R28.3 covers it | [NEXT](#r281--table-facts-in-the-view), [LATER](#r284--longer-look-ahead) |
-| Shared execution contracts and migration choice | Consolidated in IMPL_STATUS | [Contracts](IMPL_STATUS.md#shared-execution-contracts) |
-| Dependency order and graph | Superseded | [Dependency map](#dependency-map-and-critical-path), [previous graph][prev-dep] |
 | Engineering findings table | Superseded. The engine findings went to R17 and R20–R25, now delivered. Replay and research gaps stay under R18 and R19, group damage is completed | [Previous table][prev-find] |
 | Test layers, regression gate and audit accounting | Consolidated. Generated command sequences moved to R18 | [Definition of Done](#definition-of-done), [generated sequences](#r1813--r186--failure-injection-and-generated-sequences), R26 closure |
 | Open rules and assumptions | Retained | [Decisions](#decisions) |
-| Status snapshots of 28 and 30 November | Removed as current status | [Baseline](#current-verified-baseline), [old snapshot][prev-snap] |
 | Pytest and CI/CD plan, steps 1a–6c | Consolidated for status and order. 6c modified to follow 6a | [CI table](#engineering-quality-and-cicd) |
 
 [prev]: https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md
-[prev-status]: https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md#status-at-a-glance
-[prev-snap]: https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md#historical-main-status-snapshot
-[prev-s12]: https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md#sprint-12--character-stats-and-ability-window
-[prev-s13]: https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md#sprint-13--monster-abilities--expansion-pack
-[prev-s135]: https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md#sprint-135--ability-architecture-refactoring
-[prev-s14]: https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md#sprint-14--combat-miss-on-stack--cancel
-[prev-s145]: https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md#sprint-145--stabilization--integration
 [prev-cli]: https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md#manual-cli-follow-up-and-acceptance
 [prev-r25]: https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md#sprint-25--continuous-effects--static-ability-layer
 [prev-r27]: https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md#sprint-27--player-vs-ai-interactive-graphical-client
-[prev-dep]: https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md#dependency-order
 [prev-find]: https://github.com/alepiaz/FourSouls/blob/d594306d673b98e6244fca9a09bcd732e187e634/ROADMAP.md#verification-of-engineering-findings-and-release-acceptance
