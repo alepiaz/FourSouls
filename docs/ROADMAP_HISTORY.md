@@ -26,7 +26,8 @@ Dispositions: **Completed**, **Modified**, **Consolidated**, **Removed**, **Supe
 | R17.6 integrated CLI exit | Completed, [#47](https://github.com/alepiaz/FourSouls/pull/47) | [Evidence](../IMPL_STATUS.md#r176-integrated-cli-exit) |
 | R17.3 damage targets, chosen modes and decision prompts | Completed, [#123](https://github.com/alepiaz/FourSouls/pull/123) | [Evidence](../IMPL_STATUS.md#r173-damage-targets-chosen-modes-and-decision-prompts) |
 | R17 bot seats in the CLI | Completed, [#121](https://github.com/alepiaz/FourSouls/pull/121) | [Evidence](../IMPL_STATUS.md#r17-bot-seats-in-the-cli) |
-| R17 and R18.6 save and resume in the CLI | Completed (R17-R18.6-save-resume) | [Evidence](../IMPL_STATUS.md#r17-and-r186-save-and-resume) |
+| R17 automatic saves in the CLI | Completed (R17-autosave). Requested by the maintainer on 24 December 2026 and delivered before R27.1 | [Evidence](../IMPL_STATUS.md#r17-and-r186-save-and-resume) |
+| R17 and R18.6 save and resume in the CLI | Completed, [#124](https://github.com/alepiaz/FourSouls/pull/124) | [Evidence](../IMPL_STATUS.md#r17-and-r186-save-and-resume) |
 | R18.1–3 and R18.6 batch runs | Completed: runner, seeds, totals and merge [#111](https://github.com/alepiaz/FourSouls/pull/111), then the summary mode with its measurements [#112](https://github.com/alepiaz/FourSouls/pull/112) | [Evidence](../IMPL_STATUS.md#r1813-and-r186-batch-runs) |
 | R23.4 starting coins and profile, with R18.1–3 and R18.6 | Completed: baseline [#102](https://github.com/alepiaz/FourSouls/pull/102), extraction [#109](https://github.com/alepiaz/FourSouls/pull/109), then the 3¢ profile and CLI default [#110](https://github.com/alepiaz/FourSouls/pull/110) | [Evidence](../IMPL_STATUS.md#r234-and-r18-game-profiles) |
 | R18.6 and R23.4 replay compatibility baseline | Completed, [#102](https://github.com/alepiaz/FourSouls/pull/102) | [Baseline](../ROADMAP.md#current-verified-baseline), [replay test](../tests/unit/test_scenario.py) |

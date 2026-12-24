@@ -274,17 +274,21 @@ At setup each seat goes to a person or to one of the policies in [registry.py](a
 
 ### R17 and R18.6 save and resume
 
-When a person quits a game that was set up in the terminal, the CLI offers to save it. `python -m foursouls.cli --load FILE` continues it. A game passed to `run(game)` from code is not offered a save, because nothing says how to build it again.
+A game that was set up in the terminal saves itself at the end of every turn, also the turn of a bot, and when a person quits. `python -m foursouls.cli --load FILE` continues it. A game passed to `run(game)` from code is not saved, because nothing says how to build it again.
+
+- **File name.** The program names the file after the date and time of the first save, for example `2026-12-24_18-05-09.json`, in `.foursouls/saves` of the home folder. The clock is read only for this name, never by the engine or the replay.
+- **One file for each game.** Every save replaces the one before. A game continued with `--load` goes on saving to the file it came from. A finished game keeps the save of its last completed turn, and the game never deletes a file.
+- **When a save fails.** The game goes on. The reason stays on screen at every prompt until a save works, and the next turn tries again.
 
 - **What the file holds.** The profile ID, the seed, the seats and their bots, every command with its seat, the state of each bot's RNG, a digest of the game state, a fingerprint of the code and a checksum of the file. [Format and replay](foursouls/saves.py)
 - **Loading.** The game is built again and every command is played again, only if the game offers it. The bots are not asked again. Then the state digest must match. Nothing is shown before that check.
 - **After loading.** The person who had to choose sees the same screen, with the events they had yet to read. With two or more people, the terminal first asks for that person.
 - **Refused files.** A damaged file, another file format, a profile that does not exist, or different game code. The CLI prints the reason and exits with code 2.
 - **Same code.** The fingerprint covers every file of the `foursouls` and `agents` packages, except `__pycache__`. It does not use Git, so an installed game has it too. It is taken when the program starts, so files that change during a game do not change it. Line ends do not count. Any other change to these files makes older saves unusable, even a change to a text on screen.
-- **Hidden cards.** The file reveals hands and decks to anyone who opens it, and the CLI says so before it asks for a name.
-- **Writing.** An existing file is replaced only after a yes. The new content is written beside it first, so a failed write keeps the old save, and the CLI asks for a name again. A file inside the two package folders is refused, because it would change the fingerprint.
+- **Hidden cards.** The file reveals hands and decks to anyone who opens it, and the CLI says so before the setup of a new game.
+- **Writing.** The new content is written beside the old file first, so a failed write keeps the old save. A file inside the two package folders is refused, because it would change the fingerprint.
 
-Ctrl+C leaves without offering a save. A game of 1,000 commands gave a file of 55 KB, which loaded in 0.4 s on the maintainer's computer.
+Ctrl+C leaves without a new save, because a command may be half done, and shows how to continue from the last one. A closed window loses only the turn in progress. A game of 1,000 commands gave a file of 55 KB, which loaded in 0.4 s on the maintainer's computer.
 
 [Acceptance tests](tests/acceptance/test_cli_save.py)
 

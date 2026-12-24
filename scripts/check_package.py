@@ -12,13 +12,16 @@ import argparse
 import importlib
 import io
 import json
+import os
 import runpy
 import sys
 import sysconfig
+import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import redirect_stdout
 from hashlib import sha256
 from pathlib import Path
+from unittest.mock import patch
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -91,12 +94,19 @@ def foreign_modules(site):
 
 
 def play_cli(answers):
-    """Run ``python -m foursouls.cli`` with typed answers and return its output."""
+    """Run ``python -m foursouls.cli`` with typed answers and return its output.
+
+    The game saves itself when it quits, so it gets a home folder of its own.
+    """
     screen = io.StringIO()
     stdin, argv = sys.stdin, sys.argv
     sys.stdin, sys.argv = io.StringIO("\n".join(answers) + "\n"), ["foursouls.cli"]
     try:
-        with redirect_stdout(screen):
+        with (
+            tempfile.TemporaryDirectory() as home,
+            patch.dict(os.environ, HOME=home, USERPROFILE=home),
+            redirect_stdout(screen),
+        ):
             runpy.run_module("foursouls.cli", run_name="__main__")
     finally:
         sys.stdin, sys.argv = stdin, argv
