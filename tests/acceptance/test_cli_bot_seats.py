@@ -5,6 +5,7 @@ import re
 import pytest
 
 from agents.registry import POLICIES
+from foursouls import hosting
 from foursouls.cli import app
 from foursouls.cli.controller import prompt_action
 from foursouls.cli.menus import build_menu
@@ -79,7 +80,7 @@ class Reading:
                 self.since[seat] = len(self.steps)
             return chosen
 
-        build, display = app.build_game, app.display_events
+        build, display = hosting.build_game, app.display_events
 
         def recorded(*args, **kwargs):
             game = build(*args, **kwargs)
@@ -98,7 +99,7 @@ class Reading:
             display(events, **kwargs)
 
         monkeypatch.setattr(app, "prompt_action", checked)
-        monkeypatch.setattr(app, "build_game", recorded)
+        monkeypatch.setattr(hosting, "build_game", recorded)
         monkeypatch.setattr(Game, "step", record)
         monkeypatch.setattr(app, "display_events", show)
 
@@ -130,7 +131,7 @@ def record_bots(monkeypatch):
         return build
 
     recorders = {name: recorded(factory) for name, factory in POLICIES.items()}
-    monkeypatch.setattr(app, "POLICIES", recorders)
+    monkeypatch.setattr(hosting, "POLICIES", recorders)
     return seen, rngs
 
 
@@ -141,7 +142,7 @@ def capture_game(monkeypatch):
         games.append(build_game(*args, check_conservation=True, **kwargs))
         return games[-1]
 
-    monkeypatch.setattr(app, "build_game", build)
+    monkeypatch.setattr(hosting, "build_game", build)
     return games
 
 

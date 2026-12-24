@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four Souls</title>
+<link rel="stylesheet" href="scene.css">
+<script src="scene.js" defer></script>
+</head>
+<body>
+<header>
+  <p id="status" role="status">Loading the game…</p>
+  <p id="message" role="alert"></p>
+</header>
+<main>
+  <div id="table">
+    <section id="opponents" aria-label="Opponents"></section>
+    <section id="shared" aria-label="Shared board"></section>
+    <section id="own" aria-label="Your side"></section>
+  </div>
+  <aside>
+    <section aria-labelledby="choice-title">
+      <h2 id="choice-title">Your choice</h2>
+      <p id="hint"></p>
+      <div id="choices"></div>
+      <div id="fixed"></div>
+      <p id="pass-note">Passing is only for you. The top entry of the stack resolves when every seat has passed.</p>
+    </section>
+    <section aria-labelledby="stack-title">
+      <h2 id="stack-title">Stack, top first</h2>
+      <div id="stack"></div>
+      <ul id="dice"></ul>
+    </section>
+    <section aria-labelledby="details-title">
+      <h2 id="details-title">Card details</h2>
+      <p id="details">Move to a card to read it.</p>
+    </section>
+    <section aria-labelledby="happened-title">
+      <h2 id="happened-title">Since your last choice</h2>
+      <ol id="happened"></ol>
+    </section>
+  </aside>
+</main>
+<footer>Keys: Tab moves, Enter chooses, 1–9 pick a numbered card or choice, P passes, E ends the turn, Esc goes back.</footer>
+</body>
+</html>

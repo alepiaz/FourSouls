@@ -1,0 +1,218 @@
+// Draws the scene that the game sends and sends back the number of an offered
+// action. It knows no rules: what cannot be chosen is what was not offered.
+"use strict";
+
+const key = location.hash.slice(1);
+const byId = (id) => document.getElementById(id);
+const FIXED = { PASS: ["P", "Pass priority, only for me"], END_TURN: ["E", "End turn"] };
+
+let scene = null;
+let picked = ""; // the place chosen first, while its target is still open
+let busy = false;
+
+function make(tag, text = "", className = "") {
+  const node = document.createElement(tag);
+  node.textContent = text; // never HTML: names come from the players
+  node.className = className;
+  return node;
+}
+
+async function ask(path, action) {
+  const headers = { "X-Seat-Key": key };
+  if (action) headers["Content-Type"] = "application/json";
+  const body = action && JSON.stringify(action);
+  const answer = await fetch(path, { method: action ? "POST" : "GET", headers, body });
+  if (answer.status !== 200 && answer.status !== 409) throw new Error(answer.statusText);
+  return { scene: await answer.json(), refused: answer.status === 409 };
+}
+
+async function send(offer) {
+  if (busy) return;
+  busy = true;
+  try {
+    const answer = await ask("act", { revision: scene.revision, number: offer.number });
+    byId("message").textContent = answer.refused
+      ? "The game had moved on, so nothing was played. This is the current table."
+      : "";
+    show(answer.scene);
+  } catch {
+    byId("message").textContent = "The game does not answer. Is it still running?";
+  } finally {
+    busy = false;
+  }
+}
+
+// Offers that start at a place, or that end there once a card is picked.
+function offersAt(place) {
+  return scene.offers.filter((o) => (picked ? o.at === picked && o.to === place : o.at === place));
+}
+
+function choose(place) {
+  const offers = offersAt(place);
+  if (picked && offers.length === 1) return send(offers[0]);
+  if (!picked && offers.length) pick(place);
+}
+
+function pick(place) {
+  picked = place;
+  paint();
+  (byId("choices").querySelector("button") || document.body).focus();
+}
+
+function goBack() {
+  const place = picked;
+  picked = "";
+  paint();
+  document.querySelector(`[data-place="${place}"]`)?.focus();
+}
+
+function spotButton(spot, where, className = "") {
+  const open = offersAt(spot.place).length > 0;
+  const button = make("button", "", `spot ${className}`);
+  button.type = "button";
+  button.dataset.place = spot.place;
+  button.append(make("strong", spot.name));
+  if (spot.note) button.append(make("span", spot.note));
+  let state = "";
+  if (spot.place === picked) state = "picked";
+  else if (open) state = picked ? "possible target" : "can be chosen";
+  if (state) {
+    button.classList.add(state === "picked" ? "picked" : "open");
+    button.append(make("span", state, "tag"));
+  }
+  button.setAttribute("aria-label", [spot.name, where, spot.note, state].filter(Boolean).join(", "));
+  const read = () => { byId("details").textContent = spot.details || `${spot.name}\n${spot.note}`; };
+  button.addEventListener("focus", read);
+  button.addEventListener("mouseenter", read);
+  button.addEventListener("click", () => choose(spot.place));
+  return button;
+}
+
+function row(title, spots, where = title) {
+  const box = make("div");
+  box.append(make("h3", title));
+  const cards = make("div", "", "row");
+  cards.append(...spots.map((spot) => spotButton(spot, where)));
+  if (!spots.length) cards.append(make("span", "none"));
+  box.append(cards);
+  return box;
+}
+
+function seatBox(player) {
+  const name = player.you ? `${player.name} (you)` : player.name;
+  const note = [player.roles, player.stats].filter(Boolean).join(". ");
+  const box = make("div", "", "seat-box");
+  box.append(
+    spotButton({ place: player.place, name, note }, "player", "seat"),
+    row(player.you ? "Your character, items and souls" : "Character, items and souls", player.cards),
+  );
+  return box;
+}
+
+function choiceButton(offer) {
+  const button = make("button", offer.text);
+  button.type = "button";
+  button.dataset.offer = offer.number;
+  button.addEventListener("click", () => send(offer));
+  return button;
+}
+
+function paintChoices() {
+  const free = scene.offers.filter((o) => !FIXED[o.kind]);
+  // A decision lists every answer. Otherwise the list has what the table lacks.
+  const listed = picked
+    ? free.filter((o) => o.at === picked)
+    : free.filter((o) => scene.question || !o.at);
+  let hint = `Waiting for another player. ${scene.status}`;
+  if (scene.outcome) hint = scene.outcome;
+  else if (scene.question) hint = `${scene.question}. ${scene.limit}`;
+  else if (picked) hint = "Choose how to use it.";
+  else if (scene.your_turn) hint = "Choose a card marked “can be chosen”, or one of these.";
+  byId("hint").textContent = hint;
+  byId("choices").replaceChildren(...listed.map(choiceButton));
+  if (picked) {
+    const back = make("button", "Esc · Go back");
+    back.type = "button";
+    back.addEventListener("click", goBack);
+    byId("choices").append(back);
+  }
+  byId("fixed").replaceChildren(...Object.entries(FIXED).map(([kind, [letter, text]]) => {
+    const offer = scene.offers.find((o) => o.kind === kind);
+    const button = make("button", `${letter} · ${text}`);
+    button.type = "button";
+    button.dataset.kind = kind;
+    button.disabled = !offer;
+    button.title = offer ? "" : "The game does not offer this now";
+    if (offer) button.addEventListener("click", () => send(offer));
+    return button;
+  }));
+}
+
+// Digits go to the open choice, or to the cards that can be chosen now.
+function numbered() {
+  const listed = [...byId("choices").querySelectorAll("[data-offer]")];
+  if (picked || scene.question) return listed;
+  return [...listed, ...byId("table").querySelectorAll(".open")];
+}
+
+function paint() {
+  const others = scene.players.filter((p) => !p.you);
+  const own = scene.players.find((p) => p.you);
+  byId("status").textContent = `You are ${scene.you}. ${scene.status}`;
+  byId("table").dataset.active = scene.players.findIndex((p) => p.active);
+  byId("opponents").replaceChildren(...others.map(seatBox));
+  byId("shared").replaceChildren(
+    row("Monsters", scene.monsters, "monster"),
+    row("Shop", scene.shop, "shop"),
+    row("Decks", scene.piles, ""),
+    ...(scene.others.length ? [row("Other cards", scene.others)] : []),
+  );
+  byId("own").replaceChildren(row("Your loot cards", scene.hand, "loot in your hand"), seatBox(own));
+  byId("stack").replaceChildren(
+    ...(scene.stack.length
+      ? scene.stack.map((entry) => spotButton(entry, "stack"))
+      : [make("p", "The stack is empty.")]),
+  );
+  byId("dice").replaceChildren(...scene.dice.map((line) => make("li", line)));
+  byId("happened").replaceChildren(...scene.happened.map((line) => make("li", line)));
+  paintChoices();
+  numbered().slice(0, 9).forEach((button, index) => {
+    button.prepend(make("span", `${index + 1} `, "digit"));
+    button.setAttribute("aria-keyshortcuts", String(index + 1));
+  });
+}
+
+function show(next) {
+  const focused = document.activeElement?.dataset?.place;
+  scene = next;
+  picked = "";
+  paint();
+  // Keep the place where the person was if it still offers something.
+  const again = focused && document.querySelector(`[data-place="${focused}"].open`);
+  const answer = byId("choices").querySelector("button");
+  const card = byId("table").querySelector(".open");
+  const fixed = byId("fixed").querySelector("button:enabled");
+  ((scene.question && answer) || again || card || answer || fixed)?.focus();
+}
+
+document.addEventListener("keydown", (event) => {
+  if (!scene || event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
+  const letter = event.key.toUpperCase();
+  const fixed = Object.entries(FIXED).find(([, [name]]) => name === letter);
+  if (event.key === "Escape" && picked) goBack();
+  else if (fixed) document.querySelector(`[data-kind="${fixed[0]}"]:enabled`)?.click();
+  else if (/^[1-9]$/.test(event.key)) numbered()[Number(event.key) - 1]?.click();
+});
+
+async function refresh() {
+  if (busy || (scene && (scene.your_turn || scene.outcome))) return;
+  try {
+    const answer = await ask("scene");
+    if (!busy && answer.scene.revision !== scene?.revision) show(answer.scene);
+  } catch {
+    byId("message").textContent = "This link does not open a seat, or the game was closed.";
+  }
+}
+
+refresh();
+setInterval(refresh, 1000);

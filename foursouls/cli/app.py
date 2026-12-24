@@ -20,12 +20,11 @@ Programmatic usage::
 from __future__ import annotations
 
 import argparse
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import List, Optional
 
 from agents.registry import POLICIES, Policy
-from foursouls.batch import derive_seed
 from foursouls.cli.controller import (
     clear_private_view,
     display_board,
@@ -38,23 +37,19 @@ from foursouls.cli.controller import (
     prompt_seed,
 )
 from foursouls.engine.events import (
-    AllPlayersPassed,
     Event,
     GameWon,
-    PriorityPassed,
     TurnEnded,
 )
 from foursouls.engine.game_loop import Game
 from foursouls.engine.observation import Observation
-from foursouls.engine.rng import RNG
-from foursouls.model.commands import PassPriority
+from foursouls.hosting import Story, advance, new_table
 from foursouls.model.refs import PlayerId
 from foursouls.model.rolls import RollView
 from foursouls.profiles import (
     MIXED_EDITION_DEMO,
     MIXED_EDITION_DEMO_3C,
     build_game,
-    get_profile,
 )
 from foursouls.saves import (
     FOLDER,
@@ -118,20 +113,20 @@ def run(
     if game is None:
         if bots:
             raise ValueError("bots need a game: without one, setup asks for them")
-        table = _new_table(_set_up())
-        _play(table, _Story(table.game, table.policies), debug)
+        table = new_table(_set_up())
+        _play(table, Story(table.game, table.policies), debug)
         return
     policies = {PlayerId(seat): policy for seat, policy in (bots or {}).items()}
     if not policies.keys() < set(game.state.turn_order):
         raise ValueError("bots must name seats of the game and leave one to a person")
-    _play(Table(game, policies), _Story(game, policies), debug)
+    _play(Table(game, policies), Story(game, policies), debug)
 
 
 def resume(path: Path, *, debug: bool = False) -> None:
     """Continue a saved game, or raise SaveError before showing any of it."""
     save = read_save(path)
-    table = _new_table(save.setup)
-    story = _Story(table.game, table.policies)
+    table = new_table(save.setup)
+    story = Story(table.game, table.policies)
     for done in replay(save, table):
         if done.chooser is not None and done.chooser in story.unread:
             story.mark_read(done.chooser, done.rolls)
@@ -171,22 +166,7 @@ def _set_up() -> Setup:
     return Setup(MIXED_EDITION_DEMO_3C.profile_id, seed, tuple(player_ids), bots)
 
 
-def _new_table(setup: Setup) -> Table:
-    """Build a new game and its bots."""
-    game = build_game(get_profile(setup.profile_id), setup.seats, seed=setup.seed)
-    # Each bot draws from its own RNG, never from the one of the game.
-    rngs = {
-        seat: RNG(seed=derive_seed(setup.seed, 0, f"policy-{position}"))
-        for position, seat in enumerate(setup.seats)
-        if seat in setup.bots
-    }
-    policies = {
-        PlayerId(seat): POLICIES[setup.bots[seat]](rng) for seat, rng in rngs.items()
-    }
-    return Table(game, policies, setup, rngs)
-
-
-def _play(table: Table, story: _Story, debug: bool = False) -> None:
+def _play(table: Table, story: Story, debug: bool = False) -> None:
     try:
         _play_to_the_end(table, story, debug)
     except KeyboardInterrupt:
@@ -196,11 +176,11 @@ def _play(table: Table, story: _Story, debug: bool = False) -> None:
         raise
 
 
-def _play_to_the_end(table: Table, story: _Story, debug: bool) -> None:
+def _play_to_the_end(table: Table, story: Story, debug: bool) -> None:
     game = table.game
     seated = None
     while not game.game_over:
-        events = _advance(table)
+        events = advance(table)
         if events is not None:
             _follow(table, story, events)
             continue
@@ -223,7 +203,7 @@ def _play_to_the_end(table: Table, story: _Story, debug: bool) -> None:
         _quit(table)
 
 
-def _follow(table: Table, story: _Story, events: Sequence[Event]) -> None:
+def _follow(table: Table, story: Story, events: Sequence[Event]) -> None:
     """Take note of a command that was played, and save the game after a turn."""
     story.add(events)
     if table.setup is not None and any(isinstance(e, TurnEnded) for e in events):
@@ -231,7 +211,7 @@ def _follow(table: Table, story: _Story, events: Sequence[Event]) -> None:
 
 
 def _show_ending(
-    game: Game, story: _Story, seated: PlayerId | None, debug: bool
+    game: Game, story: Story, seated: PlayerId | None, debug: bool
 ) -> None:
     """Tell the last person who chose how the game ended."""
     if story.mixed:  # the bots may end the game before any prompt
@@ -240,54 +220,7 @@ def _show_ending(
     _finish(game, seated, story.unread[reader], debug, pending=story.rolls[reader])
 
 
-def _advance(table: Table) -> Sequence[Event] | None:
-    """Play a forced pass or the choice of a bot, or return None for a person."""
-    game, actor = table.game, table.game.acting_seat
-    forced = game.pass_if_forced()
-    if forced is not None:
-        table.record(actor, PassPriority())
-        return forced.events
-    if actor not in table.policies:
-        return None
-    return table.play(actor, table.policies[actor](game.observe(actor)))
-
-
-class _Story:
-    """The events that each person has yet to read.
-
-    The game log keeps only the last command. Bots can play hundreds of commands
-    between two prompts, so at a mixed table each person reads everything since
-    their own last choice, without the passes. With only people, everyone reads
-    just what follows the last choice.
-    """
-
-    def __init__(self, game: Game, bots: Mapping[PlayerId, Policy]) -> None:
-        self.mixed = bool(bots)
-        people = [seat for seat in game.state.turn_order if seat not in bots]
-        self.first = people[0]
-        self.problem: str | None = None  # why the last turn was not saved
-        self.unread: dict[PlayerId, list[Event]] = {seat: [] for seat in people}
-        # Dice that were waiting at the last choice of each person at a mixed
-        # table. They name a roll that changes and ends before the next prompt.
-        self.rolls: dict[PlayerId, tuple[RollView, ...]] = dict.fromkeys(people, ())
-        self.add(game.log.events)
-
-    def add(self, events: Iterable[Event]) -> None:
-        if self.mixed:
-            passes = (PriorityPassed, AllPlayersPassed)
-            events = [event for event in events if not isinstance(event, passes)]
-        for pending in self.unread.values():
-            pending.extend(events)
-
-    def mark_read(self, chooser: PlayerId, rolls: tuple[RollView, ...]) -> None:
-        """Start again after a choice, before its own events are added."""
-        for reader in (chooser,) if self.mixed else self.unread:
-            self.unread[reader].clear()
-        if self.mixed:
-            self.rolls[chooser] = rolls
-
-
-def _display(view: Observation, story: _Story, *, debug: bool) -> None:
+def _display(view: Observation, story: Story, *, debug: bool) -> None:
     """Show the board and what happened before it.
 
     With bots that story can be long, so the board comes last, next to the menu.

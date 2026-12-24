@@ -420,7 +420,7 @@ def render_board(view: Observation, *, debug: bool = False) -> str:
         *(f"  {slot + 1}. {card.name}" for slot, card in view.shop),
         "Piles: " + " | ".join(_pile_label(pile) for pile in view.piles),
         *_stack_rows(view, debug),
-        *_combat_preview_rows(view.combat_preview, debug),
+        *combat_preview_rows(view.combat_preview, debug),
         *map(_render_observed_cards, view.item_ballots),
     ]
     if view.revealed_monster is not None:
@@ -463,7 +463,7 @@ def _stack_rows(view: Observation, debug: bool = False) -> tuple[str, ...]:
     )
 
 
-def _combat_preview_rows(
+def combat_preview_rows(
     preview: CombatPreviewView | None, debug: bool = False
 ) -> tuple[str, ...]:
     if preview is None:
@@ -531,7 +531,7 @@ def stack_entry_name(entry: StackView) -> str:
 
 def _stack_label(view: Observation, entry: StackView, debug: bool = False) -> str:
     resolving = " · resolving" if entry.resolving else ""
-    targets = ", ".join(_stack_target(view, target, debug) for target in entry.targets)
+    targets = ", ".join(stack_target(view, target, debug) for target in entry.targets)
     if not targets and entry.kind in DAMAGE_KINDS:
         targets = "no one, it no longer applies"
     target_text = f" → {targets}" if targets else ""
@@ -546,7 +546,7 @@ def _stack_label(view: Observation, entry: StackView, debug: bool = False) -> st
     )
 
 
-def _stack_target(view: Observation, target: AnyTarget, debug: bool = False) -> str:
+def stack_target(view: Observation, target: AnyTarget, debug: bool = False) -> str:
     if isinstance(target, PlayerTarget):
         return str(target.player_id)
     if isinstance(target, MonsterTarget):

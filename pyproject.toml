@@ -59,4 +59,4 @@ markers = ["smoke: quick checks for game setup, turn progression, and the termin
 include = ["foursouls*", "agents*"]
 
 [tool.setuptools.package-data]
-foursouls = ["data/*.json", "data/*.yaml"]
+foursouls = ["data/*.json", "data/*.yaml", "gui/page/*"]
