@@ -162,7 +162,7 @@ def test_people_share_the_terminal_without_a_handoff_for_the_bot(monkeypatch, ca
 
 
 def test_mixed_table_ends_with_the_board_and_leaves_passes_out(monkeypatch, capsys):
-    terminal = Terminal(monkeypatch, ["2", "Ann", "", "Bot", "combat", "0"], limit=20)
+    Terminal(monkeypatch, ["2", "Ann", "", "Bot", "combat", "0"], limit=20)
     with pytest.raises(Quit):
         app.run()
     output = capsys.readouterr().out
