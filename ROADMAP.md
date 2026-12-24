@@ -28,11 +28,11 @@ Tracks A and B meet at the certified Base V2 profile. The first experiments do n
 
 ## Current verified baseline
 
-Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#111](https://github.com/alepiaz/FourSouls/pull/111), [#112](https://github.com/alepiaz/FourSouls/pull/112), [#113](https://github.com/alepiaz/FourSouls/pull/113) and the scoring policy. Update this table when a merged PR changes it.
+Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#111](https://github.com/alepiaz/FourSouls/pull/111), [#112](https://github.com/alepiaz/FourSouls/pull/112), [#113](https://github.com/alepiaz/FourSouls/pull/113) and [#114](https://github.com/alepiaz/FourSouls/pull/114). Update this table when a merged PR changes it.
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,819 passed, on Python 3.12, with the scoring policy. Its PR holds the CI runs. The base, `f9fc43f`, had 1,752. |
+| Tests | 1,852 passed, on Python 3.12, with the tests of the mutation review. The base, `41db251`, had 1,819. |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
@@ -61,31 +61,11 @@ Complexity is relative: **S** is one local path, **M** several modules under an 
 
 This section holds open work only, in order. Finished tasks move to the [roadmap history](docs/ROADMAP_HISTORY.md).
 
-### Engineering quality — Mutation targets
-
-**Status:** ready · **Track:** C · **Complexity:** M
-
-In NOW since 23 December 2026, as the first NEXT task whose prerequisites pass.
-
-| Field | Content |
-|---|---|
-| Outcome | [mutation_review.py](scripts/mutation_review.py) runs again and gives usable evidence. |
-| Priority | Mutation evidence is unavailable today. The task has no milestone ID and belongs to the security and test-quality slice of the engineering checkpoint. |
-| Current state | 7 of 26 targets do not match their source exactly once at `d594306`, and still on 23 December 2026. No match: `reverse_hit`, `wrong_reward` and `lose_dead_monster` in combat.py, `expose_private_pile` in observation.py, `collapse_physical_copies` in menus.py, `skip_live_target_check` in ability_engine.py. Two matches: `bind_group_at_placement` in monsters.yaml. |
-| Prerequisites | The touched source files are not changing in another open candidate. |
-| Scope | Restore the seven targets and keep the defect each one was written to simulate. Do not loosen [quality-baseline.json](scripts/quality-baseline.json). |
-| Acceptance | 26 unique matches, a green unmodified control, every mutant classified, and critical survivors investigated. An infrastructure failure does not count as a detection. |
-| Verify | `python scripts/mutation_review.py` in an isolated copy. |
-| Parallel work | Yes. It does not block diagnosis or independent tests, but do not cite mutation results until it is fixed. |
-| Evidence | The mutation report for all 26 targets. |
-
-A green Engineering quality workflow does not cover this check. It runs separately.
-
-## NEXT
-
-Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
-
 ### CI 2b and 5c — Fixture scope and suite timing
+
+**Status:** ready · **Track:** C · **Complexity:** S
+
+In NOW since 24 December 2026, as the first NEXT task whose prerequisites pass.
 
 | Field | Content |
 |---|---|
@@ -98,6 +78,10 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Acceptance | The technical reference has the evidence for 2b, the new times, and a proposal to keep or reopen 5c. |
 | Verify | The runs named above, and working links. |
 | Complexity and evidence | S. One documentation PR. |
+
+## NEXT
+
+Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
 
 ### CI 6a and CI 6c — Verified package artifact
 
@@ -283,6 +267,19 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Verify | New generator and failure tests, and the fixed panel. |
 | Complexity and evidence | M. PR with the injected failures and one replayed generated failure. |
 
+### Rulebook coverage check
+
+| Field | Content |
+|---|---|
+| Outcome | A current list of where the engine differs from the rulebook, so the comparison states its limits. |
+| Priority | Approved by the maintainer on 23 December 2026. The known differences come from single reviews. The only [rule-by-rule list](IMPL_STATUS.md#historical-rule-by-rule-assessment) predates most of the engine. |
+| Prerequisites | None. It can start at any time. It comes before the [rules corrections](#rules-corrections-before-the-first-comparison), because it may add some, and must end before the first comparison. |
+| Scope | Check each rule of the [extended rulebook](https://foursouls.com/rules/extended-rulebook/) against code and tests. Mark it as followed, different, or not needed by any registered card. Replace the historical list with the result. Until then that list keeps statements that are no longer true, for example that attack rolls are not stack items or that the top of the monster deck cannot be attacked. They are not corrected one by one, by maintainer decision on 24 December 2026. |
+| Non-goals | Engine corrections, solitaire and co-op rules, and other expansions. |
+| Acceptance | Each rule has a citation and a test or code link. Each difference has an owner in [Open follow-ups](#open-follow-ups) or a stated reason to accept it. The maintainer decides which ones block the comparison. |
+| Verify | Working links and anchors. |
+| Complexity and evidence | M. Documentation PR. |
+
 ### Rules corrections before the first comparison
 
 | Field | Content |
@@ -296,19 +293,6 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Verify | The new tests, then the [delivery checks](#definition-of-done). |
 | Risks | They touch the stack, setup and turn end, which are shared surfaces. Run one at a time. |
 | Complexity and evidence | L as a line. One candidate for each correction. |
-
-### Rulebook coverage check
-
-| Field | Content |
-|---|---|
-| Outcome | A current list of where the engine differs from the rulebook, so the comparison states its limits. |
-| Priority | Approved by the maintainer on 23 December 2026. The known differences come from single reviews. The only [rule-by-rule list](IMPL_STATUS.md#historical-rule-by-rule-assessment) predates most of the engine. |
-| Prerequisites | None. It can start at any time and must end before the first comparison. |
-| Scope | Check each rule of the [extended rulebook](https://foursouls.com/rules/extended-rulebook/) against code and tests. Mark it as followed, different, or not needed by any registered card. Replace the historical list with the result. |
-| Non-goals | Engine corrections, solitaire and co-op rules, and other expansions. |
-| Acceptance | Each rule has a citation and a test or code link. Each difference has an owner in [Open follow-ups](#open-follow-ups) or a stated reason to accept it. The maintainer decides which ones block the comparison. |
-| Verify | Working links and anchors. |
-| Complexity and evidence | M. Documentation PR. |
 
 ### R19 — Comparison profile
 
@@ -593,6 +577,7 @@ flowchart LR
   FI[R18: failure injection] --> C
   RF[Rules corrections] --> C
   AU[Rulebook coverage check] --> C
+  AU -.may add corrections.-> RF
 
   E -.cards never used.-> KR[R28.2: card reader]
   PU --> V1[R28.1: table facts in the view]
@@ -636,7 +621,7 @@ flowchart LR
 | First comparison | Second panel → purchase declaration → exposure pilot → R28.1 → R28.2 → comparison profile → comparison. The comparison also needs failure injection, the rules corrections and the coverage check | R28.3, the rules corrections, the coverage check, and the list and certifications of the comparison profile. No GUI or full catalog is needed. |
 | Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings and group-damage cards |
 | Rooms | Room deck → room cards | Choosing the first pack |
-| Package | 6a → 6c. Separately, 6a + 1c → 6b if justified | 2b, 5c and mutation targets |
+| Package | 6a → 6c. Separately, 6a + 1c → 6b if justified | 2b and 5c |
 | Client | R17.3 targets and prompts → interaction prototype → alpha, which also needs a profile → beta → release with R18.6, R26 and packaging | Targets and prompts, the prototype and licence checks |
 | Card values and rebalancing | Comparison → card values and stronger bots → feasibility study, which also needs the R27 release. The rooms step of the card values needs the room cards | Card values and stronger bots, once the comparison is published |
 
@@ -652,7 +637,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | 1b Empty parameters | Done, [#67](https://github.com/alepiaz/FourSouls/pull/67) | An empty parameter set fails at collection. |
 | 1c `importlib` mode | Done, [#68](https://github.com/alepiaz/FourSouls/pull/68) | Test helpers resolve locally and in CI. |
 | 2a Shared setup fixture | Done, [#69](https://github.com/alepiaz/FourSouls/pull/69) | Each test builds its own state. |
-| 2b Scope and teardown | **Open**, [NEXT](#ci-2b-and-5c--fixture-scope-and-suite-timing) | Close without a diff if the evidence is sufficient. |
+| 2b Scope and teardown | **Open**, [NOW](#ci-2b-and-5c--fixture-scope-and-suite-timing) | Close without a diff if the evidence is sufficient. |
 | 3a Case names | Done, [#70](https://github.com/alepiaz/FourSouls/pull/70) | One readable ID per case for the chosen group. |
 | 3b Verified duplication | Done, [#71](https://github.com/alepiaz/FourSouls/pull/71) | Merge cases only when setup, action and assertions match. |
 | 4a Local smoke | Done, [#72](https://github.com/alepiaz/FourSouls/pull/72) | `python -m pytest -m smoke` selects 3 tests. |
@@ -664,7 +649,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | 6b `src/` layout | **Deferred**, [LATER](#ci-6b--src-layout) | Needs 6a, 1c and a documented benefit. |
 | 6c Verified artifact | **Open**, [NEXT](#ci-6a-and-ci-6c--verified-package-artifact) | Follows 6a directly. It no longer waits for 6b. |
 
-**Re-measurement is due.** The suite has grown since decisions 4b and 5c, and the plan says to measure again when its size changes. See [the task in NEXT](#ci-2b-and-5c--fixture-scope-and-suite-timing).
+**Re-measurement is due.** The suite has grown since decisions 4b and 5c, and the plan says to measure again when its size changes. See [the task in NOW](#ci-2b-and-5c--fixture-scope-and-suite-timing).
 
 **Controls to keep.** Changing any of these needs a stated reason in the PR and maintainer approval:
 
@@ -673,7 +658,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 - The dependency audit and the Git history secret scan.
 - Smoke as a local shortcut only. It never replaces the suite.
 - Random order and xdist as manual experiments.
-- Mutation review as a separate check, [currently broken](#engineering-quality--mutation-targets).
+- [Mutation review](CODE_QUALITY.md#mutation-review) as a separate check, started by hand. The suite only checks that its targets still match the code.
 
 ## Open decisions and risks
 
@@ -727,6 +712,8 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R17.3 | The stack panel does not show who an ability damage entry will hit, so the entries of one Blank Rune look alike. [Its own task](#r173--damage-targets-and-decision-prompts) is in NEXT. |
 | R17.3 | The stack panel does not show which deck Sack Head chose, or which mode Incubus chose. |
 | R17.3 | The hand discard in printed sequences records display names in its event payload. No production card uses it yet. |
+| R19 | The scoring bot's [description](IMPL_STATUS.md#r19-scoring-policy) of damage from its own cards leaves out two parts of the price. Damage that does not kill a monster counts as 1 cent, and on a rival's turn the rewards of a killed monster count as a loss. |
+| R19 | No test covers a rival's attack roll that hits on all six faces, which the [scoring bot](agents/scoring_bot.py) must not reroll. Current behavior is correct. |
 | R20 | The rejection snapshot in the [Trinket tests](tests/acceptance/test_r20_trinket_pack.py) omits shop and monster slots. |
 | R20 | Looking at an empty deck with a non-empty discard is untested. A look never recycles, so after both piles were empty, later discards stay unseen until the next draw. |
 | R20 | Moving a card to the bottom with Cain's Eye emits no public event. |
@@ -742,6 +729,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R24 and R26 | Wizoob lacks a test for a changed soul area and for a cancelled trigger. Holy Dinga lacks healing tests during pending, prevented and committed death. |
 | R26 | **Rules change.** Bony (Four Souls+ V2) triggers on attacks against any monster. By the same rule it should react only to attacks against itself. |
 | R26 | **Rules change.** Setup has no player-count filter, so a two-player layout keeps 3+ cards such as Razor Blade. |
+| R26 | A monster definition whose `roll_branches` holds an empty branch is rejected with a bare `AttributeError` that does not name the face ([monsters.py](foursouls/cards/monsters.py)). |
 | R26 | Title audit for all implemented cards, including "Swarm Of Flies", "Xl Floor!" and the mixed-demo printings. |
 | R26 | Covering a roll-trigger pack monster is tested at unit level only. No registered card grants an extra turn, so Famine's interaction uses a queued one. |
 

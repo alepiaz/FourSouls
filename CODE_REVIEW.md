@@ -36,6 +36,6 @@ For each substantive finding, include the file and line, problem, P0–P3 severi
 
 ## Calibration
 
-Use the clean control and the seven one-at-a-time diffs in [mutation_review.py](scripts/mutation_review.py). For each candidate, present the same base and patch in shuffled order without names or expected results. Ask reviewers for the rubric output before revealing the targets. Record a hit only when the reviewer identifies the harmful changed behavior and a concrete reproducer. Record every missed target, every unsupported finding on the clean control, and collateral false positives. Resolve differences with the named failing tests and source inspection. Repeat identical inputs if measuring consistency.
+Use the clean control and the one-at-a-time diffs in [mutation_review.py](scripts/mutation_review.py). For each candidate, present the same base and patch in shuffled order without names or expected results. Ask reviewers for the rubric output before revealing the targets. Record a hit only when the reviewer identifies the harmful changed behavior and a concrete reproducer. Record every missed target, every unsupported finding on the clean control, and collateral false positives. Resolve differences with the named failing tests and source inspection. Repeat identical inputs if measuring consistency.
 
 Use the regular PR review path for the human fallback. For local AI assistance, apply this same rubric to the working diff and check each finding against the cited code and test evidence.

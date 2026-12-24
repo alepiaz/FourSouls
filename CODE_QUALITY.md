@@ -96,10 +96,6 @@ hook runs Ruff lint and format on the staged tree. The pre-push hook checks
 each distinct outgoing commit tip with the full runner. Hook snapshots discard
 generated reports. The commands below retain reports locally.
 
-`scripts/mutation_review.py` currently stops because 7 of its 26 targets no longer
-match the source. The [roadmap](ROADMAP.md#engineering-quality--mutation-targets)
-tracks the repair. Do not cite mutation results until then.
-
 ```bash
 python -m pip install --upgrade "pip>=26.2.2"
 python -m pip install -e ".[dev,quality]"
@@ -109,6 +105,38 @@ python scripts/mutation_review.py
 python -m pytest tests/acceptance/test_dice_on_stack.py tests/acceptance/test_player_decisions.py tests/unit/test_continuation.py
 python -m foursouls.diagnostics --output diagnostic-report
 ```
+
+### Mutation review
+
+`python scripts/mutation_review.py` inserts 26 known defects, one at a time, and
+checks that a focused group of tests fails for each. Every defect gets its own copy
+of the code, so the checkout is never edited. It is not part of CI. Start it by hand
+after a change to one of the mutated paths or to the tests in its `TESTS` list.
+
+| Outcome | Meaning |
+|---|---|
+| `killed` | A test failed. The report names the first one. |
+| `survived` | All tests passed. Study the defect: a test is missing, or the defect no longer changes the behavior. |
+| `timeout` | No test had failed when the 90 seconds ran out. |
+| `error` | Pytest stopped for another reason, such as an import error or a broken fixture. |
+
+Only `killed` is a detection, and the command fails on any other outcome. The same
+tests also run on unchanged code before and after the defects. If either run does not
+pass, the review stops without a result. The outcomes are in
+`reports/mutations/outcomes.json`, with one log for each run.
+
+A failure inside a test counts as a detection whatever caused it, so check that the
+named test fits the defect.
+
+[test_mutation_review.py](tests/unit/test_mutation_review.py) runs in the normal suite
+and in CI. It fails when the text of a target is not in its file exactly once. Whoever
+moves that code updates the target in the same PR and keeps the defect that it was
+written to simulate, not an easier one.
+
+**Result on 24 December 2026.** All 26 defects were killed on Python 3.12 and both
+unchanged runs passed. Seven targets had stopped matching when the code moved. One of
+them, `bind_group_at_placement`, matched two cards and now names Cursed Gaper, the only
+one that existed when it was written.
 
 The quality runner compares against [the reviewed ratchet](scripts/quality-baseline.json). Fingerprints combine path, rule, message and trimmed source line and keep occurrence counts. When a legacy finding is removed, shrink its entry. A legitimate change to an existing reported line can require explicit review of the corresponding fingerprint. Increasing a floor's tolerance requires an evidence-backed review. The coverage floor uses exact integer fractions. The first Linux run covered one fewer line because GitHub sets GITHUB_SHA. Tests now cover the hosted revision, local Git fallback and missing Git explicitly. The duplication gate records the observed post-format count. CI separates deterministic static and coverage jobs from live dependency and history checks. Pytest and the diagnostic panel run on Python 3.12, the only supported version since [PR #84](https://github.com/alepiaz/FourSouls/pull/84). Branch protection and external review settings are maintainer-owned.
 
