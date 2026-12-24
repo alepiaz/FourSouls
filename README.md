@@ -74,7 +74,7 @@ The game saves itself at the end of every turn and when you quit. The program na
 python -m foursouls.cli --load FILE
 ```
 
-A continued game goes on saving to the same file. If the window closes, take the newest file of that folder. The file reveals the hidden cards, so do not open it during a game. The game never deletes a save. [What it holds and when it is refused](IMPL_STATUS.md#r17-and-r186-save-and-resume)
+A continued game goes on saving to the same file. If the window closes, continue from the file you loaded or, for a new game, from the file of that folder that changed last. The file reveals the hidden cards, so do not open it during a game. The game never deletes a save. [What it holds and when it is refused](IMPL_STATUS.md#r17-and-r186-save-and-resume)
 
 ### Start a game from code
 

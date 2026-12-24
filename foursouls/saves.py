@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -140,13 +139,13 @@ def write_save(table: Table, path: Path) -> None:
         "state": _digest(_summary(table.game)),
     }
     text = _json({**content, "sha256": _digest(content)}) + "\n"
-    handle, name = tempfile.mkstemp(dir=path.parent, prefix=".save-", suffix=".tmp")
+    # Not tempfile: on Windows it retries for ever in a folder that takes no files.
+    partial = path.with_name(f".save-{os.getpid()}.tmp")
     try:
-        with os.fdopen(handle, "w", encoding="utf-8") as output:
-            output.write(text)
-        os.replace(name, path)
+        partial.write_text(text, encoding="utf-8")
+        os.replace(partial, path)
     finally:
-        Path(name).unlink(missing_ok=True)
+        partial.unlink(missing_ok=True)
 
 
 def read_save(path: Path) -> Save:

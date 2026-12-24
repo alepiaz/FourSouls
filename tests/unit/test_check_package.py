@@ -92,10 +92,11 @@ def test_a_module_without_a_file_is_foreign(monkeypatch):
     ]
 
 
-def test_the_cli_sessions_reach_a_person_and_quit():
+def test_the_cli_sessions_reach_a_person_and_quit(home):
     stdin, argv = sys.stdin, sys.argv
 
     assert CHECK["cli_problems"]() == []
+    assert list(home.iterdir()) == []  # they keep no saved game
     assert (sys.stdin, sys.argv) == (stdin, argv)
 
 

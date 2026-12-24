@@ -269,6 +269,39 @@ def test_a_failed_save_is_told_and_the_game_goes_on(monkeypatch, tmp_path, capsy
     assert [item.name for item in tmp_path.iterdir()] == ["game.json"]
 
 
+@pytest.fixture
+def closed_folder(tmp_path):
+    """A folder with a saved game, where no other file can be created."""
+    folder = tmp_path / "closed"
+    folder.mkdir()
+
+    def permissions(windows, mode):
+        if os.name == "nt":
+            command = ["icacls", str(folder), *windows]
+            subprocess.run(command, check=True, capture_output=True)
+        else:
+            folder.chmod(mode)
+
+    everyone = "*S-1-1-0"
+    yield folder, lambda: permissions(("/deny", f"{everyone}:(WD,AD)"), 0o500)
+    permissions(("/remove:d", everyone), 0o700)
+
+
+def test_a_folder_that_takes_no_files_does_not_stop_the_game(
+    monkeypatch, capsys, closed_folder
+):
+    folder, close = closed_folder
+    path = folder / "game.json"
+    saved(monkeypatch, path)
+    before = path.read_bytes()
+    close()
+    capsys.readouterr()
+    rest = load(monkeypatch, path, quit_at=30)
+    assert rest.views[-1].turn > rest.views[0].turn
+    assert "The game was not saved: [Errno 13]" in capsys.readouterr().out
+    assert path.read_bytes() == before
+
+
 def test_a_file_that_was_never_written_is_not_named(monkeypatch, home, capsys):
     def full(*_args):
         raise OSError("disk full")
