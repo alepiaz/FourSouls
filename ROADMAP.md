@@ -32,7 +32,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,945 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R17-R18.6-save-resume). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
+| Tests | 1,947 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R17-R18.6-save-resume). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
@@ -669,6 +669,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R17.3 | The CLI text can say "A roll was cancelled" without naming its owner. It happens when the attacker falls to 0 HP with the attack roll on the stack and the roll is cancelled after the next choice. Rare, with or without bots ([app.py](foursouls/cli/app.py)). |
 | R17.3 | The combat preview does not show when a shield expires. |
 | R17.3 | The hand discard in printed sequences records display names in its event payload. No production card uses it yet. |
+| R18 | A batch or scenario file does not always name the code that made it. In a game installed from the wheel, the revision is `unavailable`, or the commit of any repository that contains the environment ([diagnostics.py](foursouls/diagnostics.py)). [Saved games](IMPL_STATUS.md#r17-and-r186-save-and-resume) use a fingerprint of the files instead. |
 | R19 | The scoring bot's [description](IMPL_STATUS.md#r19-scoring-policy) of damage from its own cards leaves out two parts of the price. Damage that does not kill a monster counts as 1 cent, and on a rival's turn the rewards of a killed monster count as a loss. |
 | R19 | No test covers a rival's attack roll that hits on all six faces, which the [scoring bot](agents/scoring_bot.py) must not reroll. Current behavior is correct. |
 | R20 | The rejection snapshot in the [Trinket tests](tests/acceptance/test_r20_trinket_pack.py) omits shop and monster slots. |

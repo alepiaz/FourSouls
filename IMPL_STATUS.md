@@ -280,7 +280,7 @@ When a person quits a game that was set up in the terminal, the CLI offers to sa
 - **Loading.** The game is built again and every command is played again, only if the game offers it. The bots are not asked again. Then the state digest must match. Nothing is shown before that check.
 - **After loading.** The person who had to choose sees the same screen, with the events they had yet to read. With two or more people, the terminal first asks for that person.
 - **Refused files.** A damaged file, another file format, a profile that does not exist, or different game code. The CLI prints the reason and exits with code 2.
-- **Same code.** The fingerprint covers every file of the `foursouls` and `agents` packages, except `__pycache__`. It does not use Git, so an installed game has it too. Line ends do not count. Any other change to these files makes older saves unusable, even a change to a text on screen.
+- **Same code.** The fingerprint covers every file of the `foursouls` and `agents` packages, except `__pycache__`. It does not use Git, so an installed game has it too. It is taken when the program starts, so files that change during a game do not change it. Line ends do not count. Any other change to these files makes older saves unusable, even a change to a text on screen.
 - **Hidden cards.** The file reveals hands and decks to anyone who opens it, and the CLI says so before it asks for a name.
 - **Writing.** An existing file is replaced only after a yes. The new content is written beside it first, so a failed write keeps the old save, and the CLI asks for a name again.
 

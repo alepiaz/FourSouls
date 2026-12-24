@@ -216,7 +216,7 @@ def prompt_save() -> Path | None:
             path = Path(raw).resolve()
             if not path.exists():
                 return path
-            if input(f"  Replace {path}? [y/N]: ").strip().lower() == "y":
+            if input(f"  Replace {path}? [y/N]: ").strip().lower() in ("y", "yes"):
                 return path
         except EOFError:
             return None

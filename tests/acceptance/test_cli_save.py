@@ -156,7 +156,7 @@ def test_saving_warns_and_never_replaces_a_file_unasked(monkeypatch, tmp_path, c
     assert f'--load "{new}"' in shown
     assert old.read_text() == "mine"
     assert sorted(path.name for path in tmp_path.iterdir()) == ["new.json", "old.json"]
-    start(monkeypatch, BOT_TABLE, quit_at=3, save_as=[str(old), "y"])
+    start(monkeypatch, BOT_TABLE, quit_at=3, save_as=[str(old), "yes"])
     assert old.read_bytes() == new.read_bytes()
 
 
@@ -207,6 +207,10 @@ BROKEN = {
         "no profile named 'x'",
     ),
     "code": (lambda _, save: signed(save, code="0" * 64), "different game code"),
+    "later code": (
+        lambda _, save: signed(save, code="0", setup={**save["setup"], "timer": 1}),
+        "different game code",
+    ),
     "command": (
         lambda _, save: signed(save, moves=[*save["moves"][:4], save["moves"][0]] * 2),
         "cannot be rebuilt: command",
@@ -243,39 +247,80 @@ def test_a_missing_file_is_refused(monkeypatch, tmp_path, capsys):
     assert "cannot be read" in capsys.readouterr().err
 
 
-def test_other_code_is_recognised_without_git(monkeypatch, tmp_path):
-    path = tmp_path / "game.json"
-    saved(monkeypatch, path)
+def copy_of_the_code(tmp_path):
     copy = tmp_path / "copy"
     for package in ("agents", "foursouls"):
         skip = shutil.ignore_patterns("__pycache__")
         shutil.copytree(ROOT / package, copy / package, ignore=skip)
+    return copy
+
+
+def run_copy(copy, *args):
+    """Run Python on a copy of the code, where Git cannot be found."""
+    keep = {k: v for k, v in os.environ.items() if k in ("SYSTEMROOT", "TEMP")}
+    return subprocess.run(
+        [sys.executable, *args],
+        cwd=copy,
+        env={**keep, "PATH": "", "PYTHONUTF8": "1"},
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=60,
+    )
+
+
+def test_other_code_is_recognised_without_git(monkeypatch, tmp_path):
+    path = tmp_path / "game.json"
+    saved(monkeypatch, path)
+    copy = copy_of_the_code(tmp_path)
     # Git may change line ends at checkout: that is still the same code.
     rules = copy / "foursouls" / "data" / "loot.yaml"
     text = rules.read_bytes()
     unix = text.replace(b"\r\n", b"\n")
     rules.write_bytes(unix if text != unix else unix.replace(b"\n", b"\r\n"))
-
-    def continued():
-        keep = {k: v for k, v in os.environ.items() if k in ("SYSTEMROOT", "TEMP")}
-        return subprocess.run(
-            [sys.executable, "-m", "foursouls.cli", "--load", str(path)],
-            cwd=copy,
-            env={**keep, "PATH": "", "PYTHONUTF8": "1"},
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=60,
-        )
-
-    same = continued()
+    load_it = ("-m", "foursouls.cli", "--load", str(path))
+    same = run_copy(copy, *load_it)
     assert (same.returncode, same.stderr) == (0, "")
     assert "You are Ann" in same.stdout
     rules.write_bytes(unix + b"# another rule\n")
-    other = continued()
+    other = run_copy(copy, *load_it)
     assert (other.returncode, other.stdout) == (2, "")
     assert "different game code" in other.stderr
+
+
+# Plays in a copy of the code and changes a rule while the game is open.
+UPDATED_DURING_THE_GAME = """
+import builtins, pathlib, sys
+from foursouls.cli import app
+
+answers = iter(["2", "Ann", "", "Bot", "scoring", "3", "q", sys.argv[1]])
+
+def answer(prompt=""):
+    if prompt.startswith("File name"):
+        with pathlib.Path("foursouls/data/loot.yaml").open("a") as rules:
+            rules.write("# another rule\\n")
+    return next(answers)
+
+builtins.input = answer
+app.main([])
+"""
+
+
+def test_a_save_belongs_to_the_code_that_played_it(tmp_path):
+    path = tmp_path / "game.json"
+    copy = copy_of_the_code(tmp_path)
+    rules = copy / "foursouls" / "data" / "loot.yaml"
+    before = rules.read_bytes()
+    played = run_copy(copy, "-c", UPDATED_DURING_THE_GAME, str(path))
+    assert "Saved." in played.stdout
+    assert rules.read_bytes() != before
+    load_it = ("-m", "foursouls.cli", "--load", str(path))
+    updated = run_copy(copy, *load_it)
+    assert (updated.returncode, updated.stdout) == (2, "")
+    assert "different game code" in updated.stderr
+    rules.write_bytes(before)
+    assert "You are Ann" in run_copy(copy, *load_it).stdout
 
 
 def test_the_fingerprint_does_not_depend_on_the_place(monkeypatch, tmp_path):

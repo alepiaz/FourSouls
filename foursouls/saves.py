@@ -14,7 +14,7 @@ import json
 import os
 import tempfile
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, cast
@@ -85,7 +85,7 @@ class Save:
 
 
 def code_fingerprint() -> str:
-    """Identify the game code that is running, installed or not, without Git.
+    """Identify the game code on disk, installed or not, without Git.
 
     It covers every file of both packages. Line ends do not count, because Git may
     change them at checkout.
@@ -102,6 +102,11 @@ def code_fingerprint() -> str:
     return digest.hexdigest()
 
 
+# Taken when the program starts: the files can change while a game is open, but the
+# game goes on with the code already loaded.
+RUNNING_CODE = code_fingerprint()
+
+
 def write_save(table: Table, path: Path) -> None:
     """Write the table to a file, which appears only when it is complete."""
     if table.setup is None:
@@ -109,7 +114,7 @@ def write_save(table: Table, path: Path) -> None:
     content = {
         "format": FORMAT,
         "version": VERSION,
-        "code": code_fingerprint(),
+        "code": RUNNING_CODE,
         "setup": asdict(table.setup),
         "moves": table.moves,
         "rngs": {seat: rng.get_state() for seat, rng in table.rngs.items()},
@@ -140,15 +145,15 @@ def read_save(path: Path) -> Save:
     if content.pop("sha256", None) != _digest(content):
         raise SaveError("The file is damaged: its content has changed.")
     # From here on the content is what a game wrote.
-    setup = Setup(**content["setup"])
-    if setup.profile_id not in PROFILES:
-        raise SaveError(f"This game has no profile named {setup.profile_id!r}.")
-    if content["code"] != code_fingerprint():
+    setup = content["setup"]
+    if setup["profile_id"] not in PROFILES:
+        raise SaveError(f"This game has no profile named {setup['profile_id']!r}.")
+    if content["code"] != RUNNING_CODE:
         raise SaveError(
             "The game was saved with different game code. "
             "Continue it with the version that saved it."
         )
-    setup = replace(setup, seats=tuple(setup.seats))  # JSON has only lists
+    setup = Setup(**{**setup, "seats": tuple(setup["seats"])})  # JSON has only lists
     return Save(setup, content["moves"], content["rngs"], content["state"])
 
 
