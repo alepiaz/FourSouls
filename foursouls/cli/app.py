@@ -35,10 +35,15 @@ from foursouls.cli.controller import (
     prompt_bot,
     prompt_num_players,
     prompt_player_name,
-    prompt_save,
     prompt_seed,
 )
-from foursouls.engine.events import AllPlayersPassed, Event, GameWon, PriorityPassed
+from foursouls.engine.events import (
+    AllPlayersPassed,
+    Event,
+    GameWon,
+    PriorityPassed,
+    TurnEnded,
+)
 from foursouls.engine.game_loop import Game
 from foursouls.engine.observation import Observation
 from foursouls.engine.rng import RNG
@@ -52,9 +57,11 @@ from foursouls.profiles import (
     get_profile,
 )
 from foursouls.saves import (
+    FOLDER,
     SaveError,
     Setup,
     Table,
+    new_path,
     read_save,
     replay,
     write_save,
@@ -129,6 +136,7 @@ def resume(path: Path, *, debug: bool = False) -> None:
         if done.chooser is not None and done.chooser in story.unread:
             story.mark_read(done.chooser, done.rolls)
         story.add(done.events)
+    table.path = path.resolve()
     _play(table, story, debug)
 
 
@@ -138,6 +146,10 @@ def _set_up() -> Setup:
     print("=" * _WIDTH)
     print("  Four Souls - CLI")
     print("=" * _WIDTH)
+    print()
+    print("The game is saved at the end of every turn and when you quit, in the folder")
+    print(f"{'/'.join(FOLDER)} of your home folder. Do not open or share these files:")
+    print("they reveal the hidden cards, in the hands and in the decks.")
     print()
 
     n = prompt_num_players()
@@ -175,12 +187,22 @@ def _new_table(setup: Setup) -> Table:
 
 
 def _play(table: Table, story: _Story, debug: bool = False) -> None:
+    try:
+        _play_to_the_end(table, story, debug)
+    except KeyboardInterrupt:
+        # A command may be half done, so the last save stays as it is.
+        print()
+        _show_save(table)
+        raise
+
+
+def _play_to_the_end(table: Table, story: _Story, debug: bool) -> None:
     game = table.game
     seated = None
     while not game.game_over:
         events = _advance(table)
         if events is not None:
-            story.add(events)
+            _follow(table, story, events)
             continue
 
         actor = game.acting_seat
@@ -193,12 +215,19 @@ def _play(table: Table, story: _Story, debug: bool = False) -> None:
         if chosen is None:
             break
         story.mark_read(view.viewer, view.rolls)
-        story.add(table.play(actor, chosen.command))
+        _follow(table, story, table.play(actor, chosen.command))
 
     if game.game_over:
         _show_ending(game, story, seated, debug)
     else:
         _quit(table)
+
+
+def _follow(table: Table, story: _Story, events: Sequence[Event]) -> None:
+    """Take note of a command that was played, and save the game after a turn."""
+    story.add(events)
+    if table.setup is not None and any(isinstance(e, TurnEnded) for e in events):
+        story.problem = _save(table)
 
 
 def _show_ending(
@@ -236,6 +265,7 @@ class _Story:
         self.mixed = bool(bots)
         people = [seat for seat in game.state.turn_order if seat not in bots]
         self.first = people[0]
+        self.problem: str | None = None  # why the last turn was not saved
         self.unread: dict[PlayerId, list[Event]] = {seat: [] for seat in people}
         # Dice that were waiting at the last choice of each person at a mixed
         # table. They name a roll that changes and ends before the next prompt.
@@ -269,6 +299,8 @@ def _display(view: Observation, story: _Story, *, debug: bool) -> None:
     display_board(view, debug=debug)
     if not story.mixed:
         display_events(events, debug=debug, pending=pending)
+    if story.problem is not None:
+        print(story.problem)
 
 
 def _finish(
@@ -298,20 +330,32 @@ def _quit(table: Table) -> None:
     """Leave a game that is not over, after clearing the last private view."""
     clear_private_view()
     if table.setup is not None:
-        _offer_save(table)
+        problem = _save(table)
+        if problem is not None:
+            print(problem)
+        _show_save(table)
     print("Quit. Goodbye.")
 
 
-def _offer_save(table: Table) -> None:
-    """Ask where to save the game until it is written or the person declines."""
-    while (path := prompt_save()) is not None:
-        try:
-            write_save(table, path)
-        except (OSError, ValueError) as error:  # ValueError: not a possible name
-            print(f"  The game was not saved: {error}")
-            continue
-        print(f'Saved. Continue with: python -m foursouls.cli --load "{path}"')
-        return
+def _save(table: Table) -> str | None:
+    """Save the game to its own file, or return why it was not possible.
+
+    A game that cannot be saved goes on, and the next turn tries again.
+    """
+    try:
+        path = table.path or new_path()
+        write_save(table, path)
+    except (OSError, ValueError, RuntimeError) as error:  # RuntimeError: no home
+        return f"The game was not saved: {error}"
+    table.path = path
+    return None
+
+
+def _show_save(table: Table) -> None:
+    """Say how to continue from the last save, if there is one."""
+    if table.path is not None:
+        print("Continue from the last save with:")
+        print(f'python -m foursouls.cli --load "{table.path}"')
 
 
 # ─── Entry point ──────────────────────────────────────────────────────────────
@@ -326,7 +370,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="show internal IDs and slot indices from the same seat view",
     )
     parser.add_argument(
-        "--load", type=Path, metavar="FILE", help="continue the game saved in FILE"
+        "--load",
+        type=Path,
+        metavar="FILE",
+        help=f"continue the game saved in FILE (saves go to ~/{'/'.join(FOLDER)})",
     )
     args = parser.parse_args(argv)
     try:

@@ -15,6 +15,7 @@ import os
 import tempfile
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
+from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, cast
@@ -34,7 +35,7 @@ from foursouls.scenario import _matching_commands
 
 FORMAT = "four-souls-save"
 VERSION = 1
-
+FOLDER = (".foursouls", "saves")  # in the home folder of the player
 
 PACKAGES = tuple(Path(str(package.__file__)).parent for package in (agents, foursouls))
 
@@ -66,6 +67,7 @@ class Table:
     setup: Setup | None = None
     rngs: Mapping[str, RNG] = field(default_factory=dict)  # of the bots, by seat
     moves: list[dict] = field(default_factory=list)
+    path: Path | None = None  # the file of this game, once it has one
 
     def play(self, actor: PlayerId, command: Command) -> Sequence[Event]:
         events = self.game.step(command, actor=actor).events
@@ -107,6 +109,18 @@ def code_fingerprint() -> str:
 # Taken when the program starts, because the files can change while a game is open. A
 # few modules load only at first use, so the check of the replayed state still counts.
 RUNNING_CODE = code_fingerprint()
+
+
+def new_path() -> Path:
+    """Name the file of a new game after the current time, in the player's folder."""
+    folder = Path("~", *FOLDER).expanduser()
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{datetime.now():%Y-%m-%d_%H-%M-%S}"
+    path, copy = folder / f"{name}.json", 1
+    while path.exists():
+        copy += 1
+        path = folder / f"{name}_{copy}.json"
+    return path
 
 
 def write_save(table: Table, path: Path) -> None:
