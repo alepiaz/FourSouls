@@ -2,7 +2,8 @@
 
 Each defect gets its own copy, so the checked-out sources are never edited.
 Only a failed test counts as a detection. A timeout, a collection error or a
-broken environment is reported as such and makes the review fail.
+broken fixture is reported as such and makes the review fail. A test that fails
+because of the environment still looks like a detection, so read its name.
 """
 
 import json
