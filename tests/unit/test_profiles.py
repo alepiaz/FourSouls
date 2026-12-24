@@ -83,9 +83,10 @@ def test_three_cent_profile_differs_from_the_demo_only_in_id_and_balance():
 @pytest.mark.parametrize("names", [["A", "B"], ["A", "B", "C", "D"]])
 def test_new_cli_games_deal_three_loot_and_three_cents(names, monkeypatch, capsys):
     games = []
-    answers = iter([str(len(names)), *names, "7"])
+    people = [answer for name in names for answer in (name, "")]
+    answers = iter([str(len(names)), *people, "7"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
-    monkeypatch.setattr(app, "_play", lambda game, debug: games.append(game))
+    monkeypatch.setattr(app, "_play", lambda game, bots, debug: games.append(game))
     app.run()
     (game,) = games
     assert next(answers, None) is None

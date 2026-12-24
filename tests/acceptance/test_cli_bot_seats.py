@@ -8,7 +8,7 @@ from agents.registry import POLICIES
 from foursouls.cli import app
 from foursouls.cli.controller import prompt_action
 from foursouls.cli.menus import build_menu
-from foursouls.engine.events import AllPlayersPassed, CardDrawn, PriorityPassed
+from foursouls.engine.events import CardDrawn, GameWon
 from foursouls.engine.rng import RNG
 from foursouls.model.refs import PlayerId
 from foursouls.profiles import MIXED_EDITION_DEMO_3C, build_game
@@ -166,11 +166,6 @@ def test_mixed_table_ends_with_the_board_and_leaves_passes_out(monkeypatch, caps
     with pytest.raises(Quit):
         app.run()
     output = capsys.readouterr().out
-    assert any(
-        isinstance(event, (PriorityPassed, AllPlayersPassed))
-        for view in terminal.views
-        for event in view.events
-    )
     assert "passes priority" not in output and "All players passed" not in output
     assert "Bot declares an attack" in output
     boards = [text for text in output.split("b back")[:-1] if "You are Ann" in text]
@@ -241,3 +236,13 @@ def test_run_rejects_bots_without_a_person_or_a_seat(seats):
     bots = {PlayerId(seat): POLICIES["pass"](RNG(1)) for seat in seats}
     with pytest.raises(ValueError, match="leave one to a person"):
         app.run(game, bots=bots)
+
+
+def test_a_bot_that_wins_before_any_prompt_is_told_to_the_person(monkeypatch, capsys):
+    game = build_game(MIXED_EDITION_DEMO_3C, seed=0)
+    monkeypatch.setattr(game, "game_over", True)
+    game.log.append(GameWon(PlayerId("P1"), 4))
+    app.run(game, bots={"P1": POLICIES["pass"](RNG(1))})
+    output = capsys.readouterr().out
+    assert "Turn 1 begins for P1" in output
+    assert "Game over. P1 wins!" in output

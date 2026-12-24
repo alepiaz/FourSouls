@@ -130,6 +130,7 @@ def _set_up() -> tuple[Game, dict[str, Policy]]:
 
 
 def _play(game: Game, bots: Mapping[PlayerId, Policy], debug: bool = False) -> None:
+    mixed = bool(bots)
     people = [seat for seat in game.state.turn_order if seat not in bots]
     # What each person has yet to read. The game log keeps only the last command.
     unread = {seat: list(game.log.events) for seat in people}
@@ -137,76 +138,70 @@ def _play(game: Game, bots: Mapping[PlayerId, Policy], debug: bool = False) -> N
     while not game.game_over:
         forced = game.pass_if_forced()
         if forced is not None:
-            _record(unread, forced.events)
+            _record(unread, forced.events, mixed=mixed)
             continue
 
         actor = game.acting_seat
         if actor in bots:
             command = bots[actor](game.observe(actor))
-            _record(unread, game.step(command, actor=actor).events)
+            _record(unread, game.step(command, actor=actor).events, mixed=mixed)
             continue
 
         if actor != seated and len(people) > 1 and not handoff(actor):
             break
         seated = actor
         view = game.observe(actor, events=unread[actor])
-        _display(view, mixed=bool(bots), debug=debug)
+        _display(view, mixed=mixed, debug=debug)
         chosen = prompt_action(view, debug=debug)
         if chosen is None:
             break
         # With only people, everyone reads just what follows the last choice.
-        for seat in (actor,) if bots else people:
+        for seat in (actor,) if mixed else people:
             unread[seat].clear()
-        _record(unread, game.step(chosen.command, actor=actor).events)
+        events = game.step(chosen.command, actor=actor).events
+        _record(unread, events, mixed=mixed)
 
-    _finish(game, seated, unread, mixed=bool(bots), debug=debug)
+    if seated is None and mixed:
+        seated = people[0]  # the bots ended the game before any prompt
+    _finish(game, seated, unread[seated or people[0]], debug)
 
 
-def _record(unread: Mapping[PlayerId, list[Event]], events: Sequence[Event]) -> None:
+def _record(
+    unread: Mapping[PlayerId, list[Event]], events: Iterable[Event], *, mixed: bool
+) -> None:
+    """Add what just happened to what each person will read at their next prompt.
+
+    Bots can play hundreds of commands in between, so passes are left out there.
+    """
+    if mixed:
+        passes = (PriorityPassed, AllPlayersPassed)
+        events = [event for event in events if not isinstance(event, passes)]
     for pending in unread.values():
         pending.extend(events)
-
-
-def _without_passes(events: Iterable[Event]) -> tuple[Event, ...]:
-    return tuple(
-        event
-        for event in events
-        if not isinstance(event, (PriorityPassed, AllPlayersPassed))
-    )
 
 
 def _display(view: Observation, *, mixed: bool, debug: bool) -> None:
     """Show the board and what happened before it.
 
-    Bots can play hundreds of commands between two prompts, so at a mixed table
-    the board comes last, next to the menu, and passes are left out.
+    With bots that story can be long, so the board comes last, next to the menu.
     """
     events = tuple(event for event in view.events if event not in view.item_ballots)
-    if not mixed:
-        display_board(view, debug=debug)
+    if mixed:
         display_events(events, debug=debug, pending=view.rolls)
-        return
-    display_events(_without_passes(events), debug=debug, pending=view.rolls)
     display_board(view, debug=debug)
+    if not mixed:
+        display_events(events, debug=debug, pending=view.rolls)
 
 
 def _finish(
-    game: Game,
-    seated: PlayerId | None,
-    unread: Mapping[PlayerId, list[Event]],
-    *,
-    mixed: bool,
-    debug: bool = False,
+    game: Game, seated: PlayerId | None, events: list[Event], debug: bool = False
 ) -> None:
     clear_private_view()
     if not game.game_over:
         print("Quit. Goodbye.")
         return
-    viewer = seated or next(iter(unread))
-    view = game.observe(viewer, events=unread[viewer])
-    if mixed:
-        display_events(_without_passes(view.events), debug=debug)
-    elif seated is not None:
+    view = game.observe(seated or game.acting_seat, events=events)
+    if seated is not None:
         display_events(view.events, debug=debug)
     winners = [
         str(event.player_id) for event in view.events if isinstance(event, GameWon)
