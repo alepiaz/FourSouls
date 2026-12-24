@@ -25,6 +25,34 @@ Ogni passo può essere consegnato da solo se i suoi prerequisiti sono integrati.
 | 2a. Condividere un setup equivalente | 1c | Confrontare i setup ripetuti e portare nel `conftest.py` più vicino una sola fixture usata da più file, se le precondizioni coincidono. | I casi mantengono le stesse precondizioni e asserzioni. Ogni test ottiene istanze proprie di gioco, stato e RNG. I moduli che rappresentano azioni riusabili restano helper. |
 | 2b. Verificare scope e teardown | 2a | Estendere il riuso per un gruppo alla volta. Valutare uno scope più ampio soltanto per dati immutabili con costo misurato. Usare `tmp_path`, `monkeypatch` o teardown con `yield` quando il setup lo richiede. | I casi passano da soli e insieme, anche invertendo l'ordine del piccolo gruppo. Chiudere il passo senza diff se il riesame conferma che gli scope attuali bastano. |
 
+### Esito del passo 2b
+
+Chiuso il 24 dicembre 2026 senza modifiche al codice. Prove eseguite in locale su Windows con Python 3.12.16, su `main` al commit `d19fbe6`.
+
+La fixture condivisa è `make_two_player_state` in [conftest.py](../tests/unit/conftest.py). La usano due file, [test_setup.py](../tests/unit/test_setup.py) e [test_shop_state.py](../tests/unit/test_shop_state.py), con 22 casi in tutto. Dieci di questi casi la chiedono. La fixture restituisce una funzione che crea ogni volta un nuovo `GameState` con due nuovi giocatori.
+
+| Esecuzione | Esito |
+| --- | --- |
+| Ogni caso da solo, in un processo separato | 22 su 22 passati |
+| Ogni file da solo | 6 e 16 passati |
+| I due file insieme, nei due ordini | 22 passati in entrambi |
+| Ordine inverso di tutti i casi, e dentro ciascun file | 22, 6 e 16 passati |
+
+Durante queste esecuzioni, tranne quelle dei casi singoli, una sonda temporanea ha registrato gli oggetti modificabili di ogni chiamata a `setup_game()`: stato, giocatori, mani, oggetti in gioco, mazzi, negozio e RNG. Le chiamate dei due file sono 15 e nessuna condivide un oggetto con un'altra. Il generatore casuale globale di Python non cambia durante i test. Come controllo, la sonda ha riutilizzato di proposito lo stesso stato e poi lo stesso RNG: ha segnalato gli oggetti condivisi in entrambi i casi, e sono falliti rispettivamente 1 e 3 test.
+
+Lo scope attuale basta. Nessuna delle sei fixture della suite dichiara uno scope, quindi pytest le ricrea per ogni test. Quelle che modificano l'ambiente usano `monkeypatch` o `tmp_path`, che pytest ripristina o separa per ogni test. Uno scope più ampio non servirebbe: i 22 casi insieme durano circa un secondo.
+
+Per ripetere le prove principali:
+
+```bash
+python -m pytest tests/unit/test_setup.py
+python -m pytest tests/unit/test_shop_state.py
+python -m pytest tests/unit/test_setup.py tests/unit/test_shop_state.py
+python -m pytest tests/unit/test_shop_state.py tests/unit/test_setup.py
+```
+
+Per invertire anche l'ordine dentro i file, passare a pytest gli ID dei casi in ordine inverso. `--collect-only` li elenca.
+
 ## 3. Parametrizzazione e leggibilità
 
 | Passo | Dipende da | Modifica minima | Criterio di uscita |
@@ -66,6 +94,31 @@ La suite seriale resta il riferimento su ogni PR e su `main`, con la matrice Pyt
 
 - **Experimental pytest order.** I seed pytest `104729` e `130363` hanno prodotto due ordini distinti degli stessi 1.050 casi. Tutte le quattro combinazioni di seed e interprete sono passate senza skip. Ripetendo `104729` in locale si è ottenuto lo stesso ordine su entrambi gli interpreti. Il workflow resta uno strumento per indagare dipendenze dall'ordine. Per riprodurre un ordine in locale, installare `pytest-randomly==4.0.1` in un ambiente di test separato e usare `python -m pytest --randomly-seed=104729 --randomly-dont-reset-seed`, sostituendo il seed se necessario. [Run dell'esperimento](https://github.com/alepiaz/FourSouls/actions/runs/49822764877)
 - **Experimental pytest parallelism.** Tre confronti sullo stesso runner per interprete hanno prodotto gli stessi 1.050 esiti, senza skip. Su Python 3.11 le mediane erano 3,36 s in seriale e 2,83 s con due worker, con 0,56 s di installazione del plugin. Su Python 3.12 erano 3,65 s e 3,13 s, con 0,63 s di installazione. Il risparmio per una singola suite è assorbito dal costo di installazione. Il workflow resta disponibile per rimisurare quando cambia la dimensione della suite. Per riprodurre la coppia in locale, installare `pytest-xdist==3.8.0` in un ambiente di test separato ed eseguire `python -m pytest -n 0` e `python -m pytest -n 2` nello stesso ambiente. [Run del benchmark](https://github.com/alepiaz/FourSouls/actions/runs/49824281519)
+
+### Nuova misura del 24 dicembre 2026
+
+Le decisioni 4b e 5c si basavano su 1.050 casi. La suite ora ne ha 1.851. Il workflow **Experimental pytest parallelism** è stato avviato a mano due volte su `main` al commit `d19fbe6`, con Python 3.12. In tutti i sei confronti gli esiti in serie e con due worker coincidono, e tutti i casi passano.
+
+| Run | In serie: prove e mediana | Due worker: prove e mediana | Installazione di xdist | Risparmio netto |
+| --- | --- | --- | ---: | ---: |
+| [51493643619](https://github.com/alepiaz/FourSouls/actions/runs/51493643619) | 45,31, 39,93, 39,69 → **39,93 s** | 25,11, 25,04, 22,38 → **25,04 s** | 0,50 s | 14,4 s |
+| [51494098721](https://github.com/alepiaz/FourSouls/actions/runs/51494098721) | 42,56, 39,33, 39,14 → **39,33 s** | 24,42, 24,59, 21,97 → **24,42 s** | 1,01 s | 13,9 s |
+
+Il risparmio netto è la differenza tra le mediane, meno l'installazione di xdist. L'installazione del progetto con le dipendenze di test ha richiesto 5,7 s e 8,3 s, e serve in entrambi i casi.
+
+Il motivo della decisione 5c non vale più per questa suite: l'installazione non assorbe più il risparmio. Però una PR aspetta il job più lento, e di solito non è Tests. Questi sono i tempi degli ultimi cinque commit di `main`. I primi quattro hanno 32 casi in meno:
+
+| Commit | Casi | Passo pytest del job Tests | Job Tests | Pytest con copertura, in `static-and-coverage` | Job `static-and-coverage` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `8a3f108` | 1.819 | 44 s | 127 s | 78 s | 101 s |
+| `68f8018` | 1.819 | 45 s | 126 s | 106 s | 132 s |
+| `124e7d3` | 1.819 | 33 s | 89 s | 80 s | 106 s |
+| `41db251` | 1.819 | 41 s | 121 s | 123 s | 151 s |
+| `d19fbe6` | 1.851 | 32 s | 89 s | 146 s | 178 s |
+
+In quattro casi su cinque il job Tests è finito prima di `static-and-coverage`. In quei casi, due worker nel solo job Tests non avrebbero accorciato l'attesa. I tempi dello stesso job variano molto da un runner all'altro.
+
+**Proposta e decisione.** La proposta era riaprire 5c soltanto per il passaggio con copertura. Il maintainer l'ha approvata il 24 dicembre 2026. Il job Tests resta in serie come riferimento, e la decisione 4b resta valida. I tempi con copertura e due worker non sono ancora misurati: è il [lavoro da fare in 5c](../ROADMAP.md#ci-5c--parallel-coverage-pass).
 
 ## 6. Packaging e layout src
 
