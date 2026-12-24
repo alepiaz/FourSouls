@@ -4,6 +4,7 @@ FourSouls CLI — game factory and interactive main loop.
 Usage
 -----
     python -m foursouls.cli            # interactive setup
+    python -m foursouls.cli --load F   # continue the game saved in file F
     python -m foursouls.cli --debug    # also show internal IDs and slot indices
     python -m foursouls.cli.app        # same
 
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
 from typing import List, Optional
 
 from agents.registry import POLICIES, Policy
@@ -33,15 +35,30 @@ from foursouls.cli.controller import (
     prompt_bot,
     prompt_num_players,
     prompt_player_name,
+    prompt_save,
     prompt_seed,
 )
 from foursouls.engine.events import AllPlayersPassed, Event, GameWon, PriorityPassed
 from foursouls.engine.game_loop import Game
 from foursouls.engine.observation import Observation
 from foursouls.engine.rng import RNG
+from foursouls.model.commands import PassPriority
 from foursouls.model.refs import PlayerId
 from foursouls.model.rolls import RollView
-from foursouls.profiles import MIXED_EDITION_DEMO, MIXED_EDITION_DEMO_3C, build_game
+from foursouls.profiles import (
+    MIXED_EDITION_DEMO,
+    MIXED_EDITION_DEMO_3C,
+    build_game,
+    get_profile,
+)
+from foursouls.saves import (
+    SaveError,
+    Setup,
+    Table,
+    read_save,
+    replay,
+    write_save,
+)
 
 # ─── Game factory ─────────────────────────────────────────────────────────────
 
@@ -94,15 +111,29 @@ def run(
     if game is None:
         if bots:
             raise ValueError("bots need a game: without one, setup asks for them")
-        game, bots = _set_up()
+        table = _new_table(_set_up())
+        _play(table, _Story(table.game, table.policies), debug)
+        return
     policies = {PlayerId(seat): policy for seat, policy in (bots or {}).items()}
     if not policies.keys() < set(game.state.turn_order):
         raise ValueError("bots must name seats of the game and leave one to a person")
-    _play(game, policies, debug)
+    _play(Table(game, policies), _Story(game, policies), debug)
 
 
-def _set_up() -> tuple[Game, dict[str, Policy]]:
-    """Ask for the seats and the seed, then build the game and its bots."""
+def resume(path: Path, *, debug: bool = False) -> None:
+    """Continue a saved game, or raise SaveError before showing any of it."""
+    save = read_save(path)
+    table = _new_table(save.setup)
+    story = _Story(table.game, table.policies)
+    for done in replay(save, table):
+        if done.chooser is not None and done.chooser in story.unread:
+            story.mark_read(done.chooser, done.rolls)
+        story.add(done.events)
+    _play(table, story, debug)
+
+
+def _set_up() -> Setup:
+    """Ask for the seats and the seed of a new game."""
     _WIDTH = 72
     print("=" * _WIDTH)
     print("  Four Souls - CLI")
@@ -124,19 +155,30 @@ def _set_up() -> tuple[Game, dict[str, Policy]]:
     seed = prompt_seed()
     print()
 
-    game = build_game(MIXED_EDITION_DEMO_3C, player_ids, seed=seed)
+    bots = {player_ids[i]: bot for i, bot in chosen.items()}
+    return Setup(MIXED_EDITION_DEMO_3C.profile_id, seed, tuple(player_ids), bots)
+
+
+def _new_table(setup: Setup) -> Table:
+    """Build a new game and its bots."""
+    game = build_game(get_profile(setup.profile_id), setup.seats, seed=setup.seed)
     # Each bot draws from its own RNG, never from the one of the game.
-    return game, {
-        player_ids[i]: POLICIES[bot](RNG(seed=derive_seed(seed, 0, f"policy-{i}")))
-        for i, bot in chosen.items()
+    rngs = {
+        seat: RNG(seed=derive_seed(setup.seed, 0, f"policy-{position}"))
+        for position, seat in enumerate(setup.seats)
+        if seat in setup.bots
     }
+    policies = {
+        PlayerId(seat): POLICIES[setup.bots[seat]](rng) for seat, rng in rngs.items()
+    }
+    return Table(game, policies, setup, rngs)
 
 
-def _play(game: Game, bots: Mapping[PlayerId, Policy], debug: bool = False) -> None:
-    story = _Story(game, bots)
+def _play(table: Table, story: _Story, debug: bool = False) -> None:
+    game = table.game
     seated = None
     while not game.game_over:
-        events = _advance(game, bots)
+        events = _advance(table)
         if events is not None:
             story.add(events)
             continue
@@ -150,24 +192,35 @@ def _play(game: Game, bots: Mapping[PlayerId, Policy], debug: bool = False) -> N
         chosen = prompt_action(view, debug=debug)
         if chosen is None:
             break
-        story.mark_read(view)
-        story.add(game.step(chosen.command, actor=actor).events)
+        story.mark_read(view.viewer, view.rolls)
+        story.add(table.play(actor, chosen.command))
 
+    if game.game_over:
+        _show_ending(game, story, seated, debug)
+    else:
+        _quit(table)
+
+
+def _show_ending(
+    game: Game, story: _Story, seated: PlayerId | None, debug: bool
+) -> None:
+    """Tell the last person who chose how the game ended."""
     if story.mixed:  # the bots may end the game before any prompt
         seated = seated or story.first
     reader = seated or story.first
     _finish(game, seated, story.unread[reader], debug, pending=story.rolls[reader])
 
 
-def _advance(game: Game, bots: Mapping[PlayerId, Policy]) -> Sequence[Event] | None:
+def _advance(table: Table) -> Sequence[Event] | None:
     """Play a forced pass or the choice of a bot, or return None for a person."""
+    game, actor = table.game, table.game.acting_seat
     forced = game.pass_if_forced()
     if forced is not None:
+        table.record(actor, PassPriority())
         return forced.events
-    actor = game.acting_seat
-    if actor not in bots:
+    if actor not in table.policies:
         return None
-    return game.step(bots[actor](game.observe(actor)), actor=actor).events
+    return table.play(actor, table.policies[actor](game.observe(actor)))
 
 
 class _Story:
@@ -196,12 +249,12 @@ class _Story:
         for pending in self.unread.values():
             pending.extend(events)
 
-    def mark_read(self, view: Observation) -> None:
+    def mark_read(self, chooser: PlayerId, rolls: tuple[RollView, ...]) -> None:
         """Start again after a choice, before its own events are added."""
-        for reader in (view.viewer,) if self.mixed else self.unread:
+        for reader in (chooser,) if self.mixed else self.unread:
             self.unread[reader].clear()
         if self.mixed:
-            self.rolls[view.viewer] = view.rolls
+            self.rolls[chooser] = rolls
 
 
 def _display(view: Observation, story: _Story, *, debug: bool) -> None:
@@ -227,9 +280,6 @@ def _finish(
     pending: Sequence[RollView] = (),
 ) -> None:
     clear_private_view()
-    if not game.game_over:
-        print("Quit. Goodbye.")
-        return
     view = game.observe(seated or game.acting_seat, events=events)
     if seated is not None:
         display_events(view.events, debug=debug, pending=pending)
@@ -244,6 +294,26 @@ def _finish(
         print("Game over.")
 
 
+def _quit(table: Table) -> None:
+    """Leave a game that is not over, after clearing the last private view."""
+    clear_private_view()
+    if table.setup is not None:
+        _offer_save(table)
+    print("Quit. Goodbye.")
+
+
+def _offer_save(table: Table) -> None:
+    """Ask where to save the game until it is written or the person declines."""
+    while (path := prompt_save()) is not None:
+        try:
+            write_save(table, path)
+        except (OSError, ValueError) as error:  # ValueError: not a possible name
+            print(f"  The game was not saved: {error}")
+            continue
+        print(f'Saved. Continue with: python -m foursouls.cli --load "{path}"')
+        return
+
+
 # ─── Entry point ──────────────────────────────────────────────────────────────
 
 
@@ -255,9 +325,17 @@ def main(argv: Sequence[str] | None = None) -> None:
         action="store_true",
         help="show internal IDs and slot indices from the same seat view",
     )
+    parser.add_argument(
+        "--load", type=Path, metavar="FILE", help="continue the game saved in FILE"
+    )
     args = parser.parse_args(argv)
     try:
-        run(debug=args.debug)
+        if args.load is None:
+            run(debug=args.debug)
+        else:
+            resume(args.load, debug=args.debug)
+    except SaveError as error:
+        parser.exit(2, f"{args.load}: {error}\n")
     except KeyboardInterrupt:
         print("\nInterrupted. Goodbye.")
 

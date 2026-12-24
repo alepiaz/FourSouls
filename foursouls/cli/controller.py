@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from foursouls.cli.menus import build_menu, copy_numbers
@@ -201,6 +202,26 @@ def prompt_bot(seat: str, bots: Sequence[str]) -> str | None:
         if raw in bots:
             return raw
         print(f"  Please enter one of: {options}.")
+
+
+def prompt_save() -> Path | None:
+    """Ask for the file of a saved game. None means to leave without saving."""
+    print("You can save this game and continue it later. Do not open or share the")
+    print("file: it reveals the hidden cards, in the hands and in the decks.")
+    while True:
+        try:
+            raw = input("File name (blank = quit without saving): ").strip()
+            if not raw:
+                return None
+            path = Path(raw).resolve()
+            if not path.exists():
+                return path
+            if input(f"  Replace {path}? [y/N]: ").strip().lower() in ("y", "yes"):
+                return path
+        except EOFError:
+            return None
+        except (OSError, ValueError) as error:
+            print(f"  This name cannot be used: {error}")
 
 
 def prompt_seed() -> int:

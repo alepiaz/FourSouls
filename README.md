@@ -68,6 +68,14 @@ python -m foursouls.cli
 
 You will be prompted for the number of players, the name of each one and who plays that seat, and an RNG seed. Type the name of a [bot](#available-bots) without `_bot`, or press Enter for a person. At least one seat is a person. At a table with bots, [the text on screen is a little different](IMPL_STATUS.md#r17-bot-seats-in-the-cli). The board is rendered in the terminal after each action and you pick moves from a numbered menu. New games use the `mixed-edition-demo-3c` profile, so each player starts with three loot cards and 3¢. The demo uses a deliberately small, non-official card distribution with registered loot, monsters and functional non-eternal treasures. Starting eternals and several rules remain incomplete.
 
+When you quit, you can type a file name to save the game. Continue it with the same version of the code:
+
+```bash
+python -m foursouls.cli --load FILE
+```
+
+The file reveals the hidden cards, so do not open it during a game. [What it holds and when it is refused](IMPL_STATUS.md#r17-and-r186-save-and-resume)
+
 ### Start a game from code
 
 ```python

@@ -35,3 +35,13 @@ class RNG:
 
     def roll_d6(self) -> int:
         return self.randint(1, 6)
+
+    def get_state(self) -> list:
+        """Return the position in the sequence, in a form that JSON can hold."""
+        version, numbers, gauss = self._r.getstate()
+        return [version, list(numbers), gauss]
+
+    def set_state(self, state: list) -> None:
+        """Continue from a position returned by ``get_state``."""
+        version, numbers, gauss = state
+        self._r.setstate((version, tuple(numbers), gauss))

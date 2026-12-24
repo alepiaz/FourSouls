@@ -32,14 +32,14 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,924 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) ([#122](https://github.com/alepiaz/FourSouls/pull/122)). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
+| Tests | 1,948 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R17-R18.6-save-resume). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
 | Panel coverage | 45,216 of 49,563 commands (91.2%) are PASS. The rest are attacks, target choices, revealed-monster placement and end of turn. **No command buys, activates or plays loot**, so the panel proves repeatability on that path and says nothing about card strength. The [second panel](#engineering-quality--second-panel-with-the-scoring-bot) will cover the other paths. |
 | Batch runs | 100 games of master seed 0 with the combat bot on both seats: 85 wins, 15 caps, no ties or errors. With a higher cap those 15 also end in a win. Peak memory is 44 MiB and does not grow with the number of games. The speed is about 1,400 commands per second. [Totals, digest, cause and measurements](IMPL_STATUS.md#r1813-and-r186-batch-runs)<br>With the scoring bot on both seats, the same 100 seeds all end in a win, with 803 purchases, 3,447 item activations and 3,060 loot plays. [Totals and limits](IMPL_STATUS.md#r19-scoring-policy) |
 | Replay | [`foursouls/scenario.py`](foursouls/scenario.py) captures and replays a profile chosen by ID. It rejects an unknown profile and reports the first mismatching boundary. The suite replays [demo-v1.json](tests/unit/fixtures/demo-v1.json), 60 commands of seed 0 captured at `c4abc65`, with `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch needs an explanation from the commits in between before anyone captures again. The fixture names hidden cards, so do not present it as player-visible data. |
-| Playable game | Two or more seats play the seeded CLI demo to four souls through seat-specific views. Each seat is a person or a [bot](IMPL_STATUS.md#r17-bot-seats-in-the-cli), with at least one person. New games start at 3¢, with `mixed-edition-demo-3c`. The four CPU policies receive an `Observation`, not the mutable `Game`. Demo decks are hand-built and mix editions. |
+| Playable game | Two or more seats play the seeded CLI demo to four souls through seat-specific views. Each seat is a person or a [bot](IMPL_STATUS.md#r17-bot-seats-in-the-cli), with at least one person. A game can be [saved and continued](IMPL_STATUS.md#r17-and-r186-save-and-resume). New games start at 3¢, with `mixed-edition-demo-3c`. The four CPU policies receive an `Observation`, not the mutable `Game`. Demo decks are hand-built and mix editions. |
 | Catalog scope | 370 audit rows and 287 distinct designs. 241 have a delivery destination and 46 do not. 20 representative IDs are provisional, and 53 more copies are needed to reach 340 physical entries. |
 | Certification | The maintainer has certified 51 designs by name, listed in the [inventory](EFFECT_INVENTORY.md#what-the-numbers-measure). R26 still has to reconcile that count with the audit IDs, so publish no completion percentage. |
 
@@ -61,45 +61,11 @@ Complexity is relative: **S** is one local path, **M** several modules under an 
 
 This section holds open work only, in order. Finished tasks move to the [roadmap history](docs/ROADMAP_HISTORY.md).
 
-### R17.1 — Optional passing
+### R27.1 — Graphical interaction prototype
 
-**Status:** ready · **Track:** B · **Complexity:** S to M
+**Status:** ready · **Track:** B · **Complexity:** M
 
 In NOW since 24 December 2026, as the first item of NEXT.
-
-| Field | Content |
-|---|---|
-| Outcome | A person can let the CLI pass for them in the windows where they do not want to respond. |
-| Priority | Moved out of LATER by the maintainer on 24 December 2026. In 30 simulated games with the scoring bot on every seat, 43–53% of the answers of the first seat were a pass, out of 59–330 prompts in a game. |
-| Prerequisites | Met in the code. It is not limited to all-human tables. Before the work starts, the maintainer plays one whole game against a bot and notes the passes that were useless, as decided on 24 December 2026. |
-| Current state | The terminal passes alone only when a pass is the sole offer. |
-| Scope | Investigate opt-in response preferences that a person can revoke. A preference submits only the offered `PassPriority` for its own seat, keeps the offered action set, is checked again at each window and stops for mandatory choices. |
-| Non-goals | Table talk and undo, which stay [in LATER](#r171-and-r172--all-human-table-options). A change to the engine, the bots or the sole-pass helper. |
-| Acceptance | Without a preference, nothing changes. Tests cover opting out, off-turn responses, a changed stack or roll, and exact replay. |
-| Verify | `python -m pytest tests/acceptance/test_viewer_cli.py tests/acceptance/test_cli_bot_seats.py`, the new tests, and a manual game. |
-| Risks | A preference that is too broad can skip a response that the person wanted. |
-| Complexity and evidence | S to M. One PR. |
-
-## NEXT
-
-Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the reviews after the verified package and after the decision prompts, on the same day, the maintainer confirmed this order. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
-
-### R17 and R18.6 — Save and resume
-
-| Field | Content |
-|---|---|
-| Outcome | A person can stop a game and continue it later, first in the CLI and then in the graphical client. |
-| Priority | Requested by the maintainer on 22 December 2026, and moved out of LATER on 24 December 2026. |
-| Prerequisites | Met: the [game profiles](IMPL_STATUS.md#r234-and-r18-game-profiles) and the versioned traces. |
-| Current state | A game installed from the wheel does not know its code revision, because it asks Git. It reports `unavailable`, or the commit of any repository that contains the environment, even an unrelated one. |
-| Scope | Save the profile ID, seed, seats, commands and policy state. Rebuild the game by replaying the commands. Do not save state in place. This task covers the CLI. |
-| Non-goals | Undo, and the graphical client, which reuses the same file later. |
-| Acceptance | Tests cover saving during a pending decision and with a stack in progress, equal digests after loading, and the same ending as a game that was never interrupted, also with bots. A damaged file, or one from another version or profile, is rejected with a clear message and no partial game. A save from different code is recognised also in an installation without Git, added by the maintainer on 24 December 2026. |
-| Verify | The new tests, and a manual game that is saved and resumed. |
-| Risks | The file contains hidden information. Say so when saving, and show each seat only its own view after loading. |
-| Complexity and evidence | M. One PR. |
-
-### R27.1 — Graphical interaction prototype
 
 | Field | Content |
 |---|---|
@@ -131,6 +97,10 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Rollback, cheat tools, coin gifts and emotes. | Not in the alpha. Undo stays under R17.2 and scenario tools under R27.9. |
 
 **Viewer gaps.** Closed. The view now gives the [damage targets and decision prompts](IMPL_STATUS.md#r173-damage-targets-chosen-modes-and-decision-prompts).
+
+## NEXT
+
+Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the reviews after the verified package and after the decision prompts, on the same day, the maintainer confirmed this order. Later that day the maintainer moved optional passing back to LATER, and save and resume was delivered. In the review that followed, the maintainer moved the end-of-turn discard to the place after the purchase declaration, added a response timer to R27.8, and confirmed the rest of the order. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
 
 ### CI 5c — Parallel coverage pass
 
@@ -175,6 +145,21 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Verify | The new tests, then the [delivery checks](#definition-of-done). The fixed panel buys nothing, so it should not change. The second panel buys, so explain what moves in it. |
 | Risks | It adds a command and a window, so the bots and the CLI menus change with it. |
 | Complexity and evidence | M. One PR. |
+
+### Rules correction — End-of-turn discard
+
+| Field | Content |
+|---|---|
+| Outcome | A player with too many loot cards at the end of the turn chooses which ones to discard. |
+| Priority | Taken out of the other rules corrections by maintainer decision on 24 December 2026, because it affects every game between people. Owner: R23.4. |
+| Prerequisites | None in the engine. It follows the [second panel](#engineering-quality--second-panel-with-the-scoring-bot) and the [purchase declaration](#rules-correction--purchase-declaration), one rules change at a time. |
+| Current state | The engine keeps the first cards of the hand and discards the others by position ([turn.py](foursouls/rulesets/common/turn.py)). |
+| Scope | A mandatory choice of the active player for each excess card, in the end phase, through the existing decision path. [The End Phase](https://foursouls.com/rules/extended-rulebook/) in the rulebook. |
+| Non-goals | New cards, and any change to the hand limit itself. |
+| Acceptance | Public-command tests cover one and several excess cards, a changed hand limit, a hand within the limit, the wrong actor and an invalid card. The other seats do not see the offered cards. |
+| Verify | The new tests, then the [delivery checks](#definition-of-done). Explain every seed that changes in either panel, and recapture the replay baseline only with that explanation. |
+| Risks | It touches the end of the turn, which is a shared surface. The bots need to answer the new choice. |
+| Complexity and evidence | S to M. One PR. |
 
 ### R19 — Exposure pilot
 
@@ -274,7 +259,7 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Outcome | The engine follows the rulebook in the known places where it does not, so a comparison measures the real game. |
 | Priority | Scheduled by maintainer decision on 22 December 2026. Before, these items had no place in the order. |
 | Prerequisites | None in the engine. Each correction needs its rule citation, and a ruling where the text is unclear. |
-| Scope | The rows marked **Rules change** in [Open follow-ups](#open-follow-ups), under their original owners, except the [purchase declaration](#rules-correction--purchase-declaration), which comes before the pilot. Proposed order: end-of-turn discard chosen by the player, a fair choice of the first player, actions between a death trigger and its rewards, the game as damage source, the player-count filter at setup, the mandatory extra attack, and Bony. The [coverage check](#rulebook-coverage-check) may add more. |
+| Scope | The rows marked **Rules change** in [Open follow-ups](#open-follow-ups), under their original owners, except the [purchase declaration](#rules-correction--purchase-declaration), and the [end-of-turn discard](#rules-correction--end-of-turn-discard), which come before the pilot. Proposed order: a fair choice of the first player, actions between a death trigger and its rewards, the game as damage source, the player-count filter at setup, the mandatory extra attack, and Bony. The [coverage check](#rulebook-coverage-check) may add more. |
 | Non-goals | New cards, and parity refactors in the same candidate. |
 | Acceptance | Each correction has a public-command test that failed before it, covers the wrong actor and an invalid choice, and explains every seeded change in the panel. Recapture the replay baseline only with that explanation. |
 | Verify | The new tests, then the [delivery checks](#definition-of-done). |
@@ -302,7 +287,7 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 |---|---|
 | Outcome | One reproducible 500-game comparison with stated uncertainty. |
 | Priority | First direct attempt at the project's question. |
-| Prerequisites | The exposure pilot, the failure cases of the batch runs, the [rules corrections](#rules-corrections-before-the-first-comparison), the [coverage check](#rulebook-coverage-check) and the [comparison profile](#r19--comparison-profile). |
+| Prerequisites | The exposure pilot, the failure cases of the batch runs, the [end-of-turn discard](#rules-correction--end-of-turn-discard), the other [rules corrections](#rules-corrections-before-the-first-comparison), the [coverage check](#rulebook-coverage-check) and the [comparison profile](#r19--comparison-profile). |
 | Profile | Not the mixed-edition demo. Use the comparison profile, which is closer to the real game. It is labelled as partial until [Base V2 closes](#r26--base-game-v2-closure). |
 | Scope | Run paired seeds with reversed seats. Fix the intervention, comparator, legal profile, policy, outcome and estimand before running. If [R28.3](#r283--look-ahead-on-imagined-games) is merged, the protocol may repeat the comparison with `lookahead` as a second policy. |
 | Non-goals | Reinforcement learning, bot strength as a release gate, and general claims about a card. |
@@ -399,9 +384,11 @@ L. **Enter when** the maintainer prioritizes them. Timing and replay are ready. 
 - **Resolve** records `PassPriority` for each remaining seat in turn order until the top entry resolves. With an empty stack it reads **Close window / continue**.
 - **Give priority to** takes every seat that asked aloud. Priority goes to the first in turn order, and the seats before it pass. The list always shows every other seat, so it reveals nothing about hidden hands.
 
-Skipped seats get no handoff, so the mode relies on fair play. It is a presentation shortcut and submits only offered commands, so commands, events and replay match explicit passing. Stop at a pending decision, a new stack entry, game end, or wherever a pass is not offered. Keep it out of the engine rules and CPU policies. [Optional passing](#r171--optional-passing) is a task of its own in NOW.
+Skipped seats get no handoff, so the mode relies on fair play. It is a presentation shortcut and submits only offered commands, so commands, events and replay match explicit passing. Stop at a pending decision, a new stack entry, game end, or wherever a pass is not offered. Keep it out of the engine rules and CPU policies.
 
 *Test* two to four seats with a non-first active seat, an off-turn request, two simultaneous requests, nested responses, the empty-stack label, a pending decision, and one table with a CPU seat.
+
+**Optional passing (R17.1).** A person lets the client pass for them in the windows where they do not want to respond. **Enter when** a graphical client with a response timer exists ([R27.8](#r27610--graphical-beta-and-release)). On 24 December 2026 the maintainer decided not to build it for the CLI, which keeps asking at every window where a response is possible. A game against a bot does not show what people need against each other, and correct play comes before a shortcut that adds complexity. A preference must submit only the offered `PassPriority` of its own seat, be checked again at each window, stop for mandatory choices, and be revocable. It is not limited to all-human tables.
 
 **Undo (R17.2).** **u undo** joins back, inspect and quit in the CLI. One undo takes back the last table action: the chosen command and every pass recorded after it, including table-talk and forced passes. Repeating it goes further back.
 
@@ -488,7 +475,7 @@ XL. This is the Monte Carlo bot. Split it before it starts. **Enter when** [R28.
 
 ### R27.1–5 — Graphical alpha
 
-L. **Enter when** R17 views and a stable profile exist and the human value is confirmed. It needs no full catalog. Licence checks may start earlier. So may the [interaction prototype](#r271--graphical-interaction-prototype), which is in NEXT and sets the layout for this slice. Full task wording is in the [previous roadmap][prev-r27].
+L. **Enter when** R17 views and a stable profile exist and the human value is confirmed. It needs no full catalog. Licence checks may start earlier. So may the [interaction prototype](#r271--graphical-interaction-prototype), which is in NOW and sets the layout for this slice. Full task wording is in the [previous roadmap][prev-r27].
 
 | Task | Must deliver |
 |---|---|
@@ -508,7 +495,7 @@ XL. **Enter when** the alpha is done and effect feedback, accessibility and conf
 |---|---|
 | R27.6 Card states | Beyond the basic states of R27.3: selected, targeted and affected states with icons or text as well as colour. Eternal state, counters, modifiers and their durations. No hidden effect sources. |
 | R27.7 Usability | Inspection, tooltips, target links, animations, full history, complete keyboard use, reduced motion and colour-independent cues. Skipping animation changes no outcome. |
-| R27.8 Match setup | Profile, seed, seats, policies and pacing. Label incomplete profiles. Difficulty labels need measured behaviour (R19). Only the highest level may know the deck lists ([R28.3](#r283--look-ahead-on-imagined-games)). |
+| R27.8 Match setup | Profile, seed, seats, policies and pacing. Continue a game from the same [file](IMPL_STATUS.md#r17-and-r186-save-and-resume) as the CLI. An optional response timer, off by default, added by the maintainer on 24 December 2026: when it runs out, the client submits the offered `PassPriority` of that seat, and never answers a mandatory choice. The clock stays in the client, so the engine and replay never read it. Label incomplete profiles. Difficulty labels need measured behaviour (R19). Only the highest level may know the deck lists ([R28.3](#r283--look-ahead-on-imagined-games)). |
 | R27.9 Replay tools | Step through R18.6 traces, find a divergence and export a bug report. Privileged views stay separate, and the AI is not run again. |
 | R27.10 Release | Certified Base V2 profile, packaging and licences checked, platform instructions, automated and manual UI acceptance. |
 
@@ -546,6 +533,8 @@ These create no work until a concrete case and maintainer approval exist:
 ```mermaid
 flowchart LR
   SP[Second panel] --> PU[Purchase declaration]
+  PU --> ED[End-of-turn discard]
+  ED --> C
   PU --> E[R19: exposure pilot]
   E --> CP[R19: comparison profile]
   CP --> C[R19: 500-game comparison]
@@ -588,14 +577,14 @@ flowchart LR
 
 | Goal | Critical path | Free to run in parallel |
 |---|---|---|
-| First comparison | Second panel → purchase declaration → exposure pilot → R28.1 → R28.2 → comparison profile → comparison. The comparison also needs failure injection, the rules corrections and the coverage check | R28.3, the rules corrections, the coverage check, and the list and certifications of the comparison profile. No GUI or full catalog is needed. |
+| First comparison | Second panel → purchase declaration → exposure pilot → R28.1 → R28.2 → comparison profile → comparison. The comparison also needs failure injection, the end-of-turn discard, the other rules corrections and the coverage check | R28.3, the rules corrections, the coverage check, and the list and certifications of the comparison profile. No GUI or full catalog is needed. |
 | Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings and group-damage cards |
 | Rooms | Room deck → room cards | Choosing the first pack |
 | Package | Delivered. Only 6b is left, if justified | 5c |
 | Client | Interaction prototype → alpha, which also needs a profile → beta → release with R18.6, R26 and packaging | The prototype and licence checks |
 | Card values and rebalancing | Comparison → card values and stronger bots → feasibility study, which also needs the R27 release. The rooms step of the card values needs the room cards | Card values and stronger bots, once the comparison is published |
 
-This is an order of dependencies, not a time estimate. Delivered foundations (the replay baseline, the game profiles, the batch runs, the scoring policy, the verified package, the damage targets and decision prompts, Chest identity, the group-damage migrations, R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
+This is an order of dependencies, not a time estimate. Delivered foundations (the replay baseline, the game profiles, the batch runs, the scoring policy, the verified package, the damage targets and decision prompts, save and resume, Chest identity, the group-damage migrations, R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
 
 ## Engineering quality and CI/CD
 
@@ -681,6 +670,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R17.3 | The CLI text can say "A roll was cancelled" without naming its owner. It happens when the attacker falls to 0 HP with the attack roll on the stack and the roll is cancelled after the next choice. Rare, with or without bots ([app.py](foursouls/cli/app.py)). |
 | R17.3 | The combat preview does not show when a shield expires. |
 | R17.3 | The hand discard in printed sequences records display names in its event payload. No production card uses it yet. |
+| R18 | A batch or scenario file does not always name the code that made it. In a game installed from the wheel, the revision is `unavailable`, or the commit of any repository that contains the environment ([diagnostics.py](foursouls/diagnostics.py)). [Saved games](IMPL_STATUS.md#r17-and-r186-save-and-resume) use a fingerprint of the files instead. |
 | R19 | The scoring bot's [description](IMPL_STATUS.md#r19-scoring-policy) of damage from its own cards leaves out two parts of the price. Damage that does not kill a monster counts as 1 cent, and on a rival's turn the rewards of a killed monster count as a loss. |
 | R19 | No test covers a rival's attack roll that hits on all six faces, which the [scoring bot](agents/scoring_bot.py) must not reroll. Current behavior is correct. |
 | R20 | The rejection snapshot in the [Trinket tests](tests/acceptance/test_r20_trinket_pack.py) omits shop and monster slots. |
@@ -691,7 +681,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R23.4 | **Rules change.** `BuyShop` chooses and pays in one command, with no declaration window. Buying the top treasure card is not offered, so Steamy Sale!'s shop-only discount is untested against it. |
 | R23.4 | **Rules change.** The mandatory unrestricted extra attack is not implemented. Test Portal against Monster Manual, an impossible forced grant with forced end of turn, and several grants at once. |
 | R23.4 | **Rules change.** The first seat always starts. The rulebook gives the first turn to the saddest player, or to a random one. Choose fairly in new CLI games. The fixed panel and `mixed-edition-demo` keep their first seat and RNG order. |
-| R23.4 | **Rules change.** At end of turn the engine discards the excess hand by position. The player does not choose. |
+| R23.4 | **Rules change.** At end of turn the engine discards the excess hand by position. The player does not choose. Scheduled as [its own task](#rules-correction--end-of-turn-discard). |
 | R24 | **Rules change.** The rulebook makes the game the source of "take damage". Several events and monsters record the card instead. Add a game-sourced primitive before a card reads that source. |
 | R24 | A player at 0 HP still takes damage, but none is marked (rulebook, Damage). `DamageOutcome.committed` reports the full amount instead of zero. Keep `DamageDealt`, because the player did take damage. |
 | R24 | **Rules change.** No player can act between a death trigger resolving and the rewards. An added slot left empty by an empty supply is not refilled later. |
@@ -769,8 +759,8 @@ Dispositions: **Retained**, **Modified**, **Split**, **Consolidated**, **Deferre
 
 | Original initiative | Disposition | Where it is now |
 |---|---|---|
-| R17.1 table talk, R17.2 undo and optional passing | Split. Table talk and undo deferred, optional passing scheduled | [LATER](#r171-and-r172--all-human-table-options), [NOW](#r171--optional-passing) |
-| Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred, except optional passing | [Original criteria][prev-cli], LATER |
+| R17.1 table talk, R17.2 undo and optional passing | Split. All three deferred | [LATER](#r171-and-r172--all-human-table-options) |
+| Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
 | R18 statistics pipeline | Split into baseline, profiles, batch, failure injection and performance. The first three are completed | [NEXT](#r1813--r186--failure-injection-and-generated-sequences), [LATER](#r1845-and-r1945--performance-and-variants) |
 | R19 heuristic bot and comparison | Modified: scoring policy, exposure pilot, comparison profile, then the comparison. The first is completed. Card reading moved to R28 | [NEXT](#r19--exposure-pilot) |
 | R20 Trinkets | Five certified on [#82](https://github.com/alepiaz/FourSouls/pull/82). Five retained | [NEXT](#r20-r21-r22-and-r25--residual-card-families) |

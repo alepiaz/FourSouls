@@ -86,7 +86,7 @@ def test_new_cli_games_deal_three_loot_and_three_cents(names, monkeypatch, capsy
     people = [answer for name in names for answer in (name, "")]
     answers = iter([str(len(names)), *people, "7"])
     monkeypatch.setattr("builtins.input", lambda _: next(answers))
-    monkeypatch.setattr(app, "_play", lambda game, bots, debug: games.append(game))
+    monkeypatch.setattr(app, "_play", lambda table, *_: games.append(table.game))
     app.run()
     (game,) = games
     assert next(answers, None) is None
