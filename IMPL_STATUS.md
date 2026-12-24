@@ -307,7 +307,7 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 - **Passing.** The button passes priority for its own seat only, and says so. As in the CLI, a pass that is the only offer is played without asking.
 - **Grey buttons.** Pass and End turn stay visible when the game does not offer them. The page never explains why, because the engine gives no reason.
 - **Keyboard.** Tab, Enter, digits for the choices that are open now, P, E and Esc. A held key acts once. Every button has a readable name.
-- **Double click.** A mouse click in the half second after a new scene is ignored, because it was aimed at the table before.
+- **Double click.** A mouse click in the half second after a new scene or after Go back is ignored, because it was aimed at the buttons before.
 - **What a person reads.** All the events since their own last choice, without the passes, also when two people play.
 - **Local only.** The server listens on `127.0.0.1` with a free port. It refuses another host name, another origin, and a POST without an origin. Each link holds a random secret that opens one seat. The secret never takes part in the game.
 

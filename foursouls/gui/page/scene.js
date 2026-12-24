@@ -9,7 +9,7 @@ const FIXED = { PASS: ["P", "Pass priority, only for me"], END_TURN: ["E", "End 
 let scene = null;
 let picked = ""; // the place chosen first, while its target is still open
 let busy = false;
-let shownAt = 0;
+let changedAt = 0;
 
 // A second click this soon was aimed at the table before the last action.
 const DOUBLE_CLICK_MS = 500;
@@ -66,6 +66,7 @@ function pick(place) {
 function goBack() {
   const place = picked;
   picked = "";
+  changedAt = performance.now(); // another button moves under the pointer
   paint();
   document.querySelector(`[data-place="${place}"]`)?.focus();
 }
@@ -189,7 +190,7 @@ function paint() {
 function show(next) {
   const focused = document.activeElement?.dataset?.place;
   scene = next;
-  shownAt = performance.now();
+  changedAt = performance.now();
   picked = "";
   paint();
   // Keep the place where the person was if it still offers something.
@@ -202,7 +203,7 @@ function show(next) {
 
 // Only a mouse click has a detail. Keys choose as fast as the person likes.
 document.addEventListener("click", (event) => {
-  if (event.detail > 0 && performance.now() - shownAt < DOUBLE_CLICK_MS) event.stopPropagation();
+  if (event.detail > 0 && performance.now() - changedAt < DOUBLE_CLICK_MS) event.stopPropagation();
 }, true);
 
 document.addEventListener("keydown", (event) => {
