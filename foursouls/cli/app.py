@@ -40,6 +40,7 @@ from foursouls.engine.game_loop import Game
 from foursouls.engine.observation import Observation
 from foursouls.engine.rng import RNG
 from foursouls.model.refs import PlayerId
+from foursouls.model.rolls import RollView
 from foursouls.profiles import MIXED_EDITION_DEMO, MIXED_EDITION_DEMO_3C, build_game
 
 # ─── Game factory ─────────────────────────────────────────────────────────────
@@ -91,6 +92,8 @@ def run(
     identifiers to the same seat-bound presentation.
     """
     if game is None:
+        if bots:
+            raise ValueError("bots need a game: without one, setup asks for them")
         game, bots = _set_up()
     policies = {PlayerId(seat): policy for seat, policy in (bots or {}).items()}
     if not policies.keys() < set(game.state.turn_order):
@@ -143,16 +146,17 @@ def _play(game: Game, bots: Mapping[PlayerId, Policy], debug: bool = False) -> N
             break
         seated = actor
         view = game.observe(actor, events=story.unread[actor])
-        _display(view, mixed=story.mixed, debug=debug)
+        _display(view, story, debug=debug)
         chosen = prompt_action(view, debug=debug)
         if chosen is None:
             break
-        story.mark_read(actor)
+        story.mark_read(view)
         story.add(game.step(chosen.command, actor=actor).events)
 
     if story.mixed:  # the bots may end the game before any prompt
         seated = seated or story.first
-    _finish(game, seated, story.unread[seated or story.first], debug)
+    reader = seated or story.first
+    _finish(game, seated, story.unread[reader], debug, pending=story.rolls[reader])
 
 
 def _advance(game: Game, bots: Mapping[PlayerId, Policy]) -> Sequence[Event] | None:
@@ -180,6 +184,9 @@ class _Story:
         people = [seat for seat in game.state.turn_order if seat not in bots]
         self.first = people[0]
         self.unread: dict[PlayerId, list[Event]] = {seat: [] for seat in people}
+        # Dice that were waiting at the last choice of each person at a mixed
+        # table. They name a roll that changes and ends before the next prompt.
+        self.rolls: dict[PlayerId, tuple[RollView, ...]] = dict.fromkeys(people, ())
         self.add(game.log.events)
 
     def add(self, events: Iterable[Event]) -> None:
@@ -189,26 +196,35 @@ class _Story:
         for pending in self.unread.values():
             pending.extend(events)
 
-    def mark_read(self, seat: PlayerId) -> None:
-        for reader in (seat,) if self.mixed else self.unread:
+    def mark_read(self, view: Observation) -> None:
+        """Start again after a choice, before its own events are added."""
+        for reader in (view.viewer,) if self.mixed else self.unread:
             self.unread[reader].clear()
+        if self.mixed:
+            self.rolls[view.viewer] = view.rolls
 
 
-def _display(view: Observation, *, mixed: bool, debug: bool) -> None:
+def _display(view: Observation, story: _Story, *, debug: bool) -> None:
     """Show the board and what happened before it.
 
     With bots that story can be long, so the board comes last, next to the menu.
     """
     events = tuple(event for event in view.events if event not in view.item_ballots)
-    if mixed:
-        display_events(events, debug=debug, pending=view.rolls)
+    pending = (*story.rolls[view.viewer], *view.rolls)
+    if story.mixed:
+        display_events(events, debug=debug, pending=pending)
     display_board(view, debug=debug)
-    if not mixed:
-        display_events(events, debug=debug, pending=view.rolls)
+    if not story.mixed:
+        display_events(events, debug=debug, pending=pending)
 
 
 def _finish(
-    game: Game, seated: PlayerId | None, events: list[Event], debug: bool = False
+    game: Game,
+    seated: PlayerId | None,
+    events: list[Event],
+    debug: bool = False,
+    *,
+    pending: Sequence[RollView] = (),
 ) -> None:
     clear_private_view()
     if not game.game_over:
@@ -216,7 +232,7 @@ def _finish(
         return
     view = game.observe(seated or game.acting_seat, events=events)
     if seated is not None:
-        display_events(view.events, debug=debug)
+        display_events(view.events, debug=debug, pending=pending)
     winners = [
         str(event.player_id) for event in view.events if isinstance(event, GameWon)
     ]

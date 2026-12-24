@@ -8,7 +8,8 @@ from agents.registry import POLICIES
 from foursouls.cli import app
 from foursouls.cli.controller import prompt_action
 from foursouls.cli.menus import build_menu
-from foursouls.engine.events import CardDrawn, GameWon
+from foursouls.engine.events import AllPlayersPassed, GameWon, PriorityPassed
+from foursouls.engine.game_loop import Game
 from foursouls.engine.rng import RNG
 from foursouls.model.refs import PlayerId
 from foursouls.profiles import MIXED_EDITION_DEMO_3C, build_game
@@ -56,6 +57,54 @@ class Terminal:
     @property
     def handoffs(self):
         return [ask.split(".")[0] for ask in self.asked if ask.startswith(HANDOFF)]
+
+
+class Reading:
+    """Checks at every prompt that a person reads all they missed, and only that."""
+
+    def __init__(self, monkeypatch, games, *, mixed):
+        self.games, self.mixed = games, mixed
+        self.steps, self.since, self.shown = None, {}, []
+        choose = app.prompt_action
+
+        def checked(view, *, debug=False):
+            assert view.events == self.expected(view.viewer)
+            chosen = choose(view, debug=debug)
+            for seat in (view.viewer,) if mixed else games[0].state.turn_order:
+                self.since[seat] = len(self.steps)
+            return chosen
+
+        build, display = app.build_game, app.display_events
+
+        def recorded(*args, **kwargs):
+            game = build(*args, **kwargs)
+            self.steps = list(game.log.events)
+            return game
+
+        step = Game.step
+
+        def record(game, command, *, actor=None):
+            result = step(game, command, actor=actor)
+            self.steps.extend(result.events)
+            return result
+
+        def show(events, **kwargs):
+            self.shown = events
+            display(events, **kwargs)
+
+        monkeypatch.setattr(app, "prompt_action", checked)
+        monkeypatch.setattr(app, "build_game", recorded)
+        monkeypatch.setattr(Game, "step", record)
+        monkeypatch.setattr(app, "display_events", show)
+
+    def expected(self, seat):
+        passes = (PriorityPassed, AllPlayersPassed) if self.mixed else ()
+        missed = [
+            event
+            for event in self.steps[self.since.get(seat, 0) :]
+            if not isinstance(event, passes)
+        ]
+        return self.games[0].observe(seat, events=missed).events
 
 
 def record_bots(monkeypatch):
@@ -118,8 +167,11 @@ def test_one_person_plays_bots_from_setup_to_victory(monkeypatch, capsys, bots, 
         return choose(view, debug=debug)
 
     monkeypatch.setattr(app, "prompt_action", checked)
+    reading = Reading(monkeypatch, games, mixed=True)
     app.run()
 
+    # The last screen also tells everything since the person's last choice.
+    assert reading.shown == reading.expected(PlayerId("Ann"))
     output = capsys.readouterr().out
     assert re.search(r"Game over\. \w+ wins!", output)
     assert games[0].game_over
@@ -130,12 +182,16 @@ def test_one_person_plays_bots_from_setup_to_victory(monkeypatch, capsys, bots, 
     assert re.search(r"> P2 draws a card$", output, re.MULTILINE)
     assert not re.search(r"> P\d draws (?!a card$)", output, re.MULTILINE)
     assert set(re.findall(r"You are (\w+)", output)) == {"Ann"}
+    # A changed die keeps its name, even if it ended before the next prompt.
+    assert " attack roll from " in output
+    assert "changed a roll from" not in output
 
 
 def test_people_share_the_terminal_without_a_handoff_for_the_bot(monkeypatch, capsys):
     answers = ["3", "Ann", "", "Bot", "scoring", "Cat", "", "3"]
     terminal = Terminal(monkeypatch, answers, limit=60)
     seen, _ = record_bots(monkeypatch)
+    Reading(monkeypatch, capture_game(monkeypatch), mixed=True)
     with pytest.raises(Quit):
         app.run()
 
@@ -177,6 +233,7 @@ def test_mixed_table_ends_with_the_board_and_leaves_passes_out(monkeypatch, caps
 def test_only_people_read_what_follows_the_last_choice(monkeypatch, capsys):
     terminal = Terminal(monkeypatch, ["2", "Ann", "", "Ben", "", "0"], limit=30)
     seen, _ = record_bots(monkeypatch)
+    Reading(monkeypatch, capture_game(monkeypatch), mixed=False)
     with pytest.raises(Quit):
         app.run()
     output = capsys.readouterr().out
@@ -185,14 +242,6 @@ def test_only_people_read_what_follows_the_last_choice(monkeypatch, capsys):
     assert "passes priority" in output
     first = output[output.index("You are Ann") :]
     assert first.index("Piles: ") < first.index("  > ") < first.index("b back")
-    # Each prompt starts a new narrative: a draw is never read twice.
-    draws = [
-        event.card_ref
-        for view in terminal.views[1:]
-        for event in view.events
-        if isinstance(event, CardDrawn)
-    ]
-    assert len(draws) == len(set(draws))
 
 
 def test_setup_asks_again_and_keeps_one_person(monkeypatch, capsys):
@@ -246,3 +295,8 @@ def test_a_bot_that_wins_before_any_prompt_is_told_to_the_person(monkeypatch, ca
     output = capsys.readouterr().out
     assert "Turn 1 begins for P1" in output
     assert "Game over. P1 wins!" in output
+
+
+def test_run_rejects_bots_without_a_game():
+    with pytest.raises(ValueError, match="bots need a game"):
+        app.run(bots={"P1": POLICIES["pass"](RNG(1))})

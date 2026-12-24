@@ -251,7 +251,7 @@ After selecting a card or physical copy, the terminal returns its sole offered a
 At setup each seat goes to a person or to one of the policies in [registry.py](agents/registry.py). One seat must be a person, so the last one is not offered to a bot when all the others have one. `run(game, bots={...})` does the same for a game built from code.
 
 - **What a bot gets.** Its own seat's `Observation`, with the offered commands, like in a batch. Its RNG is separate from the one of the game. The seed comes from the game seed and the seat position, so the same setup and the same choices repeat the game.
-- **Handoff.** Only a change from one person to another asks to pass the terminal. With one person it never appears.
+- **Handoff.** With two or more people, the terminal asks for it before the first prompt and at each change from one person to another. With one person it never appears.
 - **What a person reads.** All the events since their own last choice, through their own view, even if another person played in between. A bot's draw appears without the card.
 - **Presentation.** Bots can play hundreds of commands between two prompts. So at a table with bots the events come before the board, and passes are left out. A table of people keeps the old order and text.
 
