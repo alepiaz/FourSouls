@@ -149,14 +149,26 @@ def test_the_check_refuses_to_start_inside_the_checkout(monkeypatch):
 
 @pytest.fixture
 def installed(tmp_path, monkeypatch):
-    """Run the check on a complete wheel, with this repository as installation."""
-    wheel = write_wheel(tmp_path / "a.whl", CHECK["folder_files"](ROOT))
+    """Run the check on a wheel and on an installation in a folder of its own."""
+    wheel, site = tmp_path / "a.whl", (tmp_path / "site").resolve()
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("sysconfig.get_path", lambda name: str(ROOT))
+    monkeypatch.setattr("sysconfig.get_path", lambda name: str(site))
     steps = CHECK["main"].__globals__
+    # These tests import the game from the repository, so only the folder is checked.
+    monkeypatch.setitem(
+        steps, "foreign_modules", lambda folder: [] if folder == site else ["wrong"]
+    )
     monkeypatch.setitem(steps, "panel_problems", list)
 
-    def check(**replaced):
+    def check(*, not_packed=None, not_installed=None, **replaced):
+        files = CHECK["folder_files"](ROOT)
+        files.pop(not_packed, None)
+        write_wheel(wheel, files)
+        files.pop(not_installed, None)
+        for name, content in files.items():
+            path = site / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
         for name, step in replaced.items():
             monkeypatch.setitem(steps, name, step)
         CHECK["main"]([str(wheel)])
@@ -171,13 +183,20 @@ def test_the_check_passes_and_prints_the_hash_of_the_wheel(installed, capsys, tm
     assert capsys.readouterr().out.endswith(f"PACKAGE_OK {digest} a.whl\n")
 
 
-@pytest.mark.parametrize("place", ["the wheel", "the installation"])
-def test_the_check_fails_when_files_differ(installed, place):
-    def differences(expected, actual, where):
-        return ["a defect"] if where == place else []
+@pytest.mark.parametrize(
+    ("removed", "place"),
+    [
+        pytest.param("not_packed", "the wheel", id="wheel"),
+        pytest.param("not_installed", "the installation", id="installation"),
+    ],
+)
+def test_the_check_fails_when_a_file_is_removed(installed, removed, place):
+    name = "foursouls/data/loot.yaml"
 
-    with pytest.raises(SystemExit, match="PACKAGE_FAILED\na defect"):
-        installed(differences=differences)
+    with pytest.raises(SystemExit) as stopped:
+        installed(**{removed: name})
+
+    assert str(stopped.value) == f"PACKAGE_FAILED\nmissing from {place}: {name}"
 
 
 @pytest.mark.parametrize("step", ["foreign_modules", "cli_problems", "panel_problems"])

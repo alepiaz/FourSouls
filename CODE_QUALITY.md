@@ -124,9 +124,11 @@ The first problem stops the job before the upload, so the `tested-wheel` artifac
 passed. A second job downloads it and compares its SHA-256 with the tested one. Nothing
 is published outside GitHub.
 
-To repeat it, start from the repository root:
+To repeat it, start from the repository root. Remove `build` first, because setuptools
+reuses it and can put deleted files in the new wheel:
 
 ```bash
+rm -rf build dist
 python -m pip wheel --no-deps --wheel-dir dist .
 OUTSIDE=$(mktemp -d)
 python -m venv "$OUTSIDE/clean"

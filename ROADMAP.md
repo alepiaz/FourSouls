@@ -105,7 +105,7 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Outcome | A person can stop a game and continue it later, first in the CLI and then in the graphical client. |
 | Priority | Requested by the maintainer on 22 December 2026, and moved out of LATER on 24 December 2026. |
 | Prerequisites | Met: the [game profiles](IMPL_STATUS.md#r234-and-r18-game-profiles) and the versioned traces. |
-| Current state | A game installed from the wheel does not know its code revision: it reports `unavailable`, because it reads the revision from Git. |
+| Current state | A game installed from the wheel does not know its code revision, because it asks Git. It reports `unavailable`, or the commit of any repository that contains the environment, even an unrelated one. |
 | Scope | Save the profile ID, seed, seats, commands and policy state. Rebuild the game by replaying the commands. Do not save state in place. This task covers the CLI. |
 | Non-goals | Undo, and the graphical client, which reuses the same file later. |
 | Acceptance | Tests cover saving during a pending decision and with a stack in progress, equal digests after loading, and the same ending as a game that was never interrupted, also with bots. A damaged file, or one from another version or profile, is rejected with a clear message and no partial game. A save from different code is recognised also in an installation without Git, added by the maintainer on 24 December 2026. |
