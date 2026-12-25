@@ -89,6 +89,12 @@ Full engineering checks run on a delivery candidate or on request. CI also runs
 the full runner, dependency audit and history secret scan. The quality runner
 includes pytest with coverage for its Python interpreter.
 
+In CI that pass uses two pytest-xdist 3.8.0 workers, through `PYTEST_ADDOPTS: -n 2` in the
+[quality workflow](.github/workflows/quality.yml). Locally the runner stays serial, unless
+you set the same variable. The covered lines and branches are the same in both modes
+([measurements](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo)).
+The Tests job runs the suite in series, as the reference.
+
 Local Git hooks are optional. If you have configured
 `git config --local core.hooksPath .githooks`, set
 `FOURSOULS_GIT_CHECKS=1` in the environment to enable them. The pre-commit

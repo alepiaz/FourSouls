@@ -118,7 +118,38 @@ Il motivo della decisione 5c non vale più per questa suite: l'installazione non
 
 In quattro casi su cinque il job Tests è finito prima di `static-and-coverage`. In quei casi, due worker nel solo job Tests non avrebbero accorciato l'attesa. I tempi dello stesso job variano molto da un runner all'altro.
 
-**Proposta e decisione.** La proposta era riaprire 5c soltanto per il passaggio con copertura. Il maintainer l'ha approvata il 24 dicembre 2026. Il job Tests resta in serie come riferimento, e la decisione 4b resta valida. I tempi con copertura e due worker non sono ancora misurati: è il [lavoro da fare in 5c](../ROADMAP.md#ci-5c--parallel-coverage-pass).
+**Proposta e decisione.** La proposta era riaprire 5c soltanto per il passaggio con copertura. Il maintainer l'ha approvata il 24 dicembre 2026. Il job Tests resta in serie come riferimento, e la decisione 4b resta valida. I tempi con copertura e due worker sono nella sezione seguente.
+
+### Esito del passaggio di copertura in parallelo
+
+Dal 25 dicembre 2026 il job `static-and-coverage` esegue il passaggio di copertura con due worker. Le misure vengono dal workflow **Experimental pytest parallelism**, avviato a mano sul commit `e462299`: [run 51822301213](https://github.com/alepiaz/FourSouls/actions/runs/51822301213), Python 3.12, 1.972 casi. Ogni coppia esegue le due modalità una dopo l'altra sullo stesso runner. La coppia 2 inizia con i due worker.
+
+| Coppia | In serie | Due worker | Installazione di xdist | Risparmio netto | Righe coperte, in entrambe | Rami coperti, in entrambe |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 153,38 s | 78,86 s | 1,25 s | 73,3 s | 9.636 / 10.058 | 2.597 / 3.022 |
+| 2 | 146,90 s | 86,63 s | 0,56 s | 59,7 s | 9.636 / 10.058 | 2.597 / 3.022 |
+| 3 | 135,97 s | 71,22 s | 0,48 s | 64,3 s | 9.636 / 10.058 | 2.597 / 3.022 |
+| Mediana | **146,90 s** | **78,86 s** | **0,56 s** | **64,3 s** | | |
+
+Il risparmio netto di ogni coppia è la differenza tra i due tempi, meno l'installazione. Nell'ultima riga è la mediana dei tre risparmi, non il calcolo sulle mediane, che darebbe 67,5 s.
+
+Il confronto non si ferma ai totali: gli esiti di tutti i casi, e l'elenco delle righe e dei rami coperti in ogni file, coincidono in ogni coppia. Se i due elenchi fossero diversi, il workflow manuale fallirebbe. Il job della qualità su una PR non ripete questo confronto: controlla solo le soglie del ratchet, che sono più basse della copertura attuale.
+
+**Quanto aspetta una PR.** Una PR aspetta il job più lento. Negli ultimi cinque commit di `main` prima di questa modifica era `static-and-coverage` in tre casi e Tests in due:
+
+| Commit | Job Tests | Passo di `quality.py` | Job `static-and-coverage` | Attesa risparmiata, stima |
+| --- | ---: | ---: | ---: | ---: |
+| `589d4c2` | 125 s | 175 s | 197 s | 64 s |
+| `be25ae4` | 109 s | 113 s | 132 s | 23 s |
+| `d6640c0` | 141 s | 112 s | 127 s | 0 s |
+| `438b854` | 140 s | 221 s | 241 s | 64 s |
+| `ec6660c` | 196 s | 146 s | 165 s | 0 s |
+
+La stima toglie 64 s, la mediana del risparmio netto, dal job della qualità. Quando Tests è il più lento, l'attesa non cambia. Con la stessa stima, dopo la modifica Tests sarebbe l'ultimo in tre commit su cinque. Tests resta in serie come riferimento.
+
+**Come funziona.** `PYTEST_ADDOPTS: -n 2` si trova solo nel passo di [quality.yml](../.github/workflows/quality.yml) che esegue `scripts/quality.py`, e `pytest-xdist==3.8.0` è tra le dipendenze `quality`. In locale la stessa verifica resta in serie. `pytest-cov` unisce i dati dei due processi e il ratchet non cambia. Con due worker un test che fallisce fa ancora uscire `quality.py` con un errore.
+
+**Correzione al workflow manuale.** Nella stessa run il confronto senza copertura è fallito già in serie. Dalla [PR #122](https://github.com/alepiaz/FourSouls/pull/122) i test del controllo del pacchetto rifiutano una directory temporanea dentro il checkout, che è dove il workflow la metteva. Ora usa la directory temporanea del runner.
 
 ## 6. Packaging e layout src
 

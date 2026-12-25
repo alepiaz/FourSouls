@@ -186,6 +186,7 @@ def checks():
             "coverage",
             "pytest",
             "pytest-cov",
+            "pytest-xdist",
             "pydantic",
             "PyYAML",
             "vulture",
