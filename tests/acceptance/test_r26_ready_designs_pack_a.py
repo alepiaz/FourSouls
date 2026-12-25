@@ -39,7 +39,6 @@ from foursouls.engine.conservation import physical_locations
 from foursouls.engine.controlled_effects import roll_modifier
 from foursouls.engine.events import (
     CombatRollResult,
-    PurchaseFailed,
     RollFinalized,
     ShopBought,
 )
@@ -200,8 +199,8 @@ def _bindings(game, card):
 
 
 def _buy_cost(game):
-    """Declare a purchase if none waits for its choice, and read the shop prices."""
-    if not game.purchase_choice_pending:
+    """Read the shop prices, which show only after a declaration."""
+    if DeclarePurchase() in game.legal_commands():
         declare_purchase(game)
     return {
         a.command.slot_index: a.metadata["cost"]
@@ -479,13 +478,14 @@ def test_steamy_sale_requires_the_reduced_price_and_does_not_refund(monkeypatch)
         shop=[DRY_BABY],
         cents={A: 4},
     )
-    # Off-turn seats cannot buy, before or after the declaration.
+    assert _buy_cost(game) == {}
+    _rejected(game, DeclarePurchase(), A)
+    assert game.state.get_player(A).cents == 4
+    # Off-turn seats cannot buy either, before or after the declaration.
     _rejected(game, DeclarePurchase(), B)
+    game.state.get_player(A).cents = 5
     assert _buy_cost(game) == {0: 5}
     _rejected(game, BuyShop(0), B)
-    events = game.step(BuyShop(0), actor=A).events
-    assert PurchaseFailed(A, 5) in events
-    assert game.state.get_player(A).cents == 4
 
 
 def test_steamy_sale_discount_is_only_for_its_controller(monkeypatch):
@@ -498,9 +498,9 @@ def test_steamy_sale_discount_is_only_for_its_controller(monkeypatch):
     complete_turn(game)
     reach_action(game)
     assert game.state.active_player_id == B
+    assert _buy_cost(game) == {}
+    game.state.get_player(B).cents = 10
     assert _buy_cost(game) == {0: 10}
-    assert PurchaseFailed(B, 10) in game.step(BuyShop(0), actor=B).events
-    assert game.state.get_player(B).cents == 9
 
 
 @pytest.mark.parametrize("copies", [2, 3])
@@ -532,9 +532,7 @@ def test_buying_steamy_sale_discounts_the_next_purchase(monkeypatch):
     _rejected(game, BuyShop(1 - slot), A)
     complete_turn(game)
     reach_action(game)
-    assert _buy_cost(game) == {0: 10, 1: 10}  # B has no discount
-    choose_purchase(game, BuyShop(0), actor=B)  # and no coins
-    assert game.state.get_player(B).items == []
+    assert _buy_cost(game) == {}  # B holds no coins and no discount
     complete_turn(game)
     reach_action(game)
     assert game.state.active_player_id == A
@@ -558,8 +556,8 @@ def test_steamy_sale_stops_when_the_item_leaves_play(monkeypatch):
     ]
     assert cost == 5
     _steal(game, item)
-    assert _buy_cost(game) == {0: 10}
-    assert PurchaseFailed(A, 10) in game.step(BuyShop(0), actor=A).events
+    assert _buy_cost(game) == {}
+    _rejected(game, DeclarePurchase(), A)
     assert [t.player_id for t in _bindings(game, item)] == [B]
     assert len(_locations(game, item)) == 1
     game.assert_card_conservation()

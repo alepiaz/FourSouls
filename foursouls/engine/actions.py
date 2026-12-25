@@ -486,19 +486,11 @@ def _purchase(
         price = _price_label(game, cost)
         description = f"Buy the top card of the treasure deck {price}"
     else:
-        key, cost = "declare_purchase", _cheapest_purchase(game)
+        from foursouls.rulesets.common.legality import cheapest_purchase
+
+        key, cost = "declare_purchase", cheapest_purchase(game)
         description = f"Declare a purchase (from {cost}\u00a2)"
     return LegalAction(key, cmd.kind, description, cmd, {"cost": cost})
-
-
-def _cheapest_purchase(game: Game) -> int:
-    from foursouls.rulesets.common.legality import purchase_choices
-
-    in_shop = shop_cost(game.state.get_player(game.state.active_player_id))
-    return min(
-        in_shop if isinstance(choice, BuyShop) else TREASURE_COST
-        for choice in purchase_choices(game)
-    )
 
 
 def _price_label(game: Game, cost: int) -> str:

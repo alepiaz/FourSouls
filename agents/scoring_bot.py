@@ -95,7 +95,7 @@ def _score(view: Observation, action: ActionView) -> float:
     ):
         return USELESS
     if action.cost is not None:
-        return _purchase(view, action.command, action.cost)
+        return _purchase(action.command, action.cost)
     return _price(view, action.command)
 
 
@@ -293,10 +293,10 @@ def _use(view: Observation, card: CardView, target: AnyTarget | None) -> float:
 # ── Commands ────────────────────────────────────────────────────────────────
 
 
-def _purchase(view: Observation, command: Command, cost: int) -> float:
-    """Declare only what it can pay now. Every treasure has the same price here."""
+def _purchase(command: Command, cost: int) -> float:
+    """Value a declaration, or a choice. Every treasure has the same worth here."""
     if isinstance(command, DeclarePurchase):
-        return TREASURE if cost <= _me(view).cents else USELESS
+        return TREASURE
     return -cost  # so the cheapest choice is the best, and the deck ties with the shop
 
 

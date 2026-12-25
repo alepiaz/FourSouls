@@ -14,6 +14,7 @@ from foursouls.engine.controlled_effects import (
 from foursouls.engine.controlled_effects import (
     attack_modifier,
     purchase_limit,
+    shop_cost,
 )
 from foursouls.engine.monster_stats import can_attack_monster
 from foursouls.model.commands import (
@@ -136,6 +137,25 @@ def purchase_choices(game: Game) -> list[Command]:
     return choices
 
 
+def cheapest_purchase(game: Game) -> int | None:
+    """Return the lowest price of the choices, or None if nothing can be bought."""
+    in_shop = shop_cost(game.state.get_player(game.state.active_player_id))
+    prices = [
+        in_shop if isinstance(choice, BuyShop) else TREASURE_COST
+        for choice in purchase_choices(game)
+    ]
+    return min(prices, default=None)
+
+
+def _can_declare_purchase(game: Game) -> bool:
+    """Ask for the money of the cheapest choice. Each choice checks its own cost."""
+    active = game.state.get_player(game.state.active_player_id)
+    if game.state.turn_flags.purchases_used >= purchase_limit(active):
+        return False
+    cheapest = cheapest_purchase(game)
+    return cheapest is not None and active.cents >= cheapest
+
+
 def legal_commands(game: Game) -> List[Command]:
     """Offer actions for the current rules window and its entitled seat."""
     if game.game_over:
@@ -168,11 +188,7 @@ def legal_commands(game: Game) -> List[Command]:
             cmds.append(EndTurn())
         if targets:
             cmds.append(DeclareAttack())
-        active = state.get_player(state.active_player_id)
-        # The cost is checked after the choice, so being short does not matter yet.
-        if state.turn_flags.purchases_used < purchase_limit(
-            active
-        ) and purchase_choices(game):
+        if _can_declare_purchase(game):
             cmds.append(DeclarePurchase())
 
     character = state.get_player(game.priority.current()).character

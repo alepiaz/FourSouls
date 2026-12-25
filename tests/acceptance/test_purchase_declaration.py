@@ -172,6 +172,7 @@ def test_only_the_active_player_buys():
 
 def test_purchase_is_available_again_on_the_next_turn():
     game = world(cents=20)
+    game.state.get_player(B).cents = 10
     choose_purchase(game, BuyTreasureDeck(), actor=A)
     complete_turn(game)
     reach_action(game)
@@ -187,15 +188,16 @@ def test_purchase_is_available_again_on_the_next_turn():
 
 
 def test_money_can_arrive_in_response():
-    game = world(cents=9, hand=[LOOT_COIN])
+    # Enough for the shop, so A may declare. The deck needs the coin.
+    game = world(cents=9, items=[STEAMY_SALE], hand=[LOOT_COIN])
     game.step(DeclarePurchase(), actor=A)
     game.step(PlayLoot(ref("a-hand-0", LOOT_COIN)), actor=A)
     pass_cycle(game)
     assert game.purchase_declared and not game.purchase_choice_pending
     pass_cycle(game)
-    choose_purchase(game, BuyShop(0), actor=A)
+    choose_purchase(game, BuyTreasureDeck(), actor=A)
     assert game.state.get_player(A).cents == 0
-    assert len(game.state.get_player(A).items) == 1
+    assert len(game.state.get_player(A).items) == 2
 
 
 def test_death_of_the_buyer_stops_the_declared_purchase():
@@ -226,11 +228,44 @@ def test_death_of_the_buyer_stops_the_declared_purchase():
 # ── Cost ────────────────────────────────────────────────────────────────────
 
 
+@pytest.mark.parametrize(
+    ("items", "cheapest"),
+    [([], 10), ([STEAMY_SALE], 5), ([STEAMY_SALE] * 2, 0)],
+)
+def test_declaration_needs_the_money_for_the_cheapest_choice(items, cheapest):
+    if cheapest:
+        game = world(cents=cheapest - 1, items=items)
+        assert DeclarePurchase not in kinds(game)
+        rejected(game, DeclarePurchase(), A)
+    game = world(cents=cheapest, items=items)
+    assert DeclarePurchase in kinds(game)
+    choose_purchase(game, BuyShop(0), actor=A)
+    assert game.state.get_player(A).cents == 0
+
+
+def test_shop_discount_does_not_open_a_purchase_from_the_deck_alone():
+    game = world(
+        cents=9, items=[STEAMY_SALE], treasures=[DRY_BABY, DRY_BABY, MEAT_BANG]
+    )
+    slots = game.zones.shop_slots
+    for index in slots.filled_indices():
+        card = slots.get(index)
+        slots.clear(index)
+        acquire_treasure(game, B, card)
+    rejected(game, DeclarePurchase(), A)
+    game.state.get_player(A).cents = 10
+    choose_purchase(game, BuyTreasureDeck(), actor=A)
+    assert game.state.get_player(A).cents == 0
+
+
 @pytest.mark.parametrize("command", [BuyShop(0), BuyTreasureDeck()])
 def test_choice_that_cannot_be_paid_ends_and_uses_up_the_purchase(command):
-    game = world(cents=9)
+    game = world(cents=10)
     before = list(game.zones.shop_slots.slots), list(game.zones.treasure_deck.cards)
-    declare_purchase(game)
+    game.step(DeclarePurchase(), actor=A)
+    # No registered card takes cents in response yet, so take one by hand.
+    game.state.get_player(A).cents = 9
+    pass_cycle(game)
     assert game.step(command, actor=A).events == (PurchaseFailed(A, 10),)
     assert game.state.get_player(A).cents == 9
     assert game.state.get_player(A).items == []
@@ -338,7 +373,9 @@ def test_nobody_learns_the_top_card_before_it_is_bought():
 
 
 def test_failed_purchase_of_the_deck_does_not_name_the_card():
-    game = world(cents=0, treasures=[DRY_BABY, DRY_BABY, MEAT_BANG])
+    game = world(
+        cents=5, items=[STEAMY_SALE], treasures=[DRY_BABY, DRY_BABY, MEAT_BANG]
+    )
     declare_purchase(game)
     hidden = str(game.zones.treasure_deck.peek().instance_id)
     assert hidden not in repr(game.observe(A)) + repr(game.observe(B))
@@ -383,15 +420,16 @@ def test_text_says_that_the_card_came_from_the_deck():
 @pytest.mark.parametrize("name", POLICIES)
 @pytest.mark.parametrize("cents", [0, 10])
 def test_every_bot_can_take_over_a_declared_purchase(name, cents):
-    game = world(cents=cents)
+    game = world(cents=10)
     declare_purchase(game)
+    game.state.get_player(A).cents = cents
     command = POLICIES[name](RNG(1))(game.observe(A))
     game.step(command, actor=A)
     assert len(game.state.get_player(A).items) == (cents == 10)
 
 
 @pytest.mark.parametrize("name", ["economy", "scoring"])
-def test_buying_bots_declare_only_what_they_can_pay(name):
+def test_buying_bots_declare_when_they_can_pay(name):
     for cents, declares in ((9, False), (10, True)):
         choice = POLICIES[name](RNG(1))(world(cents=cents).observe(A))
         assert (choice == DeclarePurchase()) == declares
@@ -423,8 +461,12 @@ def test_game_saved_during_a_purchase_continues(tmp_path):
         return saves.Table(build_game(MIXED_EDITION_DEMO_3C, seed=5), {}, setup)
 
     saved = table()
-    while DeclarePurchase() not in saved.game.legal_commands():
-        saved.play(saved.game.acting_seat, saved.game.legal_commands()[0])
+    earn = scoring_policy(RNG(1))
+    for _ in range(500):
+        if DeclarePurchase() in saved.game.legal_commands():
+            break
+        seat = saved.game.acting_seat
+        saved.play(seat, earn(saved.game.observe(seat)))
     path = tmp_path / "game.json"
     for command in (DeclarePurchase(), PassPriority(), PassPriority()):
         saved.play(saved.game.acting_seat, command)
