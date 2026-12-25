@@ -6,7 +6,7 @@ from agents.registry import POLICIES
 from agents.scoring_bot import scoring_policy
 from foursouls import saves
 from foursouls.batch import BatchConfig, play
-from foursouls.cards.loot import BOMB_BANG, BUTTER_BEAN, LOOT_COIN
+from foursouls.cards.loot import BLANK_RUNE, BOMB_BANG, BUTTER_BEAN, LOOT_COIN
 from foursouls.cards.treasures import DRY_BABY, MEAT_BANG
 from foursouls.cli.menus import build_menu
 from foursouls.cli.render import render_events
@@ -37,6 +37,7 @@ from foursouls.model.target import PlayerTarget
 from foursouls.profiles import MIXED_EDITION_DEMO_3C, build_game
 from foursouls.rulesets.common.items import acquire_treasure
 from foursouls.rulesets.common.setup import setup_game
+from foursouls.rulesets.common.turn import force_end_turn
 from foursouls.scenario import as_scenario, replay
 from tests.roll_support import (
     choose_purchase,
@@ -49,13 +50,22 @@ from tests.roll_support import (
 A, B = PlayerId("A"), PlayerId("B")
 STEAMY_SALE = CardId("STEAMY_SALE!")
 FLY = CardId("ATTACK_FLY")
+CURSED_KEEPER_HEAD = CardId("CURSED_KEEPER_HEAD")
 
 
 def ref(name, card):
     return CardRef(InstanceId(name), card)
 
 
-def world(*, cents=10, treasures=(DRY_BABY,) * 4, items=(), hand=(), rival_hand=()):
+def world(
+    *,
+    cents=10,
+    treasures=(DRY_BABY,) * 4,
+    items=(),
+    hand=(),
+    rival_hand=(),
+    monster=FLY,
+):
     """Reach A's action phase. Two of the ``treasures`` are in the shop."""
     a, b = PlayerState(A, 2, 2, cents=cents), PlayerState(B, 2, 2)
     a.hand.extend(ref(f"a-hand-{n}", card) for n, card in enumerate(hand))
@@ -66,7 +76,7 @@ def world(*, cents=10, treasures=(DRY_BABY,) * 4, items=(), hand=(), rival_hand=
         GameState.from_players([a, b]),
         loot_cards=[ref(f"loot-{n}", BUTTER_BEAN) for n in range(8)],
         treasure_cards=[ref(f"treasure-{n}", card) for n, card in enumerate(treasures)],
-        monster_cards=[ref(f"fly-{n}", FLY) for n in range(3)],
+        monster_cards=[ref(f"monster-{n}", monster) for n in range(3)],
         rng=RNG(seed=0),
         starting_hand_size=0,
         monster_slot_count=1,
@@ -107,6 +117,8 @@ def test_shop_item_is_chosen_only_after_everyone_has_passed():
 
     events = game.step(DeclarePurchase(), actor=A).events
     assert events == (PurchaseDeclared(A),)
+    # B is asked to respond, so B's view has to say to what.
+    assert PurchaseDeclared(A) in game.observe(B).events
     # Only responses are possible now, from both players.
     for seat in (A, B):
         assert not kinds(game, seat) & {
@@ -134,6 +146,21 @@ def test_shop_item_is_chosen_only_after_everyone_has_passed():
     assert DeclareAttack in kinds(game)  # the turn goes on
     assert DeclarePurchase not in kinds(game)
     rejected(game, DeclarePurchase(), A)
+
+
+def test_state_summary_records_the_open_purchase_window():
+    def windows():
+        opened = _summary(game)["windows"]
+        return {name for name in opened if name.startswith("purchase")}
+
+    game = world()
+    assert windows() == set()
+    game.step(DeclarePurchase(), actor=A)
+    assert windows() == {"purchase_declared"}
+    pass_cycle(game)
+    assert windows() == {"purchase_choice"}
+    game.step(BuyShop(0), actor=A)
+    assert windows() == set()
 
 
 def test_top_of_the_treasure_deck_can_be_bought():
@@ -225,6 +252,18 @@ def test_death_of_the_buyer_stops_the_declared_purchase():
     game.assert_card_conservation()
 
 
+def test_forced_end_of_turn_stops_the_declared_purchase():
+    game = world()
+    game.step(DeclarePurchase(), actor=A)
+    # No registered card ends the turn yet, so end it by hand.
+    force_end_turn(game)
+    reach_action(game)
+    assert game.state.active_player_id == B
+    assert {DeclareAttack, EndTurn} <= kinds(game)
+    pass_cycle(game)
+    assert not kinds(game) & {BuyShop, BuyTreasureDeck}
+
+
 # ── Cost ────────────────────────────────────────────────────────────────────
 
 
@@ -259,18 +298,21 @@ def test_shop_discount_does_not_open_a_purchase_from_the_deck_alone():
 
 
 @pytest.mark.parametrize("command", [BuyShop(0), BuyTreasureDeck()])
-def test_choice_that_cannot_be_paid_ends_and_uses_up_the_purchase(command):
-    game = world(cents=10)
+def test_choice_that_cannot_be_paid_ends_and_uses_up_the_purchase(command, monkeypatch):
+    game = world(cents=10, hand=[BLANK_RUNE], monster=CURSED_KEEPER_HEAD)
     before = list(game.zones.shop_slots.slots), list(game.zones.treasure_deck.cards)
     game.step(DeclarePurchase(), actor=A)
-    # No registered card takes cents in response yet, so take one by hand.
-    game.state.get_player(A).cents = 9
-    pass_cycle(game)
+    # A rolls a 1 in response: Blank Rune gives 1 cent, Cursed Keeper Head takes 2.
+    monkeypatch.setattr(RNG, "roll_d6", lambda _: 1)
+    game.step(PlayLoot(ref("a-hand-0", BLANK_RUNE)), actor=A)
+    while not game.purchase_choice_pending:
+        pass_cycle(game)
     assert game.step(command, actor=A).events == (PurchaseFailed(A, 10),)
     assert game.state.get_player(A).cents == 9
     assert game.state.get_player(A).items == []
     after = list(game.zones.shop_slots.slots), list(game.zones.treasure_deck.cards)
     assert after == before
+    game.state.get_player(A).cents = 20  # so only the used purchase stands in the way
     rejected(game, DeclarePurchase(), A)
     assert {DeclareAttack, EndTurn} <= kinds(game)
 
@@ -286,6 +328,8 @@ def test_steamy_sale_does_not_apply_to_the_deck():
     game = table()
     assert game.step(BuyTreasureDeck(), actor=A).events == (PurchaseFailed(A, 10),)
     assert game.state.get_player(A).cents == 9
+    # The shop still costs 5, but the failed purchase was the one of this turn.
+    rejected(game, DeclarePurchase(), A)
     game = table()
     game.step(BuyShop(0), actor=A)
     assert game.state.get_player(A).cents == 4
@@ -380,6 +424,7 @@ def test_failed_purchase_of_the_deck_does_not_name_the_card():
     hidden = str(game.zones.treasure_deck.peek().instance_id)
     assert hidden not in repr(game.observe(A)) + repr(game.observe(B))
     events = game.step(BuyTreasureDeck(), actor=A).events
+    assert PurchaseFailed(A, 10) in game.observe(B).events
     assert hidden not in repr(events)
     assert hidden not in repr(game.observe(A)) + repr(game.observe(B))
 
