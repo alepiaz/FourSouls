@@ -28,15 +28,16 @@ Tracks A and B meet at the certified Base V2 profile. The first experiments do n
 
 ## Current verified baseline
 
-Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#111](https://github.com/alepiaz/FourSouls/pull/111), [#112](https://github.com/alepiaz/FourSouls/pull/112), [#113](https://github.com/alepiaz/FourSouls/pull/113), [#114](https://github.com/alepiaz/FourSouls/pull/114), [#119](https://github.com/alepiaz/FourSouls/pull/119), [#121](https://github.com/alepiaz/FourSouls/pull/121), [#122](https://github.com/alepiaz/FourSouls/pull/122), [#123](https://github.com/alepiaz/FourSouls/pull/123) and [#126](https://github.com/alepiaz/FourSouls/pull/126). Update this table when a merged PR changes it.
+Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gives them after [#111](https://github.com/alepiaz/FourSouls/pull/111), [#112](https://github.com/alepiaz/FourSouls/pull/112), [#113](https://github.com/alepiaz/FourSouls/pull/113), [#114](https://github.com/alepiaz/FourSouls/pull/114), [#119](https://github.com/alepiaz/FourSouls/pull/119), [#121](https://github.com/alepiaz/FourSouls/pull/121), [#122](https://github.com/alepiaz/FourSouls/pull/122), [#123](https://github.com/alepiaz/FourSouls/pull/123), [#126](https://github.com/alepiaz/FourSouls/pull/126) and [#127](https://github.com/alepiaz/FourSouls/pull/127). Update this table when a merged PR changes it.
 
 | Area | Evidence |
 |---|---|
-| Tests | 1,972 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) ([#126](https://github.com/alepiaz/FourSouls/pull/126)). There were 1,958 in [#125](https://github.com/alepiaz/FourSouls/pull/125). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
+| Tests | 1,988 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (second panel). There were 1,972 in [#127](https://github.com/alepiaz/FourSouls/pull/127). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,563 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `4f3609406c223960214c48b2996c508ed2fcbdeb571d4a5ad33000349c341d26`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
-| Panel coverage | 45,216 of 49,563 commands (91.2%) are PASS. The rest are attacks, target choices, revealed-monster placement and end of turn. **No command buys, activates or plays loot**, so the panel proves repeatability on that path and says nothing about card strength. The [second panel](#engineering-quality--second-panel-with-the-scoring-bot) will cover the other paths. |
+| Panel coverage | 45,216 of 49,563 commands (91.2%) are PASS. The rest are attacks, target choices, revealed-monster placement and end of turn. **No command buys, activates or plays loot**, so the panel proves repeatability on that path and says nothing about card strength. The [second panel](IMPL_STATUS.md#second-panel-with-the-scoring-bot) covers the other paths. |
+| Second panel | Seeds 1–10, two seats, scoring bot, `mixed-edition-demo-3c`, 4,000-command cap. 10 wins (P1 5, P2 5), 11,863 commands, with 80 purchases, 351 item activations and 317 loot plays. CI compares it with [scoring_panel.json](foursouls/data/scoring_panel.json), in a job of its own. |
 | Batch runs | 100 games of master seed 0 with the combat bot on both seats: 85 wins, 15 caps, no ties or errors. With a higher cap those 15 also end in a win. Peak memory is 44 MiB and does not grow with the number of games. The speed is about 1,400 commands per second. [Totals, digest, cause and measurements](IMPL_STATUS.md#r1813-and-r186-batch-runs)<br>With the scoring bot on both seats, the same 100 seeds all end in a win, with 803 purchases, 3,447 item activations and 3,060 loot plays. [Totals and limits](IMPL_STATUS.md#r19-scoring-policy) |
 | Replay | [`foursouls/scenario.py`](foursouls/scenario.py) captures and replays a profile chosen by ID. It rejects an unknown profile and reports the first mismatching boundary. The suite replays [demo-v1.json](tests/unit/fixtures/demo-v1.json), 60 commands of seed 0 captured at `c4abc65`, with `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch needs an explanation from the commits in between before anyone captures again. The fixture names hidden cards, so do not present it as player-visible data. |
 | Playable game | Two or more seats play the seeded CLI demo to four souls through seat-specific views. Each seat is a person or a [bot](IMPL_STATUS.md#r17-bot-seats-in-the-cli), with at least one person. A game [saves itself at the end of every turn](IMPL_STATUS.md#r17-and-r186-save-and-resume) and can be continued. New games start at 3¢, with `mixed-edition-demo-3c`. The four CPU policies receive an `Observation`, not the mutable `Game`. Demo decks are hand-built and mix editions. |
@@ -61,42 +62,27 @@ Complexity is relative: **S** is one local path, **M** several modules under an 
 
 This section holds open work only, in order. Finished tasks move to the [roadmap history](docs/ROADMAP_HISTORY.md).
 
-### Engineering quality — Second panel with the scoring bot
+### Rules correction — Purchase declaration
 
-**Status:** ready · **Track:** C · **Complexity:** S to M
+**Status:** ready · **Track:** B · **Complexity:** M
 
 In NOW since 25 December 2026, as the first item of NEXT.
 
 | Field | Content |
 |---|---|
-| Outcome | CI fails when a change moves a seeded game that buys, uses items or plays loot. |
-| Priority | Approved by the maintainer on 23 December 2026, before the [purchase declaration](#rules-correction--purchase-declaration), which changes buying. It has no milestone ID, like the expected values of the first panel. |
-| Prerequisites | Met: the [scoring bot](IMPL_STATUS.md#r19-scoring-policy) and the [expected values](IMPL_STATUS.md#expected-values-of-the-fixed-panel) of the fixed panel. |
-| Current state | The fixed panel plays with the combat bot, which never buys, uses items or plays loot. |
-| Scope | A small set of seeded games with the scoring bot on both seats, with expected values in the repository and a comparison in CI. Choose the seeds, profile and cap from measurements, and state how much time they add to CI. Choose the CI job also by how much longer a PR waits, because Tests is now [often the last job to finish](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo). Reuse the code of the fixed panel. |
-| Non-goals | Any change to the fixed panel or its values, a stronger bot, and the larger panel in [LATER](#r1845-and-r1945--performance-and-variants). |
-| Acceptance | The games contain purchases, item activations and loot plays. A deliberate defect in each of the three makes the command fail and name the first seed that changed. The two repetitions match. |
-| Verify | New diagnostics tests, both panels, and the CI run. |
-| Risks | A change to the bot's prices also moves this panel. The PR that changes them explains it and updates the values, as for the fixed panel. R28 adds policies beside `scoring` and does not change it. |
-| Complexity and evidence | S to M. One PR. |
-
-## NEXT
-
-Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the reviews after the verified package and after the decision prompts, on the same day, the maintainer confirmed this order. Later that day the maintainer moved optional passing back to LATER, and save and resume was delivered. In the review that followed, the maintainer moved the end-of-turn discard to the place after the purchase declaration, added a response timer to R27.8, and confirmed the rest of the order. After that, the maintainer asked for automatic saves, which were delivered before R27.1. In the review after the prototype, the maintainer added the first playable table after the end-of-turn discard and confirmed the rest of the order. In the review of 25 December 2026, after CI 5c, the maintainer confirmed the order. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
-
-### Rules correction — Purchase declaration
-
-| Field | Content |
-|---|---|
 | Outcome | A purchase follows the rulebook, so the pilot counts the cards that players can really obtain. |
 | Priority | Taken out of the other rules corrections by maintainer decision on 23 December 2026, because the pilot measures purchases. Owner: R23.4. |
-| Prerequisites | None in the engine. The [second panel](#engineering-quality--second-panel-with-the-scoring-bot) comes first, so that the change in buying is visible. |
+| Prerequisites | Met: nothing is missing in the engine, and the [second panel](IMPL_STATUS.md#second-panel-with-the-scoring-bot) shows the change in buying. |
 | Scope | Declare a purchase, let players respond, then choose a shop item or the unseen top card of the treasure deck, check the cost and pay. [Purchasing](https://foursouls.com/rules/extended-rulebook/) in the rulebook. |
 | Non-goals | New cards and new cost modifiers. |
 | Acceptance | Public-command tests cover both choices, a response, a cost that can no longer be paid, an empty treasure deck, and the wrong actor. The top card stays hidden until it is bought. Steamy Sale!'s shop-only discount does not apply to the deck. |
-| Verify | The new tests, then the [delivery checks](#definition-of-done). The fixed panel buys nothing, so it should not change. The second panel buys, so explain what moves in it. |
-| Risks | It adds a command and a window, so the bots and the CLI menus change with it. |
+| Verify | The new tests, then the [delivery checks](#definition-of-done). The fixed panel buys nothing, so it should not change. The second panel buys, so explain what moves in it. Play the [reference batches](IMPL_STATUS.md#r19-scoring-policy) of the scoring bot again and update their table, because [R28.1](#r281--table-facts-in-the-view) compares with them. |
+| Risks | It adds a command and a window, so the bots, the CLI menus and the [web page](foursouls/gui/scene.py) change with it. |
 | Complexity and evidence | M. One PR. |
+
+## NEXT
+
+Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the reviews after the verified package and after the decision prompts, on the same day, the maintainer confirmed this order. Later that day the maintainer moved optional passing back to LATER, and save and resume was delivered. In the review that followed, the maintainer moved the end-of-turn discard to the place after the purchase declaration, added a response timer to R27.8, and confirmed the rest of the order. After that, the maintainer asked for automatic saves, which were delivered before R27.1. In the review after the prototype, the maintainer added the first playable table after the end-of-turn discard and confirmed the rest of the order. In the reviews of 25 December 2026, after CI 5c and after the second panel, the maintainer confirmed the order. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one.
 
 ### Rules correction — End-of-turn discard
 
@@ -104,7 +90,7 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 |---|---|
 | Outcome | A player with too many loot cards at the end of the turn chooses which ones to discard. |
 | Priority | Taken out of the other rules corrections by maintainer decision on 24 December 2026, because it affects every game between people. Owner: R23.4. |
-| Prerequisites | None in the engine. It follows the [second panel](#engineering-quality--second-panel-with-the-scoring-bot) and the [purchase declaration](#rules-correction--purchase-declaration), one rules change at a time. |
+| Prerequisites | None in the engine. It follows the [purchase declaration](#rules-correction--purchase-declaration), one rules change at a time. |
 | Current state | The engine keeps the first cards of the hand and discards the others by position ([turn.py](foursouls/rulesets/common/turn.py)). |
 | Scope | A mandatory choice of the active player for each excess card, in the end phase, through the existing decision path. [The End Phase](https://foursouls.com/rules/extended-rulebook/) in the rulebook. |
 | Non-goals | New cards, and any change to the hand limit itself. |
@@ -392,7 +378,7 @@ L. **Enter when** the [first playable table](#r2735--first-playable-table) is do
 
 M. **Enter when** correctness contracts are stable and there is a measurable question.
 
-- Add a larger, versioned correctness panel beside the fixed 20 seeds and the [second panel](#engineering-quality--second-panel-with-the-scoring-bot). Choose seeds that exercise long games, other starting seats and policies, short piles, decisions and known failures. Publish the composition and cap rationale first. It adds to card acceptance and never replaces it.
+- Add a larger, versioned correctness panel beside the fixed 20 seeds and the [second panel](IMPL_STATUS.md#second-panel-with-the-scoring-bot). Choose seeds that exercise long games, other starting seats and policies, short piles, decisions and known failures. Publish the composition and cap rationale first. It adds to card acceptance and never replaces it.
 - Million-game runs and multiprocessing belong here. The first comparison does not need them: at the [measured speed](IMPL_STATUS.md#r1813-and-r186-batch-runs), 500 games take about 16 minutes in one process with the combat bot and about 7 with the scoring bot, and shards can run side by side.
 - Measure on controlled hardware, log settings and profiles. Adopt only measured gains with identical outcomes and digests.
 
@@ -499,8 +485,7 @@ These create no work until a concrete case and maintainer approval exist:
 
 ```mermaid
 flowchart LR
-  SP[Second panel] --> PU[Purchase declaration]
-  PU --> ED[End-of-turn discard]
+  PU[Purchase declaration] --> ED[End-of-turn discard]
   ED --> C
   PU --> E[R19: exposure pilot]
   E --> CP[R19: comparison profile]
@@ -545,14 +530,14 @@ flowchart LR
 
 | Goal | Critical path | Free to run in parallel |
 |---|---|---|
-| First comparison | Second panel → purchase declaration → exposure pilot → R28.1 → R28.2 → comparison profile → comparison. The comparison also needs failure injection, the end-of-turn discard, the other rules corrections and the coverage check | R28.3, the rules corrections, the coverage check, and the list and certifications of the comparison profile. No GUI or full catalog is needed. |
+| First comparison | Purchase declaration → exposure pilot → R28.1 → R28.2 → comparison profile → comparison. The comparison also needs failure injection, the end-of-turn discard, the other rules corrections and the coverage check | R28.3, the rules corrections, the coverage check, and the list and certifications of the comparison profile. No GUI or full catalog is needed. |
 | Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings and group-damage cards |
 | Rooms | Room deck → room cards | Choosing the first pack |
 | Package | Delivered. Only 6b is left, if justified | None |
 | Client | End-of-turn discard → first playable table → alpha, which also needs a profile → beta → release with R18.6, R26 and packaging | Licence checks |
 | Card values and rebalancing | Comparison → card values and stronger bots → feasibility study, which also needs the R27 release. The rooms step of the card values needs the room cards | Card values and stronger bots, once the comparison is published |
 
-This is an order of dependencies, not a time estimate. Delivered foundations (the replay baseline, the game profiles, the batch runs, the scoring policy, the verified package, the damage targets and decision prompts, save and resume, the graphical prototype, Chest identity, the group-damage migrations, R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
+This is an order of dependencies, not a time estimate. Delivered foundations (the replay baseline, the game profiles, the batch runs, the scoring policy, the verified package, the second panel, the damage targets and decision prompts, save and resume, the graphical prototype, Chest identity, the group-damage migrations, R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
 
 ## Engineering quality and CI/CD
 
@@ -571,7 +556,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | 4b Smoke in CI | Decided, [#73](https://github.com/alepiaz/FourSouls/pull/73) | Smoke stays local. No dedicated CI step. |
 | 5a Random order | Done as a manual experiment, [#74](https://github.com/alepiaz/FourSouls/pull/74) | Pytest seeds 104729 and 130363 passed. They are not game seeds. |
 | 5b Parallel run | Done as a manual experiment, [#75](https://github.com/alepiaz/FourSouls/pull/75) | On 3.12 with 1,050 cases: 3.65 s serial against 3.13 s with two workers plus 0.63 s to install. With 1,851 cases: about 40 s against 25 s plus 0.5–1.0 s. |
-| 5c Decision | Decided, [#76](https://github.com/alepiaz/FourSouls/pull/76). Coverage pass done (CI 5c) | Serial stays the reference in the Tests job. The coverage pass of the quality job uses two workers and saves about a minute. Both experiments start by hand. [Evidence](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
+| 5c Decision | Decided, [#76](https://github.com/alepiaz/FourSouls/pull/76). Coverage pass done, [#127](https://github.com/alepiaz/FourSouls/pull/127) | Serial stays the reference in the Tests job. The coverage pass of the quality job uses two workers and saves about a minute. Both experiments start by hand. [Evidence](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
 | 6a Wheel test | Done, [#122](https://github.com/alepiaz/FourSouls/pull/122) | The wheel is built, installed and played outside the checkout on every PR and on `main`. [Evidence](docs/PYTEST_CICD_ROADMAP.md#esito-dei-passi-6a-e-6c) |
 | 6b `src/` layout | **Deferred**, [LATER](#ci-6b--src-layout) | Needs a documented benefit. 6a and 1c are done. |
 | 6c Verified artifact | Done, [#122](https://github.com/alepiaz/FourSouls/pull/122) | CI uploads the wheel that it tested, and a second job checks the hash after download. [Evidence](docs/PYTEST_CICD_ROADMAP.md#esito-dei-passi-6a-e-6c) |
@@ -580,7 +565,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 
 **Controls to keep.** Changing any of these needs a stated reason in the PR and maintainer approval:
 
-- The full serial suite and the fixed panel on every PR to `main`.
+- The full serial suite, the fixed panel and the second panel on every PR to `main`.
 - The engineering quality ratchet, with coverage floors, complexity limits and fingerprints.
 - The dependency audit and the Git history secret scan.
 - Smoke as a local shortcut only. It never replaces the suite.
@@ -679,11 +664,12 @@ A candidate is done when every applicable line has evidence on its exact SHA.
 ```bash
 python scripts/quality.py
 python -m foursouls.diagnostics --output diagnostic-report
+python -m foursouls.diagnostics --panel scoring --output scoring-report
 git diff --check
 ```
 
 - [ ] The quality runner passes. Its coverage pass counts as the full suite.
-- [ ] For gameplay or simulation, the fixed panel is compared with its parent for every seed. Explain each intended change, update the [expected values](IMPL_STATUS.md#expected-values-of-the-fixed-panel) in the same PR, and investigate any error, cap or divergence.
+- [ ] For gameplay or simulation, both panels are compared with their parent for every seed. Explain each intended change, update the [expected values](IMPL_STATUS.md#expected-values-of-the-fixed-panel) in the same PR, and investigate any error, cap or divergence.
 - [ ] The CLI is exercised when interaction changes.
 - [ ] The full diff is reviewed with [CODE_REVIEW.md](CODE_REVIEW.md), with a disposition for each critical finding.
 - [ ] CI passes on the PR head. Local and CI results are reported separately.

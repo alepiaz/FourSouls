@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,8 @@ from foursouls.model.commands import AttackMonster, PassPriority
 from foursouls.model.game_state import GameState
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
-from foursouls.profiles import MIXED_EDITION_DEMO_3C
+from foursouls.profiles import PROFILES
+from foursouls.rulesets.common import effects, shop
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import complete_turn, reach_action
 
@@ -83,30 +85,46 @@ def test_panel_records_unavailable_revision_without_git(tmp_path, monkeypatch):
     assert report["profile"]["revision"] == "unavailable"
 
 
-def _panel_command(monkeypatch, output, *options):
+def _panel_command(monkeypatch, output, *options, panel):
     """Run the command and return its exit code and its report."""
-    monkeypatch.setattr("sys.argv", ["tool", "--output", str(output), *options])
+    chosen = ["--panel", panel] if panel != "fixed" else []
+    monkeypatch.setattr(
+        "sys.argv", ["tool", "--output", str(output), *chosen, *options]
+    )
     code = diagnostics.main()
     return code, json.loads((output / "report.json").read_text(encoding="utf-8"))
 
 
-@pytest.fixture
-def expected_panel(tmp_path, monkeypatch):
-    """Shrink the fixed panel to three short games, with their right values."""
-    path = tmp_path / "expected.json"
-    monkeypatch.setattr(diagnostics, "SEEDS", (0, 1, 2))
-    monkeypatch.setattr(diagnostics, "CAP", 2)
-    monkeypatch.setattr(diagnostics, "EXPECTED_PANEL", path)
-    games = [diagnostics.run_seed(seed, 2).summary for seed in (0, 1, 2)]
-    rows = [{key: game[key] for key in diagnostics.EXPECTED_FIELDS} for game in games]
+def _shrink(panel, seeds, cap, path, monkeypatch):
+    """Shrink a panel to a few short games, with their right values in ``path``."""
+    small = replace(diagnostics.PANELS[panel], seeds=seeds, cap=cap, expected=path)
+    monkeypatch.setitem(diagnostics.PANELS, panel, small)
+    games = [
+        diagnostics.run_seed(
+            seed, cap, small.profile_id, small.policies(("P1", "P2"), seed)
+        ).summary
+        for seed in seeds
+    ]
+    rows = [{key: game[key] for key in small.fields} for game in games]
     path.write_text(json.dumps(rows), encoding="utf-8")
+
+
+@pytest.fixture(params=["fixed", "scoring"])
+def panel(request):
+    return request.param
+
+
+@pytest.fixture
+def expected_panel(panel, tmp_path, monkeypatch):
+    path = tmp_path / "expected.json"
+    _shrink(panel, (0, 1, 2), 2, path, monkeypatch)
     return path
 
 
 def test_panel_with_the_expected_games_passes(
-    expected_panel, tmp_path, monkeypatch, capsys
+    panel, expected_panel, tmp_path, monkeypatch, capsys
 ):
-    code, report = _panel_command(monkeypatch, tmp_path / "report")
+    code, report = _panel_command(monkeypatch, tmp_path / "report", panel=panel)
     assert (code, report["panel_changes"]) == (0, [])
     assert report["totals"]["commands"] == 6
     assert "PANEL_CHANGED" not in capsys.readouterr().out
@@ -116,7 +134,7 @@ def test_panel_with_the_expected_games_passes(
     "field", ["commands", "winner", "trace_sha256", "final_sha256"]
 )
 def test_one_altered_value_fails_and_names_its_seed(
-    field, expected_panel, tmp_path, monkeypatch, capsys
+    field, panel, expected_panel, tmp_path, monkeypatch, capsys
 ):
     right = json.loads(expected_panel.read_text(encoding="utf-8"))
     altered = [dict(row) for row in right]
@@ -125,7 +143,7 @@ def test_one_altered_value_fails_and_names_its_seed(
     before = expected_panel.read_bytes()
 
     # Even when the output directory is the one that holds the expected file.
-    code, report = _panel_command(monkeypatch, expected_panel.parent)
+    code, report = _panel_command(monkeypatch, expected_panel.parent, panel=panel)
     assert code == 1
     assert report["panel_changes"] == [
         {"seed": 1, "expected": altered[1], "actual": right[1]}
@@ -136,16 +154,16 @@ def test_one_altered_value_fails_and_names_its_seed(
     # A person accepts the change by copying the values of that run.
     actual = expected_panel.with_name(diagnostics.ACTUAL_PANEL)
     expected_panel.write_bytes(actual.read_bytes())
-    assert _panel_command(monkeypatch, tmp_path / "again")[0] == 0
+    assert _panel_command(monkeypatch, tmp_path / "again", panel=panel)[0] == 0
 
 
 def test_the_first_of_several_changed_seeds_is_named(
-    expected_panel, tmp_path, monkeypatch, capsys
+    panel, expected_panel, tmp_path, monkeypatch, capsys
 ):
     rows = json.loads(expected_panel.read_text(encoding="utf-8"))
     rows[2]["final_sha256"] = rows[1]["trace_sha256"] = "altered"
     expected_panel.write_text(json.dumps(rows), encoding="utf-8")
-    code, report = _panel_command(monkeypatch, tmp_path / "report")
+    code, report = _panel_command(monkeypatch, tmp_path / "report", panel=panel)
     assert (code, [game["seed"] for game in report["panel_changes"]]) == (1, [1, 2])
     assert "PANEL_CHANGED first at seed 1, 2 of 3 games" in capsys.readouterr().out
 
@@ -155,20 +173,25 @@ def test_the_first_of_several_changed_seeds_is_named(
     [
         ["--seed", "0", "--seed", "1"],
         ["--cap", "1"],
-        ["--profile", MIXED_EDITION_DEMO_3C.profile_id],
+        ["--profile", "the other"],
     ],
 )
-def test_any_other_panel_is_not_compared(
-    options, expected_panel, tmp_path, monkeypatch
+def test_any_other_run_is_not_compared(
+    options, panel, expected_panel, tmp_path, monkeypatch
 ):
+    own = diagnostics.PANELS[panel].profile_id
+    other = next(name for name in PROFILES if name != own)
+    options = [other if option == "the other" else option for option in options]
     expected_panel.unlink()  # not even read
-    code, report = _panel_command(monkeypatch, tmp_path / "report", *options)
+    code, report = _panel_command(
+        monkeypatch, tmp_path / "report", *options, panel=panel
+    )
     assert (code, report["panel_changes"]) == (0, None)
     assert not (tmp_path / "report" / diagnostics.ACTUAL_PANEL).exists()
 
 
 def test_incomplete_expected_panel_stops_before_the_first_game(
-    expected_panel, tmp_path, monkeypatch
+    panel, expected_panel, tmp_path, monkeypatch
 ):
     rows = json.loads(expected_panel.read_text(encoding="utf-8"))
     expected_panel.write_text(json.dumps(rows[:2]), encoding="utf-8")
@@ -176,16 +199,70 @@ def test_incomplete_expected_panel_stops_before_the_first_game(
         diagnostics, "run_seed", lambda *_, **__: pytest.fail("a game was played")
     )
     with pytest.raises(ValueError, match="one row for each panel seed"):
-        _panel_command(monkeypatch, tmp_path / "report")
+        _panel_command(monkeypatch, tmp_path / "report", panel=panel)
 
 
-def test_committed_panel_has_the_layout_that_the_command_writes(tmp_path):
-    committed = diagnostics.EXPECTED_PANEL.read_text(encoding="utf-8")
+def test_committed_panel_has_the_layout_that_the_command_writes(panel, tmp_path):
+    chosen = diagnostics.PANELS[panel]
+    committed = chosen.expected.read_text(encoding="utf-8")
     rows = json.loads(committed)
-    assert [row["seed"] for row in rows] == list(range(20))
-    assert diagnostics._panel_changes(rows, rows, tmp_path) == []
+    seeds = {"fixed": range(20), "scoring": range(1, 11)}[panel]
+    assert [row["seed"] for row in rows] == list(seeds)
+    assert diagnostics._panel_changes(rows, rows, tmp_path, chosen.fields) == []
     actual = tmp_path / diagnostics.ACTUAL_PANEL
     assert actual.read_text(encoding="utf-8") == committed
+
+
+def test_every_game_of_the_scoring_panel_buys_uses_items_and_plays_loot():
+    rows = json.loads(diagnostics.PANELS["scoring"].expected.read_text("utf-8"))
+    for row in rows:
+        counts = row["command_counts"]
+        assert sum(counts.values()) == row["commands"]
+        assert counts["BUY_SHOP"] and counts["ACTIVATE_ITEM"] and counts["PLAY_LOOT"]
+
+
+def test_scoring_seats_draw_from_their_own_seeds():
+    drawn = {}
+    spy = replace(diagnostics.PANELS["scoring"], policy=lambda rng: rng.seed)
+    for seed in spy.seeds:
+        drawn[seed] = list(spy.policies(("P1", "P2"), seed).values())
+    assert drawn[1] == [1000, 1001]
+    used = [*spy.seeds, *(seed for pair in drawn.values() for seed in pair)]
+    assert len(set(used)) == 3 * len(spy.seeds)  # none shared with the referee
+
+
+def _cheaper_purchase(monkeypatch):
+    price = shop.shop_cost
+    monkeypatch.setattr(shop, "shop_cost", lambda *args: price(*args) - 1)
+
+
+def _item_that_does_nothing(monkeypatch):
+    monkeypatch.setattr(effects.TreasureActivateEffect, "apply", lambda *_: None)
+
+
+def _loot_that_gives_one_cent_more(monkeypatch):
+    apply = effects.GainCentsEffect.apply
+    monkeypatch.setattr(
+        effects.GainCentsEffect,
+        "apply",
+        lambda self, ctx: apply(replace(self, amount=self.amount + 1), ctx),
+    )
+
+
+@pytest.mark.parametrize(
+    "defect",
+    [_cheaper_purchase, _item_that_does_nothing, _loot_that_gives_one_cent_more],
+)
+def test_a_defect_in_each_action_fails_and_names_the_first_seed(
+    defect, tmp_path, monkeypatch, capsys
+):
+    # In 50 commands seed 4 meets every defect, and seed 1 none.
+    _shrink("scoring", (1, 4), 50, tmp_path / "expected.json", monkeypatch)
+    assert _panel_command(monkeypatch, tmp_path / "right", panel="scoring")[0] == 0
+    defect(monkeypatch)
+    code, report = _panel_command(monkeypatch, tmp_path / "wrong", panel="scoring")
+    assert (code, report["totals"]["errors"], report["divergences"]) == (1, 0, [])
+    assert "PANEL_CHANGED first at seed 4, 1 of 2 games" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(

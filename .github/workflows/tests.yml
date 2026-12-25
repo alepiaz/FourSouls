@@ -30,3 +30,22 @@ jobs:
           name: demo-diagnostics-python-${{ matrix.python-version }}
           path: diagnostic-report/
           if-no-files-found: ignore
+
+  # A job of its own, so that a PR does not wait longer for the pytest job.
+  scoring-panel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e .
+      - name: Replay the panel with the scoring bot
+        run: python -m foursouls.diagnostics --panel scoring --output scoring-report
+      - name: Upload scoring panel evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scoring-panel
+          path: scoring-report/
+          if-no-files-found: ignore

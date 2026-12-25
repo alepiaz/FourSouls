@@ -8,7 +8,7 @@ import os
 import platform
 import subprocess
 from collections import Counter, deque
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from enum import Enum
 from hashlib import sha256
@@ -16,15 +16,23 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from agents.combat_bot import choose_command
+from agents.scoring_bot import scoring_policy
 from foursouls.engine.conservation import physical_locations
 from foursouls.engine.events import GameWon, MonsterDied, RollPlaced, SoulGranted
+from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
     AttackMonster,
     AttackMonsterDeck,
     DeclareAttack,
     EndTurn,
 )
-from foursouls.profiles import MIXED_EDITION_DEMO, PROFILES, build_game, get_profile
+from foursouls.profiles import (
+    MIXED_EDITION_DEMO,
+    MIXED_EDITION_DEMO_3C,
+    PROFILES,
+    build_game,
+    get_profile,
+)
 
 if TYPE_CHECKING:
     from agents.registry import Policy
@@ -39,6 +47,51 @@ EXPECTED_PANEL = Path(__file__).parent / "data" / "fixed_panel.json"
 # The games of a run, never named like the expected file: no output overwrites it.
 ACTUAL_PANEL = "actual_panel.json"
 EXPECTED_FIELDS = ("seed", "commands", "winner", "trace_sha256", "final_sha256")
+
+
+@dataclass(frozen=True)
+class Panel:
+    """A set of seeded games with expected values in the repository."""
+
+    expected: Path
+    profile_id: str
+    seeds: tuple[int, ...]
+    cap: int
+    policy_name: str  # recorded in the report
+    # Builds the policy of one seat. None is the combat policy, which draws nothing.
+    policy: Callable[[RNG], Policy] | None = None
+    fields: tuple[str, ...] = EXPECTED_FIELDS
+
+    def policies(self, seats: Sequence[str], seed: int) -> dict[str, Policy] | None:
+        """Give every seat a new policy, with an RNG that is not the referee's."""
+        if self.policy is None:
+            return None
+        return {
+            seat: self.policy(RNG(seed=1000 * seed + position))
+            for position, seat in enumerate(seats)
+        }
+
+
+PANELS = {
+    "fixed": Panel(
+        EXPECTED_PANEL,
+        DEFAULT_PROFILE,
+        SEEDS,
+        CAP,
+        "agents.combat_bot.choose_command",
+    ),
+    # Its games buy, use items and play loot, which the combat bot never does. Seed 0
+    # is left out, because one of its policies would share the referee's seed.
+    "scoring": Panel(
+        EXPECTED_PANEL.with_name("scoring_panel.json"),
+        MIXED_EDITION_DEMO_3C.profile_id,
+        tuple(range(1, 11)),
+        CAP,
+        "agents.scoring_bot.scoring_policy",
+        scoring_policy,
+        (*EXPECTED_FIELDS, "command_counts"),
+    ),
+}
 
 
 def _json(value):
@@ -479,18 +532,18 @@ def _revision():
         return "unavailable"
 
 
-def _expected_panel(profile):
-    """Read the expected games, or return None for a run that is not the fixed panel."""
-    panel = (profile["profile"], tuple(profile["seeds"]), profile["cap"])
-    if panel != (DEFAULT_PROFILE, SEEDS, CAP):
+def _expected_panel(panel: Panel, profile):
+    """Read the expected games, or return None for a run that is not the whole panel."""
+    run = (profile["profile"], tuple(profile["seeds"]), profile["cap"])
+    if run != (panel.profile_id, panel.seeds, panel.cap):
         return None
-    expected = json.loads(EXPECTED_PANEL.read_text(encoding="utf-8"))
-    if [row["seed"] for row in expected] != list(SEEDS):
-        raise ValueError(f"{EXPECTED_PANEL} must have one row for each panel seed")
+    expected = json.loads(panel.expected.read_text(encoding="utf-8"))
+    if [row["seed"] for row in expected] != list(panel.seeds):
+        raise ValueError(f"{panel.expected} must have one row for each panel seed")
     return expected
 
 
-def _panel_changes(expected, results, output):
+def _panel_changes(expected, results, output, fields=EXPECTED_FIELDS):
     """List the games that differ from the expected ones, in seed order.
 
     The games of this run are saved in the output directory, in the same format.
@@ -498,7 +551,7 @@ def _panel_changes(expected, results, output):
     """
     if expected is None:
         return None
-    actual = [{key: row[key] for key in EXPECTED_FIELDS} for row in results]
+    actual = [{key: row[key] for key in fields} for row in results]
     # One line for each game, so a diff shows which ones changed.
     lines = ",\n".join(json.dumps(row) for row in actual)
     (output / ACTUAL_PANEL).write_bytes(f"[\n{lines}\n]\n".encode())
@@ -509,14 +562,30 @@ def _panel_changes(expected, results, output):
     ]
 
 
-def run_panel(seeds=SEEDS, cap=CAP, *, output: Path, profile_id: str = DEFAULT_PROFILE):
+def run_panel(
+    seeds=None,
+    cap=None,
+    *,
+    output: Path,
+    profile_id: str | None = None,
+    panel: str = "fixed",
+):
+    """Play each game of a panel twice and compare the whole panel with its values.
+
+    Other seeds, another cap or another profile still use the policies of the panel,
+    but the run is not compared.
+    """
+    chosen = PANELS[panel]
+    seeds = chosen.seeds if seeds is None else seeds
+    cap = chosen.cap if cap is None else cap
+    profile_id = chosen.profile_id if profile_id is None else profile_id
     game_profile = get_profile(profile_id)
     output.mkdir(parents=True, exist_ok=True)
     profile = {
         "revision": _revision(),
         "python": platform.python_version(),
         "seats": list(game_profile.seats),
-        "policy": "agents.combat_bot.choose_command",
+        "policy": chosen.policy_name,
         "profile": game_profile.profile_id,
         "starting_cents": game_profile.starting_cents,
         "conservation": True,
@@ -528,11 +597,13 @@ def run_panel(seeds=SEEDS, cap=CAP, *, output: Path, profile_id: str = DEFAULT_P
             "monster": [asdict(ref) for ref in game_profile.deck("monster")],
         },
     }
-    expected = _expected_panel(profile)  # a missing file stops the run at once
+    expected = _expected_panel(chosen, profile)  # a missing file stops the run at once
     results, divergences = [], []
     for seed in profile["seeds"]:
-        first = run_seed(seed, cap, profile_id)
-        second = run_seed(seed, cap, profile_id)
+        first, second = (
+            run_seed(seed, cap, profile_id, chosen.policies(game_profile.seats, seed))
+            for _ in range(2)
+        )
         divergence = first_divergence(first, second)
         row = first.summary
         results.append(row)
@@ -568,7 +639,7 @@ def run_panel(seeds=SEEDS, cap=CAP, *, output: Path, profile_id: str = DEFAULT_P
         "errors": outcomes["error"],
         "commands": sum(r["commands"] for r in results),
     }
-    changes = _panel_changes(expected, results, output)
+    changes = _panel_changes(expected, results, output, chosen.fields)
     report = {
         "profile": profile,
         "totals": totals,
@@ -590,25 +661,33 @@ def main():
     parser.add_argument(
         "--seed", type=int, action="append", help="repeat for multiple seeds"
     )
-    parser.add_argument("--cap", type=int, default=CAP)
+    parser.add_argument("--cap", type=int)
     parser.add_argument("--output", type=Path, default=Path("diagnostic-report"))
-    parser.add_argument("--profile", choices=PROFILES, default=DEFAULT_PROFILE)
+    parser.add_argument("--profile", choices=PROFILES)
+    parser.add_argument(
+        "--panel",
+        choices=PANELS,
+        default="fixed",
+        help="the panel that gives the bots, and the seeds, cap and profile not given",
+    )
     args = parser.parse_args()
     report = run_panel(
-        args.seed if args.seed is not None else SEEDS,
+        args.seed,
         args.cap,
         output=args.output,
         profile_id=args.profile,
+        panel=args.panel,
     )
     blocked = any(
         r["cap_reason"] == "unexplained_no_combat_progress" for r in report["results"]
     )
     changes = report["panel_changes"]
     if changes:
+        panel = PANELS[args.panel]
         print(
             f"PANEL_CHANGED first at seed {changes[0]['seed']}, "
-            f"{len(changes)} of {len(SEEDS)} games. If this is intended, replace "
-            f"{EXPECTED_PANEL} with {args.output / ACTUAL_PANEL} "
+            f"{len(changes)} of {len(panel.seeds)} games. If this is intended, replace "
+            f"{panel.expected} with {args.output / ACTUAL_PANEL} "
             "and explain the change in the same PR."
         )
     failed = report["totals"]["errors"] or report["divergences"] or blocked or changes
