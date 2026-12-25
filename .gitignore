@@ -33,3 +33,4 @@ htmlcov/
 # Generated reports
 reports/
 /diagnostic-report/
+/scoring-report/
