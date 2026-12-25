@@ -40,6 +40,8 @@ jobs:
 
           output = Path("reports/xdist")
           output.mkdir(parents=True, exist_ok=True)
+          # The package check tests refuse to run inside the checkout.
+          temporary = Path(os.environ["RUNNER_TEMP"])
           durations = {"serial": [], "two workers": []}
           for trial in range(1, 4):
               outcomes = {}
@@ -50,7 +52,7 @@ jobs:
                   command = [
                       sys.executable, "-m", "pytest", "-n", str(count),
                       "-p", "no:cacheprovider",
-                      f"--basetemp={report.with_suffix('')}",
+                      f"--basetemp={temporary / report.stem}",
                       f"--junitxml={report}",
                   ]
                   start = perf_counter()

@@ -23,6 +23,7 @@ quality = [
   "pyright==1.1.402",
   "pytest==9.2.0",
   "pytest-cov==6.2.1",
+  "pytest-xdist==3.8.0",
   "coverage==7.17.5",
   "radon==6.0.1",
   "ruff==0.11.13",
