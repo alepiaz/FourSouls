@@ -488,7 +488,15 @@ A profile assigns characters by seat. It does not follow the official setup, and
 
 No defect caused an engine error, so only the comparison finds them. The [tests](tests/unit/test_diagnostics.py) repeat the same three defects on two short games, of which only the second changes.
 
-**Time in CI.** The panel is a job of its own in the [Tests workflow](.github/workflows/tests.yml), beside the pytest job, which is often the last to finish. In that job it would make a PR wait longer. Estimate: the fixed panel took 44–97 s in the last six runs, and this one plays 24% of its commands, so 11–23 s, plus the preparation of the job.
+**Time in CI.** The panel is a job of its own in the [Tests workflow](.github/workflows/tests.yml), beside the pytest job, which is often the last to finish. In that job it would make a PR wait longer. Three runs of the workflow, started by hand on 25 December 2026:
+
+| Run | Second panel | Its whole job | pytest job, with the fixed panel |
+|---|---:|---:|---:|
+| [51834521059](https://github.com/alepiaz/FourSouls/actions/runs/51834521059) | 13 s | 29 s | 165 s |
+| [51834528309](https://github.com/alepiaz/FourSouls/actions/runs/51834528309) | 18 s | 27 s | 194 s |
+| [51834535813](https://github.com/alepiaz/FourSouls/actions/runs/51834535813) | 16 s | 26 s | 148 s |
+
+So it adds about half a minute of machine time, and nothing to the wait while the pytest job is slower.
 
 **Limits.** The panel has two seats and the cards of the demo decks. It shows that a game changed, not whether the change is right. A change to the bot's choices moves it too, and the PR explains that like any other change.
 
