@@ -292,6 +292,29 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 
 [Acceptance tests](tests/acceptance/test_cli_save.py)
 
+### R27.1 local web client
+
+`python -m foursouls.gui` shows one game in the browser of the same computer. It is a prototype: a first scene with real commands, without setup, saves or artwork. The [comparison](docs/GUI_TECHNOLOGY.md) says why it is a web page.
+
+| Part | Role |
+|---|---|
+| [hosting.py](foursouls/hosting.py) | Bots, forced passes and unread events. The CLI uses the same code. |
+| [scene.py](foursouls/gui/scene.py) | Turns one `Observation` into texts and places on the table. |
+| [session.py](foursouls/gui/session.py) | Holds the game, gives each seat its scene and plays the offered action it sends back. |
+| [web.py](foursouls/gui/web.py) and [page/](foursouls/gui/page/) | The local server and the page. The page holds no rules. |
+
+- **Offered actions only.** The page sends the number of the scene and the number of an offer. A wrong seat, an unknown offer or an older scene is refused, nothing is played, and the page draws the current table.
+- **Passing.** The button passes priority for its own seat only, and says so. As in the CLI, a pass that is the only offer is played without asking.
+- **Grey buttons.** Pass and End turn stay visible when the game does not offer them. The page never explains why, because the engine gives no reason.
+- **Keyboard.** Tab, Enter, digits for the choices that are open now, P, E and Esc. A held key acts once. Every button has a readable name.
+- **Double click.** A mouse click in the half second after a new scene or after Go back is ignored, because it was aimed at the buttons before.
+- **What a person reads.** All the events since their own last choice, without the passes, also when two people play.
+- **Local only.** The server listens on `127.0.0.1` with a free port. It refuses another host name, another origin, and a POST without an origin. Each link holds a random secret that opens one seat. The secret never takes part in the game.
+
+**Limits.** The seats are always Ann and Bob. Digits reach the first nine choices, and the others need Tab. Some card details are raw effect data. Tried in Edge on Windows only, and no test in CI runs the script of the page.
+
+[Acceptance tests](tests/acceptance/test_gui_scene.py)
+
 ### R23.6 cross-window timing
 
 A public acceptance scenario runs with two, three and four seats and a non-first active player. An off-turn Blank Rune response clears previous passes, a nested Lucky Foot activation pauses for its owner's roll choice, and a final four produces one Cursed Gaper trigger before the original Dime resolves. The scenario rejects a wrong actor and a repeated decision response, checks single physical destinations, and compares ordered commands, events and final-state digests across seeded runs. It complements the existing registration lifecycle and continuation tests. [Timing acceptance](tests/acceptance/test_r23_timing.py)

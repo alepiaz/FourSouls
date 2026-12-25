@@ -74,7 +74,15 @@ The game saves itself at the end of every turn and when you quit. The program na
 python -m foursouls.cli --load FILE
 ```
 
-A continued game goes on saving to the same file. If the window closes, continue from the file you loaded or, for a new game, from the file of that folder that changed last. The file reveals the hidden cards, so do not open it during a game. The game never deletes a save. [What it holds and when it is refused](IMPL_STATUS.md#r17-and-r186-save-and-resume)
+A continued game goes on saving to the same file. If the window closes, continue from the file you loaded or, for a new game, from the file of that folder that changed last. During the first turn of a new game there is no file yet, so the file that changed last belongs to another game. The file reveals the hidden cards, so do not open it during a game. The game never deletes a save. [What it holds and when it is refused](IMPL_STATUS.md#r17-and-r186-save-and-resume)
+
+### Try the table in the browser (prototype)
+
+```bash
+python -m foursouls.gui
+```
+
+You are Ann, against Bob, who is played by the scoring bot. The game runs in the terminal and the page only draws it. It needs no other package. `--seed N` starts another game, and `--two-people` gives one link for each seat instead of the bot. Each link shows the hand of its seat. Closing the page does not stop the game: press Ctrl+C in the terminal. This prototype does not save the game. [How it works](IMPL_STATUS.md#r271-local-web-client)
 
 ### Start a game from code
 

@@ -32,7 +32,7 @@ class Player:
     def __init__(self, monkeypatch, answers=(), *, quit_at=None):
         self.answers, self.quit_at = list(answers), quit_at
         self.views, self.asked, self.tables, self.shown = [], [], [], []
-        new_table = app._new_table
+        new_table = app.new_table
 
         def recorded(setup):
             self.tables.append(new_table(setup))
@@ -47,7 +47,7 @@ class Player:
         monkeypatch.setattr(app, "display_events", shown)
         monkeypatch.setattr("builtins.input", self.input)
         monkeypatch.setattr(app, "prompt_action", self.choose)
-        monkeypatch.setattr(app, "_new_table", recorded)
+        monkeypatch.setattr(app, "new_table", recorded)
 
     def input(self, prompt=""):
         self.asked.append(prompt)
@@ -183,7 +183,7 @@ def test_the_game_is_saved_at_the_end_of_every_turn(monkeypatch, home, answers):
     monkeypatch.setattr(app, "write_save", recorded)
     player = start(monkeypatch, answers)
     (table,) = player.tables
-    ends, game = [], app._new_table(table.setup).game
+    ends, game = [], app.new_table(table.setup).game
     for number, move in enumerate(table.moves, start=1):
         turn = game.state.turn_number
         (command,) = _matching_commands(game, move["command"])
