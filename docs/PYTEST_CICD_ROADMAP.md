@@ -131,7 +131,9 @@ Dal 25 dicembre 2026 il job `static-and-coverage` esegue il passaggio di copertu
 | 3 | 135,97 s | 71,22 s | 0,48 s | 64,3 s | 9.636 / 10.058 | 2.597 / 3.022 |
 | Mediana | **146,90 s** | **78,86 s** | **0,56 s** | **64,3 s** | | |
 
-Il confronto non si ferma ai totali: gli esiti di tutti i casi, e l'elenco delle righe e dei rami coperti in ogni file, coincidono in ogni coppia. Se una parte dei dati di un worker andasse persa, il workflow fallirebbe.
+Il risparmio netto di ogni coppia è la differenza tra i due tempi, meno l'installazione. Nell'ultima riga è la mediana dei tre risparmi, non il calcolo sulle mediane, che darebbe 67,5 s.
+
+Il confronto non si ferma ai totali: gli esiti di tutti i casi, e l'elenco delle righe e dei rami coperti in ogni file, coincidono in ogni coppia. Se i due elenchi fossero diversi, il workflow manuale fallirebbe. Il job della qualità su una PR non ripete questo confronto: controlla solo le soglie del ratchet, che sono più basse della copertura attuale.
 
 **Quanto aspetta una PR.** Una PR aspetta il job più lento. Negli ultimi cinque commit di `main` prima di questa modifica era `static-and-coverage` in tre casi e Tests in due:
 
@@ -143,7 +145,7 @@ Il confronto non si ferma ai totali: gli esiti di tutti i casi, e l'elenco delle
 | `438b854` | 140 s | 221 s | 241 s | 64 s |
 | `ec6660c` | 196 s | 146 s | 165 s | 0 s |
 
-La stima toglie 64 s, la mediana del risparmio netto, dal job della qualità. Quando Tests è il più lento, l'attesa non cambia. Tests resta in serie come riferimento.
+La stima toglie 64 s, la mediana del risparmio netto, dal job della qualità. Quando Tests è il più lento, l'attesa non cambia. Con la stessa stima, dopo la modifica Tests sarebbe l'ultimo in tre commit su cinque. Tests resta in serie come riferimento.
 
 **Come funziona.** `PYTEST_ADDOPTS: -n 2` si trova solo nel passo di [quality.yml](../.github/workflows/quality.yml) che esegue `scripts/quality.py`, e `pytest-xdist==3.8.0` è tra le dipendenze `quality`. In locale la stessa verifica resta in serie. `pytest-cov` unisce i dati dei due processi e il ratchet non cambia. Con due worker un test che fallisce fa ancora uscire `quality.py` con un errore.
 

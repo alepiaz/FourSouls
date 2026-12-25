@@ -576,7 +576,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | 6b `src/` layout | **Deferred**, [LATER](#ci-6b--src-layout) | Needs a documented benefit. 6a and 1c are done. |
 | 6c Verified artifact | Done, [#122](https://github.com/alepiaz/FourSouls/pull/122) | CI uploads the wheel that it tested, and a second job checks the hash after download. [Evidence](docs/PYTEST_CICD_ROADMAP.md#esito-dei-passi-6a-e-6c) |
 
-**Measured again on 24 December 2026.** Installing xdist no longer cancels what two workers save. The Tests job is still seldom the one a PR waits for, so the maintainer reopened 5c only for the coverage pass, which now uses two workers. Decision 4b stands. [Times of the suite](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026), [times with coverage](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo)
+**Measured again on 24 December 2026.** Installing xdist no longer cancels what two workers save. The Tests job was then seldom the one a PR waited for, so the maintainer reopened 5c only for the coverage pass, which now uses two workers. Decision 4b stands. [Times of the suite](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026), [times with coverage](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo)
 
 **Controls to keep.** Changing any of these needs a stated reason in the PR and maintainer approval:
 
