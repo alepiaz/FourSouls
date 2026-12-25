@@ -385,6 +385,7 @@ def test_purchase_ends_if_the_last_treasure_leaves_in_response():
     acquire_treasure(game, B, card)
     events = pass_cycle(game).events
     assert events[-1] == PurchaseFailed(A, None)
+    assert game.state.turn_flags.purchase_used
     assert "A buys nothing: nothing is left" in render_events(events)
     assert {DeclareAttack, EndTurn} <= kinds(game)
     assert DeclarePurchase not in kinds(game)
