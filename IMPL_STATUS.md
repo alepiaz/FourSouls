@@ -465,6 +465,33 @@ A profile assigns characters by seat. It does not follow the official setup, and
 
 **Limits.** The digests cover commands, events and the final state as they are written, so a new field in an event changes them even when the game plays the same. The fields that the final digest leaves out are [listed below](#r1813-and-r186-batch-runs). The comparison replaced the totals of an old engine (13 wins, 7 caps, 38,101 commands), which were reported and never made the command fail. [Tests](tests/unit/test_diagnostics.py)
 
+### Second panel with the scoring bot
+
+`python -m foursouls.diagnostics --panel scoring --output scoring-report` plays ten seeded games with the [scoring bot](#r19-scoring-policy) on both seats and compares them with [scoring_panel.json](foursouls/data/scoring_panel.json). The fixed panel never buys, uses an item or plays loot, so it cannot notice a change there. Everything else works as in the fixed panel: each game is played twice, any difference makes the command fail and names the first seed that changed, a run with other seeds, another cap or another profile is not compared, and the values are updated [in the same way](#expected-values-of-the-fixed-panel).
+
+| Setting | Value | Reason |
+|---|---|---|
+| Profile | `mixed-edition-demo-3c` | New CLI games use it. The fixed panel already covers 0¢. |
+| Seeds | 1–10 | Together their games play every kind of loot in the deck, buy every kind of treasure in the deck, and use The D6, Yum Heart and Mama Mega. Seed 0 is left out, because one of its bots would share the referee's seed. |
+| Bot seeds | 1000 × seed for P1, 1000 × seed + 1 for P2 | Each bot draws from its own RNG. |
+| Cap | 4,000 commands | As in the fixed panel. The longest of the ten games has 1,818. |
+
+**Games.** 11,863 commands and ten wins, five for each seat, with 80 purchases, 351 item activations and 317 loot plays. Each game has all three. The expected file also keeps the number of commands of each kind, so the diff of an update shows whether a game buys, uses items or plays loot more or less than before.
+
+**Deliberate defects.** Each one was put alone in a copy of the engine:
+
+| Defect | Second panel | Fixed panel |
+|---|---|---|
+| A purchase costs 1¢ less than its price | 10 of 10 games change, the first is seed 1 | No game changes |
+| The tap of an item does nothing | 10 of 10 games change, the first is seed 1 | No game changes |
+| Loot that gives cents gives 1¢ more | 10 of 10 games change, the first is seed 1 | No game changes |
+
+No defect caused an engine error, so only the comparison finds them. The [tests](tests/unit/test_diagnostics.py) repeat the same three defects on two short games, of which only the second changes.
+
+**Time in CI.** The panel is a job of its own in the [Tests workflow](.github/workflows/tests.yml), beside the pytest job, which is often the last to finish. In that job it would make a PR wait longer. Estimate: the fixed panel took 44–97 s in the last six runs, and this one plays 24% of its commands, so 11–23 s, plus the preparation of the job.
+
+**Limits.** The panel has two seats and the cards of the demo decks. It shows that a game changed, not whether the change is right. A change to the bot's choices moves it too, and the PR explains that like any other change.
+
 ### R18.1–3 and R18.6 batch runs
 
 [batch.py](foursouls/batch.py) plays a range of game indexes without an interface and adds up the results. `run_seed` now takes one policy for each seat. Without that argument every seat uses the combat bot, so the fixed panel does not change. A policy receives only the `Observation` of its own seat. [registry.py](agents/registry.py) gives the four bots the names that a batch records.

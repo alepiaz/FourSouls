@@ -110,6 +110,7 @@ python -m pip_audit --local --format json --output reports/dependency-audit.json
 python scripts/mutation_review.py
 python -m pytest tests/acceptance/test_dice_on_stack.py tests/acceptance/test_player_decisions.py tests/unit/test_continuation.py
 python -m foursouls.diagnostics --output diagnostic-report
+python -m foursouls.diagnostics --panel scoring --output scoring-report
 ```
 
 ### Package check
