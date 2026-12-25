@@ -88,3 +88,96 @@ jobs:
           name: pytest-xdist-python-${{ matrix.python-version }}
           path: reports/xdist/*.xml
           if-no-files-found: warn
+
+  coverage-pass:
+    name: coverage pass (pair ${{ matrix.pair }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install project and quality dependencies
+        run: time python -m pip install -e ".[dev,quality]"
+      - name: Measure pytest-xdist installation
+        run: |
+          python -m pip uninstall --yes pytest-xdist execnet
+          time python -m pip install --no-cache-dir "pytest-xdist==3.8.0"
+      - name: Compare the serial and two-worker coverage pass
+        shell: bash
+        env:
+          PAIR: ${{ matrix.pair }}
+        run: |
+          python - <<'PY'
+          from collections import Counter
+          from pathlib import Path
+          from time import perf_counter
+          from xml.etree import ElementTree
+          import json
+          import os
+          import subprocess
+          import sys
+
+          pair = int(os.environ["PAIR"])
+          output = Path("reports/xdist-coverage")
+          output.mkdir(parents=True, exist_ok=True)
+          seconds, outcomes, covered, totals = {}, {}, {}, {}
+          for count in (0, 2) if pair % 2 else (2, 0):
+              mode = "two workers" if count else "serial"
+              report = output / f"pair-{pair}-workers-{count}.json"
+              junit = report.with_suffix(".xml")
+              # The call in scripts/quality.py, with the workers as the only change.
+              command = [
+                  sys.executable, "-m", "pytest", "--cov",
+                  f"--cov-report=json:{report}", f"--junitxml={junit}",
+                  *(["-n", str(count)] if count else []),
+              ]
+              start = perf_counter()
+              subprocess.run(command, check=True)
+              seconds[mode] = perf_counter() - start
+              outcomes[mode] = Counter(
+                  (case.attrib["classname"], case.attrib["name"],
+                   tuple(child.tag for child in case
+                         if child.tag in {"failure", "error", "skipped"}))
+                  for case in ElementTree.parse(junit).iter("testcase")
+              )
+              data = json.loads(report.read_text(encoding="utf-8"))
+              totals[mode] = data["totals"]
+              covered[mode] = {
+                  (path, kind, str(item))
+                  for path, file in data["files"].items()
+                  for kind in ("executed_lines", "executed_branches")
+                  for item in file[kind]
+              }
+          rows = ["| Mode | Seconds | Cases | Lines | Branches |",
+                  "| --- | ---: | ---: | ---: | ---: |"]
+          for mode in ("serial", "two workers"):
+              total = totals[mode]
+              rows.append(
+                  f"| {mode} | {seconds[mode]:.2f} | {outcomes[mode].total()} "
+                  f"| {total['covered_lines']}/{total['num_statements']} "
+                  f"| {total['covered_branches']}/{total['num_branches']} |"
+              )
+          text = f"Pair {pair}\n\n" + "\n".join(rows) + "\n"
+          print(text)
+          with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as file:
+              file.write(text)
+          if not outcomes["serial"] or outcomes["serial"] != outcomes["two workers"]:
+              raise SystemExit("The case outcomes differ")
+          difference = covered["serial"] ^ covered["two workers"]
+          if not covered["serial"] or difference:
+              raise SystemExit(f"The coverage differs: {sorted(difference)[:50]}")
+          PY
+      - name: Upload coverage comparison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xdist-coverage-pair-${{ matrix.pair }}
+          path: reports/xdist-coverage/
+          if-no-files-found: warn
