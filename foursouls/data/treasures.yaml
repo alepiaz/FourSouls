@@ -209,8 +209,8 @@ SYNTHOIL:
 
 # Base Game V2: https://foursouls.com/cards/b2-steamy_sale/
 # Printed: "Shop items you purchase cost 5¢ less." Applies to shop purchases
-# only; the engine has no top-of-treasure-deck purchase command. Cost floors
-# at 0, so two copies make shop items free.
+# only: the top card of the treasure deck keeps its full cost. Cost floors at
+# 0, so two copies make shop items free.
 "STEAMY_SALE!":
   name: "Steamy Sale!"
   abilities:

@@ -187,6 +187,15 @@ def _item_payment(game):
     }
 
 
+def _purchase_window(game):
+    # Only while one is open, so games without a purchase keep their digests.
+    windows = {
+        "purchase_declared": game.purchase_declared,
+        "purchase_choice": game.purchase_choice_pending,
+    }
+    return {name: True for name, is_open in windows.items() if is_open}
+
+
 def _player_summary(player):
     snapshot = asdict(player)
     if not snapshot["applied_max_hp_delta"]:
@@ -251,6 +260,7 @@ def _summary(game, *, continuation: Continuation | None = None):
             "active_death_cleanup": game.active_death_cleanup_pending,
             "attack_declared": game.attack_declared,
             "attack_target": game.attack_target_pending,
+            **_purchase_window(game),
         },
         **_held_deaths(game),
         "pending_refills": sorted(game.pending_monster_refills),

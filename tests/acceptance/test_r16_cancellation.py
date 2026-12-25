@@ -49,7 +49,13 @@ from foursouls.model.stack_metadata import (
 from foursouls.model.target import ItemTarget, PlayerTarget, RollTarget, StackItemTarget
 from foursouls.rulesets.common.effects import CancelStackItemEffect, GainCentsEffect
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import choose_attack, complete_turn, place_die, reach_action
+from tests.roll_support import (
+    choose_attack,
+    choose_purchase,
+    complete_turn,
+    place_die,
+    reach_action,
+)
 
 PAID_FIXTURE = CardId("R16_PAID_TEST")
 
@@ -329,7 +335,7 @@ def test_cost_is_committed_when_item_roll_modifier_is_cancelled(
 
 def test_no_is_available_from_shop_and_can_cancel_another_no():
     game, player, other = setup(cards=(None, NO), shop=(NO,))
-    step(game, BuyShop(0))
+    choose_purchase(game, BuyShop(0))
     original = other.items[0]
     root = game.push_to_stack(
         controller_id=other.player_id,

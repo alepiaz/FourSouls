@@ -62,6 +62,7 @@ from foursouls.rulesets.common.setup import setup_game
 from tests.acceptance.test_viewer_cli import RAW_IDENTIFIER, menu_labels
 from tests.roll_support import (
     choose_attack,
+    choose_purchase,
     complete_turn,
     pass_cycle,
     reach_action,
@@ -633,7 +634,7 @@ def test_suicide_king_registers_once_when_bought_and_leaves_with_the_item(
         if game.zones.shop_slots.get(i).card_id == SUICIDE_KING
     )
     assert "Suicide King" in _public(game, A)
-    game.step(BuyShop(slot), actor=A)
+    choose_purchase(game, BuyShop(slot), actor=A)
     king = _ref("treasure-top", SUICIDE_KING)
     assert _locations(game, king) == [f"{A}.items[0]"]
     assert _subscriptions(game, SUICIDE_KING) == [(KING_ABILITY, A)]

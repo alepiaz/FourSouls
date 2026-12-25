@@ -231,8 +231,10 @@ def test_last_screen_is_for_the_person_who_chose_last(monkeypatch, capsys):
 
     def ending(game, command, *, actor=None):
         result = step(game, command, actor=actor)
-        # Seeded games tend to end on a choice of the first person, so stop here.
-        if actor == "Cat" and len(terminal.views) >= 150:
+        # Seeded games tend to end on a choice of the first person, so stop here:
+        # after two choices of Cat in a row, Ann has more to read than Cat.
+        last_two = [view.viewer for view in terminal.views[-2:]]
+        if len(terminal.views) >= 150 and last_two == ["Cat", "Cat"] and actor == "Cat":
             game.game_over = True
         return result
 

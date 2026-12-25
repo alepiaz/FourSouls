@@ -18,7 +18,13 @@ from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import complete_turn, pass_cycle, pass_die, reach_action
+from tests.roll_support import (
+    complete_turn,
+    declare_purchase,
+    pass_cycle,
+    pass_die,
+    reach_action,
+)
 
 
 def _setup(cents, ordinary_souls=0):
@@ -189,6 +195,7 @@ def test_guppy_grant_on_shop_acquisition(ordinary_souls):
     )
     reach_action(game)
     assert bonus[2] not in p1.souls
+    declare_purchase(game)
     command = BuyShop(0)
     assert any(a.command == command for a in game.get_legal_actions())
     result = game.step(command, actor=game.acting_seat)

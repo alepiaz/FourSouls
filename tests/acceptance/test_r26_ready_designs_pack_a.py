@@ -39,6 +39,7 @@ from foursouls.engine.conservation import physical_locations
 from foursouls.engine.controlled_effects import roll_modifier
 from foursouls.engine.events import (
     CombatRollResult,
+    PurchaseFailed,
     RollFinalized,
     ShopBought,
 )
@@ -48,6 +49,7 @@ from foursouls.model.commands import (
     AttackMonster,
     BuyShop,
     DeclareAttack,
+    DeclarePurchase,
     PassPriority,
     PlayLoot,
 )
@@ -60,7 +62,9 @@ from foursouls.rulesets.common.setup import setup_game
 from tests.acceptance.test_viewer_cli import RAW_IDENTIFIER, menu_labels
 from tests.roll_support import (
     choose_attack,
+    choose_purchase,
     complete_turn,
+    declare_purchase,
     pass_cycle,
     pass_die,
     place_die,
@@ -196,6 +200,9 @@ def _bindings(game, card):
 
 
 def _buy_cost(game):
+    """Declare a purchase if none waits for its choice, and read the shop prices."""
+    if not game.purchase_choice_pending:
+        declare_purchase(game)
     return {
         a.command.slot_index: a.metadata["cost"]
         for a in game.get_legal_actions()
@@ -351,7 +358,7 @@ def test_buying_the_card_raises_max_hp_and_hp_by_one(monkeypatch, card):
     assert _bindings(game, item) == []
     _rejected(game, BuyShop(slot), B)  # not B's turn
     _rejected(game, BuyShop(slot + 5), A)  # no such slot
-    game.step(BuyShop(slot), actor=A)
+    choose_purchase(game, BuyShop(slot), actor=A)
     assert (_view(game, A).hp, _view(game, A).max_hp) == (6, 6)
     assert game.state.get_player(A).hp == 6
     assert _locations(game, item) == [f"{A}.items[0]"]
@@ -371,7 +378,7 @@ def test_gaining_the_card_keeps_marked_damage_then_losing_it_removes_one(
         monkeypatch, shop=[card], items={B: [("decoy", DECOY)]}, cents={A: 10}
     )
     game.state.get_player(A).hp = 3  # two damage marked
-    game.step(BuyShop(_slot(game, card)), actor=A)
+    choose_purchase(game, BuyShop(_slot(game, card)), actor=A)
     # Gaining adds an undamaged heart container; the two marked damage remain.
     assert (_view(game, A).hp, _view(game, A).max_hp) == (4, 6)
     _steal(game, _ref("shop-0", card))
@@ -458,7 +465,7 @@ def test_steamy_sale_makes_shop_items_cost_five_less(monkeypatch):
         cents={A: 5},
     )
     assert _buy_cost(game) == {0: 5, 1: 5}
-    events = game.step(BuyShop(0), actor=A).events
+    events = choose_purchase(game, BuyShop(0), actor=A).events
     (bought,) = [e for e in events if isinstance(e, ShopBought)]
     assert bought.cost == 5
     assert game.state.get_player(A).cents == 0
@@ -472,11 +479,13 @@ def test_steamy_sale_requires_the_reduced_price_and_does_not_refund(monkeypatch)
         shop=[DRY_BABY],
         cents={A: 4},
     )
-    assert _buy_cost(game) == {}
-    _rejected(game, BuyShop(0), A)
-    assert game.state.get_player(A).cents == 4
-    # Off-turn seats cannot buy either.
+    # Off-turn seats cannot buy, before or after the declaration.
+    _rejected(game, DeclarePurchase(), B)
+    assert _buy_cost(game) == {0: 5}
     _rejected(game, BuyShop(0), B)
+    events = game.step(BuyShop(0), actor=A).events
+    assert PurchaseFailed(A, 5) in events
+    assert game.state.get_player(A).cents == 4
 
 
 def test_steamy_sale_discount_is_only_for_its_controller(monkeypatch):
@@ -489,9 +498,9 @@ def test_steamy_sale_discount_is_only_for_its_controller(monkeypatch):
     complete_turn(game)
     reach_action(game)
     assert game.state.active_player_id == B
-    assert _buy_cost(game) == {}
-    game.state.get_player(B).cents = 10
     assert _buy_cost(game) == {0: 10}
+    assert PurchaseFailed(B, 10) in game.step(BuyShop(0), actor=B).events
+    assert game.state.get_player(B).cents == 9
 
 
 @pytest.mark.parametrize("copies", [2, 3])
@@ -503,7 +512,7 @@ def test_two_or_more_copies_floor_the_price_at_zero(monkeypatch, copies):
         cents={A: 0},
     )
     assert _buy_cost(game) == {0: 0}
-    events = game.step(BuyShop(0), actor=A).events
+    events = choose_purchase(game, BuyShop(0), actor=A).events
     (bought,) = [e for e in events if isinstance(e, ShopBought)]
     assert bought.cost == 0
     # The player never gains coins from a discount larger than the price.
@@ -515,14 +524,17 @@ def test_buying_steamy_sale_discounts_the_next_purchase(monkeypatch):
     game = _world(monkeypatch, shop=[STEAMY_SALE, DRY_BABY], cents={A: 15})
     slot = _slot(game, STEAMY_SALE)
     assert _buy_cost(game) == {0: 10, 1: 10}
-    game.step(BuyShop(slot), actor=A)
+    choose_purchase(game, BuyShop(slot), actor=A)
     assert game.state.get_player(A).cents == 5
     # One purchase each turn: the new discount waits for the next turn.
-    assert not _offered(game, BuyShop, actor=A)
+    assert not _offered(game, DeclarePurchase, actor=A)
+    _rejected(game, DeclarePurchase(), A)
     _rejected(game, BuyShop(1 - slot), A)
     complete_turn(game)
     reach_action(game)
-    assert _buy_cost(game) == {}  # B holds no coins and no discount
+    assert _buy_cost(game) == {0: 10, 1: 10}  # B has no discount
+    choose_purchase(game, BuyShop(0), actor=B)  # and no coins
+    assert game.state.get_player(B).items == []
     complete_turn(game)
     reach_action(game)
     assert game.state.active_player_id == A
@@ -539,10 +551,15 @@ def test_steamy_sale_stops_when_the_item_leaves_play(monkeypatch):
         cents={A: 5},
     )
     item = _ref("sale", STEAMY_SALE)
-    assert _buy_cost(game) == {0: 5}
+    (cost,) = [
+        a.metadata["cost"]
+        for a in game.get_legal_actions()
+        if a.key == "declare_purchase"
+    ]
+    assert cost == 5
     _steal(game, item)
-    assert _buy_cost(game) == {}
-    _rejected(game, BuyShop(0), A)
+    assert _buy_cost(game) == {0: 10}
+    assert PurchaseFailed(A, 10) in game.step(BuyShop(0), actor=A).events
     assert [t.player_id for t in _bindings(game, item)] == [B]
     assert len(_locations(game, item)) == 1
     game.assert_card_conservation()
@@ -570,7 +587,7 @@ def test_empty_vessel_bonuses_follow_hand_and_cents_live(monkeypatch):
     assert (len(player.hand), player.cents) == (0, 10)
     assert _view(game, A).attack_bonus == 1
     assert roll_modifier(player, RollCategory.ATTACK) == 0
-    game.step(BuyShop(0), actor=A)
+    choose_purchase(game, BuyShop(0), actor=A)
     # Spending all 10 cents turns on the attack-roll bonus as well.
     assert (len(player.hand), player.cents) == (0, 0)
     assert _view(game, A).attack_bonus == 1
@@ -832,6 +849,7 @@ def test_cli_shows_public_names_and_one_based_slots_and_ids_only_in_debug(
         text = _public(game, viewer)
         assert "Champion Belt [charged]" in text
         assert "1. Steamy Sale!" in text and "2. Empty Vessel" in text
+    declare_purchase(game)
     labels = [a.description for a in game.get_legal_actions()]
     assert "Buy Steamy Sale! (10\u00a2)" in labels
     assert "Buy Empty Vessel (10\u00a2)" in labels

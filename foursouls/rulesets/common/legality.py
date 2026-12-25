@@ -14,7 +14,6 @@ from foursouls.engine.controlled_effects import (
 from foursouls.engine.controlled_effects import (
     attack_modifier,
     purchase_limit,
-    shop_cost,
 )
 from foursouls.engine.monster_stats import can_attack_monster
 from foursouls.model.commands import (
@@ -22,8 +21,10 @@ from foursouls.model.commands import (
     AttackMonster,
     AttackMonsterDeck,
     BuyShop,
+    BuyTreasureDeck,
     Command,
     DeclareAttack,
+    DeclarePurchase,
     EndTurn,
     PassPriority,
     PlaceRevealedMonster,
@@ -123,6 +124,18 @@ def _ordinary_attack_available(game: Game) -> bool:
     )
 
 
+def purchase_choices(game: Game) -> list[Command]:
+    """Return what a declared purchase can choose, whatever the player can pay."""
+    if game.zones is None:
+        return []
+    choices: list[Command] = [
+        BuyShop(index) for index in game.zones.shop_slots.filled_indices()
+    ]
+    if game.zones.draw_source("treasure", game.rng).available():
+        choices.append(BuyTreasureDeck())
+    return choices
+
+
 def legal_commands(game: Game) -> List[Command]:
     """Offer actions for the current rules window and its entitled seat."""
     if game.game_over:
@@ -142,9 +155,12 @@ def legal_commands(game: Game) -> List[Command]:
         and game.combat is None
         and not game.end_declared
         and not game.attack_declared
+        and not game.purchase_declared
     )
     cmds: List[Command] = [PassPriority()]
     if idle_action:
+        if game.purchase_choice_pending:
+            return purchase_choices(game)
         targets, required = attack_targets(game)
         if game.attack_target_pending and targets:
             return targets
@@ -153,12 +169,11 @@ def legal_commands(game: Game) -> List[Command]:
         if targets:
             cmds.append(DeclareAttack())
         active = state.get_player(state.active_player_id)
-        if (
-            state.turn_flags.purchases_used < purchase_limit(active)
-            and game.zones is not None
-            and active.cents >= shop_cost(active)
-        ):
-            cmds.extend(BuyShop(idx) for idx in game.zones.shop_slots.filled_indices())
+        # The cost is checked after the choice, so being short does not matter yet.
+        if state.turn_flags.purchases_used < purchase_limit(
+            active
+        ) and purchase_choices(game):
+            cmds.append(DeclarePurchase())
 
     character = state.get_player(game.priority.current()).character
     if character is not None and not character.is_tapped:

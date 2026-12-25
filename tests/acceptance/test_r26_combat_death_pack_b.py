@@ -63,8 +63,10 @@ from foursouls.rulesets.common.setup import setup_game
 from tests.acceptance.test_viewer_cli import RAW_IDENTIFIER, menu_labels
 from tests.roll_support import (
     choose_attack,
+    choose_purchase,
     complete_turn,
     declare_attack,
+    declare_purchase,
     pass_cycle,
     reach_action,
 )
@@ -685,10 +687,11 @@ def test_hanger_expands_the_shop_and_refills_the_new_slot_from_the_treasure_deck
     assert game.zones.monster_slots.get(slot).card_ref.card_id == FLY
     assert game.state.get_player(A).cents == 3 + 7
     # The new slot is a public shop slot, purchasable through legal actions.
+    declare_purchase(game)
     assert BuyShop(2) in game.legal_commands(actor=A)
     assert "3. Dry Baby" in _public(game, B)
     bought = deck_top
-    events = _step(game, BuyShop(2), A)
+    events = choose_purchase(game, BuyShop(2))
     assert bought in [item.card_ref for item in game.state.get_player(A).items]
     assert game.state.get_player(A).cents == 0
     assert game.zones.shop_slots.size == 3
@@ -702,7 +705,9 @@ def test_hanger_with_no_treasure_supply_leaves_the_new_slot_vacant(monkeypatch):
     _kill(game, slot)
     assert game.zones.shop_slots.size == 3
     assert game.zones.shop_slots.get(2) is None
-    assert BuyShop(2) not in game.legal_commands(actor=A)
+    declare_purchase(game)
+    choices = game.legal_commands(actor=A)
+    assert choices and BuyShop(2) not in choices
     assert not game.pending_shop_refills
     _assert_exit(game, hanger)
 

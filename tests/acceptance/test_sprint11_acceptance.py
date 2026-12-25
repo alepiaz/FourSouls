@@ -37,6 +37,7 @@ from foursouls.model.target import MonsterTarget, PlayerTarget
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
+    choose_purchase,
     complete_turn,
     pass_cycle,
     pass_die,
@@ -510,7 +511,7 @@ def test_dry_baby_bought_sets_damage_cap():
 
     from foursouls.model.commands import BuyShop
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     assert g.observe(p1.player_id).players[0].damage_cap == 1
 
@@ -530,7 +531,7 @@ def test_meat_bought_grants_attack_roll_modifier():
 
     from foursouls.model.commands import BuyShop
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     assert attack_roll_modifier(p1) == bonus_before + 1
 
@@ -544,8 +545,8 @@ def test_meat_stacks_on_second_purchase():
 
     from foursouls.model.commands import BuyShop
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
     g.state.turn_flags.purchase_used = False  # reset to allow second buy
-    g.step(BuyShop(slot_index=1))
+    choose_purchase(g, BuyShop(slot_index=1))
 
     assert attack_roll_modifier(p1) == 2

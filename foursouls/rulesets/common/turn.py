@@ -25,6 +25,7 @@ from foursouls.model.stack_metadata import (
 from foursouls.model.target import CharacterTarget
 from foursouls.rulesets.common.effects import DrawLoot1Effect, GrantExtraLootPlayEffect
 from foursouls.rulesets.common.items import fire_on_start_of_turn, queue_end_recharges
+from foursouls.rulesets.common.shop import open_purchase_choice
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
@@ -139,6 +140,8 @@ def on_all_passed_empty_stack(game: Game) -> None:
         game.state.turn_flags.loot_plays_allowed += 1
         game.log.append(PhaseChanged(old_phase=Phase.START, new_phase=Phase.ACTION))
         game.state.phase = Phase.ACTION
+    elif game.purchase_declared:
+        open_purchase_choice(game)
     else:
         from foursouls.rulesets.common.combat import advance_combat
 
@@ -177,6 +180,7 @@ def force_end_turn(game: Game) -> None:
     game.start_loot_pending = False
     game.attack_declared = False
     game.attack_target_pending = False
+    game.purchase_declared = False
     game.log.append(PhaseChanged(old_phase=state.phase, new_phase=Phase.END))
     state.phase = Phase.END
     game.end_cleanup_pending = True

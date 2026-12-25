@@ -33,7 +33,12 @@ from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import TREASURE_COST
-from tests.roll_support import choose_attack, declare_attack, place_die
+from tests.roll_support import (
+    choose_attack,
+    declare_attack,
+    declare_purchase,
+    place_die,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -230,32 +235,37 @@ def test_play_loot_keys_are_unique_for_different_instances():
 # ---------------------------------------------------------------------------
 
 
-def test_buy_shop_present_when_affordable():
+def test_declared_purchase_offers_only_its_choices():
     g = _game_in_action(shop=[_treasure(0)], cents=TREASURE_COST)
-    by_kind = _actions_by_kind(g)
-    assert "BUY_SHOP" in by_kind
+    assert "BUY_SHOP" not in _actions_by_kind(g)
+    declare_purchase(g)
+    assert set(_actions_by_kind(g)) == {"BUY_SHOP"}
 
 
-def test_buy_shop_absent_when_broke():
+def test_buy_shop_warns_when_broke():
     g = _game_in_action(shop=[_treasure(0)], cents=0)
-    by_kind = _actions_by_kind(g)
-    assert "BUY_SHOP" not in by_kind
+    declare_purchase(g)
+    (a,) = _actions_by_kind(g)["BUY_SHOP"]
+    assert a.description.endswith("(10\u00a2, you cannot pay: the purchase fails)")
 
 
 def test_buy_shop_key_encodes_slot():
     g = _game_in_action(shop=[_treasure(0)], cents=TREASURE_COST)
+    declare_purchase(g)
     a = _actions_by_kind(g)["BUY_SHOP"][0]
     assert a.key == "buy:0"
 
 
 def test_buy_shop_metadata_slot_index():
     g = _game_in_action(shop=[_treasure(0)], cents=TREASURE_COST)
+    declare_purchase(g)
     a = _actions_by_kind(g)["BUY_SHOP"][0]
     assert a.metadata["slot_index"] == 0
 
 
 def test_buy_shop_metadata_cost():
     g = _game_in_action(shop=[_treasure(0)], cents=TREASURE_COST)
+    declare_purchase(g)
     a = _actions_by_kind(g)["BUY_SHOP"][0]
     assert a.metadata["cost"] == TREASURE_COST
 
@@ -265,6 +275,7 @@ def test_buy_shop_metadata_item_name():
 
     t = _treasure(0)
     g = _game_in_action(shop=[t], cents=TREASURE_COST)
+    declare_purchase(g)
     a = _actions_by_kind(g)["BUY_SHOP"][0]
     assert a.metadata["item_name"] == pretty_name(str(TREASURE_ID))
 

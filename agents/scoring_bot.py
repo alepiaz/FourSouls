@@ -32,10 +32,10 @@ from foursouls.model.commands import (
     ActivateItem,
     AttackMonster,
     AttackMonsterDeck,
-    BuyShop,
     ChooseTarget,
     Command,
     DeclareAttack,
+    DeclarePurchase,
     DeclineDecision,
     EndTurn,
     PassPriority,
@@ -94,6 +94,8 @@ def _score(view: Observation, action: ActionView) -> float:
         action.command, (PlayLoot, ActivateItem, ActivateCharacterAbility)
     ):
         return USELESS
+    if action.cost is not None:
+        return _purchase(view, action.command, action.cost)
     return _price(view, action.command)
 
 
@@ -291,6 +293,13 @@ def _use(view: Observation, card: CardView, target: AnyTarget | None) -> float:
 # ── Commands ────────────────────────────────────────────────────────────────
 
 
+def _purchase(view: Observation, command: Command, cost: int) -> float:
+    """Declare only what it can pay now. Every treasure has the same price here."""
+    if isinstance(command, DeclarePurchase):
+        return TREASURE if cost <= _me(view).cents else USELESS
+    return -cost  # so the cheapest choice is the best, and the deck ties with the shop
+
+
 def _price(view: Observation, command: Command) -> float:
     match command:
         case PlayLoot(card_ref, target):
@@ -315,7 +324,6 @@ _FIXED: dict[type[Command], float] = {
     EndTurn: END_TURN,
     DeclareAttack: ATTACK,
     AttackMonsterDeck: 0,  # better than a losing fight
-    BuyShop: TREASURE,
     DeclineDecision: 0,
 }
 

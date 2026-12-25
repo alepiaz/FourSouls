@@ -44,6 +44,7 @@ from foursouls.rulesets.common.effects import GainCentsEffect
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
+    choose_purchase,
     complete_turn,
     pass_death,
     place_die,
@@ -254,7 +255,7 @@ ROLL_LISTENER_TEST:
     c.gain_treasure(first)
     game = setup(monkeypatch, [2], [a, b, c], [], shop=[shop])
     assert len(game.event_dispatcher.subscriptions_for(RollFinalized)) == 1
-    submit(game, BuyShop(0))
+    choose_purchase(game, BuyShop(0))
     if game.stack.top() is not None:
         cycle(game)
     for _ in range(2):

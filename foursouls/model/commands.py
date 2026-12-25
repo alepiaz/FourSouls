@@ -47,7 +47,21 @@ class ActivateCharacterAbility(Command):
 
 
 @dataclass(frozen=True, slots=True)
+class DeclarePurchase(Command):
+    kind: str = "DECLARE_PURCHASE"
+
+
+@dataclass(frozen=True, slots=True)
+class BuyTreasureDeck(Command):
+    """Choose the unseen top card of the treasure deck for a declared purchase."""
+
+    kind: str = "BUY_TREASURE_DECK"
+
+
+@dataclass(frozen=True, slots=True)
 class BuyShop(Command):
+    """Choose a shop item for a declared purchase."""
+
     slot_index: int
     kind: str = "BUY_SHOP"
 

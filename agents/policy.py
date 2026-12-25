@@ -4,6 +4,8 @@ from foursouls.engine.observation import Observation
 from foursouls.model.commands import (
     AttackMonster,
     AttackMonsterDeck,
+    BuyShop,
+    BuyTreasureDeck,
     Command,
     DeclareAttack,
     PassPriority,
@@ -19,8 +21,9 @@ def choose(
     commands = tuple(action.command for action in view.actions)
     if view.decision is not None and commands:
         return commands[0]
-    order = _priority(view)
-    for kind in (*order, *preferred, AttackMonster, AttackMonsterDeck, PassPriority):
+    # A declared attack or purchase offers nothing but its choices.
+    choices = (AttackMonster, AttackMonsterDeck, BuyShop, BuyTreasureDeck)
+    for kind in (*_priority(view), *preferred, *choices, PassPriority):
         for command in commands:
             if isinstance(command, kind) and _usable(command):
                 return command
