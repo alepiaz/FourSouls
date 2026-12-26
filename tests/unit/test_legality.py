@@ -239,9 +239,8 @@ def test_buy_illegal_without_a_declaration():
     assert not any(isinstance(c, BuyShop) for c in cmds)
 
 
-def test_declaration_illegal_with_insufficient_cents():
-    g = _game_with_shop(cents=TREASURE_COST - 1, choosing=False)
-    assert DeclarePurchase() not in legal_commands(g)
+def test_declaration_does_not_depend_on_the_cents():
+    assert DeclarePurchase() in legal_commands(_game_with_shop(cents=0, choosing=False))
 
 
 def test_declaration_illegal_after_purchase_already_used():

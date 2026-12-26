@@ -198,6 +198,16 @@ def _bindings(game, card):
     ]
 
 
+def _declared_price(game):
+    """Read the lowest price, which the declaration shows."""
+    (price,) = [
+        a.metadata["cost"]
+        for a in game.get_legal_actions()
+        if a.key == "declare_purchase"
+    ]
+    return price
+
+
 def _buy_cost(game):
     """Read the shop prices, which show only after a declaration."""
     if DeclarePurchase() in game.legal_commands():
@@ -471,36 +481,34 @@ def test_steamy_sale_makes_shop_items_cost_five_less(monkeypatch):
     game.assert_card_conservation()
 
 
-def test_steamy_sale_requires_the_reduced_price_and_does_not_refund(monkeypatch):
+@pytest.mark.parametrize(("cents", "offered"), [(4, {}), (5, {0: 5})])
+def test_steamy_sale_requires_the_reduced_price(monkeypatch, cents, offered):
     game = _world(
         monkeypatch,
         items={A: [("sale", STEAMY_SALE)]},
         shop=[DRY_BABY],
-        cents={A: 4},
+        cents={A: cents},
     )
-    assert _buy_cost(game) == {}
-    _rejected(game, DeclarePurchase(), A)
-    assert game.state.get_player(A).cents == 4
-    # Off-turn seats cannot buy either, before or after the declaration.
+    # Off-turn seats cannot buy, before or after the declaration.
     _rejected(game, DeclarePurchase(), B)
-    game.state.get_player(A).cents = 5
-    assert _buy_cost(game) == {0: 5}
+    assert _buy_cost(game) == offered
     _rejected(game, BuyShop(0), B)
+    assert game.state.get_player(A).cents == cents
 
 
-def test_steamy_sale_discount_is_only_for_its_controller(monkeypatch):
+@pytest.mark.parametrize(("cents", "offered"), [(9, {}), (10, {0: 10})])
+def test_steamy_sale_discount_is_only_for_its_controller(monkeypatch, cents, offered):
     game = _world(
         monkeypatch,
         items={A: [("sale", STEAMY_SALE)]},
         shop=[DRY_BABY],
-        cents={B: 9},
+        cents={B: cents},
     )
     complete_turn(game)
     reach_action(game)
     assert game.state.active_player_id == B
-    assert _buy_cost(game) == {}
-    game.state.get_player(B).cents = 10
-    assert _buy_cost(game) == {0: 10}
+    assert _declared_price(game) == 10
+    assert _buy_cost(game) == offered
 
 
 @pytest.mark.parametrize("copies", [2, 3])
@@ -549,15 +557,10 @@ def test_steamy_sale_stops_when_the_item_leaves_play(monkeypatch):
         cents={A: 5},
     )
     item = _ref("sale", STEAMY_SALE)
-    (cost,) = [
-        a.metadata["cost"]
-        for a in game.get_legal_actions()
-        if a.key == "declare_purchase"
-    ]
-    assert cost == 5
+    assert _declared_price(game) == 5
     _steal(game, item)
+    assert _declared_price(game) == 10
     assert _buy_cost(game) == {}
-    _rejected(game, DeclarePurchase(), A)
     assert [t.player_id for t in _bindings(game, item)] == [B]
     assert len(_locations(game, item)) == 1
     game.assert_card_conservation()

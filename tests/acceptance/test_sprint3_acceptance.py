@@ -23,7 +23,7 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import TREASURE_COST
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import choose_purchase, complete_turn
+from tests.roll_support import choose_purchase, complete_turn, pass_cycle
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -83,15 +83,14 @@ def _resolve_stack(g) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_buy_legal_once_player_has_enough_cents():
-    """DeclarePurchase is offered only after the player has enough cents."""
+def test_buy_succeeds_once_player_has_enough_cents():
+    """A purchase can be declared without the money, which a response can bring."""
     g = _new_game(starting_cents=TREASURE_COST - 1, p1_coins=1)
     _advance_to_action(g)
 
-    # Not enough yet
-    assert not any(isinstance(c, DeclarePurchase) for c in g.legal_commands())
+    g.step(DeclarePurchase())
 
-    # Play a coin to reach TREASURE_COST
+    # Play a coin in response to reach TREASURE_COST
     coin = next(
         c for c in g.state.get_player(PlayerId("P1")).hand if c.card_id == LOOT_COIN
     )
@@ -99,7 +98,9 @@ def test_buy_legal_once_player_has_enough_cents():
     _resolve_stack(g)
 
     assert g.state.get_player(PlayerId("P1")).cents == TREASURE_COST
-    assert any(isinstance(c, DeclarePurchase) for c in g.legal_commands())
+    pass_cycle(g)
+    g.step(BuyShop(slot_index=g.zones.shop_slots.filled_indices()[0]))
+    assert g.state.get_player(PlayerId("P1")).cents == 0
 
 
 def test_cannot_buy_twice_same_turn():
@@ -228,9 +229,6 @@ def test_loot_and_buy_coexist_in_same_turn():
     g.state.get_player(PlayerId("P1")).hand.append(coin)
     _advance_to_action(g)
 
-    # Not enough cents yet
-    assert not any(isinstance(c, DeclarePurchase) for c in g.legal_commands())
-
     # Play coin → now have enough
     g.step(PlayLoot(card_ref=coin))
     _resolve_stack(g)
@@ -281,7 +279,7 @@ def test_sprint3_integration_full_flow():
         → P2 becomes active
       P2 passes through their turn (pass-bot)
       P1 starts second turn
-        → can buy again (has 0 cents so DeclarePurchase is not in legal_commands,
+        → can buy again (has 0 cents so the purchase would fail,
           but purchase_used is False — limit is financial, not mechanical)
     """
     coin = _coin("int-coin")

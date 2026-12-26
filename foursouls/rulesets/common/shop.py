@@ -108,7 +108,7 @@ def _declare(game: Game) -> None:
 def open_purchase_choice(game: Game) -> None:
     """Let the active player choose, after every player has passed.
 
-    The purchase ends here if a response left nothing that the player can pay.
+    The purchase ends here if there is nothing that the player can pay.
     """
     from foursouls.rulesets.common.legality import cheapest_purchase, purchase_choices
 

@@ -488,7 +488,9 @@ def _purchase(
         from foursouls.rulesets.common.legality import cheapest_purchase
 
         key, cost = "declare_purchase", cheapest_purchase(game)
-        description = f"Declare a purchase (from {cost}\u00a2)"
+        missing = (cost or 0) - game.state.get_player(game.state.active_player_id).cents
+        short = f", you still need {missing}\u00a2" if missing > 0 else ""
+        description = f"Declare a purchase (from {cost}\u00a2{short})"
     return LegalAction(key, cmd.kind, description, cmd, {"cost": cost})
 
 

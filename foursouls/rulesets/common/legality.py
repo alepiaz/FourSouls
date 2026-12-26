@@ -182,9 +182,11 @@ def legal_commands(game: Game) -> List[Command]:
         if targets:
             cmds.append(DeclareAttack())
         active = state.get_player(state.active_player_id)
-        if state.turn_flags.purchases_used < purchase_limit(
-            active
-        ) and purchase_choices(game):
+        # Cents can still arrive in response, so being short does not matter yet.
+        if (
+            state.turn_flags.purchases_used < purchase_limit(active)
+            and cheapest_purchase(game) is not None
+        ):
             cmds.append(DeclarePurchase())
 
     character = state.get_player(game.priority.current()).character

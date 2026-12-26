@@ -199,7 +199,6 @@ def test_only_the_active_player_buys():
 
 def test_purchase_is_available_again_on_the_next_turn():
     game = world(cents=20)
-    game.state.get_player(B).cents = 10
     choose_purchase(game, BuyTreasureDeck(), actor=A)
     complete_turn(game)
     reach_action(game)
@@ -214,17 +213,19 @@ def test_purchase_is_available_again_on_the_next_turn():
 # ── Responses ───────────────────────────────────────────────────────────────
 
 
-def test_money_can_arrive_in_response():
-    # Enough for the shop, so A may declare. The deck needs the coin.
-    game = world(cents=9, items=[STEAMY_SALE], hand=[LOOT_COIN])
+@pytest.mark.parametrize(
+    ("items", "choice"), [([], BuyShop(0)), ([STEAMY_SALE], BuyTreasureDeck())]
+)
+def test_money_can_arrive_in_response(items, choice):
+    game = world(cents=9, items=items, hand=[LOOT_COIN])
     game.step(DeclarePurchase(), actor=A)
     game.step(PlayLoot(ref("a-hand-0", LOOT_COIN)), actor=A)
     pass_cycle(game)
     assert game.purchase_declared and not game.purchase_choice_pending
     pass_cycle(game)
-    choose_purchase(game, BuyTreasureDeck(), actor=A)
+    choose_purchase(game, choice, actor=A)
     assert game.state.get_player(A).cents == 0
-    assert len(game.state.get_player(A).items) == 2
+    assert len(game.state.get_player(A).items) == len(items) + 1
 
 
 def test_death_of_the_buyer_stops_the_declared_purchase():
@@ -271,30 +272,35 @@ def test_forced_end_of_turn_stops_the_declared_purchase():
     ("items", "cheapest"),
     [([], 10), ([STEAMY_SALE], 5), ([STEAMY_SALE] * 2, 0)],
 )
-def test_declaration_needs_the_money_for_the_cheapest_choice(items, cheapest):
+def test_money_is_needed_for_the_choice_and_not_for_the_declaration(items, cheapest):
     if cheapest:
         game = world(cents=cheapest - 1, items=items)
-        assert DeclarePurchase not in kinds(game)
+        game.step(DeclarePurchase(), actor=A)
+        assert pass_cycle(game).events[-1] == PurchaseFailed(A, cheapest)
+        assert game.state.get_player(A).cents == cheapest - 1
+        assert len(game.state.get_player(A).items) == len(items)
         rejected(game, DeclarePurchase(), A)
     game = world(cents=cheapest, items=items)
-    assert DeclarePurchase in kinds(game)
     choose_purchase(game, BuyShop(0), actor=A)
     assert game.state.get_player(A).cents == 0
 
 
-def test_shop_discount_does_not_open_a_purchase_from_the_deck_alone():
+@pytest.mark.parametrize(("cents", "choices"), [(9, []), (10, [BuyTreasureDeck()])])
+def test_shop_discount_does_not_help_if_only_the_deck_is_left(cents, choices):
     game = world(
-        cents=9, items=[STEAMY_SALE], treasures=[DRY_BABY, DRY_BABY, MEAT_BANG]
+        cents=cents, items=[STEAMY_SALE], treasures=[DRY_BABY, DRY_BABY, MEAT_BANG]
     )
     slots = game.zones.shop_slots
     for index in slots.filled_indices():
         card = slots.get(index)
         slots.clear(index)
         acquire_treasure(game, B, card)
-    rejected(game, DeclarePurchase(), A)
-    game.state.get_player(A).cents = 10
-    choose_purchase(game, BuyTreasureDeck(), actor=A)
-    assert game.state.get_player(A).cents == 0
+    assert _costs(game) == {"declare_purchase": 10}
+    game.step(DeclarePurchase(), actor=A)
+    events = pass_cycle(game).events
+    assert (PurchaseFailed(A, 10) in events) == (not choices)
+    if choices:
+        assert game.legal_commands() == choices
 
 
 def lose_a_cent_in_response(game, monkeypatch):
@@ -437,9 +443,8 @@ def test_nobody_learns_the_top_card_before_it_is_bought():
 
 
 def test_failed_purchase_of_the_deck_does_not_name_the_card():
-    game = world(treasures=[DRY_BABY, DRY_BABY, MEAT_BANG])
+    game = world(cents=9, treasures=[DRY_BABY, DRY_BABY, MEAT_BANG])
     game.step(DeclarePurchase(), actor=A)
-    game.state.get_player(A).cents = 9
     hidden = str(game.zones.treasure_deck.peek().instance_id)
     assert hidden not in repr(game.observe(A)) + repr(game.observe(B))
     events = pass_cycle(game).events
@@ -467,6 +472,16 @@ def test_menu_and_page_offer_the_declaration_and_both_choices():
     scene = draw(view, 1)
     assert [offer.at for offer in scene.offers] == ["shop:0", "shop:1", "pile:treasure"]
     assert "pile:treasure" in {pile.place for pile in scene.piles}
+
+
+@pytest.mark.parametrize(
+    ("cents", "price"), [(8, "from 10¢, you still need 2¢"), (10, "from 10¢")]
+)
+def test_menu_and_page_warn_that_cents_are_missing(cents, price):
+    view = world(cents=cents).observe(A)
+    label = f"Declare a purchase ({price})"
+    assert label in [option.label for option in build_menu(view)]
+    assert label in [offer.text for offer in draw(view, 1).offers]
 
 
 def test_text_says_that_the_card_came_from_the_deck():
@@ -524,10 +539,11 @@ def test_game_saved_during_a_purchase_continues(tmp_path):
     saved = table()
     earn = scoring_policy(RNG(1))
     for _ in range(500):
-        if DeclarePurchase() in saved.game.legal_commands():
-            break
         seat = saved.game.acting_seat
-        saved.play(seat, earn(saved.game.observe(seat)))
+        command = earn(saved.game.observe(seat))
+        if command == DeclarePurchase():
+            break
+        saved.play(seat, command)
     path = tmp_path / "game.json"
     for command in (DeclarePurchase(), PassPriority(), PassPriority()):
         saved.play(saved.game.acting_seat, command)
