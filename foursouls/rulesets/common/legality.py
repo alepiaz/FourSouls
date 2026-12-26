@@ -125,35 +125,28 @@ def _ordinary_attack_available(game: Game) -> bool:
     )
 
 
-def purchase_choices(game: Game) -> list[Command]:
-    """Return what a declared purchase can choose, whatever the player can pay."""
+def _purchase_prices(game: Game) -> list[tuple[Command, int]]:
+    """Return everything for sale with its price now."""
     if game.zones is None:
         return []
-    choices: list[Command] = [
-        BuyShop(index) for index in game.zones.shop_slots.filled_indices()
+    in_shop = shop_cost(game.state.get_player(game.state.active_player_id))
+    prices: list[tuple[Command, int]] = [
+        (BuyShop(index), in_shop) for index in game.zones.shop_slots.filled_indices()
     ]
     if game.zones.draw_source("treasure", game.rng).available():
-        choices.append(BuyTreasureDeck())
-    return choices
+        prices.append((BuyTreasureDeck(), TREASURE_COST))
+    return prices
+
+
+def purchase_choices(game: Game) -> list[Command]:
+    """Return what the active player can pay now, which is all a purchase offers."""
+    cents = game.state.get_player(game.state.active_player_id).cents
+    return [command for command, price in _purchase_prices(game) if price <= cents]
 
 
 def cheapest_purchase(game: Game) -> int | None:
-    """Return the lowest price of the choices, or None if nothing can be bought."""
-    in_shop = shop_cost(game.state.get_player(game.state.active_player_id))
-    prices = [
-        in_shop if isinstance(choice, BuyShop) else TREASURE_COST
-        for choice in purchase_choices(game)
-    ]
-    return min(prices, default=None)
-
-
-def _can_declare_purchase(game: Game) -> bool:
-    """Ask for the money of the cheapest choice. Each choice checks its own cost."""
-    active = game.state.get_player(game.state.active_player_id)
-    if game.state.turn_flags.purchases_used >= purchase_limit(active):
-        return False
-    cheapest = cheapest_purchase(game)
-    return cheapest is not None and active.cents >= cheapest
+    """Return the lowest price, or None if nothing is for sale."""
+    return min((price for _, price in _purchase_prices(game)), default=None)
 
 
 def legal_commands(game: Game) -> List[Command]:
@@ -188,7 +181,10 @@ def legal_commands(game: Game) -> List[Command]:
             cmds.append(EndTurn())
         if targets:
             cmds.append(DeclareAttack())
-        if _can_declare_purchase(game):
+        active = state.get_player(state.active_player_id)
+        if state.turn_flags.purchases_used < purchase_limit(
+            active
+        ) and purchase_choices(game):
             cmds.append(DeclarePurchase())
 
     character = state.get_player(game.priority.current()).character

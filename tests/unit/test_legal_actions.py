@@ -242,12 +242,11 @@ def test_declared_purchase_offers_only_its_choices():
     assert set(_actions_by_kind(g)) == {"BUY_SHOP"}
 
 
-def test_buy_shop_warns_when_the_cents_are_gone():
+def test_buy_shop_absent_when_broke():
     g = _game_in_action(shop=[_treasure(0)], cents=TREASURE_COST)
     declare_purchase(g)
     g.state.get_player(g.state.active_player_id).cents = 0
-    (a,) = _actions_by_kind(g)["BUY_SHOP"]
-    assert a.description.endswith("(10\u00a2, you cannot pay: the purchase fails)")
+    assert "BUY_SHOP" not in _actions_by_kind(g)
 
 
 def test_buy_shop_key_encodes_slot():

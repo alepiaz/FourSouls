@@ -106,20 +106,21 @@ def _declare(game: Game) -> None:
 
 
 def open_purchase_choice(game: Game) -> None:
-    """Let the active player choose, after every player has passed."""
-    from foursouls.rulesets.common.legality import purchase_choices
+    """Let the active player choose, after every player has passed.
+
+    The purchase ends here if a response left nothing that the player can pay.
+    """
+    from foursouls.rulesets.common.legality import cheapest_purchase, purchase_choices
 
     game.purchase_declared = False
     game.purchase_choice_pending = bool(purchase_choices(game))
     if not game.purchase_choice_pending:
-        game.log.append(PurchaseFailed(game.state.active_player_id, None))
+        cost = cheapest_purchase(game)
+        game.log.append(PurchaseFailed(game.state.active_player_id, cost))
 
 
 def _buy(game: Game, slot_index: int | None) -> None:
-    """Buy the item in a shop slot, or the top card of the deck if there is no slot.
-
-    The cost is what the choice costs now. The player who cannot pay it buys nothing.
-    """
+    """Buy the item in a shop slot, or the top card of the deck if there is no slot."""
     zones = game.zones
     if zones is None:
         raise RuntimeError("a purchase requires game zones")
@@ -131,9 +132,6 @@ def _buy(game: Game, slot_index: int | None) -> None:
     cost = TREASURE_COST if visible is None else shop_cost(active)
     reason = "treasure_deck_buy" if visible is None else "shop_buy"
     game.purchase_choice_pending = False
-    if active.cents < cost:
-        game.log.append(PurchaseFailed(active_id, cost))
-        return
 
     def commit(amount: int) -> None:
         if amount == 0:

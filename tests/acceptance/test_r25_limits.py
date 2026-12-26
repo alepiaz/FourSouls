@@ -256,16 +256,16 @@ def test_shop_reprices_when_discount_leaves_in_response(limits, cents):
     assert discounted.metadata["cost"] == 6
     step(game, discounted.command)
     steal_limits(game)
-    while not game.purchase_choice_pending:
-        step(game, PassPriority())
-    (repriced,) = offer(game, BuyShop)
-    assert repriced.metadata["cost"] == 10
-    events = step(game, repriced.command).events
+    events = pass_cycle(game).events
     if cents == 9:
         assert PurchaseFailed(active.player_id, 10) in events
+        assert not offer(game, BuyShop)
         assert active.cents == 9
         assert game.zones.shop_slots.get(0) is not None
     else:
+        (repriced,) = offer(game, BuyShop)
+        assert repriced.metadata["cost"] == 10
+        events = step(game, repriced.command).events
         assert any(isinstance(event, ShopBought) for event in events)
         assert active.cents == 0
     assert not offer(game, DeclarePurchase)

@@ -281,7 +281,7 @@ class PurchaseFailed(Event):
     """
 
     player_id: PlayerId
-    cost: int | None  # what the player could not pay, or None if nothing was left
+    cost: int | None  # the lowest price, which they cannot pay, or None if none is left
 
 
 @dataclass(frozen=True, slots=True)

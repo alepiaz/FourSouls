@@ -1714,7 +1714,7 @@ The rules that depend on this zone:
 ## Pay
 
 **"To pay ¢: move from your pool to specified pool. Can't pay what you don't have."**
-- ✅ A purchase checks its cost after the choice and buys nothing if the player cannot pay it. [Purchase](foursouls/rulesets/common/shop.py)
+- ✅ A purchase offers only what the player can pay at the moment of the choice. [Purchase](foursouls/rulesets/common/shop.py)
 - ❌ No general `PayCentsEffect(player_id, amount, destination_pool)` for arbitrary card costs. Each cost-paying site is hardcoded. [Easy] — add a reusable effect.
 
 **"To pay HP: you lose that much HP. Can't pay if not enough HP."**
@@ -1875,7 +1875,7 @@ The rules that depend on this zone:
 
 ## Purchasing
 
-Followed since the [purchase declaration](#r234-purchase-declaration): the declaration with its responses, the choice between a shop item and the top of the treasure deck, and the cost after the choice. No registered card triggers on a declared purchase, so abilities cannot listen to it yet.
+Followed since the [purchase declaration](#r234-purchase-declaration): the declaration with its responses, and the choice between a shop item and the top of the treasure deck. No registered card triggers on a declared purchase, so abilities cannot listen to it yet.
 
 ---
 
@@ -2006,24 +2006,24 @@ A purchase follows the [rulebook](https://foursouls.com/rules/extended-rulebook/
 
 1. **Declare.** The active player declares a purchase in the action phase, with an empty stack and no attack in progress. `DeclarePurchase` is offered only if the player can pay the cheapest choice at that moment.
 2. **Respond.** Priority passes to every player. The active player can respond too.
-3. **Choose.** The choice is mandatory: `BuyShop(slot)` or `BuyTreasureDeck`. Only the active player makes it, and nobody can respond to it.
-4. **Pay.** The cost is read at this moment: 10¢, less any discount for shop items. If the player can pay, the card becomes an item and an empty shop slot is refilled. If not, the player buys nothing and pays nothing.
+3. **Choose.** The choice is mandatory: `BuyShop(slot)` or `BuyTreasureDeck`. Only what the player can pay now is offered. Only the active player chooses, and nobody can respond.
+4. **Pay.** The player pays 10¢, less any discount for shop items. The card becomes an item, and an empty shop slot is refilled.
 
 | Case | Result |
 |---|---|
 | Not enough cents for any choice | No declaration is offered, even with loot in hand that gives cents. Play the loot first. |
-| The choice costs more than the player has | The purchase ends. This happens when cents are lost in response, or when only the shop discount made the declaration possible and the player chooses the deck. The menu says so before the choice. |
+| Cents lost in response | What became too expensive is not offered. If nothing can be paid any more, the purchase ends without a choice. |
 | A purchase that buys nothing | It still uses up the purchase of the turn. |
 | The buyer dies in response | The purchase stops and the turn ends. |
-| Steamy Sale! | Shop items cost 5¢ less. The top card still costs 10¢. |
+| Steamy Sale! | Shop items cost 5¢ less. The top card still costs 10¢, so with 5¢ to 9¢ only the shop is offered. |
 | Empty treasure deck | The discard is shuffled into a new deck. If both are empty, only the shop is offered. |
 | Nothing at all to buy | No declaration is offered. If the last treasure leaves in response, the purchase ends. |
 
-**Maintainer rulings, 25 December 2026.** A player cannot declare a purchase without the cents for it. With different prices, the engine asks for the lowest one. The rulebook checks the cost only after the choice, and does not say whether a player without the cents may declare. A purchase that fails uses up the purchase of the turn. The rulebook does not say this for a purchase. It does for attacks: after a cancelled attack, another one needs an additional attack.
+**Maintainer rulings, 25 and 26 December 2026.** A player cannot declare a purchase without the cents for the cheapest choice, and cannot choose a card without the cents for it. The rulebook checks the cost only after the choice, and lets the purchase fail there. A purchase that fails uses up the purchase of the turn. The rulebook does not say this for a purchase. It does for attacks: after a cancelled attack, another one needs an additional attack.
 
 **Hidden card.** No offer, event or view names the top card before it is paid. After that it is an item in play, and everyone sees it.
 
-**Bots.** The economy and scoring bots declare whenever they may. The scoring bot then takes the cheapest one. At equal cost it draws between the shop items and the deck.
+**Bots.** The economy and scoring bots declare whenever they may. The scoring bot then takes the cheapest choice. At equal cost it draws between the shop items and the deck.
 
 **Compatibility.**
 

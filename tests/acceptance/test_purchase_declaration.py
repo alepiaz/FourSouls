@@ -297,42 +297,61 @@ def test_shop_discount_does_not_open_a_purchase_from_the_deck_alone():
     assert game.state.get_player(A).cents == 0
 
 
-@pytest.mark.parametrize("command", [BuyShop(0), BuyTreasureDeck()])
-def test_choice_that_cannot_be_paid_ends_and_uses_up_the_purchase(command, monkeypatch):
+def lose_a_cent_in_response(game, monkeypatch):
+    """Blank Rune with a 1 gives A one cent, and Cursed Keeper Head takes two."""
+    monkeypatch.setattr(RNG, "roll_d6", lambda _: 1)
+    game.step(DeclarePurchase(), actor=A)
+    game.step(PlayLoot(ref("a-hand-0", BLANK_RUNE)), actor=A)
+    events = []
+    while game.purchase_declared:
+        events.extend(pass_cycle(game).events)
+    assert game.state.get_player(A).cents == 9
+    return events
+
+
+def test_purchase_ends_and_is_used_up_if_no_choice_can_be_paid(monkeypatch):
     game = world(cents=10, hand=[BLANK_RUNE], monster=CURSED_KEEPER_HEAD)
     before = list(game.zones.shop_slots.slots), list(game.zones.treasure_deck.cards)
-    game.step(DeclarePurchase(), actor=A)
-    # A rolls a 1 in response: Blank Rune gives 1 cent, Cursed Keeper Head takes 2.
-    monkeypatch.setattr(RNG, "roll_d6", lambda _: 1)
-    game.step(PlayLoot(ref("a-hand-0", BLANK_RUNE)), actor=A)
-    while not game.purchase_choice_pending:
-        pass_cycle(game)
-    assert game.step(command, actor=A).events == (PurchaseFailed(A, 10),)
-    assert game.state.get_player(A).cents == 9
+    assert lose_a_cent_in_response(game, monkeypatch)[-1] == PurchaseFailed(A, 10)
+    # No choice opens, and the turn goes on.
+    assert {DeclareAttack, EndTurn} <= kinds(game)
+    for command in (BuyShop(0), BuyTreasureDeck()):
+        rejected(game, command, A)
     assert game.state.get_player(A).items == []
     after = list(game.zones.shop_slots.slots), list(game.zones.treasure_deck.cards)
     assert after == before
     game.state.get_player(A).cents = 20  # so only the used purchase stands in the way
     rejected(game, DeclarePurchase(), A)
-    assert {DeclareAttack, EndTurn} <= kinds(game)
 
 
-def test_steamy_sale_does_not_apply_to_the_deck():
-    def table():
-        game = world(cents=9, items=[STEAMY_SALE])
-        assert _costs(game) == {"declare_purchase": 5}
-        declare_purchase(game)
-        assert _costs(game) == {"buy:0": 5, "buy:1": 5, "buy_deck": 10}
-        return game
+def test_choice_that_a_response_made_too_dear_is_not_offered(monkeypatch):
+    game = world(
+        cents=10, items=[STEAMY_SALE], hand=[BLANK_RUNE], monster=CURSED_KEEPER_HEAD
+    )
+    lose_a_cent_in_response(game, monkeypatch)
+    assert game.legal_commands() == [BuyShop(0), BuyShop(1)]
+    rejected(game, BuyTreasureDeck(), A)
 
-    game = table()
-    assert game.step(BuyTreasureDeck(), actor=A).events == (PurchaseFailed(A, 10),)
-    assert game.state.get_player(A).cents == 9
-    # The shop still costs 5, but the failed purchase was the one of this turn.
-    rejected(game, DeclarePurchase(), A)
-    game = table()
-    game.step(BuyShop(0), actor=A)
-    assert game.state.get_player(A).cents == 4
+
+@pytest.mark.parametrize(
+    ("cents", "costs"),
+    [
+        (9, {"buy:0": 5, "buy:1": 5}),
+        (10, {"buy:0": 5, "buy:1": 5, "buy_deck": 10}),
+    ],
+)
+def test_steamy_sale_does_not_apply_to_the_deck(cents, costs):
+    game = world(cents=cents, items=[STEAMY_SALE])
+    assert _costs(game) == {"declare_purchase": 5}
+    declare_purchase(game)
+    assert _costs(game) == costs
+    if cents == 9:
+        rejected(game, BuyTreasureDeck(), A)
+        game.step(BuyShop(0), actor=A)
+        assert game.state.get_player(A).cents == 4
+    else:
+        game.step(BuyTreasureDeck(), actor=A)
+        assert game.state.get_player(A).cents == 0
 
 
 def _costs(game):
@@ -418,20 +437,20 @@ def test_nobody_learns_the_top_card_before_it_is_bought():
 
 
 def test_failed_purchase_of_the_deck_does_not_name_the_card():
-    game = world(
-        cents=5, items=[STEAMY_SALE], treasures=[DRY_BABY, DRY_BABY, MEAT_BANG]
-    )
-    declare_purchase(game)
+    game = world(treasures=[DRY_BABY, DRY_BABY, MEAT_BANG])
+    game.step(DeclarePurchase(), actor=A)
+    game.state.get_player(A).cents = 9
     hidden = str(game.zones.treasure_deck.peek().instance_id)
     assert hidden not in repr(game.observe(A)) + repr(game.observe(B))
-    events = game.step(BuyTreasureDeck(), actor=A).events
+    events = pass_cycle(game).events
     assert PurchaseFailed(A, 10) in game.observe(B).events
+    assert "A buys nothing: cannot pay 10c" in render_events(events)
     assert hidden not in repr(events)
     assert hidden not in repr(game.observe(A)) + repr(game.observe(B))
 
 
 def test_menu_and_page_offer_the_declaration_and_both_choices():
-    game = world(cents=9, items=[STEAMY_SALE])
+    game = world(cents=10, items=[STEAMY_SALE])
     labels = [option.label for option in build_menu(game.observe(A))]
     assert "Declare a purchase (from 5¢)" in labels
     text = render_events(game.step(DeclarePurchase(), actor=A).events)
@@ -443,13 +462,11 @@ def test_menu_and_page_offer_the_declaration_and_both_choices():
     assert [child.label for child in buy.children] == [
         "Buy Dry Baby (5¢)",
         "Buy Dry Baby (5¢)",
-        "Buy the top card of the treasure deck (10¢, you cannot pay: the purchase fails)",
+        "Buy the top card of the treasure deck (10¢)",
     ]
     scene = draw(view, 1)
     assert [offer.at for offer in scene.offers] == ["shop:0", "shop:1", "pile:treasure"]
     assert "pile:treasure" in {pile.place for pile in scene.piles}
-    text = render_events(game.step(BuyTreasureDeck(), actor=A).events)
-    assert "A buys nothing: cannot pay 10c" in text
 
 
 def test_text_says_that_the_card_came_from_the_deck():
@@ -464,14 +481,12 @@ def test_text_says_that_the_card_came_from_the_deck():
 
 
 @pytest.mark.parametrize("name", POLICIES)
-@pytest.mark.parametrize("cents", [0, 10])
-def test_every_bot_can_take_over_a_declared_purchase(name, cents):
+def test_every_bot_can_take_over_a_declared_purchase(name):
     game = world(cents=10)
     declare_purchase(game)
-    game.state.get_player(A).cents = cents
     command = POLICIES[name](RNG(1))(game.observe(A))
     game.step(command, actor=A)
-    assert len(game.state.get_player(A).items) == (cents == 10)
+    assert len(game.state.get_player(A).items) == 1
 
 
 @pytest.mark.parametrize("name", ["economy", "scoring"])

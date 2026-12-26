@@ -483,22 +483,13 @@ def _purchase(
     if isinstance(cmd, BuyTreasureDeck):
         # The card is unknown to every player, so nothing here may name it.
         key, cost = "buy_deck", TREASURE_COST
-        price = _price_label(game, cost)
-        description = f"Buy the top card of the treasure deck {price}"
+        description = f"Buy the top card of the treasure deck ({cost}\u00a2)"
     else:
         from foursouls.rulesets.common.legality import cheapest_purchase
 
         key, cost = "declare_purchase", cheapest_purchase(game)
         description = f"Declare a purchase (from {cost}\u00a2)"
     return LegalAction(key, cmd.kind, description, cmd, {"cost": cost})
-
-
-def _price_label(game: Game, cost: int) -> str:
-    """Show a price, and warn that a choice the player cannot pay buys nothing."""
-    short = game.state.get_player(game.state.active_player_id).cents < cost
-    return f"({cost}\u00a2" + (
-        ", you cannot pay: the purchase fails)" if short else ")"
-    )
 
 
 def _buy_shop(game: Game, cmd: BuyShop) -> LegalAction:
@@ -510,9 +501,9 @@ def _buy_shop(game: Game, cmd: BuyShop) -> LegalAction:
             item_id = str(card_ref.card_id)
     item_name = pretty_name(item_id) if item_id else None
     if item_name:
-        description = f"Buy {item_name} {_price_label(game, cost)}"
+        description = f"Buy {item_name} ({cost}\u00a2)"
     else:
-        description = f"Buy ? [slot {cmd.slot_index}] {_price_label(game, cost)}"
+        description = f"Buy ? [slot {cmd.slot_index}] ({cost}\u00a2)"
     return LegalAction(
         key=f"buy:{cmd.slot_index}",
         kind=cmd.kind,
