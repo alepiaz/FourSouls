@@ -95,6 +95,7 @@ from foursouls.rulesets.common.setup import setup_game
 from tests.acceptance.test_viewer_cli import RAW_IDENTIFIER, menu_labels
 from tests.roll_support import (
     choose_attack,
+    choose_purchase,
     complete_turn,
     pass_cycle,
     reach_action,
@@ -1015,7 +1016,7 @@ def test_item_listens_from_its_purchase_until_it_leaves_play(monkeypatch, card):
     assert _locations(game, ref) == ["shop_slots[0]"]
     _rejected(game, BuyShop(0), B)
     assert NAMES[card] in _public(game, B)
-    _step(game, BuyShop(0), A)
+    choose_purchase(game, BuyShop(0))
     _settle(game)
     assert _subscriptions(game, ref) == [(PRINTED[card][0], A)]
     # The character's own starting item comes first.

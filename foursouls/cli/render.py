@@ -40,6 +40,9 @@ if TYPE_CHECKING:
         ItemVoteCast,
         LootPlayed,
         PileObserved,
+        PurchaseDeclared,
+        PurchaseFailed,
+        ShopBought,
     )
     from foursouls.model.refs import CardRef
     from foursouls.model.rolls import RollView
@@ -76,6 +79,8 @@ def render_event(
         PhaseChanged,
         PlayerDied,
         PriorityPassed,
+        PurchaseDeclared,
+        PurchaseFailed,
         RollCancelled,
         RollFinalized,
         RollModified,
@@ -125,8 +130,8 @@ def render_event(
     if isinstance(e, (CoinsLost, CoinsSpent)):
         verb = {CoinsLost: "loses", CoinsSpent: "spends"}[type(e)]
         return f"  > {e.player_id} {verb} {e.amount}c"
-    if isinstance(e, ShopBought):
-        return f"  > {e.player_id} buys {pretty_name(e.card_ref.card_id)} ({e.cost}c)"
+    if isinstance(e, (PurchaseDeclared, PurchaseFailed, ShopBought)):
+        return f"  > {e.player_id} {_purchase_phrase(e)}"
     if isinstance(e, (ItemActivated, CharacterActivated)):
         if e.source == "character:tap_ability":
             return f"  > {e.player_id} taps character (+1 loot play queued)"
@@ -179,6 +184,19 @@ def render_event(
         return f"  > {e.player_id} reached {e.soul_count} soul value."
 
     return _render_result_event(e, debug)
+
+
+def _purchase_phrase(event: PurchaseDeclared | PurchaseFailed | ShopBought) -> str:
+    from foursouls.engine.events import PurchaseDeclared, ShopBought
+
+    if isinstance(event, ShopBought):
+        deck = " from the top of the treasure deck" if event.slot_index is None else ""
+        return f"buys {pretty_name(event.card_ref.card_id)}{deck} ({event.cost}c)"
+    if isinstance(event, PurchaseDeclared):
+        return "declares a purchase"
+    if event.cost is None:
+        return "buys nothing: nothing is left"
+    return f"buys nothing: cannot pay {event.cost}c"
 
 
 def _entry(stack_id: int, label: str, debug: bool) -> str:

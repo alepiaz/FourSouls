@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
 from foursouls.cards.loot import _LOOT_REGISTRY, LootDef, item_abilities
@@ -139,6 +139,7 @@ class ActionView:
     target_label: str
     ability_label: str = ""
     face_up_target: bool = False
+    cost: int | None = None  # in cents, of a purchase
 
 
 @dataclass(frozen=True, slots=True)
@@ -235,6 +236,8 @@ _PUBLIC_EVENTS = (
     ev.ItemActivated,
     ev.ItemGiven,
     ev.CharacterActivated,
+    ev.PurchaseDeclared,
+    ev.PurchaseFailed,
     ev.ShopBought,
     ev.CoinsGained,
     ev.CoinsLost,
@@ -636,6 +639,7 @@ def _actions(game: Game, viewer: PlayerId) -> tuple[ActionView, ...]:
                 target,
                 str(action.metadata.get("ability_label", "")),
                 bool(action.metadata.get("face_up_target", False)),
+                cast("int | None", action.metadata.get("cost")),
             )
         )
     return tuple(actions)

@@ -33,6 +33,7 @@ from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
     AttackMonsterDeck,
+    BuyTreasureDeck,
     ChooseTarget,
     Command,
     PlayLoot,
@@ -307,6 +308,8 @@ def _own_place(view: Observation, command: Command) -> str:
     """Find the place of an action that names a slot, a deck or the character."""
     if isinstance(command, AttackMonsterDeck):
         return "pile:monster"
+    if isinstance(command, BuyTreasureDeck):
+        return "pile:treasure"
     if isinstance(command, ActivateCharacterAbility):
         return f"seat{_seat_index(view, view.viewer)}:0"
     slot = getattr(command, "slot_index", None)

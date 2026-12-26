@@ -122,6 +122,7 @@ def purchase_limit(player: PlayerState) -> int:
 
 
 def shop_cost(player: PlayerState) -> int:
+    """Price a shop item. The top card of the treasure deck costs TREASURE_COST."""
     return max(
         0,
         TREASURE_COST

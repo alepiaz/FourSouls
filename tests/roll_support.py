@@ -3,6 +3,7 @@
 from foursouls.engine.game_loop import StepResult
 from foursouls.model.commands import (
     DeclareAttack,
+    DeclarePurchase,
     DeclineDecision,
     EndTurn,
     PassPriority,
@@ -85,6 +86,25 @@ def declare_attack(game, submit=None):
 def choose_attack(game, command, *, actor=None, submit=None):
     if not game.attack_target_pending:
         declare_attack(game, submit)
+    if submit is not None:
+        return submit(command)
+    return game.step(command, actor=actor or game.acting_seat)
+
+
+def declare_purchase(game, submit=None):
+    if submit is None:
+
+        def submit(command):
+            return game.step(command, actor=game.acting_seat)
+
+    submit(DeclarePurchase())
+    pass_cycle(game, submit)
+
+
+def choose_purchase(game, command, *, actor=None, submit=None):
+    """Declare a purchase if none waits for its choice, then choose."""
+    if not game.purchase_choice_pending:
+        declare_purchase(game, submit)
     if submit is not None:
         return submit(command)
     return game.step(command, actor=actor or game.acting_seat)

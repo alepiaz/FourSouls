@@ -24,7 +24,7 @@ from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import TREASURE_COST
-from tests.roll_support import complete_turn
+from tests.roll_support import choose_purchase, complete_turn
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -80,7 +80,7 @@ def test_buy_reduces_cents_by_treasure_cost():
     g = _game_in_action(cents=TREASURE_COST * 3)
     before = g.state.get_player(PlayerId("P1")).cents
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     assert g.state.get_player(PlayerId("P1")).cents == before - TREASURE_COST
 
@@ -89,7 +89,7 @@ def test_buy_clears_chosen_shop_slot():
     g = _game_in_action()
     assert g.zones.shop_slots.is_occupied(1)
 
-    g.step(BuyShop(slot_index=1))
+    choose_purchase(g, BuyShop(slot_index=1))
 
     assert g.zones.shop_slots.is_empty(1)
 
@@ -98,7 +98,7 @@ def test_buy_adds_treasure_to_player_area():
     card = _card("special-treasure")
     g = _game_in_action(shop_cards=[card, _card("other"), _card("other2")])
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     p1 = g.state.get_player(PlayerId("P1"))
     assert any(i.card_ref == card for i in p1.treasures)
@@ -111,7 +111,7 @@ def test_bought_card_matches_slot_content():
     t0, t1, t2 = _card("t0"), _card("t1"), _card("t2")
     g = _game_in_action(shop_cards=[t0, t1, t2])
 
-    g.step(BuyShop(slot_index=2))
+    choose_purchase(g, BuyShop(slot_index=2))
 
     p1 = g.state.get_player(PlayerId("P1"))
     refs = [i.card_ref for i in p1.treasures]
@@ -124,7 +124,7 @@ def test_buy_sets_purchase_used_flag():
     g = _game_in_action()
     assert not g.state.turn_flags.purchase_used
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     assert g.state.turn_flags.purchase_used
 
@@ -139,7 +139,7 @@ def test_second_buy_is_illegal_after_first():
         cents=TREASURE_COST * 10, shop_cards=[_card("t0"), _card("t1"), _card("t2")]
     )
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     with pytest.raises(ValueError, match="Illegal command"):
         g.step(BuyShop(slot_index=1))
@@ -165,7 +165,7 @@ def test_buy_emits_shop_bought_event():
     card = _card("t0")
     g = _game_in_action(shop_cards=[card, _card("t1"), _card("t2")])
 
-    events = g.step(BuyShop(slot_index=0)).events
+    events = choose_purchase(g, BuyShop(slot_index=0)).events
 
     bought = [e for e in events if isinstance(e, ShopBought)]
     assert len(bought) == 1
@@ -184,7 +184,7 @@ def test_buy_does_not_affect_other_shop_slots():
     t0, t1, t2 = _card("t0"), _card("t1"), _card("t2")
     g = _game_in_action(shop_cards=[t0, t1, t2])
 
-    g.step(BuyShop(slot_index=1))
+    choose_purchase(g, BuyShop(slot_index=1))
 
     assert g.zones.shop_slots.get(0) == t0
     assert g.zones.shop_slots.get(2) == t2
@@ -195,7 +195,7 @@ def test_buy_does_not_affect_other_player_state():
     p2_cents_before = g.state.get_player(PlayerId("P2")).cents
     p2_treasures_before = list(g.state.get_player(PlayerId("P2")).treasures)
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     assert g.state.get_player(PlayerId("P2")).cents == p2_cents_before
     assert g.state.get_player(PlayerId("P2")).treasures == p2_treasures_before
@@ -205,7 +205,7 @@ def test_buy_does_not_touch_loot_deck():
     g = _game_in_action()
     loot_before = list(g.zones.loot_deck.cards)
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     assert g.zones.loot_deck.cards == loot_before
 
@@ -219,7 +219,7 @@ def test_purchase_flag_resets_for_next_turn():
     """After EndTurn the new active player starts with purchase_used == False."""
     g = _game_in_action(n_players=2)
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
     assert g.state.turn_flags.purchase_used
 
     complete_turn(g)

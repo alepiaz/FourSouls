@@ -73,6 +73,7 @@ from foursouls.rulesets.common.setup import setup_game
 from tests.acceptance.test_viewer_cli import RAW_IDENTIFIER, menu_labels
 from tests.roll_support import (
     choose_attack,
+    choose_purchase,
     complete_turn,
     pass_cycle,
     place_die,
@@ -962,7 +963,7 @@ def test_a_bought_card_enters_once_and_leaves_with_its_listener(monkeypatch, car
     listeners = [(f"{card.lower()}_end", A)] if card in MAPS else []
     assert len(_locations(game, card)) == 1 and _subscriptions(game, card) == []
     _rejected(game, BuyShop(0), B)
-    game.step(BuyShop(0), actor=A)
+    choose_purchase(game, BuyShop(0), actor=A)
     _settle(game)
     assert [i.card_ref.card_id for i in game.state.get_player(A).items] == [card]
     assert len(_locations(game, card)) == 1

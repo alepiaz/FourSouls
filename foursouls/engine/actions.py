@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional
 
 from foursouls.cards.names import pretty_name, stack_label_name
 from foursouls.cards.treasures import TREASURE_REGISTRY
-from foursouls.engine.controlled_effects import shop_cost
+from foursouls.engine.controlled_effects import TREASURE_COST, shop_cost
 from foursouls.engine.monster_stats import arena_evasion_delta, monster_evasion
 from foursouls.model.commands import (
     ActivateCharacterAbility,
@@ -32,9 +32,11 @@ from foursouls.model.commands import (
     AttackMonster,
     AttackMonsterDeck,
     BuyShop,
+    BuyTreasureDeck,
     ChooseTarget,
     Command,
     DeclareAttack,
+    DeclarePurchase,
     DeclineDecision,
     EndTurn,
     PassPriority,
@@ -93,7 +95,9 @@ class LegalAction:
 
         Common keys by kind:
         - ``PLAY_LOOT``   → card_id, card_name, instance_id, target
+        - ``DECLARE_PURCHASE`` → cost, of the cheapest choice now
         - ``BUY_SHOP``    → slot_index, item_id, item_name, cost
+        - ``BUY_TREASURE_DECK`` → cost
         - ``ATTACK_MONSTER`` → slot_index, monster_id, monster_name,
                                monster_hp, monster_evade
         - ``ACTIVATE_CHARACTER_ABILITY`` → character_card_id, character_name
@@ -313,8 +317,8 @@ def _build_action(game: Game, cmd: Command) -> LegalAction:
         return _activate_character(game, cmd)
     if isinstance(cmd, ActivateItem):
         return _activate_item(game, cmd)
-    if isinstance(cmd, BuyShop):
-        return _buy_shop(game, cmd)
+    if isinstance(cmd, (DeclarePurchase, BuyShop, BuyTreasureDeck)):
+        return _purchase(game, cmd)
     if isinstance(cmd, AttackMonsterDeck):
         return LegalAction(
             key="attack_deck",
@@ -469,6 +473,25 @@ def _activate_item(game: Game, cmd: ActivateItem) -> LegalAction:
             "target": str(cmd.target) if cmd.target is not None else None,
         },
     )
+
+
+def _purchase(
+    game: Game, cmd: DeclarePurchase | BuyShop | BuyTreasureDeck
+) -> LegalAction:
+    if isinstance(cmd, BuyShop):
+        return _buy_shop(game, cmd)
+    if isinstance(cmd, BuyTreasureDeck):
+        # The card is unknown to every player, so nothing here may name it.
+        key, cost = "buy_deck", TREASURE_COST
+        description = f"Buy the top card of the treasure deck ({cost}\u00a2)"
+    else:
+        from foursouls.rulesets.common.legality import cheapest_purchase
+
+        key, cost = "declare_purchase", cheapest_purchase(game)
+        missing = (cost or 0) - game.state.get_player(game.state.active_player_id).cents
+        short = f", you still need {missing}\u00a2" if missing > 0 else ""
+        description = f"Declare a purchase (from {cost}\u00a2{short})"
+    return LegalAction(key, cmd.kind, description, cmd, {"cost": cost})
 
 
 def _buy_shop(game: Game, cmd: BuyShop) -> LegalAction:

@@ -281,7 +281,7 @@ The rules model below is the delivery target. Combat damage from hits and misses
    - Players may play loot cards.
    - Players may activate character and item abilities.
    - The active player may attack.
-   - The active player may purchase from the shop.
+   - The active player may declare a purchase, then buy a shop item or the top card of the treasure deck.
    - Priority matters throughout.
 
 3. **Combat / Stack interaction**

@@ -21,6 +21,7 @@ from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
+    choose_purchase,
     declare_attack,
     reach_action,
     roll_and_pass,
@@ -112,7 +113,7 @@ def test_empty_shop_deck_refills_from_its_own_discard():
     loot_discard = player.hand.pop()
     zones.loot_discard.add(loot_discard)
 
-    _step(game, BuyShop(0))
+    choose_purchase(game, BuyShop(0))
 
     assert player.items[-1].card_ref == purchased
     assert zones.shop_slots.get(0) == replacement

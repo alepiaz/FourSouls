@@ -4,6 +4,7 @@ from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     BuyShop,
+    DeclarePurchase,
     EndTurn,
     PassPriority,
     PlayLoot,
@@ -179,6 +180,7 @@ def _game_with_shop(
     cents: int = TREASURE_COST,
     shop_cards: list[CardRef | None] | None = None,
     purchase_used: bool = False,
+    choosing: bool = True,
 ) -> Game:
     if shop_cards is None:
         shop_cards = [_card("t0"), _card("t1"), _card("t2")]
@@ -187,10 +189,11 @@ def _game_with_shop(
     gs.phase = phase
     gs.turn_flags.purchase_used = purchase_used
     g = Game(state=gs, zones=_make_zones(shop_cards))
+    g.purchase_choice_pending = choosing  # after a declaration and its responses
     return g
 
 
-def test_buy_legal_in_action_with_enough_cents():
+def test_buy_choice_offers_every_filled_slot():
     g = _game_with_shop(cents=TREASURE_COST)
     cmds = legal_commands(g)
     buy_cmds = [c for c in cmds if isinstance(c, BuyShop)]
@@ -230,19 +233,21 @@ def test_buy_illegal_for_empty_slot():
     assert BuyShop(slot_index=2) in buy_cmds
 
 
-def test_buy_illegal_with_insufficient_cents():
-    g = _game_with_shop(cents=TREASURE_COST - 1)
-    cmds = legal_commands(g)
+def test_buy_illegal_without_a_declaration():
+    cmds = legal_commands(_game_with_shop(choosing=False))
+    assert DeclarePurchase() in cmds
     assert not any(isinstance(c, BuyShop) for c in cmds)
 
 
-def test_buy_illegal_after_purchase_already_used():
-    g = _game_with_shop(purchase_used=True)
-    cmds = legal_commands(g)
-    assert not any(isinstance(c, BuyShop) for c in cmds)
+def test_declaration_does_not_depend_on_the_cents():
+    assert DeclarePurchase() in legal_commands(_game_with_shop(cents=0, choosing=False))
 
 
-def test_buy_illegal_when_all_slots_empty():
-    g = _game_with_shop(shop_cards=[None, None, None])
-    cmds = legal_commands(g)
-    assert not any(isinstance(c, BuyShop) for c in cmds)
+def test_declaration_illegal_after_purchase_already_used():
+    g = _game_with_shop(purchase_used=True, choosing=False)
+    assert DeclarePurchase() not in legal_commands(g)
+
+
+def test_declaration_illegal_when_nothing_can_be_bought():
+    g = _game_with_shop(shop_cards=[None, None, None], choosing=False)
+    assert DeclarePurchase() not in legal_commands(g)

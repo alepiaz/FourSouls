@@ -21,7 +21,7 @@ from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import TREASURE_COST
-
+from tests.roll_support import choose_purchase
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -84,7 +84,7 @@ def test_refill_occupies_bought_slot():
     g = _game_in_action(deck_cards=[_card("refill")])
     assert g.zones.shop_slots.is_occupied(0)
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     assert g.zones.shop_slots.is_occupied(0)
 
@@ -96,7 +96,7 @@ def test_refill_uses_top_of_deck():
     # DeckZone.draw() pops from the end, so top must be last in the list
     g = _game_in_action(deck_cards=[bottom, top])
 
-    g.step(BuyShop(slot_index=1))
+    choose_purchase(g, BuyShop(slot_index=1))
 
     assert g.zones.shop_slots.get(1) == top
 
@@ -108,7 +108,7 @@ def test_refill_is_deterministic():
 
     def run() -> CardRef:
         g = _game_in_action(shop_cards=list(shop), deck_cards=list(deck))
-        g.step(BuyShop(slot_index=0))
+        choose_purchase(g, BuyShop(slot_index=0))
         return g.zones.shop_slots.get(0)
 
     assert run() == run()
@@ -119,7 +119,7 @@ def test_refill_removes_card_from_treasure_deck():
     g = _game_in_action(deck_cards=deck)
     deck_size_before = len(g.zones.treasure_deck)
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     assert len(g.zones.treasure_deck) == deck_size_before - 1
 
@@ -128,7 +128,7 @@ def test_refill_card_not_in_deck_after_refill():
     top = _card("top")
     g = _game_in_action(deck_cards=[_card("other"), top])
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     remaining_ids = {c.instance_id for c in g.zones.treasure_deck.cards}
     assert top.instance_id not in remaining_ids
@@ -142,7 +142,7 @@ def test_refill_card_not_in_deck_after_refill():
 def test_empty_deck_leaves_slot_empty():
     g = _game_in_action(deck_cards=[])
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     assert g.zones.shop_slots.is_empty(0)
 
@@ -151,7 +151,7 @@ def test_empty_deck_does_not_affect_other_slots():
     s1, s2 = _card("s1"), _card("s2")
     g = _game_in_action(shop_cards=[_card("s0"), s1, s2], deck_cards=[])
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     assert g.zones.shop_slots.get(1) == s1
     assert g.zones.shop_slots.get(2) == s2
@@ -166,7 +166,7 @@ def test_only_bought_slot_changes():
     s0, s1, s2 = _card("s0"), _card("s1"), _card("s2")
     g = _game_in_action(shop_cards=[s0, s1, s2], deck_cards=[_card("refill")])
 
-    g.step(BuyShop(slot_index=1))
+    choose_purchase(g, BuyShop(slot_index=1))
 
     assert g.zones.shop_slots.get(0) == s0
     assert g.zones.shop_slots.get(2) == s2
@@ -177,7 +177,7 @@ def test_refill_goes_to_correct_slot():
     refill = _card("refill")
     g = _game_in_action(shop_cards=[s0, s1, s2], deck_cards=[refill])
 
-    g.step(BuyShop(slot_index=2))
+    choose_purchase(g, BuyShop(slot_index=2))
 
     assert g.zones.shop_slots.get(2) == refill
     assert g.zones.shop_slots.get(0) == s0
@@ -193,7 +193,7 @@ def test_refill_does_not_touch_loot_deck():
     g = _game_in_action(deck_cards=[_card("refill")])
     loot_before = list(g.zones.loot_deck.cards)
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     assert g.zones.loot_deck.cards == loot_before
 
@@ -201,6 +201,6 @@ def test_refill_does_not_touch_loot_deck():
 def test_refill_does_not_touch_treasure_discard():
     g = _game_in_action(deck_cards=[_card("refill")])
 
-    g.step(BuyShop(slot_index=0))
+    choose_purchase(g, BuyShop(slot_index=0))
 
     assert g.zones.treasure_discard.empty()

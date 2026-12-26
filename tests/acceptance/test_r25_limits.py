@@ -1,7 +1,7 @@
 import pytest
 
 from foursouls.cards.treasures import TREASURE_REGISTRY, _load_registry
-from foursouls.engine.events import RollFinalized, ShopBought
+from foursouls.engine.events import PurchaseFailed, RollFinalized, ShopBought
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import (
     ActivateCharacterAbility,
@@ -9,6 +9,7 @@ from foursouls.model.commands import (
     AttackMonster,
     BuyShop,
     DeclareAttack,
+    DeclarePurchase,
     EndTurn,
     PassPriority,
     PlayLoot,
@@ -20,7 +21,9 @@ from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
+    choose_purchase,
     complete_turn,
+    declare_purchase,
     pass_cycle,
     reach_action,
     roll_and_pass,
@@ -117,6 +120,7 @@ def test_allowances_and_shop_price_follow_the_current_controller(
 
     assert not offer(game, PlayLoot)
     assert not offer(game, DeclareAttack)
+    declare_purchase(game)
     buy = next(
         action
         for action in offer(game, BuyShop)
@@ -134,7 +138,7 @@ def test_allowances_and_shop_price_follow_the_current_controller(
 
     assert offer(game, PlayLoot)
     assert offer(game, DeclareAttack)
-    (discounted,) = offer(game, BuyShop)
+    (discounted,) = offer(game, DeclarePurchase)
     assert discounted.metadata["cost"] == 6
 
     if transfer:
@@ -145,7 +149,7 @@ def test_allowances_and_shop_price_follow_the_current_controller(
         assert not offer(game, AttackMonster)
         assert not offer(game, PlayLoot)
         assert not offer(game, DeclareAttack)
-        assert not offer(game, BuyShop)
+        assert not offer(game, DeclarePurchase)
         with pytest.raises(ValueError, match="Illegal command"):
             step(game, discounted.command)
     else:
@@ -163,16 +167,17 @@ def test_allowances_and_shop_price_follow_the_current_controller(
         )
         assert not offer(game, DeclareAttack)
         before = active.cents
+        (left,) = game.zones.shop_slots.filled_indices()
         assert (
             next(
                 event.cost
-                for event in step(game, discounted.command).events
+                for event in choose_purchase(game, BuyShop(left)).events
                 if isinstance(event, ShopBought)
             )
             == 6
         )
         assert active.cents == before - 6
-        assert not offer(game, BuyShop)
+        assert not offer(game, DeclarePurchase)
     game.assert_card_conservation()
 
 
@@ -233,7 +238,7 @@ def test_non_attack_roll_reads_current_items_at_finalization(
 
 
 @pytest.mark.parametrize("cents", [9, 10])
-def test_shop_reprices_when_discount_leaves_before_a_purchase(limits, cents):
+def test_shop_reprices_when_discount_leaves_in_response(limits, cents):
     active = PlayerState(PlayerId("P1"), 2, 2, cents=cents)
     other = PlayerState(PlayerId("P2"), 2, 2)
     active.gain_treasure(limits)
@@ -247,19 +252,23 @@ def test_shop_reprices_when_discount_leaves_before_a_purchase(limits, cents):
         check_conservation=True,
     )
     reach_action(game)
-    (discounted,) = offer(game, BuyShop)
+    (discounted,) = offer(game, DeclarePurchase)
     assert discounted.metadata["cost"] == 6
+    step(game, discounted.command)
     steal_limits(game)
+    events = pass_cycle(game).events
     if cents == 9:
+        assert PurchaseFailed(active.player_id, 10) in events
         assert not offer(game, BuyShop)
-        with pytest.raises(ValueError, match="Illegal command"):
-            step(game, discounted.command)
+        assert active.cents == 9
+        assert game.zones.shop_slots.get(0) is not None
     else:
         (repriced,) = offer(game, BuyShop)
         assert repriced.metadata["cost"] == 10
-        assert repriced.command == discounted.command
-        step(game, discounted.command)
+        events = step(game, repriced.command).events
+        assert any(isinstance(event, ShopBought) for event in events)
         assert active.cents == 0
+    assert not offer(game, DeclarePurchase)
     game.assert_card_conservation()
 
 

@@ -16,14 +16,14 @@ import agents.economy_bot as economy_bot
 from agents.pass_bot import choose_command
 from foursouls.cards.loot import LOOT_COIN
 from foursouls.engine.rng import RNG
-from foursouls.model.commands import BuyShop, PassPriority, PlayLoot
+from foursouls.model.commands import BuyShop, DeclarePurchase, PassPriority, PlayLoot
 from foursouls.model.game_state import GameState
 from foursouls.model.phase import Phase
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.rulesets.common.legality import TREASURE_COST
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import complete_turn
+from tests.roll_support import choose_purchase, complete_turn, pass_cycle
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -83,15 +83,14 @@ def _resolve_stack(g) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_buy_legal_once_player_has_enough_cents():
-    """BuyShop appears in legal commands only after player accumulates enough cents."""
+def test_buy_succeeds_once_player_has_enough_cents():
+    """A purchase can be declared without the money, which a response can bring."""
     g = _new_game(starting_cents=TREASURE_COST - 1, p1_coins=1)
     _advance_to_action(g)
 
-    # Not enough yet
-    assert not any(isinstance(c, BuyShop) for c in g.legal_commands())
+    g.step(DeclarePurchase())
 
-    # Play a coin to reach TREASURE_COST
+    # Play a coin in response to reach TREASURE_COST
     coin = next(
         c for c in g.state.get_player(PlayerId("P1")).hand if c.card_id == LOOT_COIN
     )
@@ -99,18 +98,20 @@ def test_buy_legal_once_player_has_enough_cents():
     _resolve_stack(g)
 
     assert g.state.get_player(PlayerId("P1")).cents == TREASURE_COST
-    assert any(isinstance(c, BuyShop) for c in g.legal_commands())
+    pass_cycle(g)
+    g.step(BuyShop(slot_index=g.zones.shop_slots.filled_indices()[0]))
+    assert g.state.get_player(PlayerId("P1")).cents == 0
 
 
 def test_cannot_buy_twice_same_turn():
-    """After one purchase, BuyShop disappears from legal commands for the rest of the turn."""
+    """After one purchase, DeclarePurchase disappears from legal commands for the rest of the turn."""
     g = _new_game(starting_cents=TREASURE_COST * 3)
     _advance_to_action(g)
 
     occupied = g.zones.shop_slots.filled_indices()
-    g.step(BuyShop(slot_index=occupied[0]))
+    choose_purchase(g, BuyShop(slot_index=occupied[0]))
 
-    assert not any(isinstance(c, BuyShop) for c in g.legal_commands())
+    assert not any(isinstance(c, DeclarePurchase) for c in g.legal_commands())
 
 
 def test_buy_removes_treasure_from_shop():
@@ -121,7 +122,7 @@ def test_buy_removes_treasure_from_shop():
     slot = g.zones.shop_slots.filled_indices()[0]
     original_card = g.zones.shop_slots.get(slot)
 
-    g.step(BuyShop(slot_index=slot))
+    choose_purchase(g, BuyShop(slot_index=slot))
 
     assert original_card not in [
         g.zones.shop_slots.get(i) for i in range(g.zones.shop_slots.size)
@@ -138,7 +139,7 @@ def test_buy_refills_slot_from_deck():
     slot = g.zones.shop_slots.filled_indices()[0]
     assert len(g.zones.treasure_deck) > 0  # precondition
 
-    g.step(BuyShop(slot_index=slot))
+    choose_purchase(g, BuyShop(slot_index=slot))
 
     assert g.zones.shop_slots.is_occupied(slot)
 
@@ -163,7 +164,7 @@ def test_buy_leaves_slot_empty_when_deck_exhausted():
     _advance_to_action(g)
 
     slot = g.zones.shop_slots.filled_indices()[0]
-    g.step(BuyShop(slot_index=slot))
+    choose_purchase(g, BuyShop(slot_index=slot))
 
     assert g.zones.shop_slots.is_empty(slot)
 
@@ -173,7 +174,7 @@ def test_end_turn_after_buy_resets_purchase_flag():
     g = _new_game(starting_cents=TREASURE_COST)
     _advance_to_action(g)
 
-    g.step(BuyShop(slot_index=g.zones.shop_slots.filled_indices()[0]))
+    choose_purchase(g, BuyShop(slot_index=g.zones.shop_slots.filled_indices()[0]))
     assert g.state.turn_flags.purchase_used
 
     complete_turn(g)
@@ -189,7 +190,7 @@ def test_end_turn_after_buy_still_heals_and_advances():
     p1.hp = 1  # damage before end of turn
     _advance_to_action(g)
 
-    g.step(BuyShop(slot_index=g.zones.shop_slots.filled_indices()[0]))
+    choose_purchase(g, BuyShop(slot_index=g.zones.shop_slots.filled_indices()[0]))
     old_turn = g.state.turn_number
 
     complete_turn(g)
@@ -206,7 +207,7 @@ def test_p1_can_buy_again_on_second_turn():
     _advance_to_action(g)
 
     # P1 buys on turn 1
-    g.step(BuyShop(slot_index=g.zones.shop_slots.filled_indices()[0]))
+    choose_purchase(g, BuyShop(slot_index=g.zones.shop_slots.filled_indices()[0]))
     complete_turn(g)
 
     # P2's full turn (pass-bot)
@@ -218,7 +219,7 @@ def test_p1_can_buy_again_on_second_turn():
     _advance_to_action(g)
 
     assert not g.state.turn_flags.purchase_used
-    assert any(isinstance(c, BuyShop) for c in g.legal_commands())
+    assert any(isinstance(c, DeclarePurchase) for c in g.legal_commands())
 
 
 def test_loot_and_buy_coexist_in_same_turn():
@@ -228,9 +229,6 @@ def test_loot_and_buy_coexist_in_same_turn():
     g.state.get_player(PlayerId("P1")).hand.append(coin)
     _advance_to_action(g)
 
-    # Not enough cents yet
-    assert not any(isinstance(c, BuyShop) for c in g.legal_commands())
-
     # Play coin → now have enough
     g.step(PlayLoot(card_ref=coin))
     _resolve_stack(g)
@@ -238,7 +236,7 @@ def test_loot_and_buy_coexist_in_same_turn():
 
     # Buy is now legal and works
     slot = g.zones.shop_slots.filled_indices()[0]
-    g.step(BuyShop(slot_index=slot))
+    choose_purchase(g, BuyShop(slot_index=slot))
 
     assert g.state.turn_flags.purchase_used
     assert len(g.state.get_player(PlayerId("P1")).treasures) == 1
@@ -253,7 +251,7 @@ def test_buy_does_not_interfere_with_remaining_loot_plays():
 
     flags_before = g.state.turn_flags.loot_plays_used
 
-    g.step(BuyShop(slot_index=g.zones.shop_slots.filled_indices()[0]))
+    choose_purchase(g, BuyShop(slot_index=g.zones.shop_slots.filled_indices()[0]))
 
     assert g.state.turn_flags.loot_plays_used == flags_before  # quota untouched
     # Can still play loot after buying
@@ -281,7 +279,7 @@ def test_sprint3_integration_full_flow():
         → P2 becomes active
       P2 passes through their turn (pass-bot)
       P1 starts second turn
-        → can buy again (has 0 cents so BuyShop is not in legal_commands,
+        → can buy again (has 0 cents so the purchase would fail,
           but purchase_used is False — limit is financial, not mechanical)
     """
     coin = _coin("int-coin")
@@ -317,7 +315,7 @@ def test_sprint3_integration_full_flow():
     shop_card_before = g.zones.shop_slots.get(slot)
     assert shop_card_before is not None
 
-    g.step(BuyShop(slot_index=slot))
+    choose_purchase(g, BuyShop(slot_index=slot))
 
     assert g.state.get_player(PlayerId("P1")).cents == 0
     assert any(
@@ -332,7 +330,7 @@ def test_sprint3_integration_full_flow():
     assert g.state.turn_flags.purchase_used
 
     # ── Cannot buy again ──
-    assert not any(isinstance(c, BuyShop) for c in g.legal_commands())
+    assert not any(isinstance(c, DeclarePurchase) for c in g.legal_commands())
 
     # ── End turn ──
     complete_turn(g)

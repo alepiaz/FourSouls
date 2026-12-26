@@ -1153,6 +1153,7 @@ def _begin_player_death(
         game.end_declared = False
         game.attack_declared = False
         game.attack_target_pending = False
+        game.purchase_declared = False
         game.state.turn_flags.died_this_turn = True
         game.active_death_cleanup_pending = True
     game.death_frames.append(

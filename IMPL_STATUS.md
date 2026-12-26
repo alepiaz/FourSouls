@@ -128,9 +128,9 @@ Declared interpretations:
 - Steamy Sale!: the price floor is 0, so two or more copies make shop items free and never pay the player. The discount belongs to the controller only and applies from the controller's next purchase, so buying the card itself pays full price.
 - Empty Vessel's two conditions are evaluated live for the current controller, so playing the last loot card, spending the last cent or a transfer turns each bonus on or off at once.
 
-Limitation: a purchase may also be the top card of the treasure deck (rulebook, "Purchasing"), but the engine offers no such command, so Steamy Sale!'s shop-only discount cannot be tested against it. Add the exclusion when that purchase exists.
+The discount does not apply to the top card of the treasure deck, which keeps its full cost of 10¢. [Purchase declaration](#r234-purchase-declaration)
 
-Public commands verify registration with printed names, the exact hp and max hp, roll and ATK amounts, shop prices of 5 and the 0 floor with two and three copies, the allowance of exactly two attacks or two loot plays and the rejected third, the resets next turn, Empty Vessel toggling each bonus with the hand and the purse, rejection of a wrong actor, an absent slot, a third attack or loot play, an unaffordable purchase and activation of a passive card with unchanged state and RNG, a single physical location with one active binding that follows the controller and leaves with the item, replay with conservation, and the CLI showing each public name and 1-based shop slot with command keys only in debug. [Treasures](foursouls/data/treasures.yaml) · [Acceptance](tests/acceptance/test_r26_ready_designs_pack_a.py)
+Public commands verify registration with printed names, the exact hp and max hp, roll and ATK amounts, shop prices of 5 and the 0 floor with two and three copies, the allowance of exactly two attacks or two loot plays and the rejected third, the resets next turn, Empty Vessel toggling each bonus with the hand and the purse, rejection of a wrong actor, an absent slot, a third attack or loot play, and activation of a passive card with unchanged state and RNG, a single physical location with one active binding that follows the controller and leaves with the item, replay with conservation, and the CLI showing each public name and 1-based shop slot with command keys only in debug. [Treasures](foursouls/data/treasures.yaml) · [Acceptance](tests/acceptance/test_r26_ready_designs_pack_a.py)
 
 ### R26 Chest variants
 
@@ -233,9 +233,9 @@ Controlled items can modify finalized rolls, the end-phase hand limit, ordinary
 turn allowances and the shop price. A signed modifier is derived from the
 current controller's items when the rules need the value. Loot play and
 purchase usage persists for the turn. Ordinary attacks and resolved extra
-attack grants use the existing attack allowance paths. The current price
-drives affordability, command metadata and payment. Purchases continue to use
-the engine's immediate shop command. End-phase discard preserves the existing
+attack grants use the existing attack allowance paths. The price at the moment
+of the choice drives command metadata and payment, after the
+[purchase declaration](#r234-purchase-declaration). End-phase discard preserves the existing
 deterministic selection. [Public acceptance](tests/acceptance/test_r25_limits.py).
 
 ### R17.6 integrated CLI exit
@@ -474,15 +474,15 @@ A profile assigns characters by seat. It does not follow the official setup, and
 | Profile | `mixed-edition-demo-3c` | New CLI games use it. The fixed panel already covers 0¢. |
 | Seeds | 1–10 | Together their games play every kind of loot in the deck, buy every kind of treasure in the deck, and use The D6, Yum Heart and Mama Mega. Seed 0 is left out, because one of its bots would share the referee's seed. |
 | Bot seeds | 1000 × seed for P1, 1000 × seed + 1 for P2 | Each bot draws from its own RNG. |
-| Cap | 4,000 commands | As in the fixed panel. The longest of the ten games has 1,818. |
+| Cap | 4,000 commands | As in the fixed panel. The longest of the ten games has 2,435. |
 
-**Games.** 11,863 commands and ten wins, five for each seat, with 80 purchases, 351 item activations and 317 loot plays. Each game has all three. The expected file also keeps the number of commands of each kind, so the diff of an update shows whether a game buys, uses items or plays loot more or less than before.
+**Games.** 13,306 commands and ten wins (P1 7, P2 3), with 86 purchases, 396 item activations and 329 loot plays. Of the purchases, 55 are shop items and 31 the top card of the treasure deck. Each game has all three. The expected file also keeps the number of commands of each kind, so the diff of an update shows whether a game buys, uses items or plays loot more or less than before.
 
 **Deliberate defects.** Each one was put alone in a copy of the engine:
 
 | Defect | Second panel | Fixed panel |
 |---|---|---|
-| A purchase costs 1¢ less than its price | 10 of 10 games change, the first is seed 1 | No game changes |
+| A shop item costs 1¢ less than its price | 10 of 10 games change, the first is seed 1 | No game changes |
 | The tap of an item does nothing | 10 of 10 games change, the first is seed 1 | No game changes |
 | Loot that gives cents gives 1¢ more | 10 of 10 games change, the first is seed 1 | No game changes |
 
@@ -514,7 +514,7 @@ So it adds about half a minute of machine time, and nothing to the wait while th
 
 **Traces.** `--trace N` keeps the whole trace of game N, only until it is saved in the version 1 scenario format, so replay checks it without running the policies again. The trace of a game that failed stops before the failing command, and its replay can report a different final state. A game that fails on its first command has no command to replay, so replay refuses its trace. Traces are not part of the batch files. Any game can be played again alone with `--start N --games 1`.
 
-**Reference batch, 23 December 2026.** Games 0–99 of master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats: 85 wins (P1 39, P2 46), 15 caps, no ties or errors, 261,981 commands. The SHA-256 of `games.jsonl` is `4f81e9553214f3bb91341732a273d7cafd9ed70abb5baeb7c82e9088bfd75f9f`. The 15 capped games are long, not stalled: with a higher cap each one ends in a win, after 4,128 to 6,636 commands. In all 15 the monster fought most is Carrion Queen, which takes combat damage only on a roll of 6, and the combat bot keeps attacking the first monster it is offered. In one game no monster dies in the last 2,985 commands before the cap. Seeds 0–19 of the fixed panel do not show this.
+**Reference batch, 23 December 2026.** Games 0–99 of master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats: 85 wins (P1 39, P2 46), 15 caps, no ties or errors, 261,981 commands. The SHA-256 of `games.jsonl` is `4f81e9553214f3bb91341732a273d7cafd9ed70abb5baeb7c82e9088bfd75f9f`. The [purchase declaration](#r234-purchase-declaration) did not change it. The 15 capped games are long, not stalled: with a higher cap each one ends in a win, after 4,128 to 6,636 commands. In all 15 the monster fought most is Carrion Queen, which takes combat damage only on a roll of 6, and the combat bot keeps attacking the first monster it is offered. In one game no monster dies in the last 2,985 commands before the cap. Seeds 0–19 of the fixed panel do not show this.
 
 **Memory and speed.** `run --measure` also writes `performance.json` with the games and commands per second, the peak memory of the process, the machine, the Python version and the log settings. It is not part of the batch files, because it differs in every run, and `merge` ignores it. For a true peak, run one batch in each process. [performance.py](foursouls/performance.py)
 
@@ -551,7 +551,7 @@ This was checked by changing one field at a time in the states after 0, 137 and 
 
 | Situation | Choice |
 |---|---|
-| Its own turn | First a purchase, loot and items with a use, the highest score first. A purchase counts as 10 cents, so it comes before most loot. Then the character's extra loot play, an attack and the end of the turn. While its own card or ability waits on the stack, it passes. |
+| Its own turn | First a purchase, loot and items with a use, the highest score first. A purchase counts as 10 cents, so it comes before most loot. When it chooses what to buy, it takes the cheapest. While the purchase waits, it goes on playing. Then the character's extra loot play, an attack and the end of the turn. While its own card or ability waits on the stack, it passes. |
 | Attack | It always attacks when it can. It estimates each fight from the numbers in play (HP, attack, the roll needed, bonuses and shields) and compares the reward with the cost of a death. It takes the best estimate. When every estimate is negative, it attacks the monster deck. |
 | Revealed monster | It covers the monster with the worst estimate. |
 | Damage from its own cards | It adds up the rewards of the monsters that should die, the losses of its rivals and its own losses. It takes the best target, and keeps the card when the total is not positive. For Mama Mega it also counts the item, which the tap destroys. |
@@ -560,19 +560,21 @@ This was checked by changing one field at a time in the states after 0, 137 and 
 | Cancelling | It cancels cards and abilities of rivals, whatever they do, and never its own. |
 | Decisions | It gives up its cheapest loot card. When it chooses an item, a soul or a loot card, it takes from rivals before itself. Every other choice is random. |
 
-**Reference batches, 23 December 2026.** Games 0–99 of master seed 0, scoring bot on both seats, 4,000-command cap, conservation on. No ties, caps or errors in either batch.
+**Reference batches, 25 December 2026.** Games 0–99 of master seed 0, scoring bot on both seats, 4,000-command cap, conservation on. No ties, caps or errors in either batch.
 
 | | `mixed-edition-demo` at 0¢ | `mixed-edition-demo-3c` |
 |---|---|---|
-| Wins | 100 (P1 52, P2 48) | 100 (P1 49, P2 51) |
-| Commands | 117,482 | 115,449 |
-| Commands per game, lowest, median and highest | 307, 1,070.5 and 2,647 | 316, 1,054.5 and 2,692 |
-| Purchases | 803 | 865 |
-| Item activations | 3,447 | 3,380 |
-| Loot plays | 3,060 | 2,979 |
-| SHA-256 of `games.jsonl` | `44b8dc6b93df542788026fa8cade827a967d35b115ecac4d232c8f2f8cc119f5` | `0084afebfabc6648b43de0c68024a6a0c57f84e1947d802e78852508cee43b35` |
+| Wins | 100 (P1 46, P2 54) | 100 (P1 45, P2 55) |
+| Commands | 121,406 | 116,425 |
+| Commands per game, lowest, median and highest | 313, 1,145.5 and 2,552 | 435, 1,049 and 2,158 |
+| Purchases declared | 803 | 864 |
+| Shop items bought | 550 | 575 |
+| Top cards of the treasure deck bought | 253 | 288 |
+| Item activations | 3,482 | 3,363 |
+| Loot plays | 3,059 | 2,940 |
+| SHA-256 of `games.jsonl` | `f0411cc82abb722794f83b51bda1a65214d5ec33f342f02a1eefa01fe42fdcf7` | `9b8bea3b60bfd9b520ac09f7496bc43c21c4b3976c84cf87899c2e3376e2fae6` |
 
-One game at 0¢ has no purchase. In runs made one after the other on the [machine above](#r1813-and-r186-batch-runs), the scoring bot played about as many commands per second as the combat bot: 904 and 1,091 against 922 and 887, on battery power. Its games need fewer commands, on average 1,175 at 0¢ against 2,620. Peak memory was 42 MiB.
+These batches replace those of 23 December, played before the [purchase declaration](#r234-purchase-declaration). One game at 0¢ has no purchase, and in one game at 3¢ a declared purchase buys nothing. In runs of 23 December made one after the other on the [machine above](#r1813-and-r186-batch-runs), the scoring bot played about as many commands per second as the combat bot: 904 and 1,091 against 922 and 887, on battery power. Its games need fewer commands, on average 1,214 at 0¢ against 2,620. Peak memory was 42 MiB.
 
 **Limits.**
 
@@ -1712,7 +1714,7 @@ The rules that depend on this zone:
 ## Pay
 
 **"To pay ¢: move from your pool to specified pool. Can't pay what you don't have."**
-- ✅ Cost-check is in `legality.py` (`active.cents >= TREASURE_COST`). Cost deduction is in `on_buy_shop()`. Both correctly enforce "can't pay what you don't have."
+- ✅ A purchase offers only what the player can pay at the moment of the choice. [Purchase](foursouls/rulesets/common/shop.py)
 - ❌ No general `PayCentsEffect(player_id, amount, destination_pool)` for arbitrary card costs. Each cost-paying site is hardcoded. [Easy] — add a reusable effect.
 
 **"To pay HP: you lose that much HP. Can't pay if not enough HP."**
@@ -1873,21 +1875,7 @@ The rules that depend on this zone:
 
 ## Purchasing
 
-**"Declare purchase during ACTION phase, stack empty."**
-- ✅ `legality.py` gates `BuyShop` behind `phase == ACTION`, `stack.empty()`, `not purchase_used`. Correct.
-
-**"Priority passes before target is chosen."**
-- ❌ Not followed: a purchase has no declaration step. `legal_commands()` offers one `BuyShop(slot_index)` for each filled shop slot, so the player chooses the item with the command itself. `on_buy_shop()` then pays and moves the item, with no stack entry and no priority window in between. The roadmap plans the change under [Rules correction — Purchase declaration](ROADMAP.md#rules-correction--purchase-declaration). [Purchase](foursouls/rulesets/common/shop.py), [legality](foursouls/rulesets/common/legality.py), [tests](tests/unit/test_buy_shop.py)
-
-**"Can purchase a shop item or the top of the treasure deck."**
-- ❌ Purchasing the top of the treasure deck is not implemented. `legality.py` only generates `BuyShop(slot_index=idx)` for occupied shop slots. [Medium] — add `BuyDeck` command; implement blind draw from treasure deck top, deduct 10¢, call `fire_on_enters_play`.
-
-**"Cost determined after target chosen. If can't pay, fail. Default cost is 10¢."**
-- ✅ Cost check `active.cents >= TREASURE_COST` is in `legality.py` before emitting `BuyShop`. `TREASURE_COST = 10`. If the player doesn't have 10¢, no `BuyShop` command is generated.
-- ❌ Cost-modifying abilities (e.g. "items cost 5¢ less this turn") are not modelled. [Medium] — replace `TREASURE_COST` with a `query_shop_cost(game, item) -> int` function that applies all active cost-modifying continuous effects.
-
-**"Triggered abilities that interact with purchase declarations."**
-- ❌ No purchase-declaration triggered ability hooks, analogous to the missing attack-declaration ones. [Complex] — same trigger-queue dependency.
+Followed since the [purchase declaration](#r234-purchase-declaration): the declaration with its responses, and the choice between a shop item and the top of the treasure deck. No registered card triggers on a declared purchase, so abilities cannot listen to it yet.
 
 ---
 
@@ -1895,7 +1883,7 @@ The rules that depend on this zone:
 
 **"Each slot must always have at least one card in it. Refill with top card of its deck whenever a slot is empty."**
 - ✅ `_do_resolve_monster_death()` immediately draws from `monster_deck` and calls `place_monster_card()` on the cleared slot.
-- ✅ `on_buy_shop()` refills the purchased shop slot from `treasure_deck`.
+- ✅ Buying a shop item refills its slot from `treasure_deck`.
 - ⚠️ "Refill happens the next time any player would gain priority": the refill in `_do_resolve_monster_death()` is synchronous and immediate, not deferred to the next priority window. For the current card set this doesn't matter, but technically another triggered ability firing before the refill (step 4 in the rules death sequence) could observe an empty slot. [Medium] — defer refill to a post-death-resolution step rather than doing it inside `_do_resolve_monster_death()`.
 
 **"When refilling a monster slot, keep resolving events until a monster ends up in the slot."**
@@ -2010,7 +1998,40 @@ Additional unrestricted attacks now accumulate even when the player still has th
 
 Turn start listeners observe the recharged board and resolve above the draw. Turn ending listeners resolve for the outgoing seat before cleanup and rotation. The `force_end_turn` effect enters END and invalidates active combat while unrelated stack entries can still resolve. Public tests cover these boundaries and an end listener that schedules an extra turn for the outgoing seat.
 
-[PR #30](https://github.com/alepiaz/FourSouls/pull/30) later added the start and end priority windows and the attack declaration before target selection. Still open are a purchase declaration (`BuyShop` chooses and pays in one command), the player's choice of end-of-turn hand-limit discards, the mandatory unrestricted extra attack that Conquest, Envy and Portal need, and the ruling on which grant or obligation one declaration consumes. The [roadmap](ROADMAP.md#open-follow-ups) tracks them. Invalid combat rolls and miss damage currently fizzle during resolution. Reward-stage integration belongs to R24.
+[PR #30](https://github.com/alepiaz/FourSouls/pull/30) later added the start and end priority windows and the attack declaration before target selection. The [purchase declaration](#r234-purchase-declaration) followed. Still open are the player's choice of end-of-turn hand-limit discards, the mandatory unrestricted extra attack that Conquest, Envy and Portal need, and the ruling on which grant or obligation one declaration consumes. The [roadmap](ROADMAP.md#open-follow-ups) tracks them. Invalid combat rolls and miss damage currently fizzle during resolution. Reward-stage integration belongs to R24.
+
+### R23.4 purchase declaration
+
+A purchase follows the [rulebook](https://foursouls.com/rules/extended-rulebook/), "Purchasing". Before, one command chose and paid for a shop item, nobody could respond, and the top card of the treasure deck was not for sale.
+
+1. **Declare.** The active player declares a purchase in the action phase, with an empty stack and no attack in progress. The player may still be short of cents. The offer then says how many are missing for the cheapest choice.
+2. **Respond.** Priority passes to every player. The active player can respond too, for example with loot that gives cents.
+3. **Choose.** The choice is mandatory: `BuyShop(slot)` or `BuyTreasureDeck`. Only what the player can pay now is offered. Only the active player chooses, and nobody can respond.
+4. **Pay.** The player pays 10¢, less any discount for shop items. The card becomes an item, and an empty shop slot is refilled.
+
+| Case | Result |
+|---|---|
+| Not enough cents at the declaration | The declaration is offered with a warning. Cents gained in response count for the choice. |
+| Not enough cents after the responses | What the player cannot pay is not offered. If nothing can be paid, the purchase ends without a choice. |
+| A purchase that buys nothing | It still uses up the purchase of the turn. |
+| The buyer dies in response | The purchase stops and the turn ends. |
+| Steamy Sale! | Shop items cost 5¢ less. The top card still costs 10¢, so with 5¢ to 9¢ only the shop is offered. |
+| Empty treasure deck | The discard is shuffled into a new deck. If both are empty, only the shop is offered. |
+| Nothing at all to buy | No declaration is offered. If the last treasure leaves in response, the purchase ends. |
+
+**Maintainer rulings, 25 and 26 December 2026.** A player may declare a purchase without the cents, as in the rulebook, and gets a warning. This replaces the ruling of 25 December, which asked for the cents of the cheapest choice first. A player cannot choose a card without the cents for it. The rulebook checks the cost only after the choice, and lets the purchase fail there. A purchase that fails uses up the purchase of the turn. The rulebook does not say this for a purchase. It does for attacks: after a cancelled attack, another one needs an additional attack.
+
+**Hidden card.** No offer, event or view names the top card before it is paid. After that it is an item in play, and everyone sees it.
+
+**Bots.** The economy and scoring bots declare only when they can already pay the cheapest choice. The scoring bot then takes the cheapest choice. At equal cost it draws between the shop items and the deck.
+
+**Compatibility.**
+
+- Saved games from older code are refused, as after [any change of the code](#r17-and-r186-save-and-resume). A game saved during a purchase continues.
+- A scenario that buys, recorded before this change, no longer replays: its `BUY_SHOP` command is not legal without a declaration. A scenario without purchases replays its commands and events. Its last check can still fail if it stops where a purchase can be declared, whatever the player's cents: the final digest lists the legal commands, and `DECLARE_PURCHASE` is now one of them. [demo-v1.json](tests/unit/fixtures/demo-v1.json) is unchanged.
+- `ShopBought` also reports a purchase from the deck, with `slot_index` empty. `PurchaseDeclared` and `PurchaseFailed` are new public events.
+
+[Public acceptance](tests/acceptance/test_purchase_declaration.py)
 
 ### R24.2 combat hit response window
 

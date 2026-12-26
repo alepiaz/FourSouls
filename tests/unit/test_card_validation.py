@@ -28,7 +28,7 @@ from foursouls.rulesets.common.combat import (
     refill_vacant_monster_slot,
 )
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import choose_attack, reach_action
+from tests.roll_support import choose_attack, declare_purchase, reach_action
 
 
 def _ref(name, card_id):
@@ -253,6 +253,7 @@ def test_invalid_shop_ref_does_not_charge_or_move_cards(location):
         list(player.items),
         player.cents,
     )
+    declare_purchase(game)
     with pytest.raises(InvalidCardDefinition, match="shop"):
         game.step(BuyShop(0))
     assert (
@@ -261,7 +262,7 @@ def test_invalid_shop_ref_does_not_charge_or_move_cards(location):
         player.items,
         player.cents,
     ) == before
-    assert not game.state.turn_flags.purchase_used
+    assert game.purchase_choice_pending
 
 
 @pytest.mark.parametrize("bad_id", [None, CardId("TYPO"), FLY])

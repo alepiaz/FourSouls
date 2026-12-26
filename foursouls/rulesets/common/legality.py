@@ -22,8 +22,10 @@ from foursouls.model.commands import (
     AttackMonster,
     AttackMonsterDeck,
     BuyShop,
+    BuyTreasureDeck,
     Command,
     DeclareAttack,
+    DeclarePurchase,
     EndTurn,
     PassPriority,
     PlaceRevealedMonster,
@@ -123,6 +125,30 @@ def _ordinary_attack_available(game: Game) -> bool:
     )
 
 
+def _purchase_prices(game: Game) -> list[tuple[Command, int]]:
+    """Return everything for sale with its price now."""
+    if game.zones is None:
+        return []
+    in_shop = shop_cost(game.state.get_player(game.state.active_player_id))
+    prices: list[tuple[Command, int]] = [
+        (BuyShop(index), in_shop) for index in game.zones.shop_slots.filled_indices()
+    ]
+    if game.zones.draw_source("treasure", game.rng).available():
+        prices.append((BuyTreasureDeck(), TREASURE_COST))
+    return prices
+
+
+def purchase_choices(game: Game) -> list[Command]:
+    """Return what the active player can pay now, which is all a purchase offers."""
+    cents = game.state.get_player(game.state.active_player_id).cents
+    return [command for command, price in _purchase_prices(game) if price <= cents]
+
+
+def cheapest_purchase(game: Game) -> int | None:
+    """Return the lowest price, or None if nothing is for sale."""
+    return min((price for _, price in _purchase_prices(game)), default=None)
+
+
 def legal_commands(game: Game) -> List[Command]:
     """Offer actions for the current rules window and its entitled seat."""
     if game.game_over:
@@ -142,9 +168,12 @@ def legal_commands(game: Game) -> List[Command]:
         and game.combat is None
         and not game.end_declared
         and not game.attack_declared
+        and not game.purchase_declared
     )
     cmds: List[Command] = [PassPriority()]
     if idle_action:
+        if game.purchase_choice_pending:
+            return purchase_choices(game)
         targets, required = attack_targets(game)
         if game.attack_target_pending and targets:
             return targets
@@ -153,12 +182,12 @@ def legal_commands(game: Game) -> List[Command]:
         if targets:
             cmds.append(DeclareAttack())
         active = state.get_player(state.active_player_id)
+        # Cents can still arrive in response, so being short does not matter yet.
         if (
             state.turn_flags.purchases_used < purchase_limit(active)
-            and game.zones is not None
-            and active.cents >= shop_cost(active)
+            and cheapest_purchase(game) is not None
         ):
-            cmds.extend(BuyShop(idx) for idx in game.zones.shop_slots.filled_indices())
+            cmds.append(DeclarePurchase())
 
     character = state.get_player(game.priority.current()).character
     if character is not None and not character.is_tapped:

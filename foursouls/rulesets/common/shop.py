@@ -4,16 +4,24 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 from foursouls.cards.validation import validate_card_ref
-from foursouls.engine.controlled_effects import shop_cost
+from foursouls.engine.controlled_effects import TREASURE_COST, shop_cost
 from foursouls.engine.deck_draw import DeckDraw
-from foursouls.engine.events import CoinsSpent, ShopBought, TreasureWouldBeAcquired
+from foursouls.engine.events import (
+    CoinsSpent,
+    PurchaseDeclared,
+    PurchaseFailed,
+    ShopBought,
+    TreasureWouldBeAcquired,
+)
 from foursouls.engine.replacement import resolve_inline_amount
+from foursouls.model.commands import BuyShop, BuyTreasureDeck, DeclarePurchase
 from foursouls.rulesets.common.items import acquire_treasure
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
+    from foursouls.engine.game_zones import GameZones
     from foursouls.model.game_state import GameState
-    from foursouls.model.refs import CardRef, PlayerId
+    from foursouls.model.refs import CardRef
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,7 +57,7 @@ def service_pending_shop_refills(game: Game) -> None:
     game.pending_shop_refills.clear()
     for index in due:
         if zones.shop_slots.is_empty(index):
-            _place_shop_refill(game, index, _shop_refill_source(game))
+            _place_shop_refill(game, index, _treasure_source(game, "shop refill"))
 
 
 def _place_shop_refill(game: Game, slot_index: int, source: DeckDraw) -> None:
@@ -61,100 +69,106 @@ def _place_shop_refill(game: Game, slot_index: int, source: DeckDraw) -> None:
         zones.shop_slots.set(slot_index, drawn.cards[0])
 
 
-def _shop_refill_source(game: Game) -> DeckDraw:
+def _treasure_source(game: Game, use: str) -> DeckDraw:
     zones = game.zones
     if zones is None:
-        raise RuntimeError("shop refill requires game zones")
+        raise RuntimeError(f"{use} requires game zones")
     source = zones.draw_source("treasure", game.rng)
     for ref in source.candidates(1):
         validate_card_ref(
             ref,
             "treasure",
-            location="treasure_deck shop refill",
+            location=f"treasure_deck {use}",
             allow_synthetic_cards=game.allow_synthetic_cards,
         )
     return source
 
 
-def on_buy_shop(game: Game, slot_index: int) -> None:
-    """
-    Handle a BuyShop command:
-      1. Take the treasure card from the chosen shop slot.
-      2. Deduct the current price from the active player.
-      3. Move the card to the active player's treasure area.
-      4. Mark purchase as used for this turn.
-      5. Refill the emptied slot from treasure draw supply.
-      6. Emit CoinsSpent then ShopBought.
+def on_purchase(
+    game: Game, command: DeclarePurchase | BuyShop | BuyTreasureDeck
+) -> None:
+    if isinstance(command, DeclarePurchase):
+        _declare(game)
+    else:
+        _buy(game, command.slot_index if isinstance(command, BuyShop) else None)
 
-    This is an immediate action — no stack push, no priority window.
-    """
-    assert game.zones is not None, "on_buy_shop requires game.zones"
 
+def _declare(game: Game) -> None:
+    """Open the responses that come before the choice of what to buy.
+
+    The declaration uses up the purchase, also when nothing is bought in the end.
+    """
     active_id = game.state.active_player_id
+    game.state.turn_flags.purchases_used += 1
+    game.purchase_declared = True
+    game.priority.reset_to(active_id)
+    game.emit(PurchaseDeclared(active_id))
 
-    card_ref = game.zones.shop_slots.get(slot_index)
+
+def open_purchase_choice(game: Game) -> None:
+    """Let the active player choose, after every player has passed.
+
+    The purchase ends here if there is nothing that the player can pay.
+    """
+    from foursouls.rulesets.common.legality import cheapest_purchase, purchase_choices
+
+    game.purchase_declared = False
+    game.purchase_choice_pending = bool(purchase_choices(game))
+    if not game.purchase_choice_pending:
+        cost = cheapest_purchase(game)
+        game.log.append(PurchaseFailed(game.state.active_player_id, cost))
+
+
+def _buy(game: Game, slot_index: int | None) -> None:
+    """Buy the item in a shop slot, or the top card of the deck if there is no slot."""
+    zones = game.zones
+    if zones is None:
+        raise RuntimeError("a purchase requires game zones")
+    active_id = game.state.active_player_id
+    active = game.state.get_player(active_id)
+    # The top card stays unknown until it is paid, so no proposal can name it.
+    visible = None if slot_index is None else _shop_card(game, zones, slot_index)
+    source = _treasure_source(game, "purchase" if visible is None else "shop refill")
+    cost = TREASURE_COST if visible is None else shop_cost(active)
+    reason = "treasure_deck_buy" if visible is None else "shop_buy"
+    game.purchase_choice_pending = False
+
+    def commit(amount: int) -> None:
+        if amount == 0:
+            return
+        active.cents -= cost
+        if visible is None or slot_index is None:
+            card_ref = source.draw().cards[0]
+            acquire_treasure(game, active_id, card_ref)
+        else:
+            card_ref = visible
+            zones.shop_slots.clear(slot_index)
+            acquire_treasure(game, active_id, card_ref)
+            _place_shop_refill(game, slot_index, source)
+        game.log.append(CoinsSpent(player_id=active_id, amount=cost, reason=reason))
+        game.log.append(
+            ShopBought(
+                player_id=active_id,
+                card_ref=card_ref,
+                item_name=str(card_ref.card_id or "unknown"),
+                slot_index=slot_index,
+                cost=cost,
+            )
+        )
+
+    proposal = TreasureWouldBeAcquired(active_id, 1, reason, visible)
+    resolve_inline_amount(game, proposal, active_id, commit)
+
+
+def _shop_card(game: Game, zones: GameZones, slot_index: int) -> CardRef:
+    card_ref = zones.shop_slots.get(slot_index)
     assert card_ref is not None, (
         f"Slot {slot_index} is empty — legality should have prevented this"
     )
-
     validate_card_ref(
         card_ref,
         "treasure",
         location=f"shop_slot[{slot_index}]",
         allow_synthetic_cards=game.allow_synthetic_cards,
     )
-    source = _shop_refill_source(game)
-
-    proposal = TreasureWouldBeAcquired(active_id, 1, "shop_buy", card_ref)
-    resolve_inline_amount(
-        game,
-        proposal,
-        active_id,
-        lambda amount: _commit_purchase(
-            game, active_id, slot_index, card_ref, source, amount
-        ),
-    )
-
-
-def _commit_purchase(
-    game: Game,
-    active_id: PlayerId,
-    slot_index: int,
-    card_ref: CardRef,
-    source: DeckDraw,
-    amount: int,
-) -> None:
-    game.state.turn_flags.purchases_used += 1
-    if amount == 0:
-        return
-
-    if game.zones is None:
-        raise RuntimeError("shop purchase requires game zones")
-    active = game.state.get_player(active_id)
-    cost = shop_cost(active)
-    if game.zones.shop_slots.get(slot_index) != card_ref or active.cents < cost:
-        return
-    game.zones.shop_slots.clear(slot_index)
-    active.cents -= cost
-    acquire_treasure(game, active_id, card_ref)
-
-    _place_shop_refill(game, slot_index, source)
-
-    item_name = str(card_ref.card_id or "unknown")
-
-    game.log.append(
-        CoinsSpent(
-            player_id=active_id,
-            amount=cost,
-            reason="shop_buy",
-        )
-    )
-    game.log.append(
-        ShopBought(
-            player_id=active_id,
-            card_ref=card_ref,
-            item_name=item_name,
-            slot_index=slot_index,
-            cost=cost,
-        )
-    )
+    return card_ref

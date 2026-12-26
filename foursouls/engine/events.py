@@ -267,13 +267,31 @@ class DecisionCompleted(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class PurchaseDeclared(Event):
+    """A purchase declaration before the player chooses what to buy."""
+
+    player_id: PlayerId
+
+
+@dataclass(frozen=True, slots=True)
+class PurchaseFailed(Event):
+    """A declared purchase that ended because nothing could be paid for or was left.
+
+    An effect that prevents the acquisition itself is not a failure of this kind.
+    """
+
+    player_id: PlayerId
+    cost: int | None  # the lowest price, which they cannot pay, or None if none is left
+
+
+@dataclass(frozen=True, slots=True)
 class ShopBought(Event):
-    """Fired when a player buys an item from the shop."""
+    """Fired when a player buys a shop item or the top card of the treasure deck."""
 
     player_id: PlayerId
     card_ref: CardRef
     item_name: str
-    slot_index: int
+    slot_index: int | None  # None for the top card of the deck
     cost: int
 
 
@@ -353,7 +371,7 @@ class CoinsSpent(Event):
 
     player_id: PlayerId
     amount: int
-    reason: str  # e.g. "shop_buy"
+    reason: str  # e.g. "shop_buy", "treasure_deck_buy"
 
 
 # ---------------------------------------------------------------------------

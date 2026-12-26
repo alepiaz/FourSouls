@@ -23,7 +23,7 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.target import ItemVoteTarget, PlayerTarget, ShopItemTarget
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import pass_cycle, reach_action
+from tests.roll_support import declare_purchase, pass_cycle, reach_action
 
 A, B, C = map(PlayerId, ("A", "B", "C"))
 
@@ -213,6 +213,7 @@ def test_setup_and_shop_acquisition_apply_printed_eternal():
         check_conservation=True,
     )
     reach_action(game)
+    declare_purchase(game)
     command = offered(game, BuyShop)[0]
     game.step(command, actor=A)
     assert any(item.card_ref == card and item.eternal for item in player.items)

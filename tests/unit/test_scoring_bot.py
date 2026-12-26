@@ -52,6 +52,7 @@ from foursouls.model.commands import (
     BuyShop,
     ChooseTarget,
     DeclareAttack,
+    DeclarePurchase,
     DeclineDecision,
     EndTurn,
     PassPriority,
@@ -66,7 +67,13 @@ from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import ItemTarget, MonsterTarget, PlayerTarget, SoulTarget
 from foursouls.profiles import MIXED_EDITION_DEMO, build_game
 from foursouls.rulesets.common.setup import setup_game
-from tests.roll_support import choose_attack, pass_cycle, place_die, reach_action
+from tests.roll_support import (
+    choose_attack,
+    declare_purchase,
+    pass_cycle,
+    place_die,
+    reach_action,
+)
 
 A, B = PlayerId("A"), PlayerId("B")
 SCORING = BatchConfig(master_seed=0, policies=("scoring", "scoring"))
@@ -165,6 +172,8 @@ def test_secrets_do_not_change_a_choice():
 
 def test_equal_offers_are_settled_by_the_seat_rng():
     game = setup(cents=10, shop=(DRY_BABY, MEAT_BANG))
+    assert choice(game) == DeclarePurchase()
+    declare_purchase(game)
     chosen = {choice(game, seed=seed) for seed in range(20)}
     assert chosen == {BuyShop(0), BuyShop(1)}
     assert choice(game, seed=5) == choice(game, seed=5)
@@ -191,16 +200,18 @@ def test_turn_uses_every_play_before_the_attack():
     order = [kind for kind in kinds if kind is not PassPriority]
     assert order == [
         PlayLoot,
-        BuyShop,
+        DeclarePurchase,
+        # It goes on playing while the purchase waits for its responses.
         ActivateCharacterAbility,
         PlayLoot,
+        BuyShop,
         DeclareAttack,
     ]
 
 
 def test_most_valuable_play_comes_first():
     game = setup(cents=10, hand=(TWO_CENTS, BOMB_BANG), shop=(DRY_BABY, DRY_BABY))
-    assert {type(choice(game, seed=seed)) for seed in range(20)} == {BuyShop}
+    assert {type(choice(game, seed=seed)) for seed in range(20)} == {DeclarePurchase}
     game.state.get_player(A).cents = 0
     assert choice(game).card_ref.card_id == TWO_CENTS
 

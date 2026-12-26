@@ -57,9 +57,11 @@ from foursouls.model.commands import (
     AttackMonster,
     AttackMonsterDeck,
     BuyShop,
+    BuyTreasureDeck,
     ChooseTarget,
     Command,
     DeclareAttack,
+    DeclarePurchase,
     DeclineDecision,
     EndTurn,
     PassPriority,
@@ -110,7 +112,7 @@ from foursouls.rulesets.common.item_payment import ItemPayment, answer_item_paym
 from foursouls.rulesets.common.items import on_activate_item
 from foursouls.rulesets.common.loot import on_play_loot
 from foursouls.rulesets.common.resources import prepare_resource_resolution
-from foursouls.rulesets.common.shop import on_buy_shop, service_pending_shop_refills
+from foursouls.rulesets.common.shop import on_purchase, service_pending_shop_refills
 from foursouls.rulesets.common.turn import (
     declare_end_turn,
     enter_start_phase,
@@ -172,6 +174,8 @@ class Game:
     end_declared: bool = field(default=False, init=False)
     attack_declared: bool = field(default=False, init=False)
     attack_target_pending: bool = field(default=False, init=False)
+    purchase_declared: bool = field(default=False, init=False)
+    purchase_choice_pending: bool = field(default=False, init=False)
     end_cleanup_pending: bool = field(default=False, init=False)
     active_death_cleanup_pending: bool = field(default=False, init=False)
     death_frames: list[MonsterDeathFrame | PlayerDeathFrame] = field(
@@ -934,8 +938,8 @@ class Game:
         elif isinstance(command, ActivateCharacterAbility):
             on_activate_character_ability(self)
 
-        elif isinstance(command, BuyShop):
-            on_buy_shop(self, command.slot_index)
+        elif isinstance(command, (DeclarePurchase, BuyShop, BuyTreasureDeck)):
+            on_purchase(self, command)
 
         elif isinstance(command, ActivateItem):
             on_activate_item(self, command)

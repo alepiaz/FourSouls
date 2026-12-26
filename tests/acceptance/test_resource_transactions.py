@@ -7,6 +7,7 @@ from foursouls.model.abilities import AbilityDefinition
 from foursouls.model.commands import ChooseTarget, PassPriority, PlayLoot
 from foursouls.model.phase import Phase
 from foursouls.rulesets.common.combat import unregister_monster_abilities
+from tests.roll_support import choose_purchase
 
 
 @pytest.mark.parametrize("delta", [0, 2])
@@ -291,7 +292,7 @@ def test_prevented_shop_acquisition_replacements_preserve_card_and_payment(compe
     game.sync_monster_abilities()
     shop_slot = next(iter(game.zones.shop_slots.filled_indices()))
     card = game.zones.shop_slots.get(shop_slot)
-    events = game.step(BuyShop(shop_slot)).events
+    events = choose_purchase(game, BuyShop(shop_slot)).events
     if competing:
         decision = game.pending_decision
         assert decision is not None and decision.stack_id is None
