@@ -188,7 +188,7 @@ def _item_payment(game):
 
 
 def _purchase_window(game):
-    # Only while one is open, so games without a purchase keep their digests.
+    # Only while one is open, so this adds nothing to the digest of other states.
     windows = {
         "purchase_declared": game.purchase_declared,
         "purchase_choice": game.purchase_choice_pending,

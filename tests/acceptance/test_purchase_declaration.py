@@ -475,10 +475,16 @@ def test_menu_and_page_offer_the_declaration_and_both_choices():
 
 
 @pytest.mark.parametrize(
-    ("cents", "price"), [(8, "from 10¢, you still need 2¢"), (10, "from 10¢")]
+    ("cents", "items", "price"),
+    [
+        (8, [], "from 10¢, you still need 2¢"),
+        (10, [], "from 10¢"),
+        (3, [STEAMY_SALE], "from 5¢, you still need 2¢"),
+        (8, [STEAMY_SALE], "from 5¢"),
+    ],
 )
-def test_menu_and_page_warn_that_cents_are_missing(cents, price):
-    view = world(cents=cents).observe(A)
+def test_menu_and_page_warn_that_cents_are_missing(cents, items, price):
+    view = world(cents=cents, items=items).observe(A)
     label = f"Declare a purchase ({price})"
     assert label in [option.label for option in build_menu(view)]
     assert label in [offer.text for offer in draw(view, 1).offers]

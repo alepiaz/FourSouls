@@ -130,7 +130,7 @@ Declared interpretations:
 
 The discount does not apply to the top card of the treasure deck, which keeps its full cost of 10¢. [Purchase declaration](#r234-purchase-declaration)
 
-Public commands verify registration with printed names, the exact hp and max hp, roll and ATK amounts, shop prices of 5 and the 0 floor with two and three copies, the allowance of exactly two attacks or two loot plays and the rejected third, the resets next turn, Empty Vessel toggling each bonus with the hand and the purse, rejection of a wrong actor, an absent slot, a third attack or loot play, an unaffordable purchase and activation of a passive card with unchanged state and RNG, a single physical location with one active binding that follows the controller and leaves with the item, replay with conservation, and the CLI showing each public name and 1-based shop slot with command keys only in debug. [Treasures](foursouls/data/treasures.yaml) · [Acceptance](tests/acceptance/test_r26_ready_designs_pack_a.py)
+Public commands verify registration with printed names, the exact hp and max hp, roll and ATK amounts, shop prices of 5 and the 0 floor with two and three copies, the allowance of exactly two attacks or two loot plays and the rejected third, the resets next turn, Empty Vessel toggling each bonus with the hand and the purse, rejection of a wrong actor, an absent slot, a third attack or loot play, and activation of a passive card with unchanged state and RNG, a single physical location with one active binding that follows the controller and leaves with the item, replay with conservation, and the CLI showing each public name and 1-based shop slot with command keys only in debug. [Treasures](foursouls/data/treasures.yaml) · [Acceptance](tests/acceptance/test_r26_ready_designs_pack_a.py)
 
 ### R26 Chest variants
 
@@ -2028,7 +2028,7 @@ A purchase follows the [rulebook](https://foursouls.com/rules/extended-rulebook/
 **Compatibility.**
 
 - Saved games from older code are refused, as after [any change of the code](#r17-and-r186-save-and-resume). A game saved during a purchase continues.
-- A scenario that buys, recorded before this change, no longer replays: its `BUY_SHOP` command is not legal without a declaration. Scenarios without purchases replay, and [demo-v1.json](tests/unit/fixtures/demo-v1.json) is unchanged. A trace that stops during its buyer's action phase can end with another final digest, because that digest lists the legal commands.
+- A scenario that buys, recorded before this change, no longer replays: its `BUY_SHOP` command is not legal without a declaration. A scenario without purchases replays its commands and events. Its last check can still fail if it stops where a purchase can be declared, whatever the player's cents: the final digest lists the legal commands, and `DECLARE_PURCHASE` is now one of them. [demo-v1.json](tests/unit/fixtures/demo-v1.json) is unchanged.
 - `ShopBought` also reports a purchase from the deck, with `slot_index` empty. `PurchaseDeclared` and `PurchaseFailed` are new public events.
 
 [Public acceptance](tests/acceptance/test_purchase_declaration.py)
