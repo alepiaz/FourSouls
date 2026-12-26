@@ -477,7 +477,7 @@ flowchart LR
 
   RD[R22.2: room deck] --> RC[R22.5: room cards]
 
-  ED --> FP[R27.3-5: first playable table]
+  FP[R27.3-5: first playable table]
   FP --> GA[R27.1-5: alpha]
   GA --> GB[R27.6-8: beta]
   GA --> TU[R27: tutorial]

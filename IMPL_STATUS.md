@@ -2047,7 +2047,9 @@ The active player chooses which loot cards to give up at the end of the turn, as
 | The turn ends because the active player died | The death penalty is paid first, then the limit applies. |
 | Another player is over the limit | Nothing happens until the end of that player's own turn. |
 
-**Interpretation.** The rulebook does not say whether the cards are discarded together or one at a time, or whether players can respond. Here they go one at a time, in the order the player chooses, and nobody can respond between them.
+**No responses.** Nobody has priority after step 1 of the end phase (rulebook, "Priority"), so nobody can respond to these discards.
+
+**Interpretation.** The rulebook does not say whether the cards are discarded together or one at a time. Here they go one at a time, in the order the player chooses.
 
 **Hidden cards.** Only the active player sees the offered cards. Each discarded card is public, as before.
 
