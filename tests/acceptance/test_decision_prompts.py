@@ -365,6 +365,26 @@ SCENARIOS = {
             ),
         ],
     ),
+    "hand-limit": (
+        {"hands": [(A, LOOT_COIN)] * 11},
+        _end_turn,
+        [
+            (
+                DecisionKind.HAND_LIMIT,
+                A,
+                "End of turn, hand limit 10: choose a loot card to discard (2 to go)",
+                12,
+                False,
+            ),
+            (
+                DecisionKind.HAND_LIMIT,
+                A,
+                "End of turn, hand limit 10: choose a loot card to discard (1 to go)",
+                11,
+                False,
+            ),
+        ],
+    ),
     "item-payment": (
         {"items": [(A, PAID), *[(A, DRY_BABY)] * 3]},
         _use("pay"),

@@ -235,8 +235,8 @@ current controller's items when the rules need the value. Loot play and
 purchase usage persists for the turn. Ordinary attacks and resolved extra
 attack grants use the existing attack allowance paths. The price at the moment
 of the choice drives command metadata and payment, after the
-[purchase declaration](#r234-purchase-declaration). End-phase discard preserves the existing
-deterministic selection. [Public acceptance](tests/acceptance/test_r25_limits.py).
+[purchase declaration](#r234-purchase-declaration). The player chooses the
+[end-of-turn discards](#r234-end-of-turn-discard). [Public acceptance](tests/acceptance/test_r25_limits.py).
 
 ### R17.6 integrated CLI exit
 
@@ -417,7 +417,7 @@ Implementation `7c6511db1d343769cff4ebc4a7d8bab0f6446a4b`, [PR #9 CI run 4622490
 | Commands | 38,101 | 14,767 |
 | Replay divergences | 0 observed in historical aggregate | 0 in ordered traces and final digests |
 
-Both Python versions ran the panel twice. Per-seed commands, winners, trace hashes and final-state hashes match across all four panels. Full regression suite: 681 passed, 1 skipped on each interpreter. No ordinary-event vacancy with eligible supply or conservation failure was detected. The prior hand-limit deletion bug was fixed by transferring excess loot into discard. The legacy deterministic choice of excess cards is retained; full discard-choice timing belongs to the later decision/movement work.
+Both Python versions ran the panel twice. Per-seed commands, winners, trace hashes and final-state hashes match across all four panels. Full regression suite: 681 passed, 1 skipped on each interpreter. No ordinary-event vacancy with eligible supply or conservation failure was detected. The prior hand-limit deletion bug was fixed by transferring excess loot into discard. This panel still discarded the excess cards by position. The player [chooses them](#r234-end-of-turn-discard) since 26 December 2026.
 
 | Seed | Commands | Winner |
 |---:|---:|---|
@@ -514,7 +514,7 @@ So it adds about half a minute of machine time, and nothing to the wait while th
 
 **Traces.** `--trace N` keeps the whole trace of game N, only until it is saved in the version 1 scenario format, so replay checks it without running the policies again. The trace of a game that failed stops before the failing command, and its replay can report a different final state. A game that fails on its first command has no command to replay, so replay refuses its trace. Traces are not part of the batch files. Any game can be played again alone with `--start N --games 1`.
 
-**Reference batch, 23 December 2026.** Games 0–99 of master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats: 85 wins (P1 39, P2 46), 15 caps, no ties or errors, 261,981 commands. The SHA-256 of `games.jsonl` is `4f81e9553214f3bb91341732a273d7cafd9ed70abb5baeb7c82e9088bfd75f9f`. The [purchase declaration](#r234-purchase-declaration) did not change it. The 15 capped games are long, not stalled: with a higher cap each one ends in a win, after 4,128 to 6,636 commands. In all 15 the monster fought most is Carrion Queen, which takes combat damage only on a roll of 6, and the combat bot keeps attacking the first monster it is offered. In one game no monster dies in the last 2,985 commands before the cap. Seeds 0–19 of the fixed panel do not show this.
+**Reference batch, 26 December 2026.** Games 0–99 of master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats: 85 wins (P1 39, P2 46), 15 caps, no ties or errors, 262,937 commands. The SHA-256 of `games.jsonl` is `2233372ea6b2974a2be810dd56a3029f13c3d850118f9eff1ed4ed151454111f`. It replaces the batch of 23 December (261,981 commands), played before the [end-of-turn discard](#r234-end-of-turn-discard). Every game has the same winner or cap as then. The 15 capped games are long, not stalled: with a higher cap each one ends in a win, after 4,158 to 6,640 commands. In all 15 the monster fought most is Carrion Queen, which takes combat damage only on a roll of 6, and the combat bot keeps attacking the first monster it is offered. In one game no monster dies in the last 2,985 commands before the cap. Seeds 0–19 of the fixed panel do not show this.
 
 **Memory and speed.** `run --measure` also writes `performance.json` with the games and commands per second, the peak memory of the process, the machine, the Python version and the log settings. It is not part of the batch files, because it differs in every run, and `merge` ignores it. For a true peak, run one batch in each process. [performance.py](foursouls/performance.py)
 
@@ -574,7 +574,7 @@ This was checked by changing one field at a time in the states after 0, 137 and 
 | Loot plays | 3,059 | 2,940 |
 | SHA-256 of `games.jsonl` | `f0411cc82abb722794f83b51bda1a65214d5ec33f342f02a1eefa01fe42fdcf7` | `9b8bea3b60bfd9b520ac09f7496bc43c21c4b3976c84cf87899c2e3376e2fae6` |
 
-These batches replace those of 23 December, played before the [purchase declaration](#r234-purchase-declaration). One game at 0¢ has no purchase, and in one game at 3¢ a declared purchase buys nothing. In runs of 23 December made one after the other on the [machine above](#r1813-and-r186-batch-runs), the scoring bot played about as many commands per second as the combat bot: 904 and 1,091 against 922 and 887, on battery power. Its games need fewer commands, on average 1,214 at 0¢ against 2,620. Peak memory was 42 MiB.
+These batches replace those of 23 December, played before the [purchase declaration](#r234-purchase-declaration). One game at 0¢ has no purchase, and in one game at 3¢ a declared purchase buys nothing. In runs of 23 December made one after the other on the [machine above](#r1813-and-r186-batch-runs), the scoring bot played about as many commands per second as the combat bot: 904 and 1,091 against 922 and 887, on battery power. Its games need fewer commands, on average 1,214 at 0¢ against 2,629. Peak memory was 42 MiB.
 
 **Limits.**
 
@@ -1809,8 +1809,7 @@ The rules that depend on this zone:
 - ❌ No end-of-turn triggered ability pass for items. The `recharge_on="end_of_turn"` items are recharged in `on_end_turn()`, but that is a recharge step, not a triggered-ability step. Any item with an "at end of turn, do X" ability would need to be handled as a triggered ability via the trigger-queue system (not yet built).
 
 **"Active player discards to max hand size (10 by default)."**
-- ✅ `on_end_turn()` does `del active.hand[10:]` — removes all cards beyond index 9. Correct.
-- ⚠️ Player has no choice of which cards to discard when over the limit; the last cards in the list are kept. Per the rules, the player chooses which to discard. [Easy] — prompt the player to select which cards to drop, or for bots use a heuristic.
+- ✅ The player chooses each card over the limit. [End-of-turn discard](#r234-end-of-turn-discard)
 
 **"Turn ends. All objects with an HP stat heal to full, including dead players."**
 - ✅ `on_end_turn()` iterates all players and monsters: `player.hp = player.max_hp`, `monster.current_hp = monster.base_hp`. Correct.
@@ -1998,7 +1997,7 @@ Additional unrestricted attacks now accumulate even when the player still has th
 
 Turn start listeners observe the recharged board and resolve above the draw. Turn ending listeners resolve for the outgoing seat before cleanup and rotation. The `force_end_turn` effect enters END and invalidates active combat while unrelated stack entries can still resolve. Public tests cover these boundaries and an end listener that schedules an extra turn for the outgoing seat.
 
-[PR #30](https://github.com/alepiaz/FourSouls/pull/30) later added the start and end priority windows and the attack declaration before target selection. The [purchase declaration](#r234-purchase-declaration) followed. Still open are the player's choice of end-of-turn hand-limit discards, the mandatory unrestricted extra attack that Conquest, Envy and Portal need, and the ruling on which grant or obligation one declaration consumes. The [roadmap](ROADMAP.md#open-follow-ups) tracks them. Invalid combat rolls and miss damage currently fizzle during resolution. Reward-stage integration belongs to R24.
+[PR #30](https://github.com/alepiaz/FourSouls/pull/30) later added the start and end priority windows and the attack declaration before target selection. The [purchase declaration](#r234-purchase-declaration) and the [end-of-turn discard](#r234-end-of-turn-discard) followed. Still open are the mandatory unrestricted extra attack that Conquest, Envy and Portal need, and the ruling on which grant or obligation one declaration consumes. The [roadmap](ROADMAP.md#open-follow-ups) tracks them. Invalid combat rolls and miss damage currently fizzle during resolution. Reward-stage integration belongs to R24.
 
 ### R23.4 purchase declaration
 
@@ -2032,6 +2031,39 @@ A purchase follows the [rulebook](https://foursouls.com/rules/extended-rulebook/
 - `ShopBought` also reports a purchase from the deck, with `slot_index` empty. `PurchaseDeclared` and `PurchaseFailed` are new public events.
 
 [Public acceptance](tests/acceptance/test_purchase_declaration.py)
+
+### R23.4 end-of-turn discard
+
+The active player chooses which loot cards to give up at the end of the turn, as in the [rulebook](https://foursouls.com/rules/extended-rulebook/), "The End Phase". Before, the engine kept the oldest cards of the hand and discarded the others.
+
+1. The turn ends, end-of-turn abilities resolve, and priority passes to every player.
+2. If the active player has more loot cards than the hand limit, they choose one to discard. The limit is 10, plus or minus what their items say.
+3. The choice repeats until the hand is at the limit. It is mandatory, and it uses the same `ChooseTarget` command as the other choices.
+4. Everyone heals, effects end, and the next turn starts.
+
+| Case | Result |
+|---|---|
+| Loot played or gained in response to the end of the turn | The hand is counted after the responses. |
+| The turn ends because the active player died | The death penalty is paid first, then the limit applies. |
+| Another player is over the limit | Nothing happens until the end of that player's own turn. |
+
+**Interpretation.** The rulebook does not say whether the cards are discarded together or one at a time, or whether players can respond. Here they go one at a time, in the order the player chooses, and nobody can respond between them.
+
+**Hidden cards.** Only the active player sees the offered cards. Each discarded card is public, as before.
+
+**Bots.** No policy changed. The scoring bot gives up its cheapest card. The other three take the first card offered, which is the oldest. Before, the engine made them lose the newest ones.
+
+**Fixed panel.** 19 of the 20 games change, because a choice is now a command. All the games have the same winner and the same number of turns as before, and the panel has 212 more commands, one for each discarded card. A bot that gives up the same cards as the old engine plays all 20 games as before, command by command, apart from the added choices.
+
+**Other references.** The second panel and the two batches of the scoring bot do not change: no hand goes over the limit there. The [batch of the combat bot](#r1813-and-r186-batch-runs) changes like the fixed panel.
+
+**Compatibility.**
+
+- Saved games from older code are refused, as after [any change of the code](#r17-and-r186-save-and-resume). A game saved during the choice continues.
+- A scenario recorded before this change no longer replays if a hand went over the limit at the end of a turn. Other scenarios replay as before, and [demo-v1.json](tests/unit/fixtures/demo-v1.json) is unchanged.
+- Events have the same types and fields. The new decision kind is `hand_limit`.
+
+[Public acceptance](tests/acceptance/test_end_turn_discard.py)
 
 ### R24.2 combat hit response window
 

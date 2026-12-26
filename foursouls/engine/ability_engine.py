@@ -24,6 +24,7 @@ from foursouls.model.abilities import (
     AbilityContext,
     AbilityInstance,
     AbilityKind,
+    AbilitySource,
     AllMonstersSelector,
     ChoiceSelector,
     DiscardLootFromHandDefinition,
@@ -349,18 +350,30 @@ class AbilityEngine:
             stack_id=stack_id,
         )
 
-    def death_penalty_decision(
+    def rule_decision(
         self,
-        context: AbilityContext,
+        kind: DecisionKind,
+        owner_id: PlayerId,
+        source_id: str,
         candidates: tuple[ItemTarget, ...] | tuple[HandCardTarget, ...],
+        game: Game,
     ) -> PendingDecision:
+        """Ask for a card that a rule, and not an ability, makes a player give up."""
+        # No card is the source of a rule, so the first candidate stands in for it.
+        context = AbilityContext(
+            source_id,
+            AbilitySource(candidates[0].card_ref, kind.value, source_id),
+            owner_id,
+            ability_id=kind.value,
+            active_player_id=game.state.active_player_id,
+        )
         return self._allocate_decision(
             context,
-            context.controller_id,
+            owner_id,
             BindingStage.RESOLUTION,
             candidates,
             optional=False,
-            kind=DecisionKind.DEATH_PENALTY,
+            kind=kind,
         )
 
     def replacement_order_decision(
