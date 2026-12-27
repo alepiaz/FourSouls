@@ -48,6 +48,7 @@ from foursouls.model.target import (
     ShopItemTarget,
     StackItemTarget,
 )
+from foursouls.text import text, word
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,9 +122,14 @@ def draw(
         you=view.viewer,
         your_turn=view.acting == view.viewer and not view.game_over,
         status=(
-            f"Turn {view.turn}, {view.phase.value} phase. "
-            f"Active player: {view.active}. Priority: {view.priority}. "
-            f"To act now: {view.acting}."
+            text(
+                "scene.status",
+                turn=view.turn,
+                phase=word("phase", view.phase.value),
+                active=view.active,
+                priority=view.priority,
+                acting=view.acting,
+            )
         ),
         outcome=_outcome(view),
         players=tuple(
@@ -140,8 +146,14 @@ def draw(
         notes=_notes(view),
         question=decision.prompt if decision else "",
         limit=(
-            f"Choose {decision.max_choices} of {decision.options}. "
-            + ("You can decline." if decision.optional else "You cannot decline.")
+            text(
+                "scene.choose",
+                n=decision.max_choices,
+                options=decision.options,
+                decline=text(
+                    "scene.can_decline" if decision.optional else "scene.cannot_decline"
+                ),
+            )
             if decision
             else ""
         ),
@@ -171,18 +183,22 @@ def _player_cards(player: PlayerView) -> tuple[CardView, ...]:
 
 def _seat(view: Observation, player: PlayerView, index: int) -> Seat:
     roles = (
-        ("active player", view.active),
-        ("has priority", view.priority),
-        ("to act now", view.acting),
+        ("scene.role_active", view.active),
+        ("scene.role_priority", view.priority),
+        ("scene.role_acting", view.acting),
     )
     return Seat(
         f"player:{index}",
         player.seat,
-        ", ".join(role for role, seat in roles if seat == player.seat),
-        (
-            f"HP {player.hp}/{player.max_hp}, attack "
-            f"{player.attack + player.attack_bonus}, {player.cents}¢, "
-            f"souls {player.soul_total}, loot in hand {player.hand_size}"
+        ", ".join(text(role) for role, seat in roles if seat == player.seat),
+        text(
+            "scene.seat_stats",
+            hp=player.hp,
+            max_hp=player.max_hp,
+            attack=player.attack + player.attack_bonus,
+            cents=player.cents,
+            souls=player.soul_total,
+            loot=player.hand_size,
         ),
         player.seat == view.active,
         player.seat == view.viewer,
@@ -194,23 +210,29 @@ def _monster(view: Observation, monster: MonsterView) -> Spot:
     place = f"monster:{monster.slot}"
     details = _card(view, place, monster.card).details
     if monster.is_event:
-        return Spot(place, monster.card.name, "event", details)
-    note = (
-        f"HP {monster.hp}/{monster.max_hp}, "
-        f"attack {monster.attack + monster.attack_bonus}, "
-        f"evasion {monster.evade + monster.evade_bonus}"
+        return Spot(place, monster.card.name, text("scene.event"), details)
+    note = text(
+        "scene.monster_note",
+        hp=monster.hp,
+        max_hp=monster.max_hp,
+        attack=monster.attack + monster.attack_bonus,
+        evasion=monster.evade + monster.evade_bonus,
     )
     return Spot(place, monster.card.name, note, details)
 
 
 def _pile(pile: PileView) -> Spot:
-    discard = ", ".join(card.name for card in pile.discard) or "empty"
-    top = f"\nTop of the deck: {pile.private_top.name}" if pile.private_top else ""
+    kind = pile.name.lower()
+    deck = word("deck", kind)
+    discard = ", ".join(card.name for card in pile.discard) or text("cards.empty")
+    details = [text("scene.discard", deck=deck, cards=discard)]
+    if pile.private_top:
+        details.append(text("scene.top", card=pile.private_top.name))
     return Spot(
-        f"pile:{pile.name.lower()}",
-        f"{pile.name} deck",
-        f"{pile.size} cards, {len(pile.discard)} discarded",
-        f"{pile.name} discard: {discard}{top}",
+        f"pile:{kind}",
+        text("scene.deck", deck=deck),
+        text("scene.pile_note", n=pile.size, discarded=len(pile.discard)),
+        "\n".join(details),
     )
 
 
@@ -227,16 +249,17 @@ def _entry(view: Observation, entry: StackView, index: int) -> Spot:
     """Say in one sentence what an entry is, from its typed fields only."""
     targets = ", ".join(stack_target(view, target) for target in entry.targets)
     if not targets and entry.kind in DAMAGE_KINDS:
-        targets = "no one, it no longer applies"
-    state = "resolving now" if entry.resolving else "waiting"
+        targets = text("stack.no_target")
+    state = "scene.entry_resolving" if entry.resolving else "scene.entry_waiting"
     name = stack_entry_name(entry)
     return Spot(
         f"stack:{index}",
-        f"{entry.controller}: {name}" + (f" → {targets}" if targets else ""),
-        f"{entry.kind.value.replace('_', ' ')}, {state}",
+        text("scene.entry", player=entry.controller, name=name)
+        + (f" → {targets}" if targets else ""),
+        text(state, kind=word("stack_kind", entry.kind.value)),
         "\n".join(
             (
-                *((f"Chosen: {entry.mode}",) if entry.mode else ()),
+                *((text("scene.chosen", mode=entry.mode),) if entry.mode else ()),
                 render_inspection(entry.source) if entry.source else name,
             )
         ),
@@ -245,8 +268,12 @@ def _entry(view: Observation, entry: StackView, index: int) -> Spot:
 
 def _notes(view: Observation) -> tuple[str, ...]:
     rolls = tuple(
-        f"{die.roller}'s {die.category.value.replace('_', '-')} roll: {die.value}"
-        + (f" (initially {die.initial_value})" if die.changes else "")
+        text(
+            "scene.roll_changed" if die.changes else "scene.roll",
+            roll=text(f"roll.owned.{die.category.value}", player=die.roller),
+            n=die.value,
+            before=die.initial_value,
+        )
         for die in view.rolls
     )
     preview = combat_preview_rows(view.combat_preview)
@@ -261,8 +288,8 @@ def _happened(view: Observation, pending: tuple[RollView, ...]) -> tuple[str, ..
 def _lines(
     events: Sequence[Event], pending: tuple[RollView, ...] = ()
 ) -> tuple[str, ...]:
-    text = render_events(events, pending=pending)
-    return tuple(line.strip().removeprefix("> ") for line in text.splitlines() if line)
+    story = render_events(events, pending=pending)
+    return tuple(line.strip().removeprefix("> ") for line in story.splitlines() if line)
 
 
 def _outcome(view: Observation) -> str:
@@ -270,8 +297,8 @@ def _outcome(view: Observation) -> str:
         return ""
     winners = [str(e.player_id) for e in view.events if isinstance(e, GameWon)]
     if len(winners) > 1:
-        return f"Game over. Tie between {', '.join(winners)}."
-    return f"Game over. {winners[0]} wins!" if winners else "Game over."
+        return text("scene.tie", players=", ".join(winners))
+    return text("scene.wins", player=winners[0]) if winners else text("scene.game_over")
 
 
 # ─── Where each action can be chosen ──────────────────────────────────────────

@@ -1,0 +1,322 @@
+{
+  "additional_attack": {
+    "sentence": "When this enters play, the active player may attack an additional time this turn.",
+    "rule": {
+      "ability_id": "additional_attack",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "EventEntered"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "grant_attack"
+        }
+      ]
+    }
+  },
+  "big_spider_optional_attack": {
+    "sentence": "When this dies, the active player may attack the monster deck an additional time.",
+    "rule": {
+      "ability_id": "big_spider_optional_attack",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "grant_deck_attack",
+          "required": false
+        }
+      ]
+    }
+  },
+  "bony_attack_bonus": {
+    "sentence": "Each time an attack roll is {value}, this gets {attack_delta} attack until the end of the turn.",
+    "rule": {
+      "ability_id": "bony_attack_bonus",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "CombatRollResult"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "targets": [
+        {
+          "type": "source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "modify_source_stats",
+          "attack_delta": "{attack_delta}",
+          "duration": "end_of_turn"
+        }
+      ]
+    }
+  },
+  "carrion_queen_prevent_combat_damage": {
+    "sentence": "This takes no combat damage on attack rolls of {values}.",
+    "rule": {
+      "ability_id": "carrion_queen_prevent_combat_damage",
+      "kind": "replacement",
+      "trigger": {
+        "type": "event",
+        "event_type": "DamageWouldBeDealt"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "event_target_is_ability_source"
+        },
+        {
+          "type": "roll_in",
+          "values": "{values}"
+        }
+      ],
+      "effects": [
+        {
+          "type": "prevent_event"
+        }
+      ]
+    }
+  },
+  "cursed_gaper_monster_attack": {
+    "sentence": "Each time a dice roll is {value}, each monster gets {attack_delta} attack until the end of the turn.",
+    "rule": {
+      "ability_id": "cursed_gaper_monster_attack",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "RollFinalized"
+      },
+      "conditions": [
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "targets": [
+        {
+          "type": "all_monsters",
+          "stage": "resolution"
+        }
+      ],
+      "effects": [
+        {
+          "type": "modify_monster_group_stats",
+          "attack_delta": "{attack_delta}"
+        }
+      ]
+    }
+  },
+  "dry_baby_damage_limit": {
+    "sentence": "Damage you would take is reduced to {maximum}.",
+    "rule": {
+      "ability_id": "dry_baby_damage_limit",
+      "kind": "static",
+      "effects": [
+        {
+          "type": "limit_damage_taken",
+          "maximum": "{maximum}"
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "gaper_forced_attack": {
+    "sentence": "When this dies on an attack roll of {value}, the active player must attack the monster deck an additional time.",
+    "rule": {
+      "ability_id": "gaper_forced_attack",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "effects": [
+        {
+          "type": "grant_deck_attack",
+          "required": true
+        }
+      ]
+    }
+  },
+  "headless_horseman_prevent_death": {
+    "sentence": "The first time this would die each turn, it does not die. It heals {amount} HP and gets {evade_delta} evasion and {attack_delta} attack until the end of the turn.",
+    "rule": {
+      "ability_id": "headless_horseman_prevent_death",
+      "kind": "replacement",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDeathWouldOccur"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "event_target_is_ability_source"
+        }
+      ],
+      "targets": [
+        {
+          "type": "source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "prevent_event"
+        },
+        {
+          "type": "heal_source",
+          "amount": "{amount}"
+        },
+        {
+          "type": "modify_source_stats",
+          "attack_delta": "{attack_delta}",
+          "evade_delta": "{evade_delta}",
+          "duration": "end_of_turn"
+        }
+      ],
+      "usage_limit": {
+        "max_uses": 1,
+        "reset": "each_turn"
+      }
+    }
+  },
+  "horf_extra_miss_damage": {
+    "sentence": "On an attack roll of {value}, this deals {delta} combat damage.",
+    "rule": {
+      "ability_id": "horf_extra_miss_damage",
+      "kind": "replacement",
+      "trigger": {
+        "type": "event",
+        "event_type": "DamageWouldBeDealt"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "event_source_is_ability_source"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "effects": [
+        {
+          "type": "modify_event_amount",
+          "delta": "{delta}"
+        }
+      ]
+    }
+  },
+  "meat_attack_roll": {
+    "sentence": "You have +{amount} to attack rolls.",
+    "rule": {
+      "ability_id": "meat_attack_roll",
+      "kind": "static",
+      "effects": [
+        {
+          "type": "modify_attack_roll",
+          "amount": "{amount}"
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "mega_fatty_heal": {
+    "sentence": "Each time this deals damage, it heals {amount} HP.",
+    "rule": {
+      "ability_id": "mega_fatty_heal",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "DamageDealt"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "event_source_is_ability_source"
+        },
+        {
+          "type": "positive_damage"
+        }
+      ],
+      "targets": [
+        {
+          "type": "source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "heal_source",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "return_monsters": {
+    "sentence": "When this enters play, the active player puts any number of non-event monster cards from the monster discard on top of the monster deck.",
+    "rule": {
+      "ability_id": "return_monsters",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "EventEntered"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "return_non_event_monsters",
+          "deck": "monster",
+          "pile": "discard"
+        }
+      ]
+    }
+  }
+}

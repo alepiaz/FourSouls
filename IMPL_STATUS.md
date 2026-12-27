@@ -311,9 +311,30 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 - **What a person reads.** All the events since their own last choice, without the passes, also when two people play.
 - **Local only.** The server listens on `127.0.0.1` with a free port. It refuses another host name, another origin, and a POST without an origin. Each link holds a random secret that opens one seat. The secret never takes part in the game.
 
-**Limits.** The seats are always Ann and Bob. Digits reach the first nine choices, and the others need Tab. Some card details are raw effect data. Tried in Edge on Windows only, and no test in CI runs the script of the page.
+**Limits.** The seats are always Ann and Bob. Digits reach the first nine choices, and the others need Tab. Tried in Edge on Windows only, and no test in CI runs the script of the page.
 
 [Acceptance tests](tests/acceptance/test_gui_scene.py)
+
+### R27.3-5 texts of the cards and of the page
+
+Every card of the named profiles reads as a sentence, in the page and in the CLI. Before, 24 of the 35 deck cards showed rule data such as "window tap, type control roll, operation reroll".
+
+| Part | Role |
+|---|---|
+| [en.json](foursouls/text/en.json) | Every text, by key. A text with a number can have the forms `one` and `other`. |
+| [text/](foursouls/text/__init__.py) | `text(key, **values)` fills a text. An unknown key is an error. `word(family, value)` names a value of the engine and falls back to the value itself, so a new value never stops a game. |
+| [cards.py](foursouls/text/cards.py) | Turns the rule data of a `CardView` into sentences. |
+
+- **Two kinds of sentence.** A simple effect, such as `gain_cents`, has one template for its type, filled from the data. An ability with a condition has a sentence written for its `ability_id`, with its numbers from the data.
+- **A changed rule.** [ability_sentences.json](tests/unit/fixtures/ability_sentences.json) holds the rule that was read when each ability sentence was written. If the rule changes in anything but the numbers that the sentence shows, a test fails until someone reads the sentence again.
+- **An unexpected field.** An effect with a field that no template knows keeps its raw data. It never gets the sentence of a simpler effect. Cards outside the profiles can still show raw data.
+- **What the engine does.** The sentences describe the engine, also where the official text differs. The [follow-ups](ROADMAP.md#open-follow-ups) list the differences.
+- **Events.** Every public event has a sentence, without internal names such as `DeathPenaltyPaid`. A death outside a fight reads "Ann dies!", no longer "Ann is killed by unknown!".
+- **The view is unchanged.** `Observation` still holds the rule data, because the scoring bot reads it. Commands, traces and digests do not change.
+
+**Limits.** English only. The texts of the offered actions, the decision prompts, and the menus, board and setup of the CLI are still written in the code. They belong to the [languages](ROADMAP.md#r173-and-r27--languages). An older save cannot be continued, as after any change to the package.
+
+[Text and key tests](tests/unit/test_texts.py) · [Each sentence against the engine](tests/acceptance/test_card_sentences.py)
 
 ### R23.6 cross-window timing
 

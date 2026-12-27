@@ -8,13 +8,16 @@ the page adds it as a header, which a page of another site is not allowed to do.
 from __future__ import annotations
 
 import json
+import re
 import secrets
+from html import escape
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from foursouls.gui.session import Session
 from foursouls.model.refs import PlayerId
+from foursouls.text import catalog, text
 
 HOST = "127.0.0.1"
 LONGEST_BODY = 200
@@ -34,6 +37,15 @@ HEADERS = {
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",
 }
+
+
+def index_page() -> str:
+    """Fill the page with its texts, and give its script the same ones as data."""
+    page = (PAGE / "index.html").read_text(encoding="utf-8")
+    page = re.sub(r"\{\{(page\.\w+)\}\}", lambda key: escape(text(key[1])), page)
+    words = {key: said for key, said in catalog().items() if key.startswith("page.")}
+    # "<" could end the element that holds the data.
+    return page.replace("{{texts}}", json.dumps(words).replace("<", "\\u003c"))
 
 
 class SceneServer(ThreadingHTTPServer):
@@ -70,7 +82,12 @@ class _Handler(BaseHTTPRequestHandler):
             self._refuse(HTTPStatus.FORBIDDEN)
         elif self.path in FILES:
             name, kind = FILES[self.path]
-            self._send(HTTPStatus.OK, (PAGE / name).read_bytes(), kind)
+            content = (
+                index_page().encode()
+                if name == "index.html"
+                else (PAGE / name).read_bytes()
+            )
+            self._send(HTTPStatus.OK, content, kind)
         elif self.path == "/scene":
             self._answer(None)
         else:
