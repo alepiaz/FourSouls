@@ -155,16 +155,18 @@ def test_bomb_legality_emits_per_target():
     assert len(monster_targets) >= 1  # at least one monster slot occupied
 
 
-def test_soul_heart_legality_player_targets_present():
-    # Soul Heart targets players (and, since Sprint 14, monster slots too).
-    # Verify that each player is a valid target.
+def test_soul_heart_legality_offers_each_player_and_nothing_else():
+    # Printed text: "Choose a player." A monster is not a choice.
     soul = _ref("soul", SOUL_HEART)
     g = _game_at_action(extra_loot=[soul])
     cmds = g.legal_commands()
     soul_plays = [c for c in cmds if isinstance(c, PlayLoot) and c.card_ref == soul]
-    player_plays = [c for c in soul_plays if isinstance(c.target, PlayerTarget)]
 
-    assert len(player_plays) == 2  # one per player
+    assert g.zones.monster_slots.get(0) is not None
+    assert [c.target for c in soul_plays] == [
+        PlayerTarget(PlayerId("P1")),
+        PlayerTarget(PlayerId("P2")),
+    ]
 
 
 # ---------------------------------------------------------------------------

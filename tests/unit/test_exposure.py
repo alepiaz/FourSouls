@@ -126,7 +126,7 @@ def test_the_targets_of_one_card_are_one_offer_and_two_copies_are_two():
     game = Watched(hand=[SOUL_HEART, SOUL_HEART])
     reach_action(game)
     plays = [c for c in game.legal_commands() if getattr(c, "target", None)]
-    assert len(plays) > 2  # each copy can protect a player or the monster
+    assert len(plays) > 2  # each copy can protect either player
     game.step(plays[0], actor=A)
     assert game.offers(SOUL_HEART, "play") == (2, 2, 2)
     assert game.count(SOUL_HEART, "played") == (1,)

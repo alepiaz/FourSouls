@@ -36,7 +36,7 @@ Dispositions: **Completed**, **Modified**, **Consolidated**, **Removed**, **Supe
 | R23.4 end-of-turn discard | Completed, [#130](https://github.com/alepiaz/FourSouls/pull/130) | [Evidence](../IMPL_STATUS.md#r234-end-of-turn-discard) |
 | R18.6 and R23.4 replay compatibility baseline | Completed, [#102](https://github.com/alepiaz/FourSouls/pull/102) | [Baseline](../ROADMAP.md#current-verified-baseline), [replay test](../tests/unit/test_scenario.py) |
 | R19 scoring policy | Completed, [#114](https://github.com/alepiaz/FourSouls/pull/114) | [Evidence](../IMPL_STATUS.md#r19-scoring-policy) |
-| R19 exposure pilot | Completed (R19, exposure pilot). Every card of the three decks of the 3¢ demo profile is met in 500 games, and every one with a use is used | [Protocol and counts](../IMPL_STATUS.md#r19-exposure-pilot) |
+| R19 exposure pilot | Completed, [#133](https://github.com/alepiaz/FourSouls/pull/133). Every card of the three decks of the 3¢ demo profile is met in 500 games, and every one with a use is used | [Protocol and counts](../IMPL_STATUS.md#r19-exposure-pilot) |
 | R20.1, R20.2, R20.3 and R20.6 | Completed, [#12](https://github.com/alepiaz/FourSouls/pull/12), [#24](https://github.com/alepiaz/FourSouls/pull/24), [#48](https://github.com/alepiaz/FourSouls/pull/48)–[#50](https://github.com/alepiaz/FourSouls/pull/50) | [Evidence](../IMPL_STATUS.md#r201-movement-and-pile-operations) |
 | R21.1–3 and R21.6 | Completed, [#51](https://github.com/alepiaz/FourSouls/pull/51)–[#54](https://github.com/alepiaz/FourSouls/pull/54) | [Evidence](../IMPL_STATUS.md#r213-base-game-v2-interaction-pack) |
 | R22.1, R22.3, R22.4 and R22.6 | Completed, [#55](https://github.com/alepiaz/FourSouls/pull/55)–[#58](https://github.com/alepiaz/FourSouls/pull/58) | [Lifecycle tests](../tests/acceptance/test_curse_lifecycle.py), [bonus soul tests](../tests/acceptance/test_bonus_soul_claims.py) |
@@ -45,6 +45,7 @@ Dispositions: **Completed**, **Modified**, **Consolidated**, **Removed**, **Supe
 | R26 packs A, B and C | Completed and certified, [#86](https://github.com/alepiaz/FourSouls/pull/86), [#90](https://github.com/alepiaz/FourSouls/pull/90), [#92](https://github.com/alepiaz/FourSouls/pull/92) | [Inventory](../EFFECT_INVENTORY.md#r26-roll-trigger-monster-pack) |
 | R26 ready designs A, B and C | Completed and certified, [#94](https://github.com/alepiaz/FourSouls/pull/94), [#96](https://github.com/alepiaz/FourSouls/pull/96), [#98](https://github.com/alepiaz/FourSouls/pull/98). All 20 eligible designs used | [Inventory](../EFFECT_INVENTORY.md#r26-ready-designs-pack-a) |
 | R26 cents pack | Completed and certified, [#100](https://github.com/alepiaz/FourSouls/pull/100) | [Inventory](../EFFECT_INVENTORY.md#r26-cents-pack) |
+| R26 card pack 1 | Completed (R26, card pack 1): 20 designs, with the correction of Soul Heart | [Inventory](../EFFECT_INVENTORY.md#r26-card-pack-1) |
 | Replay baseline | Completed, [#102](https://github.com/alepiaz/FourSouls/pull/102) | [Baseline](../ROADMAP.md#current-verified-baseline) |
 | R26 Chest variant and identity | Completed and certified, [#103](https://github.com/alepiaz/FourSouls/pull/103) | [Inventory](../EFFECT_INVENTORY.md#r26-chest-variants) |
 | Routing of 241 designs | Consolidated in the inventory. 46 unrouted IDs added | [Routing](../EFFECT_INVENTORY.md#base-game-v2-delivery-routing) |
