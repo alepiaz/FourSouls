@@ -553,7 +553,7 @@ No defect caused an engine error, so only the comparison finds them. The [tests]
 | [51834528309](https://github.com/alepiaz/FourSouls/actions/runs/51834528309) | 18 s | 27 s | 194 s |
 | [51834535813](https://github.com/alepiaz/FourSouls/actions/runs/51834535813) | 16 s | 26 s | 148 s |
 
-So it adds about half a minute of machine time, and nothing to the wait while the pytest job is slower.
+So it adds about half a minute of machine time, and nothing to the wait while the pytest job is slower. Since CI 5d the fixed panel has a job of its own too, so the pytest job runs only the suite ([times](docs/PYTEST_CICD_ROADMAP.md#esito-del-passo-5d)).
 
 **Limits.** The panel has two seats and the cards of the demo decks. It shows that a game changed, not whether the change is right. A change to the bot's choices moves it too, and the PR explains that like any other change.
 

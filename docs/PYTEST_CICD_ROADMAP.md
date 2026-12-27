@@ -87,6 +87,7 @@ I valori sono mediane locali. Una prova 3.11 è stata scartata per l'interruzion
 | 5a. Ordine casuale riproducibile | 1c | Provare `pytest-randomly` in un job sperimentale, con versione esplicita e seed pytest registrato. Disabilitare il reseeding automatico per la prova d'ordine, così le due variabili restano distinguibili. | Due ordini diversi passano su 3.11 e 3.12. Un seed si può rilanciare. Eventuali dipendenze dall'ordine hanno una riproduzione precisa. Il seed pytest è distinto dai seed del motore. |
 | 5b. Parallelismo isolato | 1c | Provare `pytest-xdist` in un job separato, confrontando suite seriale e pochi worker a parità di runner. Includere il costo di avvio e installazione. | Stessi casi ed esiti. Directory temporanee e artefatti non collidono. Registrare tempi su più esecuzioni. |
 | 5c. Decisione sui job | 5a, 5b | Integrare solo ciò che ha dato un vantaggio misurabile o ha rivelato problemi riproducibili. Mantenere il percorso seriale come riferimento per il confronto e il debug. | Documentare risultati, modalità di riproduzione ed eventuale scelta di lasciare i job sperimentali. Conservare matrice, soglie e diagnostica esistenti. |
+| 5d. Controlli più rapidi su ogni PR | 5c | Misurare i job più lenti e cambiare solo ciò che le misure giustificano. | Il job più lento impiega meno, nella mediana di almeno cinque run prima e cinque dopo. Suite, pannelli e ratchet girano ancora su ogni PR. |
 
 ### Esito del passo 5c
 
@@ -150,6 +151,46 @@ La stima toglie 64 s, la mediana del risparmio netto, dal job della qualità. Qu
 **Come funziona.** `PYTEST_ADDOPTS: -n 2` si trova solo nel passo di [quality.yml](../.github/workflows/quality.yml) che esegue `scripts/quality.py`, e `pytest-xdist==3.8.0` è tra le dipendenze `quality`. In locale la stessa verifica resta in serie. `pytest-cov` unisce i dati dei due processi e il ratchet non cambia. Con due worker un test che fallisce fa ancora uscire `quality.py` con un errore.
 
 **Correzione al workflow manuale.** Nella stessa run il confronto senza copertura è fallito già in serie. Dalla [PR #122](https://github.com/alepiaz/FourSouls/pull/122) i test del controllo del pacchetto rifiutano una directory temporanea dentro il checkout, che è dove il workflow la metteva. Ora usa la directory temporanea del runner.
+
+### Esito del passo 5d
+
+Dal 27 dicembre 2026 il pannello fisso gira in un job suo, `fixed-panel`, accanto a `pytest` e a `scoring-panel` nel [workflow Tests](../.github/workflows/tests.yml). Comando, semi, valori attesi e nome dell'artefatto non cambiano. Prima il pannello partiva dopo la suite nello stesso job, e solo se la suite passava. Ora parte sempre.
+
+**Dove andava il tempo.** Nelle otto PR dalla #127 alla #134 il job più lento era `pytest` in sei casi e `static-and-coverage` in due, con una mediana di 159 s. Nel job `pytest` la suite e il pannello prendevano un tempo simile, uno dopo l'altro. In `static-and-coverage` il passaggio di copertura prende da 77 a 142 s sui 90–156 s di `quality.py`.
+
+**Prima e dopo.** Dieci run per parte, avviate a mano lo stesso giorno, con gli stessi 2.301 test: cinque di Tests e cinque di Engineering quality, abbinate nell'ordine di avvio. L'ultima colonna è il job più lento della coppia. `scoring-panel`, `dependency-audit` e `secret-scan` restano sotto i 40 s.
+
+| Prima, su `main` a `674f430` | Run | Job `pytest`, con il pannello | Job `static-and-coverage` | Il più lento |
+| --- | --- | ---: | ---: | ---: |
+| 1 | [52141114429](https://github.com/alepiaz/FourSouls/actions/runs/52141114429), [52141114269](https://github.com/alepiaz/FourSouls/actions/runs/52141114269) | 148 s | 101 s | **148 s** |
+| 2 | [52141119121](https://github.com/alepiaz/FourSouls/actions/runs/52141119121), [52141119020](https://github.com/alepiaz/FourSouls/actions/runs/52141119020) | 220 s | 123 s | **220 s** |
+| 3 | [52141123178](https://github.com/alepiaz/FourSouls/actions/runs/52141123178), [52141123293](https://github.com/alepiaz/FourSouls/actions/runs/52141123293) | 147 s | 130 s | **147 s** |
+| 4 | [52141127263](https://github.com/alepiaz/FourSouls/actions/runs/52141127263), [52141126995](https://github.com/alepiaz/FourSouls/actions/runs/52141126995) | 218 s | 133 s | **218 s** |
+| 5 | [52141131827](https://github.com/alepiaz/FourSouls/actions/runs/52141131827), [52141132068](https://github.com/alepiaz/FourSouls/actions/runs/52141132068) | 148 s | 194 s | **194 s** |
+| Mediana | | 148 s | 130 s | **194 s** |
+
+| Dopo, sul ramo di prova a `3cecd8e` | Run | Job `pytest` | Job `fixed-panel` | Job `static-and-coverage` | Il più lento |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1 | [52142514437](https://github.com/alepiaz/FourSouls/actions/runs/52142514437), [52142514465](https://github.com/alepiaz/FourSouls/actions/runs/52142514465) | 109 s | 72 s | 139 s | **139 s** |
+| 2 | [52142518131](https://github.com/alepiaz/FourSouls/actions/runs/52142518131), [52142518020](https://github.com/alepiaz/FourSouls/actions/runs/52142518020) | 74 s | 88 s | 192 s | **192 s** |
+| 3 | [52142521500](https://github.com/alepiaz/FourSouls/actions/runs/52142521500), [52142521825](https://github.com/alepiaz/FourSouls/actions/runs/52142521825) | 123 s | 103 s | 110 s | **123 s** |
+| 4 | [52142525188](https://github.com/alepiaz/FourSouls/actions/runs/52142525188), [52142525371](https://github.com/alepiaz/FourSouls/actions/runs/52142525371) | 86 s | 81 s | 116 s | **116 s** |
+| 5 | [52142529373](https://github.com/alepiaz/FourSouls/actions/runs/52142529373), [52142529301](https://github.com/alepiaz/FourSouls/actions/runs/52142529301) | 93 s | 91 s | 181 s | **181 s** |
+| Mediana | | 93 s | 88 s | 139 s | **139 s** |
+
+**Quanto è solido.** I tempi dello stesso job variano molto da una macchina all'altra: `static-and-coverage` va da 101 a 196 s senza che cambi una riga. Cinque coppie quindi non bastano per una stima precisa. Combinando ogni tempo di `static-and-coverage` con due worker con ogni tempo di Tests, su tutte le run con 2.301 test, la mediana del job più lento passa da 181 a 133 s. Quando la copertura capita su una macchina lenta, è lei a finire per ultima sia prima sia dopo, e quella PR non guadagna nulla.
+
+**Quattro worker, provati e scartati.** Una prova ha usato `-n 4` per la copertura. Sulla stessa macchina ([run 52141135804](https://github.com/alepiaz/FourSouls/actions/runs/52141135804), 2.301 casi, stesse righe e stessi rami coperti):
+
+| Coppia | In serie | Quattro worker | Tempo tolto |
+| --- | ---: | ---: | ---: |
+| 1 | 204,79 s | 95,25 s | 53% |
+| 2 | 265,63 s | 152,31 s | 43% |
+| 3 | 146,27 s | 67,69 s | 54% |
+
+Due worker toglievano il 49%, il 41% e il 48% nelle [misure del 25 dicembre](#esito-del-passaggio-di-copertura-in-parallelo). Il vantaggio in più è piccolo, e nelle cinque run complete con quattro worker il job `static-and-coverage` aveva una mediana di 181 s, contro i 130 s delle cinque su `main`. Restano due worker.
+
+**Un pannello cambiato fallisce ancora.** Nella [PR di prova #135](https://github.com/alepiaz/FourSouls/pull/135), chiusa senza merge, la schivata di Clotty è passata da 3 a 4. Nella [run 52141207310](https://github.com/alepiaz/FourSouls/actions/runs/52141207310) `fixed-panel` fallisce dal seme 0, con 20 partite cambiate su 20, e `scoring-panel` dal seme 1, con 9 su 10. Falliscono anche `pytest`, `static-and-coverage` e `wheel`. Rimessa la carta com'era, tutti i job passano.
 
 ## 6. Packaging e layout src
 

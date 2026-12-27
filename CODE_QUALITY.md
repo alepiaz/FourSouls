@@ -93,7 +93,7 @@ In CI that pass uses two pytest-xdist 3.8.0 workers, through `PYTEST_ADDOPTS: -n
 [quality workflow](.github/workflows/quality.yml). Locally the runner stays serial, unless
 you set the same variable. The covered lines and branches are the same in both modes
 ([measurements](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo)).
-The Tests job runs the suite in series, as the reference.
+The `pytest` job of the Tests workflow runs the suite in series, as the reference.
 
 Local Git hooks are optional. If you have configured
 `git config --local core.hooksPath .githooks`, set
@@ -124,8 +124,8 @@ the checkout and runs [check_package.py](scripts/check_package.py) there:
 2. Every module is imported, and none comes from outside the installation.
 3. The CLI starts with two people, and with a person and a bot.
 4. The 20 games of the fixed panel match [the expected values](foursouls/data/fixed_panel.json)
-   in the wheel. They are played once each, in four processes. The Tests job still runs
-   the whole panel in series, with its replay.
+   in the wheel. They are played once each, in four processes. The `fixed-panel` job of
+   the Tests workflow still runs the whole panel in series, with its replay.
 
 The first problem stops the job before the upload, so the `tested-wheel` artifact always
 passed. A second job downloads it and compares its SHA-256 with the tested one. Nothing
