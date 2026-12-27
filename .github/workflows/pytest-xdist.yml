@@ -111,7 +111,7 @@ jobs:
         run: |
           python -m pip uninstall --yes pytest-xdist execnet
           time python -m pip install --no-cache-dir "pytest-xdist==3.8.0"
-      - name: Compare the serial and two-worker coverage pass
+      - name: Compare the serial and four-worker coverage pass
         shell: bash
         env:
           PAIR: ${{ matrix.pair }}
@@ -130,8 +130,8 @@ jobs:
           output = Path("reports/xdist-coverage")
           output.mkdir(parents=True, exist_ok=True)
           seconds, outcomes, covered, totals = {}, {}, {}, {}
-          for count in (0, 2) if pair % 2 else (2, 0):
-              mode = "two workers" if count else "serial"
+          for count in (0, 4) if pair % 2 else (4, 0):
+              mode = "four workers" if count else "serial"
               report = output / f"pair-{pair}-workers-{count}.json"
               junit = report.with_suffix(".xml")
               # The call in scripts/quality.py, with the workers as the only change.
@@ -159,7 +159,7 @@ jobs:
               }
           rows = ["| Mode | Seconds | Cases | Lines | Branches |",
                   "| --- | ---: | ---: | ---: | ---: |"]
-          for mode in ("serial", "two workers"):
+          for mode in ("serial", "four workers"):
               total = totals[mode]
               rows.append(
                   f"| {mode} | {seconds[mode]:.2f} | {outcomes[mode].total()} "
@@ -170,9 +170,9 @@ jobs:
           print(text)
           with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as file:
               file.write(text)
-          if not outcomes["serial"] or outcomes["serial"] != outcomes["two workers"]:
+          if not outcomes["serial"] or outcomes["serial"] != outcomes["four workers"]:
               raise SystemExit("The case outcomes differ")
-          difference = covered["serial"] ^ covered["two workers"]
+          difference = covered["serial"] ^ covered["four workers"]
           if not covered["serial"] or difference:
               raise SystemExit(f"The coverage differs: {sorted(difference)[:50]}")
           PY
