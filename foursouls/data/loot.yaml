@@ -1,31 +1,37 @@
 # ── Coins ─────────────────────────────────────────────────────────────────────
 # Single definition; the deck builder references it N times for copies.
 
+# Base Game V2: https://foursouls.com/cards/b2-a_penny/
 LOOT_COIN:
   effect:
     type: gain_cents
     amount: 1
 
+# Base Game V2: https://foursouls.com/cards/b2-two_cents/
 TWO_CENTS:
   effect:
     type: gain_cents
     amount: 2
 
+# Base Game V2: https://foursouls.com/cards/b2-three_cents/
 THREE_CENTS:
   effect:
     type: gain_cents
     amount: 3
 
+# Base Game V2: https://foursouls.com/cards/b2-four_cents/
 FOUR_CENTS:
   effect:
     type: gain_cents
     amount: 4
 
+# Base Game V2: https://foursouls.com/cards/b2-a_nickel/
 NICKEL:
   effect:
     type: gain_cents
     amount: 5
 
+# Base Game V2: https://foursouls.com/cards/b2-a_dime/
 DIME:
   effect:
     type: gain_cents
@@ -33,6 +39,7 @@ DIME:
 
 # ── Bombs ─────────────────────────────────────────────────────────────────────
 
+# Base Game V2: https://foursouls.com/cards/b2-bomb/
 "BOMB!":
   requires_target: true
   allows_monster_target: true
@@ -40,6 +47,7 @@ DIME:
     type: deal_damage_to_target
     amount: 1
 
+# Base Game V2: https://foursouls.com/cards/b2-gold_bomb/
 "GOLD_BOMB!!":
   requires_target: true
   allows_monster_target: true
@@ -49,6 +57,7 @@ DIME:
 
 # ── Runes ─────────────────────────────────────────────────────────────────────
 
+# Base Game V2: https://foursouls.com/cards/b2-blank_rune/
 BLANK_RUNE:
   effect:
     type: roll_branches
@@ -62,19 +71,21 @@ BLANK_RUNE:
 
 # ── Utilities ─────────────────────────────────────────────────────────────────
 
+# Base Game V2: https://foursouls.com/cards/b2-soul_heart_2/
 SOUL_HEART:
   requires_target: true
-  allows_monster_target: true
   effect:
     type: prevent_damage_to_target
     amount: 1
 
+# Base Game V2: https://foursouls.com/cards/b2-butter_bean/
 BUTTER_BEAN:
   requires_target: true
   cancellation_scope: item_activation_or_loot
   effect:
     type: cancel_stack_item
 
+# Base Game V2: https://foursouls.com/cards/b2-dice_shard_2/
 DICE_SHARD:
   requires_target: true
   allows_roll_target: true

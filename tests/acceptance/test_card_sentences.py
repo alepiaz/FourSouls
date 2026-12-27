@@ -237,12 +237,11 @@ def test_a_bomb_damages_a_monster_or_a_player(card, damage):
 
 def test_soul_heart_prevents_one_damage_only_this_turn():
     assert says(SOUL_HEART) == (
-        "Choose a player or monster. "
-        "Prevent the next 1 damage they would take this turn."
+        "Choose a player. Prevent the next 1 damage they would take this turn."
     )
     game = table(own=[SOUL_HEART], other=[GOLD_BOMB_BANG_BANG], monsters=[MONSTRO])
     targets = [c.target for c in plays(game, SOUL_HEART)]
-    assert {type(target) for target in targets} == {PlayerTarget, MonsterTarget}
+    assert targets == [PlayerTarget(A), PlayerTarget(B)]
     play(game, SOUL_HEART, PlayerTarget(A))
     settle(game)
     assert game.state.get_player(A).prevent_damage == 1

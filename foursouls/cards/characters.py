@@ -10,6 +10,8 @@ ISAAC = CardId("ISAAC")  # 2 HP
 MAGDALENE = CardId("MAGDALENE")  # 2 HP
 CAIN = CardId("CAIN")  # 2 HP
 EVE = CardId("EVE")  # 2 HP
+JUDAS = CardId("JUDAS")  # 2 HP
+LILITH = CardId("LILITH")  # 2 HP
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +36,12 @@ _REGISTRY: Dict[CardId, CharacterDef] = {
     ),
     EVE: CharacterDef(
         card_id=EVE, base_hp=2, attack=1, starting_eternal=CardId("THE_CURSE")
+    ),
+    JUDAS: CharacterDef(
+        card_id=JUDAS, base_hp=2, attack=1, starting_eternal=CardId("BOOK_OF_BELIAL")
+    ),
+    LILITH: CharacterDef(
+        card_id=LILITH, base_hp=2, attack=1, starting_eternal=CardId("INCUBUS")
     ),
 }
 

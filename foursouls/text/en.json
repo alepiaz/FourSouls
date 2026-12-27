@@ -36,7 +36,7 @@
   "effect.deal_damage": "The active player takes {n} damage.",
   "effect.deal_damage_to_target": "Deal {n} damage to a monster or player.",
   "effect.gain_cents": "Gain {n}¢.",
-  "effect.prevent_damage_to_target": "Choose a player or monster. Prevent the next {n} damage they would take this turn.",
+  "effect.prevent_damage_to_target": "Choose a player. Prevent the next {n} damage they would take this turn.",
   "effect.prevent_damage_to_target.entire_instance": "Choose a player or monster. Prevent the next instance of damage they would take this turn.",
 
   "rule.character_tap": "Tap: you can play an additional loot card this turn.",

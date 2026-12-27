@@ -5,8 +5,9 @@ R14.1 — Combat miss damage is pushed onto the stack instead of applied
          synchronously in resolve_roll().  CombatMissDamageEffect fizzles if
          combat ends before it resolves (e.g. a Bomb kills the monster first).
 
-R14.2 — Soul Heart can target a monster slot, granting it 1 prevent_damage.
-         DealDamageToMonsterEffect (Bomb) consumes prevent_damage first.
+R14.2 — A monster in a slot can be protected. DealDamageToMonsterEffect (Bomb)
+         consumes the protection first. Yum Heart gives it here: Soul Heart
+         chooses only a player.
 
 R14.3 — BUTTER_BEAN loot card + CancelStackItemEffect: targets a StackItemTarget
          (a live stack item by ID) and removes it from the stack without resolving.
@@ -16,14 +17,15 @@ The five tests exercise every stopping point in the following action sequence:
   A (1/2 HP) vs Fly (1 HP, evade=7 — guaranteed miss, attack=1)
     RollCombat → miss → CombatMissDamageEffect(A, 1) on stack
     A plays Bomb  → Fly         (test 2: Bomb kills Fly; miss damage fizzles → A lives)
-    B taps + SH → Fly           (test 3: SH absorbs Bomb; miss damage kills A)
-    A taps + BB → SH            (test 4: BB cancels SH; Bomb kills Fly; miss damage fizzles)
-    C taps + BB → BB_A          (test 5: BB_C cancels BB_A; SH restored; miss damage kills A)
+    B taps Yum Heart → Fly      (test 3: YH absorbs Bomb; miss damage kills A)
+    A taps + BB → YH            (test 4: BB cancels YH; Bomb kills Fly; miss damage fizzles)
+    C taps + BB → BB_A          (test 5: BB_C cancels BB_A; YH restored; miss damage kills A)
 """
 
 from __future__ import annotations
 
-from foursouls.cards.loot import BOMB_BANG, BUTTER_BEAN, SOUL_HEART
+from foursouls.cards.loot import BOMB_BANG, BUTTER_BEAN
+from foursouls.cards.treasures import YUM_HEART
 from foursouls.engine.events import (
     DamageDealt,
     DamageWouldBeDealt,
@@ -36,6 +38,7 @@ from foursouls.engine.rng import RNG
 from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
 from foursouls.model.commands import (
     ActivateCharacterAbility,
+    ActivateItem,
     AttackMonster,
     PassPriority,
     PlayLoot,
@@ -170,21 +173,16 @@ def test_miss_damage_applies_if_no_response():
     assert g.combat is None, "Combat should have cleared when A died"
 
 
-def test_soul_heart_response_prevents_pending_hit_without_damage_event():
+def test_numeric_shield_on_a_monster_prevents_pending_hit_without_damage_event():
     game, fly = _base_game()
     fly.evade = 1
-    player = game.state.get_player(P1)
-    heart = _ref("heart-a", SOUL_HEART)
-    player.hand.append(heart)
 
     choose_attack(game, AttackMonster(slot_index=0))
     place_die(game)
     pass_die(game)
     assert game.stack.top().label == "CombatHitDamage"
-    response = PlayLoot(card_ref=heart, target=game.monster_target(0))
-    game.step(response, actor=P1)
-    _resolve3(game)
-    assert fly.prevent_damage == 1
+    # No card gives a monster this shield today, so the test sets it directly.
+    fly.prevent_damage = 1
 
     events = _resolve3(game)
     assert fly.current_hp == 1
@@ -235,14 +233,13 @@ def test_bomb_kills_fly_and_miss_damage_fizzles():
 
 
 # ---------------------------------------------------------------------------
-# Test 3 — B's Soul Heart shields Fly; Bomb absorbed; miss damage kills A
+# Test 3 — B's Yum Heart shields Fly; Bomb absorbed; miss damage kills A
 # ---------------------------------------------------------------------------
 
 
-def test_soul_heart_on_fly_absorbs_bomb_then_miss_damage_kills_a():
+def test_yum_heart_on_fly_absorbs_bomb_then_miss_damage_kills_a():
     """
-    B taps their character to gain an extra loot play, then plays Soul Heart
-    targeting the Fly (adding 1 prevent_damage to the monster).
+    B taps Yum Heart targeting the Fly, which prevents its next damage.
     The Bomb damage is absorbed, Fly survives.  The miss damage then lands on A.
     """
     g, fly = _base_game()
@@ -250,9 +247,9 @@ def test_soul_heart_on_fly_absorbs_bomb_then_miss_damage_kills_a():
     p2 = g.state.get_player(P2)
 
     bomb = _ref("bomb-b", BOMB_BANG)
-    soul_heart = _ref("sh-b", SOUL_HEART)
+    yum_heart = _ref("yh-b", YUM_HEART)
     p1.hand.append(bomb)
-    p2.hand.append(soul_heart)
+    p2.gain_treasure(yum_heart, eternal=True)
 
     _attack_and_roll(g)
 
@@ -263,26 +260,18 @@ def test_soul_heart_on_fly_absorbs_bomb_then_miss_damage_kills_a():
     assert g.stack.top().metadata.source_ref == bomb
     assert fly.current_hp == 1
 
-    # A passes → B has priority
-    g.step(PassPriority())
-
-    # B taps character → GrantExtraLootPlay(B) on stack
-    g.step(ActivateCharacterAbility())
-    # All three pass → GrantExtraLootPlay(B) resolves; B gets 1 extra loot play
-    _resolve3(g)
-
-    # B plays Soul Heart above pending Bomb damage.
+    # B taps Yum Heart above pending Bomb damage.
     g.step(PassPriority())  # A passes → B has priority
-    g.step(PlayLoot(card_ref=soul_heart, target=MonsterTarget(slot_index=0)))
+    g.step(ActivateItem(yum_heart.instance_id, g.monster_target(0)), actor=P2)
 
-    # All pass → SH(Fly) resolves: Fly.prevent_damage = 1
+    # All pass → YH(Fly) resolves: the Fly is protected once
     _resolve3(g)
-    assert fly.prevent_damage == 1
+    assert fly.prevent_damage_instances == 1
 
     damage_events = _resolve3(g)
     assert not any(isinstance(event, DamageDealt) for event in damage_events)
-    assert fly.current_hp == 1, "Fly should survive (Bomb absorbed by Soul Heart)"
-    assert fly.prevent_damage == 0
+    assert fly.current_hp == 1, "Fly should survive (Bomb absorbed by Yum Heart)"
+    assert fly.prevent_damage_instances == 0
 
     # All pass → CombatMissDamageEffect resolves: A takes 1 damage → dies
     _resolve3(g)
@@ -293,14 +282,14 @@ def test_soul_heart_on_fly_absorbs_bomb_then_miss_damage_kills_a():
 
 
 # ---------------------------------------------------------------------------
-# Test 4 — A's Butter Bean cancels SH; Bomb kills Fly; miss damage fizzles
+# Test 4 — A's Butter Bean cancels YH; Bomb kills Fly; miss damage fizzles
 # ---------------------------------------------------------------------------
 
 
-def test_butter_bean_cancels_soul_heart_then_bomb_kills_fly():
+def test_butter_bean_cancels_yum_heart_then_bomb_kills_fly():
     """
-    After B plays SH on Fly, A taps their character and plays Butter Bean
-    targeting B's Soul Heart.  BB removes SH from the stack.
+    After B taps YH on Fly, A taps their character and plays Butter Bean
+    targeting B's Yum Heart.  BB removes YH from the stack.
     Bomb then kills Fly; CombatMissDamageEffect fizzles; A lives.
     """
     g, fly = _base_game()
@@ -308,42 +297,38 @@ def test_butter_bean_cancels_soul_heart_then_bomb_kills_fly():
     p2 = g.state.get_player(P2)
 
     bomb = _ref("bomb-c", BOMB_BANG)
-    soul_heart = _ref("sh-c", SOUL_HEART)
+    yum_heart = _ref("yh-c", YUM_HEART)
     butter_bean_a = _ref("bb-a", BUTTER_BEAN)
     p1.hand.extend([bomb, butter_bean_a])
-    p2.hand.append(soul_heart)
+    p2.gain_treasure(yum_heart, eternal=True)
 
     _attack_and_roll(g)
 
     # A plays Bomb.  Stack: [CombatMissDamage, Bomb]
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
 
-    # A passes → B gets extra loot, plays SH → Stack: [CombatMissDamage, Bomb, SH(Fly)]
-    g.step(PassPriority())
-    g.step(ActivateCharacterAbility())  # B taps
-    _resolve3(g)  # GrantExtraLoot(B) resolves
-
+    # A passes → B taps YH.  Stack: [CombatMissDamage, Bomb, YH(Fly)]
     g.step(PassPriority())  # A passes → B has priority
-    g.step(PlayLoot(card_ref=soul_heart, target=MonsterTarget(slot_index=0)))
-    sh_stack_id = g.stack.top().stack_id  # capture SH's stack ID before responding
+    g.step(ActivateItem(yum_heart.instance_id, g.monster_target(0)), actor=P2)
+    yh_stack_id = g.stack.top().stack_id  # capture YH's stack ID before responding
 
     g.step(PassPriority())  # B → C
     g.step(PassPriority())  # C → A
-    # A taps → gets extra loot.  Stack: [CombatMissDamage, Bomb, SH, GrantExtraLoot(A)]
+    # A taps → gets extra loot.  Stack: [CombatMissDamage, Bomb, YH, GrantExtraLoot(A)]
     g.step(ActivateCharacterAbility())
     _resolve3(g)  # GrantExtraLoot(A) resolves; A gets 1 extra loot play
 
-    # A plays Butter Bean targeting SH.  Stack: [CombatMissDamage, Bomb, SH, BB_A]
+    # A plays Butter Bean targeting YH.  Stack: [CombatMissDamage, Bomb, YH, BB_A]
     g.step(
-        PlayLoot(card_ref=butter_bean_a, target=StackItemTarget(stack_id=sh_stack_id))
+        PlayLoot(card_ref=butter_bean_a, target=StackItemTarget(stack_id=yh_stack_id))
     )
 
-    # All pass → BB_A resolves: SH cancelled and removed from stack
+    # All pass → BB_A resolves: YH cancelled and removed from stack
     cancel_events = _resolve3(g)
     assert any(isinstance(e, StackItemCancelled) for e in cancel_events), (
         "BB should have emitted StackItemCancelled"
     )
-    assert not g.stack.contains(sh_stack_id), "SH should no longer be on the stack"
+    assert not g.stack.contains(yh_stack_id), "YH should no longer be on the stack"
 
     # Resolve Bomb, then its lethal damage.
     _resolve3(g)
@@ -356,14 +341,14 @@ def test_butter_bean_cancels_soul_heart_then_bomb_kills_fly():
 
 
 # ---------------------------------------------------------------------------
-# Test 5 — C's Butter Bean cancels A's BB; SH restored; miss damage kills A
+# Test 5 — C's Butter Bean cancels A's BB; YH restored; miss damage kills A
 # ---------------------------------------------------------------------------
 
 
-def test_counter_butter_bean_restores_soul_heart_and_a_dies():
+def test_counter_butter_bean_restores_yum_heart_and_a_dies():
     """
     C taps and plays Butter Bean cancelling A's Butter Bean.
-    B's SH on Fly is no longer cancelled, so it resolves: Fly.prevent_damage=1.
+    B's YH on Fly is no longer cancelled, so it resolves and protects the Fly.
     The Bomb damage is absorbed; Fly survives.
     CombatMissDamageEffect then applies: A takes 1 damage and dies.
     """
@@ -373,11 +358,11 @@ def test_counter_butter_bean_restores_soul_heart_and_a_dies():
     p3 = g.state.get_player(P3)
 
     bomb = _ref("bomb-d", BOMB_BANG)
-    soul_heart = _ref("sh-d", SOUL_HEART)
+    yum_heart = _ref("yh-d", YUM_HEART)
     butter_bean_a = _ref("bb-d1", BUTTER_BEAN)
     butter_bean_c = _ref("bb-d2", BUTTER_BEAN)
     p1.hand.extend([bomb, butter_bean_a])
-    p2.hand.append(soul_heart)
+    p2.gain_treasure(yum_heart, eternal=True)
     p3.hand.append(butter_bean_c)
 
     _attack_and_roll(g)
@@ -385,21 +370,18 @@ def test_counter_butter_bean_restores_soul_heart_and_a_dies():
     # A plays Bomb
     g.step(PlayLoot(card_ref=bomb, target=MonsterTarget(slot_index=0)))
 
-    # B taps + SH → Fly
+    # B taps YH → Fly
     g.step(PassPriority())  # A → B
-    g.step(ActivateCharacterAbility())  # B taps
-    _resolve3(g)  # GrantExtraLoot(B) resolves
-    g.step(PassPriority())  # A → B
-    g.step(PlayLoot(card_ref=soul_heart, target=MonsterTarget(slot_index=0)))
-    sh_stack_id = g.stack.top().stack_id
+    g.step(ActivateItem(yum_heart.instance_id, g.monster_target(0)), actor=P2)
+    yh_stack_id = g.stack.top().stack_id
 
     g.step(PassPriority())  # B → C
     g.step(PassPriority())  # C → A
-    # A taps + BB → SH
+    # A taps + BB → YH
     g.step(ActivateCharacterAbility())  # A taps
     _resolve3(g)  # GrantExtraLoot(A) resolves
     g.step(
-        PlayLoot(card_ref=butter_bean_a, target=StackItemTarget(stack_id=sh_stack_id))
+        PlayLoot(card_ref=butter_bean_a, target=StackItemTarget(stack_id=yh_stack_id))
     )
     bb_a_stack_id = g.stack.top().stack_id
 
@@ -425,9 +407,9 @@ def test_counter_butter_bean_restores_soul_heart_and_a_dies():
     )
     assert not g.stack.contains(bb_a_stack_id), "BB_A should be gone"
 
-    # SH(Fly) resolves: Fly gains 1 prevent_damage
+    # YH(Fly) resolves: the Fly is protected once
     _resolve3(g)
-    assert fly.prevent_damage == 1, "Soul Heart should have shielded the Fly"
+    assert fly.prevent_damage_instances == 1, "Yum Heart should have shielded the Fly"
 
     # Resolve Bomb, then its damage, which the shield absorbs.
     _resolve3(g)

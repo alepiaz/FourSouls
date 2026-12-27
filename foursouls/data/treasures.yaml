@@ -27,6 +27,7 @@ MAMA_MEGA:
     type: aoe_damage
     amount: 3
 
+# Base Game V2: https://foursouls.com/cards/b2-yum_heart/
 YUM_HEART:
   name: "Yum Heart"
   eternal: true
@@ -38,6 +39,7 @@ YUM_HEART:
     amount: 1
     entire_instance: true
 
+# Base Game V2: https://foursouls.com/cards/b2-the_d6/
 THE_D6:
   name: "The D6"
   eternal: true
@@ -45,6 +47,15 @@ THE_D6:
   tap_target_type: roll
   tap_effect_description: "Choose a dice roll. Its controller rerolls it."
   tap_effect: {type: control_roll, operation: reroll}
+
+# Base Game V2: https://foursouls.com/cards/b2-book_of_belial/
+BOOK_OF_BELIAL:
+  name: "Book Of Belial"
+  eternal: true
+  recharge_on: end_of_turn
+  tap_target_type: roll
+  tap_effect_description: "Add or subtract 1 from a roll."
+  tap_effect: {type: control_roll, operation: add, options: [1, -1]}
 
 LUCKY_FOOT:
   name: "Lucky Foot"
@@ -107,6 +118,7 @@ DECOY:
         type: printed_sequence
         instructions: [{type: swap_source_item}]
 
+# Base Game V2: https://foursouls.com/cards/b2-incubus/
 INCUBUS:
   name: Incubus
   eternal: true

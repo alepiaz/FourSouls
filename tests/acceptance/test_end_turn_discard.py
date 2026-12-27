@@ -220,7 +220,7 @@ def test_other_seats_see_the_discard_and_not_the_offer():
 
     discard(game, nickel)
     rival = game.observe(B)
-    assert "A discards Nickel" in render_events(rival.events)
+    assert "A discards A Nickel!" in render_events(rival.events)
     assert not any(str(c.instance_id) in repr(rival) for c in kept)
 
 

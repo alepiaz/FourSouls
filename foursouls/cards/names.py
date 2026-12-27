@@ -5,12 +5,16 @@ _CARD_NAMES: dict[str, str] = {
     # Loot
     "LOOT_COIN": "A Penny!",
     "TWO_CENTS": "2 Cents!",
+    "THREE_CENTS": "3 Cents!",
+    "FOUR_CENTS": "4 Cents!",
+    "NICKEL": "A Nickel!",
     "LOOT_COIN_1": "Loot Coin",
     "LOOT_COIN_2": "2 Loot Coins",
     "LOOT_COIN_3": "3 Loot Coins",
     "BOMB!": "Bomb!",
     "GOLD_BOMB!!": "Gold Bomb!!",
     "SOUL_HEART": "Soul Heart",
+    "BUTTER_BEAN": "Butter Bean!",
     "BLANK_RUNE": "Blank Rune",
     "DIME": "A Dime!!",
     "CAINS_EYE": "Cain's Eye",
@@ -32,7 +36,7 @@ _CARD_NAMES: dict[str, str] = {
     "GREEDS_GULLET": "Greed's Gullet",
     # Characters
     "ISAAC": "Isaac",
-    "MAGDALENE": "Magdalene",
+    "MAGDALENE": "Maggy",
     "CAIN": "Cain",
     "EVE": "Eve",
 }

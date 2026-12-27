@@ -441,7 +441,7 @@ def test_isaac_starts_with_the_d6():
 
 def test_magdalene_starts_with_yum_heart():
     g = _demo_game_at_action()
-    # P2 → Magdalene
+    # P2 → Maggy
     p2 = g.state.get_player(PlayerId("P2"))
     assert any(i.card_ref.card_id == YUM_HEART for i in p2.items)
 
