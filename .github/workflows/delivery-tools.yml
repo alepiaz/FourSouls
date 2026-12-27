@@ -1,0 +1,29 @@
+name: Delivery tools
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.delivery/**', '.github/workflows/delivery-tools.yml', 'scripts/quality.py']
+  push:
+    branches: [main]
+    paths: ['.delivery/**', '.github/workflows/delivery-tools.yml', 'scripts/quality.py']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test .delivery/*.test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pytest==9.2.0 pytest-cov==6.2.1
+      - run: python .delivery/verify.test.py
