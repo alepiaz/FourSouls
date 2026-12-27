@@ -29,13 +29,17 @@ from agents.registry import POLICIES, Policy
 from foursouls.diagnostics import (
     CAP,
     DEFAULT_PROFILE,
+    NO_WATCHER,
     Run,
+    Watcher,
     _digest,
     _json,
     _revision,
     run_seed,
 )
 from foursouls.engine.rng import RNG
+from foursouls.exposure import VERSION as EXPOSURE_VERSION
+from foursouls.exposure import Exposure, add_up
 from foursouls.performance import performance
 from foursouls.profiles import PROFILES, get_profile
 from foursouls.scenario import as_scenario
@@ -45,6 +49,7 @@ SEED_DERIVATION = "sha256-v1"
 GAMES = "games.jsonl"
 MANIFEST = "batch.json"
 PERFORMANCE = "performance.json"  # beside the batch: it differs in every run
+EXPOSURE = "exposure.json"  # beside the batch: the counts of each card, on request
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,7 +105,13 @@ def derive_seed(master_seed: int, index: int, stream: str) -> int:
     return int.from_bytes(sha256(key.encode()).digest()[:8], "big")
 
 
-def play(config: BatchConfig, index: int, *, keep_trace: bool = True) -> Run:
+def play(
+    config: BatchConfig,
+    index: int,
+    *,
+    keep_trace: bool = True,
+    watcher: Watcher = NO_WATCHER,
+) -> Run:
     """Play one game of the batch."""
     policies: dict[str, Policy] = {}
     seats = get_profile(config.profile_id).seats
@@ -109,7 +120,12 @@ def play(config: BatchConfig, index: int, *, keep_trace: bool = True) -> Run:
         policies[seat] = POLICIES[name](RNG(seed=seed))
     seed = derive_seed(config.master_seed, index, "referee")
     return run_seed(
-        seed, config.cap, config.profile_id, policies, keep_trace=keep_trace
+        seed,
+        config.cap,
+        config.profile_id,
+        policies,
+        keep_trace=keep_trace,
+        watcher=watcher,
     )
 
 
@@ -161,9 +177,21 @@ def _save(
     return manifest
 
 
-def _play_row(config: BatchConfig, index: int, output: Path, *, traced: bool) -> dict:
+def _save_exposure(output: Path, manifest: dict, cards: dict[str, dict]) -> None:
+    """Write the counts of each card, with the digest of the games they belong to."""
+    record = {
+        "version": EXPOSURE_VERSION,
+        **{key: manifest[key] for key in ("start", "games", "games_sha256")},
+        "cards": cards,
+    }
+    (output / EXPOSURE).write_bytes((_json(record) + "\n").encode())
+
+
+def _play_row(
+    config: BatchConfig, index: int, output: Path, *, traced: bool, watcher: Watcher
+) -> dict:
     """Play one game and return its row, releasing the run before the next game."""
-    run = play(config, index, keep_trace=traced)
+    run = play(config, index, keep_trace=traced, watcher=watcher)
     if traced:
         scenario = _json(as_scenario(run, config.profile_id)) + "\n"
         (output / f"game-{index}.json").write_bytes(scenario.encode())
@@ -177,11 +205,13 @@ def run_batch(
     *,
     start: int = 0,
     traces: Collection[int] = (),
+    exposure: bool = False,
 ) -> dict:
     """Play games ``start`` to ``start + games - 1`` and return the manifest.
 
-    ``traces`` names the games to save as scenarios too. They are evidence beside
-    the batch, so they change neither its files nor its digest.
+    ``traces`` names the games to save as scenarios too, and ``exposure`` counts how
+    often each card is offered, obtained and used. Both are evidence beside the
+    batch, so they change neither its files nor its digest.
     """
     if start < 0 or games < 1:
         raise ValueError("a batch needs at least one game and a start from 0")
@@ -189,10 +219,21 @@ def run_batch(
     outside = sorted(game for game in traces if game not in indexes)
     if outside:
         raise ValueError(f"traced games are not in this batch: {outside}")
+    recorder = Exposure(get_profile(config.profile_id)) if exposure else None
     rows = (
-        _play_row(config, index, output, traced=index in traces) for index in indexes
+        _play_row(
+            config,
+            index,
+            output,
+            traced=index in traces,
+            watcher=recorder or NO_WATCHER,
+        )
+        for index in indexes
     )
-    return _save(output, config.describe(), start, games, rows)
+    manifest = _save(output, config.describe(), start, games, rows)
+    if recorder is not None:
+        _save_exposure(output, manifest, recorder.cards())
+    return manifest
 
 
 def _read_manifest(shard: Path) -> dict:
@@ -210,6 +251,28 @@ def _read_games(shard: Path) -> Iterator[dict]:
         yield from map(json.loads, lines)
 
 
+def _read_exposure(shard: Path, manifest: dict) -> dict[str, dict]:
+    """Read the counts of a shard, which must be of the games beside them."""
+    record = json.loads((shard / EXPOSURE).read_text(encoding="utf-8"))
+    if record["version"] != EXPOSURE_VERSION:
+        raise ValueError(f"{shard}: unsupported exposure version")
+    if record["games_sha256"] != manifest["games_sha256"]:
+        raise ValueError(f"{shard}: card counts of other games")
+    return record["cards"]
+
+
+def _merge_exposures(
+    shards: Sequence[Path], manifests: Sequence[dict]
+) -> dict[str, dict] | None:
+    """Add up the counts of every shard, or return None if no shard has them."""
+    without = [shard for shard in shards if not (shard / EXPOSURE).exists()]
+    if len(without) == len(shards):
+        return None
+    if without:
+        raise ValueError(f"{without[0]}: no {EXPOSURE}, but another shard has it")
+    return add_up(map(_read_exposure, shards, manifests))
+
+
 def merge(shards: Sequence[Path], output: Path) -> dict:
     """Join adjacent shards, given in order, into the batch they are parts of."""
     manifests = [_read_manifest(shard) for shard in shards]
@@ -225,8 +288,12 @@ def merge(shards: Sequence[Path], output: Path) -> dict:
                 f"{shard}: starts at game {manifest['start']}, expected {start + games}"
             )
         games += manifest["games"]
+    cards = _merge_exposures(shards, manifests)
     rows = chain.from_iterable(map(_read_games, shards))
-    return _save(output, config, start, games, rows)
+    manifest = _save(output, config, start, games, rows)
+    if cards is not None:
+        _save_exposure(output, manifest, cards)
+    return manifest
 
 
 def main() -> int:
@@ -259,6 +326,11 @@ def main() -> int:
         action="store_true",
         help=f"also write {PERFORMANCE}: speed, peak memory, machine and log settings",
     )
+    run.add_argument(
+        "--exposure",
+        action="store_true",
+        help=f"also write {EXPOSURE}: how often each card is offered, obtained, used",
+    )
     join = actions.add_parser("merge", help="join adjacent shards, given in order")
     join.add_argument("output", type=Path)
     join.add_argument("shards", type=Path, nargs="+")
@@ -272,7 +344,12 @@ def main() -> int:
             config = BatchConfig(args.master_seed, policies, args.profile, args.cap)
             started = perf_counter()
             manifest = run_batch(
-                config, args.games, args.output, start=args.start, traces=args.trace
+                config,
+                args.games,
+                args.output,
+                start=args.start,
+                traces=args.trace,
+                exposure=args.exposure,
             )
             if args.measure:
                 record = performance(manifest, perf_counter() - started, args.trace)

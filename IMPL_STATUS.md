@@ -555,7 +555,7 @@ So it adds about half a minute of machine time, and nothing to the wait while th
 
 **Reference batch, 26 December 2026.** Games 0–99 of master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats: 85 wins (P1 39, P2 46), 15 caps, no ties or errors, 262,937 commands. The SHA-256 of `games.jsonl` is `2233372ea6b2974a2be810dd56a3029f13c3d850118f9eff1ed4ed151454111f`. It replaces the batch of 23 December (261,981 commands), played before the [end-of-turn discard](#r234-end-of-turn-discard). Every game has the same winner or cap as then. The 15 capped games are long, not stalled: with a higher cap each one ends in a win, after 4,158 to 6,640 commands. In all 15 the monster fought most is Carrion Queen, which takes combat damage only on a roll of 6, and the combat bot keeps attacking the first monster it is offered. In one game no monster dies in the last 2,985 commands before the cap. Seeds 0–19 of the fixed panel do not show this.
 
-**Memory and speed.** `run --measure` also writes `performance.json` with the games and commands per second, the peak memory of the process, the machine, the Python version and the log settings. It is not part of the batch files, because it differs in every run, and `merge` ignores it. For a true peak, run one batch in each process. [performance.py](foursouls/performance.py)
+**Memory and speed.** `run --measure` also writes `performance.json` with the games and commands per second, the peak memory of the process, the machine, the Python version and the log settings. It is not part of the batch files, because it differs in every run, and `merge` ignores it. `run --exposure` writes the [counts of each card](#r19-exposure-pilot), also beside the batch files. For a true peak, run one batch in each process. [performance.py](foursouls/performance.py)
 
 Peak memory, with one process for each row. Master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats, conservation on:
 
@@ -617,7 +617,7 @@ These batches replace those of 23 December, played before the [purchase declarat
 
 **Limits.**
 
-- A batch counts commands by kind, not by card. It does not show which cards were offered, bought or used.
+- These totals count commands by kind. The [exposure pilot](#r19-exposure-pilot) counts them by card.
 - It does not read the abilities of monsters, so some estimates are wrong. The clearest cases are two cards of the demo decks, with three copies each. It counts a 4 and a 5 as hits on Carrion Queen, who prevents that combat damage, so it fights her more often than she is worth. It counts Headless Horseman as dead the first time his HP run out in a turn, although he prevents that death. So it can spend Mama Mega or Gold Bomb!! on him and get no reward.
 - The estimates use what is on the table now. They leave out responses, later rerolls and abilities that trigger on a death.
 - Loot with an effect that the bot cannot price is played only when it needs no target. The same holds for the plain tap of an item. It never uses an item ability that has its own ID, because the view does not give its cost as a number.
@@ -627,6 +627,103 @@ These batches replace those of 23 December, played before the [purchase declarat
 - The prices are estimates. Nothing here measures how strong the bot is, and a win rate from these batches says nothing about a card.
 
 The fixed panel still uses the combat bot and did not change. [Tests](tests/unit/test_scoring_bot.py)
+
+### R19 exposure pilot
+
+`python -m foursouls.batch run ... --exposure` also writes `exposure.json`: how often each card was offered, obtained and used in the games of that batch. [exposure.py](foursouls/exposure.py) follows each game from outside. It reads the offers before a command and the result after it, and gives nothing to the bots. The counts show what the bots met and did. They say nothing about the value or the strength of a card.
+
+**Protocol.** Every count is for a card design, and adds up its physical copies.
+
+| Word | Meaning |
+|---|---|
+| Offered | The engine offers a command that plays, buys, activates or attacks that card. A card with several targets is one offer, and two copies are two. A card in the shop is offered only while a declared purchase waits for its choice, and only if the player can pay for it. |
+| Choices | Every choice in which the card is offered. |
+| Turns | Every turn in which it is offered at least once. |
+| Stays | Every period in one hand, under one player's control, in the shop or face up in a monster slot, in which it is offered at least once. A monster that is covered and comes back starts a new period. |
+| Obtained | A loot card enters a hand, or an item comes under a player's control, also from another player. It includes the cards of the setup, and "of which starting" says how many they are. |
+| Used | The command that plays, buys, activates or attacks is accepted, even if the effect is cancelled later. |
+| Unseen | The top card of the treasure or monster deck. Bought or attacked that way, it counts as obtained or attacked and never as offered. |
+| Defeated | The monster dies, whatever killed it. |
+| Entered a slot | A monster or event is turned face up in a monster slot, also when it comes back after the card that covered it. Events have only this count, because nobody chooses them. |
+
+A treasure without an activated ability, such as Dry Baby or Meat!, has the type `passive_treasure` and no fields for its use: its use is not applicable, not zero. Every card of the profile has its line, so one that never appears shows zeros.
+
+**Files.** `exposure.json` has the first game, the number of games, the SHA-256 of their `games.jsonl` and the counts. It is not part of the batch files, whose bytes are the same with and without it. `merge` adds up the files of the shards, and gives the file of one single batch. It refuses shards when only some have the file, or when a file belongs to other games.
+
+**Pilot, 27 December 2026.** Games 0–499 of master seed 0, `mixed-edition-demo-3c`, scoring bot on both seats, 4,000-command cap, in five shards of 100 games. 500 wins (P1 255, P2 245), 590,986 commands, no ties, caps or errors. Games 0–99 are the [reference batch at 3¢](#r19-scoring-policy), with the same digest. A second run gave the same files.
+
+| File | SHA-256 |
+|---|---|
+| `games.jsonl` | `d811de7153ce8e6182fed24a6fa33684b3e6adfae351a34bbd2a9c1d274c1fec` |
+| `exposure.json` | `4a1ab54a9865d6bcc9a38fb842052c908c787393f6ff7b2c8dac8abbdcc2749d` |
+
+**Every card of the profile was met, and every card with a use was used,** so the stop rule of the task does not apply. The two passive treasures were bought. The two starting items are not in the treasure deck, so nobody can buy them. The counts by card add up to the commands of each kind: 14,842 loot plays, 17,196 item activations, 2,788 purchases from the shop, 1,367 from the top of the deck and 8,539 attacks on a monster in its slot. Of the 2,372 attacks on the monster deck, 2,246 became a fight and the other 126 revealed an event.
+
+The three units answer different questions. Soul Heart was played 624 times: in 2% of the choices, 22% of the turns and 49% of the stays in which it was offered. An item that recharges can have more uses than stays, such as The D6 with about 15 uses for each copy.
+
+| Loot | Offered: choices | turns | stays | Obtained | of which starting | Played |
+|---|---:|---:|---:|---:|---:|---:|
+| Blank Rune | 1,443 | 1,092 | 836 | 848 | 150 | 784 |
+| Bomb! | 2,742 | 2,102 | 1,714 | 1,747 | 311 | 1,616 |
+| Butter Bean | 1,399 | 1,093 | 1,034 | 1,319 | 201 | 911 |
+| A Dime!! | 465 | 455 | 454 | 455 | 84 | 454 |
+| Four Cents | 1,537 | 1,360 | 1,318 | 1,339 | 228 | 1,309 |
+| Gold Bomb!! | 466 | 448 | 440 | 454 | 83 | 439 |
+| A Penny! | 8,020 | 5,834 | 4,636 | 4,863 | 862 | 3,758 |
+| Nickel | 951 | 874 | 861 | 875 | 137 | 859 |
+| Soul Heart | 33,011 | 2,865 | 1,281 | 1,313 | 215 | 624 |
+| Three Cents | 2,229 | 1,860 | 1,721 | 1,752 | 290 | 1,695 |
+| 2 Cents! | 3,669 | 2,912 | 2,534 | 2,617 | 439 | 2,393 |
+
+| Treasure | Purchase offered: choices | turns | stays | Bought from the shop | Bought unseen | Obtained | of which starting |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Dry Baby | 2,790 | 2,790 | 1,143 | 954 | 407 | 1,927 | 0 |
+| Mama Mega | 2,761 | 2,761 | 1,220 | 951 | 490 | 2,138 | 0 |
+| Meat! | 2,754 | 2,754 | 1,095 | 883 | 470 | 1,912 | 0 |
+| The D6 | 0 | 0 | 0 | 0 | 0 | 500 | 500 |
+| Yum Heart | 0 | 0 | 0 | 0 | 0 | 500 | 500 |
+
+| Treasure | Use offered: choices | turns | stays | Uses |
+|---|---:|---:|---:|---:|
+| Mama Mega | 63,746 | 4,779 | 1,988 | 1,692 |
+| The D6 | 20,177 | 10,305 | 500 | 7,465 |
+| Yum Heart | 155,620 | 11,045 | 500 | 8,039 |
+
+| Monster | Entered a slot | Attack offered: choices | turns | stays | Attacked in its slot | Attacked from the deck | Defeated |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Attack Fly | 660 | 492 | 490 | 384 | 340 | 149 | 609 |
+| Big Spider | 1,619 | 2,692 | 2,656 | 1,356 | 97 | 102 | 459 |
+| Bony | 349 | 525 | 520 | 249 | 196 | 76 | 290 |
+| Boom Fly | 668 | 500 | 499 | 395 | 363 | 136 | 627 |
+| Carrion Queen | 1,012 | 2,104 | 2,094 | 582 | 1,766 | 190 | 932 |
+| Clotty | 725 | 1,009 | 997 | 516 | 460 | 155 | 664 |
+| Cursed Gaper | 526 | 1,115 | 1,100 | 425 | 98 | 52 | 257 |
+| Dinga | 651 | 533 | 528 | 382 | 330 | 130 | 602 |
+| Dip | 499 | 1,166 | 1,152 | 366 | 31 | 66 | 295 |
+| Fly | 695 | 801 | 793 | 446 | 346 | 153 | 615 |
+| Gaper | 464 | 909 | 896 | 355 | 93 | 70 | 247 |
+| Headless Horseman | 964 | 2,145 | 2,138 | 794 | 1,777 | 214 | 891 |
+| Horf | 747 | 916 | 904 | 473 | 323 | 140 | 642 |
+| Mega Fatty | 323 | 200 | 199 | 141 | 188 | 78 | 303 |
+| Monstro | 955 | 2,120 | 2,108 | 835 | 1,042 | 131 | 569 |
+| Mulliboil | 836 | 1,650 | 1,635 | 630 | 341 | 139 | 629 |
+| Pale Fatty | 444 | 948 | 941 | 369 | 289 | 65 | 292 |
+| Red Host | 368 | 667 | 657 | 265 | 168 | 65 | 307 |
+| Spider | 706 | 796 | 782 | 437 | 291 | 135 | 629 |
+
+| Event | Entered a slot |
+|---|---:|
+| Cursed Chest | 271 |
+| We Need To Go Deeper! | 258 |
+
+**Limits.**
+
+- The counts belong to this profile and this bot. The [prices of the bot](#r19-scoring-policy) decide what it uses, and another bot gives other counts.
+- Hands and items are compared after each command. A card that a player loses and gets back within one command is not counted as obtained again. In these 500 games the counts match every draw and purchase event.
+- No registered card prevents a purchase. If one did, a purchase from the deck without a card would have no line.
+- The recorder reads the whole game, hidden cards too. It is a research tool, not a view for a player.
+
+[Tests](tests/unit/test_exposure.py)
 
 ### Local onboarding verification
 

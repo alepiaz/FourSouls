@@ -37,6 +37,9 @@ from foursouls.profiles import (
 if TYPE_CHECKING:
     from agents.registry import Policy
     from foursouls.engine.continuation import Continuation
+    from foursouls.engine.events import Event
+    from foursouls.engine.game_loop import Game
+    from foursouls.model.commands import Command
 
 SEEDS = tuple(range(20))
 CAP = 4000
@@ -352,6 +355,25 @@ class _Trace:
         return whole.hexdigest()
 
 
+class Watcher:
+    """Follow a game without changing it. This one records nothing.
+
+    It reads the whole game, hidden cards too, so nothing goes from it to a policy.
+    """
+
+    def start(self, game: Game) -> None:
+        """See the game after its setup."""
+
+    def before(self, game: Game, legal: Sequence[Command], command: Command) -> None:
+        """See a legal choice, with everything that was offered."""
+
+    def after(self, game: Game, events: Sequence[Event]) -> None:
+        """See the result of the last choice."""
+
+
+NO_WATCHER = Watcher()
+
+
 def _ask_policy(game, policies: Mapping[str, Policy] | None):
     """Ask the acting seat's policy, which receives only that seat's view."""
     seat = game.acting_seat
@@ -366,12 +388,13 @@ def run_seed(
     policies: Mapping[str, Policy] | None = None,
     *,
     keep_trace: bool = True,
+    watcher: Watcher = NO_WATCHER,
 ) -> Run:
     """Play one bounded game and digest its ordered commands and events.
 
     ``policies`` gives every seat its policy. Without it, all seats use the combat
     policy of the fixed panel. Without ``keep_trace`` the run has the same summary,
-    but the trace is dropped as the game goes on.
+    but the trace is dropped as the game goes on. ``watcher`` follows the game.
     """
     if cap < 1:
         raise ValueError("cap must be positive")
@@ -396,6 +419,7 @@ def run_seed(
             }
         )
         _check_board(game)
+        watcher.start(game)
         for index in range(1, cap + 1):
             if game.game_over:
                 break
@@ -411,7 +435,9 @@ def run_seed(
             if _declined_deck_attack(game, cmd):
                 declined_deck += 1
                 last_declined_deck = index
+            watcher.before(game, legal, cmd)
             result = game.step(cmd, actor=actor)
+            watcher.after(game, result.events)
             trace.append({**attempted, "events": [asdict(e) for e in result.events]})
             completed = index
             counts[cmd.kind] += 1

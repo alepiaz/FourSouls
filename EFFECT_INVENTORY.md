@@ -4,6 +4,8 @@ Use this index to choose engineering work. The [batch 055 audit](BASE_GAME_V2_AU
 
 ## What the numbers measure
 
+The maintainer no longer certifies cards one by one, by decision of 27 December 2026. A card counts when it meets the [definition of a complete card](ROADMAP.md#definition-of-done). The certifications named in this document are the record of what was decided before then.
+
 R16.1 adds typed stack classification for future ability targeting. Cancellation eligibility and card verification continue to follow their existing criteria. See the [stack metadata producer mapping](IMPL_STATUS.md#r161-stack-metadata).
 
 R20.1 identity binds currently targetable objects to their live incarnations, including ability-free monsters. The separate R20.1 draw provider now covers bounded loot, treasure and monster draws and immediate recycling. The R20.1 provider supports origin-aware moves, refill on expansion, and authorized pile operations for the three current decks. Individual cards still require edition-specific wiring and acceptance evidence. [Identity contract](IMPL_STATUS.md#r201-identity), [drawing and recycling](IMPL_STATUS.md#r201-drawing-and-recycling).

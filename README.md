@@ -60,7 +60,7 @@ python -m foursouls.batch run reports/b --games 50 --start 50 --policies combat 
 python -m foursouls.batch merge reports/all reports/a reports/b
 ```
 
-The first two commands play games 0–49 and 50–99 of the same batch, at the same time if you like. The third joins them into the files that one batch of 100 games would give. `--policies` takes one name for each seat, in seat order: `combat`, `economy`, `pass` or `scoring`. `games.jsonl` has one line for each game and `batch.json` has the configuration and the totals. `--trace N` also saves game N, which `python -m foursouls.scenario replay` can check. `--measure` also writes `performance.json` with the speed and peak memory of the run. [How it works](IMPL_STATUS.md#r1813-and-r186-batch-runs)
+The first two commands play games 0–49 and 50–99 of the same batch, at the same time if you like. The third joins them into the files that one batch of 100 games would give. `--policies` takes one name for each seat, in seat order: `combat`, `economy`, `pass` or `scoring`. `games.jsonl` has one line for each game and `batch.json` has the configuration and the totals. `--trace N` also saves game N, which `python -m foursouls.scenario replay` can check. `--measure` also writes `performance.json` with the speed and peak memory of the run. `--exposure` also writes `exposure.json`, which says how often each card was [offered, obtained and used](IMPL_STATUS.md#r19-exposure-pilot). [How it works](IMPL_STATUS.md#r1813-and-r186-batch-runs)
 
 ### Play interactively (CLI)
 
@@ -427,7 +427,7 @@ This is the part that answers the original research question about "broken" card
 
 At this stage, this project is **not** trying to prioritize:
 
-- a polished production GUI ahead of the correctness gates (R27 adds an incremental client lane; early demo support does not require full V2 certification),
+- a polished production GUI ahead of the correctness gates (R27 adds an incremental client lane; early demo support does not require the full V2 catalog),
 - complete support for every expansion immediately,
 - flashy presentation over correctness,
 - or AI before the rules engine is trustworthy.
