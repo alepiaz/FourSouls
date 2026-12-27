@@ -126,7 +126,7 @@ One package of complete cards, under the fields and rules of the [R26 increments
 |---|---|
 | Outcome | The page looks like a table of The Binding of Isaac: Four Souls, with the real card images, a themed background and a clearer layout. |
 | Priority | Requested by the maintainer on 27 December 2026, after the second card pack. It brings forward a part of the [graphical alpha](#r2715--graphical-alpha). |
-| Prerequisites | Met: the [playable page](IMPL_STATUS.md#r273-5-whole-game-in-the-page). The [card coverage](#r26--card-coverage) links each registered card to its `b2-…` design. |
+| Prerequisites | Met: the [playable page](IMPL_STATUS.md#r273-5-whole-game-in-the-page). Still needed: the [card coverage](#r26--card-coverage), which links each registered card to its `b2-…` design. |
 | Current state | A card is a box of text. The demo mixes editions, so some of its cards are not `b2-…` designs and need the printed ID of their own edition. |
 | Scope: images | The maintainer names a folder on their computer when starting the page. Each image is matched by printed ID, such as `b2-jawbone`, and can be enlarged. The rules text stays available beside it. |
 | Scope: missing image | By maintainer decision, a card without an image is reported as an error and taken out. The page leaves it out of the decks before the game is set up, and lists every card left out. |
@@ -747,7 +747,7 @@ Dispositions: **Retained**, **Modified**, **Split**, **Consolidated**, **Deferre
 | R26 fixed-reward pack and I. The Magician | Completed, [#43](https://github.com/alepiaz/FourSouls/pull/43), [#44](https://github.com/alepiaz/FourSouls/pull/44). The check of the whole designs retained | [R26 list to check](#r26--next-base-game-v2-increments) |
 | Seven designs not ready, and Monster Manual | Retained. Chest (loot) completed, Pay To Play and Contract From Below first in NEXT, the others under the selection rule | [Readiness list](EFFECT_INVENTORY.md#other-designs) |
 | R26 closure exit | Retained | [LATER](#r26--base-game-v2-closure) |
-| R27 graphical client | Retained as alpha, beta and release. The interaction prototype moved ahead of the alpha and is completed. The first playable table was split from the alpha and is completed | [Evidence](IMPL_STATUS.md#r273-5-whole-game-in-the-page), [LATER](#r2715--graphical-alpha) |
+| R27 graphical client | Retained as alpha, beta and release. The interaction prototype moved ahead of the alpha and is completed. The first playable table was split from the alpha and is completed. The look of the table was split from it too and is planned | [Evidence](IMPL_STATUS.md#r273-5-whole-game-in-the-page), [NEXT](#r272--r273--look-of-the-table), [LATER](#r2715--graphical-alpha) |
 | R28 card reading and look-ahead | New, with the maintainer's approval. Split into R28.1–R28.3 in NEXT and R28.4 in LATER. The hand-written turn plan of the draft was dropped, because R28.3 covers it | [NEXT](#r281--table-facts-in-the-view), [LATER](#r284--longer-look-ahead) |
 | Engineering findings table | Superseded. The engine findings went to R17 and R20–R25, now delivered. Replay and research gaps stay under R18 and R19, group damage is completed | [Previous table][prev-find] |
 | Test layers, regression gate and audit accounting | Consolidated. Generated command sequences moved to R18 | [Definition of Done](#definition-of-done), [generated sequences](#r1813--r186--failure-injection-and-generated-sequences), R26 closure |
