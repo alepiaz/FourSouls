@@ -1,4 +1,11 @@
 {
+  "ability_name.additional_attack": "We Need To Go Deeper!: additional attack",
+  "ability_name.big_spider_optional_attack": "Big Spider: additional attack",
+  "ability_name.bony_attack_bonus": "Bony: attack bonus",
+  "ability_name.cursed_gaper_monster_attack": "Cursed Gaper: attack bonus for each monster",
+  "ability_name.gaper_forced_attack": "Gaper: forced attack",
+  "ability_name.mega_fatty_heal": "Mega Fatty: heal",
+  "ability_name.return_monsters": "We Need To Go Deeper!: return monsters",
   "ability.additional_attack": "When this enters play, the active player may attack an additional time this turn.",
   "ability.big_spider_optional_attack": "When this dies, the active player may attack the monster deck an additional time.",
   "ability.bony_attack_bonus": "Each time an attack roll is {value}, this gets {attack_delta} attack until the end of the turn.",

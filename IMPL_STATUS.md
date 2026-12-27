@@ -328,7 +328,8 @@ Every card of the named profiles reads as a sentence, in the page and in the CLI
 - **Two kinds of sentence.** A simple effect, such as `gain_cents`, has one template for its type, filled from the data. An ability with a condition has a sentence written for its `ability_id`, with its numbers from the data.
 - **A changed rule.** [ability_sentences.json](tests/unit/fixtures/ability_sentences.json) holds the rule that was read when each ability sentence was written. If the rule changes in anything but the numbers that the sentence shows, a test fails until someone reads the sentence again.
 - **An unexpected field.** An effect with a field that no template knows keeps its raw data. It never gets the sentence of a simpler effect. Cards outside the profiles can still show raw data.
-- **What the engine does.** The sentences describe the engine, also where the official text differs. The [follow-ups](ROADMAP.md#open-follow-ups) list the differences.
+- **What the engine does.** The sentences describe the engine, also where the official text differs. The [follow-ups](ROADMAP.md#open-follow-ups) list the differences found.
+- **Stack names.** A triggered ability of a profile card has a name of its own, such as "Bony: attack bonus". An ability of another card shows the words of its ID.
 - **Events.** Every public event has a sentence, without internal names such as `DeathPenaltyPaid`. A death outside a fight reads "Ann dies!", no longer "Ann is killed by unknown!".
 - **The view is unchanged.** `Observation` still holds the rule data, because the scoring bot reads it. Commands, traces and digests do not change.
 

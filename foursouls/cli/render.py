@@ -249,9 +249,15 @@ def _entry(stack_id: int, label: str, debug: bool) -> str:
 
 def _label_name(label: str, source: str | None = None) -> str:
     """Name a stack entry. Only names of cards and abilities come from the label."""
-    kind, _, category = label.partition(":")
-    key = f"roll.{category}" if kind == "Roll" else f"stack.{label}"
-    return text(key) if key in catalog() else stack_label_name(label, source)
+    kind, _, rest = label.partition(":")
+    # A triggered entry is "Ability:<ability_id>:<index>" or "<CARD_ID>: <ability_id>".
+    ability = rest.strip().split(":")[0]
+    keys = (
+        f"roll.{rest}" if kind == "Roll" else f"stack.{label}",
+        f"ability_name.{ability}",
+    )
+    found = next((key for key in keys if key in catalog()), None)
+    return text(found) if found else stack_label_name(label, source)
 
 
 def _roll_name(roller: object, category: str) -> str:

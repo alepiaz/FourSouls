@@ -3,6 +3,7 @@
 import ast
 import json
 import re
+from dataclasses import fields
 from pathlib import Path
 
 import pytest
@@ -23,7 +24,7 @@ from foursouls.engine.continuation import StopReason
 from foursouls.engine.observation import _PUBLIC_EVENTS, HiddenDraw, _card
 from foursouls.engine.rng import RNG
 from foursouls.gui import web
-from foursouls.gui.scene import draw
+from foursouls.gui.scene import Scene, draw
 from foursouls.model.decisions import DecisionOutcome, DecisionResult
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
@@ -174,6 +175,15 @@ FAMILIES = {
 FROM_CARDS = re.compile(r"(ability|effect)\.")
 
 
+def named_abilities():
+    """Only a triggered ability waits on the stack, so only it needs a name there."""
+    return {
+        f"ability_name.{name}"
+        for name, rule in abilities().items()
+        if rule["kind"] == "triggered"
+    }
+
+
 def keys_in_code():
     """Collect the keys written in the clients, and those built from a family."""
     heads = {key.split(".")[0] for key in catalog()}
@@ -223,9 +233,57 @@ def test_no_key_is_missing_or_unused(monkeypatch):
     for card in profile_cards():
         card_sentences(shown(card))
     from_cards = {key for key in read if FROM_CARDS.match(key)}
-    wanted = keys_in_code() | from_cards
+    wanted = keys_in_code() | from_cards | named_abilities()
     assert wanted - set(everything) == set(), "missing"
     assert set(everything) - wanted == set(), "unused"
+
+
+def asked(node):
+    """Return the keys and the value names of one use of a text in the code."""
+    if isinstance(node, ast.Call) and getattr(node.func, "id", "") in ("text", "_line"):
+        if any(value.arg is None for value in node.keywords):
+            return (), set()  # the table of plain events passes its values on
+        key, names = node.args[0], {value.arg for value in node.keywords}
+    elif isinstance(node, ast.Tuple) and any(
+        isinstance(value, ast.Lambda) for value in node.elts
+    ):
+        key, values = node.elts
+        names = {name.value for name in values.body.keys}
+    else:
+        return (), set()
+    keys = (key.body, key.orelse) if isinstance(key, ast.IfExp) else (key,)
+    return [key.value for key in keys if isinstance(key, ast.Constant)], names
+
+
+def test_every_value_in_a_text_is_given_by_its_caller():
+    """A wrong {name} would show "undefined" in the page, or stop a game."""
+
+    def missing(key, names):
+        said = catalog()[key]
+        forms = said.values() if isinstance(said, dict) else [said]
+        return set(re.findall(r"\{(\w+)\}", " ".join(forms))) - names
+
+    checked = set()
+    for source in (*(PACKAGE / "gui").glob("*.py"), PACKAGE / "cli" / "render.py"):
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
+            keys, names = asked(node)
+            for key in keys:
+                assert missing(key, names) == set(), key
+                checked.add(key)
+    assert {"scene.tie", "scene.top", "event.combat", "event.discards"} <= checked
+
+    script = (web.PAGE / "scene.js").read_text(encoding="utf-8")
+    scene = {field.name for field in fields(Scene)}
+    given = {
+        key: scene if values == "scene" else set(re.findall(r"(\w+):", values))
+        for key, values in re.findall(
+            r'say\("(page\.\w+)", (scene|\{[^}]*\})\)', script
+        )
+    }
+    assert {"page.you", "page.status", "page.hint_question"} <= set(given)
+    for key in catalog():
+        if key.startswith("page."):
+            assert missing(key, given.get(key, set())) == set(), key
 
 
 def test_the_catalog_is_sorted_out_for_other_languages():
@@ -313,6 +371,14 @@ EVENTS = [
         ev.EffectFizzled(1, "combat_ended", "Recharge"),
         "[recharge] fizzles (combat ended)",
     ),
+    (
+        ev.StackItemPushed(1, A, "Ability:bony_attack_bonus:0"),
+        "[Bony: attack bonus] pushed to stack",
+    ),
+    (
+        ev.StackItemPushed(1, A, "WE_NEED_TO_GO_DEEPER: return_monsters"),
+        "[We Need To Go Deeper!: return monsters] pushed to stack",
+    ),
     (ev.StackItemCancelled(1, "Roll:attack"), "[attack roll] was cancelled"),
 ]
 
@@ -325,7 +391,13 @@ def test_an_event_is_told_in_words(event, line):
 def test_no_public_event_shows_its_internal_name():
     """An event without a sentence falls back to its class name."""
     source = (PACKAGE / "cli" / "render.py").read_text(encoding="utf-8")
-    told = set(re.findall(r"\bev\.(\w+)", source))
+    told = set()
+    for node in ast.walk(ast.parse(source)):
+        # A type in a signature tells nothing. A table or an isinstance test does.
+        places = node.keys if isinstance(node, ast.Dict) else ()
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "isinstance":
+            places = ast.walk(node.args[1])
+        told |= {place.attr for place in places if isinstance(place, ast.Attribute)}
     private = (ev.CardDrawn, ev.DecisionCompleted, ev.PileObserved, ev.HandObserved)
     assert {kind.__name__ for kind in (*_PUBLIC_EVENTS, *private)} <= told
 
@@ -349,8 +421,6 @@ def test_every_text_of_the_scene_comes_from_a_key(monkeypatch):
     registries = (_LOOT_REGISTRY, MONSTERS, TREASURE_REGISTRY)
     names = {A, B, *map(pretty_name, profile_cards())}
     names |= {pretty_name(card) for registry in registries for card in registry}
-    # A triggered entry has the name of its ability, which comes from its ID.
-    names |= {name.replace("_", " ") for name in abilities()}
     known = {part for name in names for part in re.findall(r"[^\W\d_]+", name)}
 
     game = build_game(MIXED_EDITION_DEMO_3C, (A, B), seed=3)
