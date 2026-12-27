@@ -26,6 +26,8 @@ from foursouls.cards.monsters import (
     CARRION_QUEEN,
     CURSED_CHEST,
     CURSED_GAPER,
+    CURSED_PSY_HORF,
+    DEATH,
     FLY,
     GAPER,
     HEADLESS_HORSEMAN,
@@ -33,6 +35,8 @@ from foursouls.cards.monsters import (
     MEGA_FATTY,
     MONSTRO,
     PALE_FATTY,
+    SPIDER,
+    THE_DUKE_OF_FLIES,
     WE_NEED_TO_GO_DEEPER,
 )
 from foursouls.cards.treasures import (
@@ -89,7 +93,15 @@ def refs(prefix, cards):
 
 
 def table(
-    *, own=(), other=(), items=(), monsters=(FLY,), deck=(), discard=(), seat=None
+    *,
+    own=(),
+    other=(),
+    items=(),
+    monsters=(FLY,),
+    deck=(),
+    discard=(),
+    seat=None,
+    treasures=(),
 ):
     """Start A's action phase. ``monsters`` are face up and ``deck`` has its top first.
 
@@ -105,7 +117,7 @@ def table(
     game = setup_game(
         GameState.from_players([a, b]),
         loot_cards=refs("loot", [LOOT_COIN] * 30),
-        treasure_cards=[],
+        treasure_cards=refs("treasure", treasures),
         monster_cards=refs("monster", [*discard, *reversed((*monsters, *deck))]),
         rng=RNG(seed=0),
         starting_hand_size=0,
@@ -612,3 +624,52 @@ def test_we_need_to_go_deeper_returns_monsters_and_adds_an_attack(count):
     assert set(picked) == set(deck)
     declares = [c for c in game.legal_commands() if c.kind == "DECLARE_ATTACK"]
     assert len(declares) == 1  # A already used the attack that found this card
+
+
+# ── Rewards ─────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("card", "stats", "cents", "loot", "treasures", "souls"),
+    [
+        (FLY, (1, 2, 1), 1, 0, 0, 0),
+        (SPIDER, (1, 4, 1), 0, 1, 0, 0),
+        (HORF, (1, 4, 1), 3, 0, 0, 0),
+        (BIG_SPIDER, (3, 4, 1), 0, 1, 0, 0),
+        (CARRION_QUEEN, (3, 4, 1), 0, 0, 1, 1),
+        (CURSED_PSY_HORF, (1, 5, 1), 0, 2, 0, 0),
+        (CURSED_GAPER, (2, 4, 1), 3, 0, 0, 0),
+        (THE_DUKE_OF_FLIES, (4, 3, 1), 0, 2, 0, 1),
+        (DEATH, (3, 4, 2), 0, 0, 1, 1),
+    ],
+)
+def test_a_monster_gives_its_printed_reward_when_it_dies(
+    dice, card, stats, cents, loot, treasures, souls
+):
+    game = table(
+        own=[GOLD_BOMB_BANG_BANG] * 2,
+        monsters=[card],
+        deck=[PALE_FATTY] * 2,
+        treasures=[DRY_BABY] * 3,
+    )
+    game.state.turn_flags.loot_plays_allowed = 2
+    found = monster(game, card)
+    assert (found.current_hp, found.evade, found.attack) == stats
+    bombs = 2 if stats[0] > 3 else 1
+    a, b = game.state.players.values()
+    before = (a.cents, len(a.hand) - bombs, len(a.items), len(a.souls))
+    rival = (b.cents, len(b.hand), len(b.items), len(b.souls))
+    dice[:] = [6] * bombs if card == THE_DUKE_OF_FLIES else []  # no prevention
+
+    def choose_b(options):  # Death kills a player
+        return next(c for c in options if c.target == PlayerTarget(B))
+
+    for _ in range(bombs):
+        play(game, GOLD_BOMB_BANG_BANG, game.monster_target(0))
+        settle(game, choose_b)
+    after = (a.cents, len(a.hand), len(a.items), len(a.souls))
+    gained = tuple(now - then for now, then in zip(after, before, strict=True))
+    assert gained == (cents, loot, treasures, souls)
+    assert (b.cents, len(b.hand), len(b.items), len(b.souls)) == rival
+    in_discard = [ref.card_id for ref in game.zones.monster_discard.cards]
+    assert in_discard == ([] if souls else [card])

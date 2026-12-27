@@ -21,6 +21,9 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install -e ".[dev]"
       - run: python -m pytest
+      - name: Count the complete Base Game V2 designs
+        if: always()
+        run: python scripts/card_coverage.py
 
   # The panels have a job each, so that a PR does not wait for them after the suite.
   fixed-panel:

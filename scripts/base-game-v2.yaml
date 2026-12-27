@@ -1,0 +1,717 @@
+# The 287 designs of Base Game V2 and how far each one is in the game.
+# scripts/card_coverage.py counts them and checks this file. How to change it:
+# CODE_QUALITY.md, "Card coverage".
+#
+#   b2-example:                        not in the game
+#   b2-example: {card: KEY, gap: ...}  in the game, not complete for that reason
+#   b2-example: {card: KEY, tests: []} complete. The tests are in tests/acceptance
+
+# The number of complete designs. It must equal the count, so it changes with it.
+complete: 107
+
+designs:
+  b2-a_dime:
+    card: DIME
+    tests:
+      - test_card_sentences.py::test_a_coin_gives_its_cents_to_who_plays_it
+      - test_r26_card_pack_1.py::test_loot_costs_one_play_and_works_only_when_it_resolves
+  b2-a_nickel:
+    card: NICKEL
+    tests:
+      - test_card_sentences.py::test_a_coin_gives_its_cents_to_who_plays_it
+      - test_r26_card_pack_1.py::test_loot_costs_one_play_and_works_only_when_it_resolves
+  b2-a_penny:
+    card: LOOT_COIN
+    tests:
+      - test_card_sentences.py::test_a_coin_gives_its_cents_to_who_plays_it
+      - test_r26_card_pack_1.py::test_loot_costs_one_play_and_works_only_when_it_resolves
+  b2-ambush:
+  b2-baby_haunt:
+  b2-battery_bum:
+  b2-belly_button:
+  b2-big_spider:
+    card: BIG_SPIDER
+    tests:
+      - test_card_sentences.py::test_big_spider_offers_an_attack_that_can_be_skipped
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+  b2-black_bony:
+  b2-blank_card:
+  b2-blank_rune:
+    card: BLANK_RUNE
+    tests:
+      - test_card_sentences.py::test_blank_rune_does_what_the_face_says
+  b2-blood_lust:
+  b2-bloody_penny:
+    card: BLOODY_PENNY
+    tests:
+      - test_r20_trinket_pack.py::test_bloody_penny_loots_before_another_players_death_penalty
+  b2-blue_baby:
+  b2-bobs_brain:
+  b2-bomb:
+    card: "BOMB!"
+    tests:
+      - test_card_sentences.py::test_a_bomb_damages_a_monster_or_a_player
+      - test_r26_card_pack_1.py::test_a_bomb_can_choose_the_monster_or_any_player
+  b2-book_of_belial:
+    card: BOOK_OF_BELIAL
+    tests:
+      - test_r26_card_pack_1.py::test_an_item_taps_as_a_cost_and_works_when_it_resolves
+      - test_r26_card_pack_1.py::test_only_the_items_that_say_so_recharge_at_the_end_of_the_turn
+  b2-book_of_sin:
+  b2-boom_fly:
+    card: BOOM_FLY
+    gap: Other stats and reward, and no damage to each player when it dies.
+  b2-boomerang:
+  b2-box:
+  b2-breakfast:
+    card: BREAKFAST
+    tests:
+      - test_r26_ready_designs_pack_a.py::test_buying_the_card_raises_max_hp_and_hp_by_one
+  b2-brimstone:
+  b2-broken_ankh:
+  b2-bum_bo:
+  b2-bum_friend:
+  b2-butter_bean:
+    card: BUTTER_BEAN
+    tests:
+      - test_card_sentences.py::test_butter_bean_cancels_loot_and_activations_but_not_triggers_or_dice
+  b2-cain:
+    card: CAIN
+    gap: Its player does not go first, and Sleight of Hand is not complete.
+  b2-cains_eye:
+    card: CAINS_EYE
+    tests:
+      - test_r20_trinket_entry.py::test_cains_eye_looks_privately_before_its_controllers_start_draw
+  b2-cambion_conception:
+  b2-carrion_queen:
+    card: CARRION_QUEEN
+    tests:
+      - test_card_sentences.py::test_carrion_queen_takes_no_combat_damage_on_four_or_five
+      - test_card_sentences.py::test_carrion_queen_takes_other_damage
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+  b2-champion_belt:
+    card: CHAMPION_BELT
+    tests:
+      - test_r26_ready_designs_pack_a.py::test_champion_belt_allows_exactly_two_attacks
+      - test_r26_ready_designs_pack_a.py::test_champion_belt_adds_atk_only_to_the_first_attack_roll
+  b2-chaos:
+    card: CHAOS
+    tests:
+      - test_r21_interaction_pack.py::test_chaos_rotates_exact_hands_clockwise
+  b2-chaos_card:
+  b2-charged_baby:
+  b2-cheese_grater:
+  b2-chest:
+    card: CHEST
+    tests:
+      - test_r26_ready_designs_pack_b.py::test_chest_face_pays_the_active_player_the_printed_amount
+  b2-chest_2:
+    card: CHEST_2
+    tests:
+      - test_r26_ready_designs_pack_b.py::test_chest_loot_uses_the_printed_count
+  b2-chub:
+    card: CHUB
+    tests:
+      - test_r26_combat_death_pack.py::test_chub_heals_two_on_an_attack_roll_of_one_before_the_miss
+      - test_r26_combat_death_pack.py::test_chub_dies_and_gives_its_soul_and_seven_cents
+  b2-clotty:
+    card: CLOTTY
+    tests:
+      - test_v2_demo_pack.py::test_clotty_takes_two_hits_and_pays_four_cents_once
+      - test_v2_demo_pack.py::test_clotty_miss_deals_one_damage_after_priority_passes
+  b2-cod_worm:
+    card: COD_WORM
+    tests:
+      - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+  b2-compost:
+  b2-conjoined_fatty:
+    card: CONJOINED_FATTY
+    tests:
+      - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+  b2-conquest:
+  b2-contract_from_below:
+  b2-counterfeit_penny:
+  b2-crystal_ball:
+  b2-curse_of_amnesia:
+    card: CURSE_OF_AMNESIA
+    tests:
+      - test_r22_curse_pack.py::test_amnesia_discards_two_loot_cards_chosen_by_its_owner_at_their_end
+  b2-curse_of_greed:
+    card: CURSE_OF_GREED
+    tests:
+      - test_r26_cents_pack.py::test_curse_of_greed_takes_four_at_the_end_of_its_owners_turn_only
+  b2-curse_of_loss:
+    card: CURSE_OF_LOSS
+    tests:
+      - test_curse_lifecycle.py::test_curse_of_loss_discards_and_destroys_soul_before_penalty
+  b2-curse_of_pain:
+    card: CURSE_OF_PAIN
+    tests:
+      - test_r22_curse_pack.py::test_pain_damages_its_owner_at_the_start_of_their_turn_before_the_loot_draw
+  b2-curse_of_the_blind:
+  b2-curse_of_the_tower:
+  b2-cursed_chest:
+    card: CURSED_CHEST
+    gap: On a 6 nothing happens, instead of a search for a Guppy item.
+  b2-cursed_fatty:
+  b2-cursed_gaper:
+    card: CURSED_GAPER
+    tests:
+      - test_card_sentences.py::test_cursed_gaper_strengthens_every_monster_on_a_four
+      - test_card_sentences.py::test_cursed_gaper_counts_attack_rolls_too
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+  b2-cursed_horf:
+    card: CURSED_HORF
+    tests:
+      - test_r26_combat_death_pack.py::test_cursed_horf_damages_each_roller_of_a_two_with_its_own_damage
+      - test_r26_combat_death_pack.py::test_cursed_horf_dies_to_one_hit_and_gives_three_cents
+  b2-cursed_keeper_head:
+    card: CURSED_KEEPER_HEAD
+    tests:
+      - test_r26_cents_pack.py::test_roll_monster_moves_the_rollers_cents_on_its_face_only
+      - test_r26_cents_pack.py::test_keeper_heads_reward_the_active_player_with_a_rolled_amount
+  b2-cursed_moms_hand:
+  b2-cursed_psy_horf:
+    card: CURSED_PSY_HORF
+    tests:
+      - test_player_decisions.py::test_cursed_psy_horf_distinguishes_item_from_character_activation
+      - test_r16_cancellation.py::test_cursed_psy_horf_observes_each_committed_paid_activation
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+  b2-curved_horn:
+    card: CURVED_HORN
+    tests:
+      - test_r20_trinket_pack.py::test_curved_horn_adds_atk_to_the_first_attack_roll_each_turn
+  b2-daddy_haunt:
+  b2-daddy_long_legs:
+    card: DADDY_LONG_LEGS
+    tests:
+      - test_r26_combat_death_pack.py::test_daddy_long_legs_raises_each_monster_until_end_of_turn
+  b2-dads_lost_coin:
+  b2-dagaz:
+  b2-dank_globin:
+    card: DANK_GLOBIN
+    tests:
+      - test_r26_combat_death_pack_b.py::test_dank_globin_forces_the_chosen_player_to_discard_up_to_two
+  b2-dark_bum:
+  b2-dark_chest:
+    card: DARK_CHEST
+    tests:
+      - test_r26_combat_death_pack_c.py::test_dark_chest_applies_the_rolled_branch_to_the_active_player_only
+  b2-dark_chest_2:
+  b2-dark_one:
+  b2-dead_bird:
+  b2-death:
+    card: DEATH
+    tests:
+      - test_v2_demo_pack.py::test_death_direct_kill_bypasses_damage_and_leaves_the_shield
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+  b2-decoy:
+    card: DECOY
+    tests:
+      - test_r21_interaction_pack.py::test_decoy_swaps_exact_items_and_preserves_charge_and_counters
+  b2-delirium:
+  b2-devil_deal:
+  b2-dice_shard_2:
+    card: DICE_SHARD
+    tests:
+      - test_r26_card_pack_1.py::test_dice_shard_gives_the_new_roll_to_the_player_who_rolled
+  b2-dinga:
+    card: DINGA
+    gap: Other stats and reward, and no doubled rewards on an attack roll of 6.
+  b2-dinner:
+    card: DINNER
+    tests:
+      - test_r26_ready_designs_pack_a.py::test_buying_the_card_raises_max_hp_and_hp_by_one
+  b2-dip:
+    card: DIP
+    tests:
+      - test_v2_demo_pack.py::test_basic_monster_threshold_kill_and_reward
+      - test_v2_demo_pack.py::test_basic_monster_miss_damage
+  b2-diplopia:
+  b2-donation_machine:
+  b2-dople:
+  b2-dry_baby:
+    card: DRY_BABY
+    tests:
+      - test_card_sentences.py::test_dry_baby_reduces_damage_to_one
+  b2-eden:
+  b2-edens_blessing:
+  b2-ehwaz:
+  b2-empty_vessel:
+    card: EMPTY_VESSEL
+    tests:
+      - test_r26_ready_designs_pack_a.py::test_empty_vessel_bonuses_follow_hand_and_cents_live
+  b2-envy:
+  b2-eve:
+    card: EVE
+    gap: Its starting item, The Curse, is not complete.
+  b2-evil_twin:
+  b2-eye_of_greed:
+    card: EYE_OF_GREED
+    tests:
+      - test_r26_cents_pack.py::test_eye_of_greed_pays_its_controller_for_any_players_five
+  b2-famine:
+    card: FAMINE
+    tests:
+      - test_r26_ready_designs_pack_b.py::test_famine_death_skips_the_killers_next_turn_and_pays_loot_and_a_soul
+  b2-fanny_pack:
+  b2-fat_bat:
+    card: FAT_BAT
+    tests:
+      - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+  b2-fatty:
+    card: FATTY
+    tests:
+      - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+  b2-finger:
+  b2-flush:
+  b2-fly:
+    card: FLY
+    tests:
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+  b2-forever_alone:
+  b2-four_cents:
+    card: FOUR_CENTS
+    tests:
+      - test_card_sentences.py::test_a_coin_gives_its_cents_to_who_plays_it
+      - test_r26_card_pack_1.py::test_loot_costs_one_play_and_works_only_when_it_resolves
+  b2-gemini:
+  b2-glass_cannon:
+  b2-gluttony:
+  b2-goat_head:
+  b2-godhead:
+    card: GODHEAD
+    tests:
+      - test_dice_on_stack.py::test_roll_control_chooses_value_on_resolution_and_resumes_physical_loot
+  b2-gold_bomb:
+    card: "GOLD_BOMB!!"
+    tests:
+      - test_card_sentences.py::test_a_bomb_damages_a_monster_or_a_player
+      - test_r26_card_pack_1.py::test_a_bomb_can_choose_the_monster_or_any_player
+  b2-gold_chest:
+  b2-gold_chest_2:
+  b2-golden_horseshoe:
+    card: GOLDEN_HORSESHOE
+    tests:
+      - test_r20_trinket_pack.py::test_start_trinket_privately_offers_its_deck_top
+  b2-golden_razor_blade:
+  b2-greed:
+  b2-greed_event:
+  b2-greedling:
+    card: GREEDLING
+    tests:
+      - test_r26_cents_pack.py::test_greedling_takes_up_to_seven_from_the_chosen_player_before_its_reward
+  b2-greeds_gullet:
+    card: GREEDS_GULLET
+    tests:
+      - test_r26_cents_pack.py::test_greeds_gullet_pays_before_the_death_penalty
+  b2-guppys_collar:
+  b2-guppys_hairball:
+  b2-guppys_head:
+    card: GUPPYS_HEAD
+    gap: The item is a Guppy item but has no effect.
+  b2-guppys_paw:
+    card: GUPPYS_PAW
+    gap: The item is a Guppy item but has no effect.
+  b2-gurdy:
+    card: GURDY
+    tests:
+      - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+  b2-gurdy_jr:
+  b2-hanger:
+    card: HANGER
+    tests:
+      - test_r26_combat_death_pack_b.py::test_hanger_expands_the_shop_and_refills_the_new_slot_from_the_treasure_deck
+  b2-holy_dinga:
+    card: HOLY_DINGA
+    tests:
+      - test_v2_demo_pack.py::test_holy_dinga_heals_the_off_turn_roller_on_a_final_six
+      - test_v2_demo_pack.py::test_holy_dinga_rewards_the_final_face_of_a_separate_die
+  b2-holy_dip:
+    card: HOLY_DIP
+    tests:
+      - test_r26_cents_pack.py::test_roll_monster_moves_the_rollers_cents_on_its_face_only
+  b2-holy_keeper_head:
+    card: HOLY_KEEPER_HEAD
+    tests:
+      - test_r26_cents_pack.py::test_roll_monster_moves_the_rollers_cents_on_its_face_only
+      - test_r26_cents_pack.py::test_keeper_heads_reward_the_active_player_with_a_rolled_amount
+  b2-holy_moms_eye:
+  b2-holy_squirt:
+  b2-hopper:
+    card: HOPPER
+    tests:
+      - test_r26_ready_designs_pack_b.py::test_a_natural_six_deals_no_combat_damage_and_a_five_hits
+      - test_r26_ready_designs_pack_b.py::test_ability_damage_after_a_prevented_six_still_applies
+      - test_r26_ready_designs_pack_b.py::test_death_pays_the_printed_reward_once_and_removes_the_listener
+  b2-horf:
+    card: HORF
+    tests:
+      - test_card_sentences.py::test_horf_deals_one_more_on_a_two
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+  b2-host_hat:
+  b2-i_can_see_forever:
+    card: "I_CAN_SEE_FOREVER!"
+    tests:
+      - test_r26_ready_designs_pack_c.py::test_the_event_reorders_six_loot_cards_then_loots_the_chosen_top
+  b2-i_the_magician:
+    card: I_THE_MAGICIAN
+    tests:
+      - test_dice_on_stack.py::test_r26_magician_sets_the_bound_die_without_rerolling
+  b2-ii_the_high_priestess:
+  b2-iii_the_empress:
+  b2-incubus:
+    card: INCUBUS
+    tests:
+      - test_r21_interaction_pack.py::test_incubus_inspects_and_can_exchange_exact_copies_privately
+      - test_r21_interaction_pack.py::test_incubus_can_put_its_new_draw_back_on_top
+  b2-ipecac:
+  b2-isaac:
+    card: ISAAC
+    tests:
+      - test_r26_card_pack_1.py::test_a_character_has_its_printed_stats_and_starting_item
+      - test_r26_card_pack_1.py::test_a_character_taps_for_one_more_loot_card_this_turn
+  b2-iv_the_emperor:
+  b2-ix_the_hermit:
+  b2-jawbone:
+  b2-judas:
+    card: JUDAS
+    tests:
+      - test_r26_card_pack_1.py::test_a_character_has_its_printed_stats_and_starting_item
+      - test_r26_card_pack_1.py::test_a_character_taps_for_one_more_loot_card_this_turn
+  b2-keeper_head:
+    card: KEEPER_HEAD
+    tests:
+      - test_r26_cents_pack.py::test_keeper_head_takes_two_cents_per_combat_damage_instance
+      - test_r26_cents_pack.py::test_keeper_heads_reward_the_active_player_with_a_rolled_amount
+  b2-larry_jr:
+  b2-lazarus:
+  b2-lazarus_rags:
+  b2-leaper:
+  b2-leech:
+    card: LEECH
+    tests:
+      - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+  b2-lil_battery:
+  b2-lilith:
+    card: LILITH
+    tests:
+      - test_r26_card_pack_1.py::test_a_character_has_its_printed_stats_and_starting_item
+      - test_r26_card_pack_1.py::test_a_character_taps_for_one_more_loot_card_this_turn
+  b2-little_horn:
+    card: LITTLE_HORN
+    tests:
+      - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+  b2-lost_soul:
+  b2-lucky_foot:
+    card: LUCKY_FOOT
+    tests:
+      - test_dice_on_stack.py::test_roll_control_chooses_value_on_resolution_and_resumes_physical_loot
+      - test_r26_ready_designs_pack_c.py::test_only_the_new_items_reach_an_attack_roll_lucky_foot_ignores
+  b2-lust:
+  b2-maggy:
+    card: MAGDALENE
+    tests:
+      - test_r26_card_pack_1.py::test_a_character_has_its_printed_stats_and_starting_item
+      - test_r26_card_pack_1.py::test_a_character_taps_for_one_more_loot_card_this_turn
+  b2-mask_of_infamy:
+  b2-meat:
+    card: "MEAT!"
+    tests:
+      - test_card_sentences.py::test_meat_adds_one_to_attack_rolls
+  b2-mega_battery:
+  b2-mega_fatty:
+    card: MEGA_FATTY
+    gap: It heals on any damage it deals, not only on combat damage.
+  b2-mega_troll_bomb:
+  b2-mini_mush:
+    card: MINI_MUSH
+    tests:
+      - test_r26_ready_designs_pack_c.py::test_an_attack_roll_changes_by_the_chosen_amount_within_one_and_six
+      - test_r26_ready_designs_pack_c.py::test_a_non_attack_roll_pays_the_changed_result
+  b2-modeling_clay:
+  b2-mom:
+  b2-moms_box:
+  b2-moms_bra:
+  b2-moms_coin_purse:
+  b2-moms_dead_hand:
+  b2-moms_eye:
+  b2-moms_hand:
+  b2-moms_purse:
+  b2-moms_razor:
+  b2-moms_shovel:
+  b2-monster_manual:
+  b2-monstro:
+    card: MONSTRO
+    tests:
+      - test_v2_demo_pack.py::test_monstro_combat_kill_has_unique_soul_destination
+  b2-monstros_tooth:
+  b2-mr_boom:
+  b2-mulliboom:
+    card: MULLIBOOM
+    tests:
+      - test_r26_combat_death_pack_b.py::test_mulliboom_death_deals_three_damage_from_the_active_player_and_card
+  b2-mulligan:
+    card: MULLIGAN
+    tests:
+      - test_r26_combat_death_pack_b.py::test_mulligan_fills_its_new_slot_before_the_rewards_and_its_own_slot_after
+  b2-mystery_sack:
+  b2-no:
+    card: "NO!"
+    tests:
+      - test_r16_cancellation.py::test_no_is_available_from_shop_and_can_cancel_another_no
+      - test_r16_cancellation.py::test_cost_is_committed_when_item_roll_modifier_is_cancelled
+  b2-o_the_fool:
+  b2-pale_fatty:
+    card: PALE_FATTY
+    tests:
+      - test_v2_demo_pack.py::test_basic_monster_threshold_kill_and_reward
+      - test_v2_demo_pack.py::test_basic_monster_miss_damage
+  b2-pandoras_box:
+  b2-pay_to_play:
+  b2-peep:
+  b2-pestilence:
+  b2-pills:
+  b2-pills_2:
+  b2-pills_3:
+  b2-pin:
+    card: PIN
+    tests:
+      - test_r26_ready_designs_pack_b.py::test_a_natural_six_deals_no_combat_damage_and_a_five_hits
+      - test_r26_ready_designs_pack_b.py::test_ability_damage_after_a_prevented_six_still_applies
+      - test_r26_ready_designs_pack_b.py::test_death_pays_the_printed_reward_once_and_removes_the_listener
+  b2-placebo:
+  b2-polydactyly:
+    card: POLYDACTYLY
+    tests:
+      - test_r26_ready_designs_pack_a.py::test_polydactyly_allows_exactly_two_loot_plays_each_turn
+      - test_r26_ready_designs_pack_a.py::test_polydactyly_adds_atk_only_to_the_first_attack_roll
+  b2-pooter:
+    card: POOTER
+    tests:
+      - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+  b2-portable_slot_machine:
+  b2-portal:
+  b2-potato_peeler:
+  b2-pride:
+  b2-psy_horf:
+  b2-purple_heart:
+    card: PURPLE_HEART
+    tests:
+      - test_r20_trinket_pack.py::test_start_trinket_privately_offers_its_deck_top
+  b2-rag_man:
+  b2-rage_creep:
+  b2-razor_blade:
+    card: RAZOR_BLADE
+    gap: Setup does not remove this 3+ player card from a game of two.
+  b2-red_host:
+    card: RED_HOST
+    tests:
+      - test_v2_demo_pack.py::test_basic_monster_threshold_kill_and_reward
+      - test_v2_demo_pack.py::test_basic_monster_miss_damage
+  b2-remote_detonator:
+    card: REMOTE_DETONATOR
+    gap: Setup does not remove this 3+ player card from a game of two.
+  b2-restock:
+  b2-ring_of_flies:
+  b2-sack_head:
+    card: SACK_HEAD
+    tests:
+      - test_r26_ready_designs_pack_c.py::test_sack_head_looks_at_one_deck_and_may_bottom_the_card
+  b2-sack_of_pennies:
+  b2-sacred_heart:
+  b2-samson:
+  b2-satan:
+  b2-scolex:
+    card: SCOLEX
+    tests:
+      - test_r26_combat_death_pack_b.py::test_scolex_makes_the_attacker_discard_a_loot_card_on_combat_damage
+      - test_r26_combat_death_pack_b.py::test_scolex_dies_after_three_hits_and_gives_its_soul_and_a_treasure
+  b2-secret_room:
+  b2-shadow:
+  b2-shiny_rock:
+    card: SHINY_ROCK
+    tests:
+      - test_r26_cents_pack.py::test_shiny_rock_pays_its_controller_before_the_activation_resolves
+  b2-shop_upgrade:
+    card: "SHOP_UPGRADE!"
+    tests:
+      - test_r26_ready_designs_pack_b.py::test_shop_upgrade_expands_the_shop_by_two_and_fills_from_the_treasure_deck
+      - test_r26_ready_designs_pack_b.py::test_shop_upgrade_attack_is_optional_and_additive
+  b2-sleight_of_hand:
+    card: SLEIGHT_OF_HAND
+    gap: The item has no effect.
+  b2-sloth:
+  b2-smelter:
+  b2-soul_heart_2:
+    card: SOUL_HEART
+    tests:
+      - test_r26_card_pack_1.py::test_soul_heart_chooses_a_player_and_stops_one_damage
+      - test_r26_card_pack_1.py::test_soul_heart_protects_only_for_the_turn
+  b2-soul_of_gluttony:
+    card: SOUL_OF_GLUTTONY
+    gap: Nobody has settled who gains it when two players qualify at the same time.
+  b2-soul_of_greed:
+    card: SOUL_OF_GREED
+    gap: Nobody has settled who gains it when two players qualify at the same time.
+  b2-soul_of_guppy:
+    card: SOUL_OF_GUPPY
+    gap: Nobody has settled who gains it when two players qualify at the same time.
+  b2-spider:
+    card: SPIDER
+    tests:
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+  b2-spider_mod:
+  b2-spoon_bender:
+    card: SPOON_BENDER
+    tests:
+      - test_r26_ready_designs_pack_c.py::test_an_attack_roll_changes_by_the_chosen_amount_within_one_and_six
+      - test_r26_ready_designs_pack_c.py::test_a_non_attack_roll_pays_the_changed_result
+  b2-squirt:
+    card: SQUIRT
+    tests:
+      - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+  b2-starter_deck:
+  b2-steamy_sale:
+    card: "STEAMY_SALE!"
+    tests:
+      - test_r26_ready_designs_pack_a.py::test_steamy_sale_makes_shop_items_cost_five_less
+      - test_r26_ready_designs_pack_a.py::test_steamy_sale_discount_is_only_for_its_controller
+  b2-stoney:
+    card: STONEY
+    tests:
+      - test_r25_stoney.py::test_stoney_is_never_an_attack_target_and_raises_every_evasion
+      - test_r25_stoney.py::test_stoney_dies_when_another_monster_dies
+      - test_r25_stoney.py::test_destroyed_stoney_pays_one_loot_and_takes_its_aura_away
+  b2-suicide_king:
+    card: SUICIDE_KING
+    tests:
+      - test_r26_combat_death_pack_c.py::test_suicide_king_loots_three_before_the_death_penalty_is_paid
+      - test_r26_combat_death_pack_c.py::test_suicide_king_ignores_another_players_death
+  b2-swallowed_penny:
+  b2-swarm_of_flies:
+    card: SWARM_OF_FLIES
+    tests:
+      - test_r26_combat_death_pack.py::test_swarm_of_flies_damages_the_attacker_on_an_attack_roll_of_five
+      - test_r26_combat_death_pack.py::test_swarm_of_flies_dies_after_five_hits_and_gives_five_cents
+  b2-synthoil:
+    card: SYNTHOIL
+    tests:
+      - test_r26_ready_designs_pack_a.py::test_synthoil_adds_one_to_each_attack_roll_of_its_controller
+  b2-tarot_cloth:
+  b2-tech_x:
+  b2-the_battery:
+  b2-the_bloat:
+  b2-the_blue_map:
+    card: THE_BLUE_MAP
+    tests:
+      - test_r26_ready_designs_pack_c.py::test_a_map_reorders_the_top_four_of_its_own_deck
+      - test_r26_ready_designs_pack_c.py::test_a_map_triggers_once_at_the_end_of_only_its_controllers_turn
+  b2-the_bone:
+  b2-the_chest:
+  b2-the_compass:
+    card: THE_COMPASS
+    tests:
+      - test_r26_ready_designs_pack_c.py::test_a_map_reorders_the_top_four_of_its_own_deck
+      - test_r26_ready_designs_pack_c.py::test_a_map_triggers_once_at_the_end_of_only_its_controllers_turn
+  b2-the_curse:
+    card: THE_CURSE
+    gap: The item has no effect.
+  b2-the_d10:
+  b2-the_d100:
+  b2-the_d20:
+  b2-the_d4:
+  b2-the_d6:
+    card: THE_D6
+    tests:
+      - test_card_sentences.py::test_the_d6_lets_the_roller_roll_again_and_recharges_at_the_end
+  b2-the_dead_cat:
+  b2-the_duke_of_flies:
+    card: THE_DUKE_OF_FLIES
+    tests:
+      - test_v2_demo_pack.py::test_duke_rolls_to_prevent_the_current_damage
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+  b2-the_forgotten:
+  b2-the_habit:
+  b2-the_haunt:
+  b2-the_lamb:
+  b2-the_map:
+    card: THE_MAP
+    tests:
+      - test_r26_ready_designs_pack_c.py::test_a_map_reorders_the_top_four_of_its_own_deck
+      - test_r26_ready_designs_pack_c.py::test_a_map_triggers_once_at_the_end_of_only_its_controllers_turn
+  b2-the_midas_touch:
+    card: THE_MIDAS_TOUCH
+    tests:
+      - test_r26_cents_pack.py::test_midas_pays_its_controller_when_any_monster_dies
+  b2-the_polaroid:
+  b2-the_poop:
+  b2-the_relic:
+  b2-the_shovel:
+  b2-theres_options:
+  b2-three_cents:
+    card: THREE_CENTS
+    tests:
+      - test_card_sentences.py::test_a_coin_gives_its_cents_to_who_plays_it
+      - test_r26_card_pack_1.py::test_loot_costs_one_play_and_works_only_when_it_resolves
+  b2-trinity_shield:
+  b2-trite:
+    card: TRITE
+    tests:
+      - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+  b2-troll_bombs:
+    card: TROLL_BOMBS
+    tests:
+      - test_r26_combat_death_pack_c.py::test_troll_bombs_deals_two_damage_to_the_active_player_only
+  b2-two_cents:
+    card: TWO_CENTS
+    tests:
+      - test_card_sentences.py::test_a_coin_gives_its_cents_to_who_plays_it
+      - test_r26_card_pack_1.py::test_loot_costs_one_play_and_works_only_when_it_resolves
+  b2-two_of_clubs:
+  b2-v_the_hierophant:
+  b2-vi_the_lovers:
+  b2-vii_the_chariot:
+  b2-viii_justice:
+  b2-war:
+  b2-we_need_to_go_deeper:
+    card: WE_NEED_TO_GO_DEEPER
+    tests:
+      - test_card_sentences.py::test_we_need_to_go_deeper_returns_monsters_and_adds_an_attack
+  b2-wizoob:
+    card: WIZOOB
+    tests:
+      - test_v2_demo_pack.py::test_wizoob_death_choices_resolve_before_loot_and_refill
+  b2-wrath:
+  b2-x_wheel_of_fortune:
+  b2-xi_strength:
+  b2-xii_the_hanged_man:
+  b2-xiii_death:
+  b2-xiv_temperance:
+  b2-xix_the_sun:
+  b2-xl_floor:
+    card: "XL_FLOOR!"
+    tests:
+      - test_r26_ready_designs_pack_b.py::test_xl_floor_expands_the_monster_slots_and_refills_by_slot_index
+      - test_r26_ready_designs_pack_b.py::test_xl_floor_extra_attack_reaches_the_new_slot
+  b2-xv_the_devil:
+  b2-xvi_the_tower:
+  b2-xvii_the_stars:
+  b2-xviii_the_moon:
+  b2-xx_judgement:
+  b2-xxi_the_world:
+  b2-yum_heart:
+    card: YUM_HEART
+    tests:
+      - test_card_sentences.py::test_yum_heart_prevents_a_whole_instance_of_damage
+
+# Registered cards that are none of the 287 designs.
+outside:
+  ATTACK_FLY: No official page was found.
+  BONY: Four Souls+ V2, fsp2-bony.
+  DINGA_V1: First edition, b-dinga.
+  GAPER: Gold Box V2, g2-gaper.
+  HEADLESS_HORSEMAN: Four Souls+ V2, fsp2-headless_horseman.
+  MAMA_MEGA: Requiem, r-mama_mega.
+  MULLIBOIL: No official page was found.
+  THE_BLOAT: Promo printing, p-the_bloat_3. The design b2-the_bloat has other stats and another ability.

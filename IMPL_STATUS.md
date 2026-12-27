@@ -227,6 +227,24 @@ The [twenty designs](EFFECT_INVENTORY.md#r26-card-pack-1) needed no new effect, 
 
 Each loot card and each starting item has a test of its cost, a response, a cancellation and a rejected command that leaves state, log and RNG unchanged. Each character has a test of its cost, of its use on another player's turn and of rejected commands. Nothing can cancel its ability, so a test checks that Butter Bean! is not offered for it. Random games with four seats, each with a play of all twelve loot cards, replay exactly with conservation. [Acceptance](tests/acceptance/test_r26_card_pack_1.py)
 
+### R26 card coverage
+
+One number says how much of Base Game V2 is in the game, like code coverage. On 27 December 2026 it is **107 of 287 designs, 37.3%**. A test-only change: no card, command, event or digest differs.
+
+| Part | Where |
+|---|---|
+| The list: each design with its registered card and its public tests, or with what is missing | [base-game-v2.yaml](scripts/base-game-v2.yaml) |
+| The command that prints the number and the missing designs, and checks the list | [card_coverage.py](scripts/card_coverage.py) |
+| The tests of the command and of the list | [test_card_coverage.py](tests/unit/test_card_coverage.py) |
+
+- **Registered cards.** There are 130. The list links 122 of them to a design. The other 8 are cards of other sets, or have no official page.
+- **In the game, not complete.** 15 designs: six with other data or a missing effect (Cursed Chest, Boom Fly, Dinga, Mega Fatty, Sleight of Hand, The Curse), Guppy's Head and Guppy's Paw without an effect, Cain and Eve, two 3+ player cards (Razor Blade, Remote Detonator) and the three bonus souls. The list gives the reason for each.
+- **Maintainer decisions of 27 December 2026.** Conjoined Fatty counts. A 3+ player card counts when setup removes it from a game of two. A bonus soul counts when it is settled who claims it if two players qualify together. A character counts when its starting item does.
+- **How the start was checked.** Titles, stats and rewards of the linked cards were compared with their official pages. A single run, outside the repository, checked that each test in the list passes and creates the physical card that it is cited for. Nine monsters had no public test of their printed reward, so [one was added](tests/acceptance/test_card_sentences.py).
+- **In CI.** The unit tests fail in the `pytest` and `static-and-coverage` jobs when a counted card or test disappears. The `pytest` job also prints the number, which takes about a second locally.
+
+**Limits.** The command knows that a test exists, not whether it is good, and it does not read the official texts. It checks the number written in the list, so lowering that number is possible, but only with a visible change that a reviewer sees. [How to change the list](CODE_QUALITY.md#card-coverage)
+
 ### R26 fixed-reward monster pack
 
 Ten Base Game V2 definitions load through the existing monster registry and are available through normal setup with an explicit monster deck. Public commands verify printed stats, hit thresholds, Cod Worm's zero damage on a miss, once-only coins, loot and treasure, exclusive soul or discard destinations and refill. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_v2_demo_pack.py)
@@ -545,7 +563,7 @@ A profile assigns characters by seat. It does not follow the official setup, and
 
 No defect caused an engine error, so only the comparison finds them. The [tests](tests/unit/test_diagnostics.py) repeat the same three defects on two short games, of which only the second changes.
 
-**Time in CI.** The panel is a job of its own in the [Tests workflow](.github/workflows/tests.yml), beside the pytest job, which is often the last to finish. In that job it would make a PR wait longer. Three runs of the workflow, started by hand on 25 December 2026:
+**Time in CI.** The panel is a job of its own in the [Tests workflow](.github/workflows/tests.yml), beside the pytest job. When it was added, that job was often the last to finish, so the panel inside it would have made a PR wait longer. Now the last one is usually `static-and-coverage`. Three runs of the workflow, started by hand on 25 December 2026:
 
 | Run | Second panel | Its whole job | pytest job, with the fixed panel |
 |---|---:|---:|---:|
@@ -553,7 +571,7 @@ No defect caused an engine error, so only the comparison finds them. The [tests]
 | [51834528309](https://github.com/alepiaz/FourSouls/actions/runs/51834528309) | 18 s | 27 s | 194 s |
 | [51834535813](https://github.com/alepiaz/FourSouls/actions/runs/51834535813) | 16 s | 26 s | 148 s |
 
-So it adds about half a minute of machine time, and nothing to the wait while the pytest job is slower. Since CI 5d the fixed panel has a job of its own too, so the pytest job runs only the suite ([times](docs/PYTEST_CICD_ROADMAP.md#esito-del-passo-5d)).
+So it adds about half a minute of machine time, and nothing to the wait while another job is slower. Since [#136](https://github.com/alepiaz/FourSouls/pull/136) the fixed panel has a job of its own too, so the pytest job runs only the suite ([times](docs/PYTEST_CICD_ROADMAP.md#esito-del-passo-5d)).
 
 **Limits.** The panel has two seats and the cards of the demo decks. It shows that a game changed, not whether the change is right. A change to the bot's choices moves it too, and the PR explains that like any other change.
 
