@@ -387,6 +387,7 @@ def test_only_usable_names_and_seeds_start_a_game():
         for name, seed in (
             ("x" * 21, ""),
             ("a\nb", ""),
+            ("a\u200db", ""),
             ("", "three"),
             ("", "1.5"),
             ("", "\u00b2"),
@@ -398,6 +399,25 @@ def test_only_usable_names_and_seeds_start_a_game():
         assert server.lobby.screen("You")["revision"] == 0
         answer, body = begin(server, "\U0001f600" * 20, "-999999999999999")
         assert answer.status == 200 and json.loads(body)["you"] == "\U0001f600" * 20
+
+
+@pytest.mark.parametrize("path", ["/start", "/act"])
+def test_a_fault_inside_the_game_is_shown_in_the_terminal(path, monkeypatch, capsys):
+    def broken(*_args, **_options):
+        raise ValueError("engine invariant broken")
+
+    with serving(Lobby()) as server:
+        (key,) = server.keys
+        if path == "/start":
+            monkeypatch.setattr(session_module, "new_table", broken)
+        else:
+            begin(server, seed="3")
+            monkeypatch.setattr(Table, "play", broken)
+        wish = {"name": "", "seed": "", "revision": 1, "number": 0}
+        headers = {"X_Seat_Key": key, "Origin": server.origin}
+        with pytest.raises(ConnectionError):  # not an answer that blames the person
+            ask(server, "POST", path, body=json.dumps(wish), **headers)
+    assert "engine invariant broken" in capsys.readouterr().err
 
 
 def test_the_bot_never_has_the_name_of_the_person():
@@ -422,6 +442,9 @@ def test_program_shows_a_link_for_each_person_and_stops(monkeypatch, capsys):
     opened = []
     monkeypatch.setattr(web.SceneServer, "serve_forever", stop)
     monkeypatch.setattr("webbrowser.open", opened.append)
+    with pytest.raises(SystemExit):
+        main(["--seed", "1" * 16])
+    capsys.readouterr()
     main([])
     (link,) = opened
     shown = capsys.readouterr().out

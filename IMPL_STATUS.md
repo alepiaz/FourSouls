@@ -319,13 +319,14 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 
 One person plays the scoring bot from the start to the victory without the CLI, on `mixed-edition-demo-3c`.
 
-- **Start.** The page asks for a name of up to 20 characters and a seed of up to 15 digits. Both are optional. An empty name is Ann. An empty seed is a random number below one million. Any other value is refused with a message, and nothing starts.
+- **Start.** The page asks for a name of up to 20 characters and a seed of up to 15 digits. Both are optional. An empty name is Ann. An empty seed is a random number below one million. Any other value is refused with a message, and nothing starts. The same goes for a name with hidden characters, such as those that join emoji or some Persian letters. `--seed` accepts the same seeds.
 - **Seats.** The person sits first and plays the first turn, as in the CLI. The bot is Bob, or Ann if the person is called Bob.
 - **The seed is secret until the end.** With the seed and the code, anyone can work out the hidden cards. So the page receives it only when the game is over. The exception is a seed given with `--seed`, which fills the start screen.
 - **End.** The page shows the winner, the turn and the seed above the final table, and a button for a new game. The keyboard focus goes to the result and not to the button, so a last Enter does not leave the final table.
 - **One game at a time.** A second start during a game is refused and shows the game in progress. The number of the scene goes on from one game to the next, so an old page cannot act in the new game.
 - **Same game as the CLI.** The same names, seed and choices give the same commands and the same final digest.
 - **Two people.** With `--two-people` the game starts at once, with Ann and Bob, and the page cannot start another.
+- **Errors.** The page refuses a name or a seed that it cannot use. Any other error inside the game is a fault, so its traceback appears in the terminal.
 
 **Limits.** The page does not save the game. Closing the program loses it, but reloading or closing the page does not. Saves are part of [R27.8](ROADMAP.md#r27610--graphical-beta-and-release), by maintainer decision on 27 December 2026. Whole games were played in Edge on Windows with the keyboard only. No test in CI runs the script of the page yet.
 

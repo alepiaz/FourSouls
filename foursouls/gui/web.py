@@ -15,7 +15,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from foursouls.gui.session import Lobby
+from foursouls.gui.session import Lobby, StartError
 from foursouls.text import catalog, text
 
 HOST = "127.0.0.1"
@@ -126,13 +126,18 @@ class _Handler(BaseHTTPRequestHandler):
         if body is not None:
             try:
                 wish = json.loads(body)
-                if not isinstance(wish, dict):
-                    raise ValueError("not an object")
+            except (ValueError, RecursionError):
+                wish = None
+            if not isinstance(wish, dict):
+                self._refuse(HTTPStatus.BAD_REQUEST)
+                return
+            # Any other error is a fault of the game, and the terminal must show it.
+            try:
                 if self.path == "/start":
                     done = lobby.start(wish.get("name"), wish.get("seed"))
                 else:
                     done = lobby.submit(chair, wish.get("revision"), wish.get("number"))
-            except (ValueError, RecursionError):
+            except StartError:
                 self._refuse(HTTPStatus.BAD_REQUEST)
                 return
             status = HTTPStatus.OK if done else HTTPStatus.CONFLICT

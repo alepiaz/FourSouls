@@ -14,7 +14,12 @@ from foursouls.saves import Setup, Table
 from foursouls.text import text
 
 LONGEST_NAME = 20
+SEED = re.compile(r"-?[0-9]{1,15}")
 RANDOM_SEEDS = 1_000_000  # few digits, so that a person can type one again
+
+
+class StartError(Exception):
+    """A name or a seed that no game can use."""
 
 
 class Session:
@@ -108,7 +113,7 @@ class Lobby:
     def start(self, name: object, seed: object) -> bool:
         """Start a game against the bot, or return False while one is in progress.
 
-        Both values may be empty. A value that no game can use raises ValueError.
+        Both values may be empty. A value that no game can use raises StartError.
         """
         setup = _solo_setup(name, seed)
         with self._lock:
@@ -126,12 +131,12 @@ class Lobby:
 
 def _solo_setup(name: object, seed: object) -> Setup:
     if not isinstance(name, str) or not isinstance(seed, str):
-        raise ValueError("a name and a seed are texts")
+        raise StartError("a name and a seed are texts")
     name, seed = name.strip() or "Ann", seed.strip()
     if len(name) > LONGEST_NAME or not name.isprintable():
-        raise ValueError("the name is too long or cannot be shown")
-    if not re.fullmatch(r"(-?[0-9]{1,15})?", seed):
-        raise ValueError("a seed is a whole number")
+        raise StartError("the name is too long or has hidden characters")
+    if seed and not SEED.fullmatch(seed):
+        raise StartError("a seed is a whole number")
     bot = "Ann" if name.casefold() == "bob" else "Bob"  # seats have different names
     number = int(seed) if seed else secrets.randbelow(RANDOM_SEEDS)
     profile = MIXED_EDITION_DEMO_3C.profile_id

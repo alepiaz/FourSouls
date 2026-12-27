@@ -32,7 +32,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 | Area | Evidence |
 |---|---|
-| Tests | 2,146 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R27.3–5, whole game). There were 2,139 in [#131](https://github.com/alepiaz/FourSouls/pull/131). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
+| Tests | 2,148 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R27.3–5, whole game). There were 2,139 in [#131](https://github.com/alepiaz/FourSouls/pull/131). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,775 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `c0fe2f7c3405f1e6f554a4828111575712df5f511f3b2b2f3c65d7278da72d9a`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
@@ -81,7 +81,7 @@ In NOW since 27 December 2026, as the first item of NEXT, confirmed by the maint
 
 ## NEXT
 
-Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the reviews after the verified package and after the decision prompts, on the same day, the maintainer confirmed this order. Later that day the maintainer moved optional passing back to LATER, and save and resume was delivered. In the review that followed, the maintainer moved the end-of-turn discard to the place after the purchase declaration, added a response timer to R27.8, and confirmed the rest of the order. After that, the maintainer asked for automatic saves, which were delivered before R27.1. In the review after the prototype, the maintainer added the first playable table after the end-of-turn discard and confirmed the rest of the order. In the reviews of 25 December 2026, after CI 5c, after the second panel and after the purchase declaration, the maintainer confirmed the order. In the review of 26 December 2026, after the end-of-turn discard, the maintainer confirmed it again. In the review of 27 December 2026, after the first playable table, the maintainer confirmed it once more, asked for faster CI, and asked for at least one batch of cards in every three tasks. The three card packs below keep that pace, counted from the exposure pilot. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one. The card packs are the part of the R26 lane that has a fixed place.
+Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the reviews after the verified package and after the decision prompts, on the same day, the maintainer confirmed this order. Later that day the maintainer moved optional passing back to LATER, and save and resume was delivered. In the review that followed, the maintainer moved the end-of-turn discard to the place after the purchase declaration, added a response timer to R27.8, and confirmed the rest of the order. After that, the maintainer asked for automatic saves, which were delivered before R27.1. In the review after the prototype, the maintainer added the first playable table after the end-of-turn discard and confirmed the rest of the order. In the reviews of 25 December 2026, after CI 5c, after the second panel and after the purchase declaration, the maintainer confirmed the order. In the review of 26 December 2026, after the end-of-turn discard, the maintainer confirmed it again. In the review of 27 December 2026, after the first playable table, the maintainer confirmed it once more, asked for faster CI, and asked for at least one batch of cards in every three items of NEXT. The four card packs below keep that pace up to the first comparison. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one. The card packs are the part of the R26 lane that has a fixed place.
 
 ### CI 5d — Faster checks on every PR
 
@@ -115,7 +115,7 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 
 ### R26 — Card pack 1
 
-One package of certified cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). It has a place in the order because the maintainer asked on 27 December 2026 for at least one batch of cards in every three tasks. The [basic loot and the characters](#r19--comparison-profile) that the comparison profile needs come first. The maintainer chooses the cards before coding.
+One package of certified cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). It has a place in the order because the maintainer asked on 27 December 2026 for at least one batch of cards in every three items of NEXT. The [basic loot and the characters](#r19--comparison-profile) that the comparison profile needs come first. The maintainer chooses the cards before coding.
 
 ### R28.2 — Card reader
 
@@ -152,6 +152,10 @@ One package of certified cards, under the fields and rules of the [R26 increment
 | Risks | Games are much slower: in a prototype, about 16 seconds of processor time with one look-ahead seat against 1.4 without. Each new zone or turn fact must join the imagined game, and the fidelity test shows when one is missing. |
 | Complexity and evidence | L. One PR. Prototype: 64.0% ± 6.5 against the reader prototype in 200 games. |
 
+### R26 — Card pack 2
+
+One package of certified cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). The rules of [pack 1](#r26--card-pack-1) apply.
+
 ### R18.1–3 + R18.6 — Failure injection and generated sequences
 
 | Field | Content |
@@ -167,10 +171,6 @@ One package of certified cards, under the fields and rules of the [R26 increment
 | Verify | New generator and failure tests, and the fixed panel. |
 | Complexity and evidence | M. PR with the injected failures and one replayed generated failure. |
 
-### R26 — Card pack 2
-
-One package of certified cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). It has a place in the order because the maintainer asked on 27 December 2026 for at least one batch of cards in every three tasks. The same rules as for [pack 1](#r26--card-pack-1) apply.
-
 ### Rulebook coverage check
 
 | Field | Content |
@@ -183,6 +183,10 @@ One package of certified cards, under the fields and rules of the [R26 increment
 | Acceptance | Each rule has a citation and a test or code link. Each difference has an owner in [Open follow-ups](#open-follow-ups) or a stated reason to accept it. The maintainer decides which ones block the comparison. |
 | Verify | Working links and anchors. |
 | Complexity and evidence | M. Documentation PR. |
+
+### R26 — Card pack 3
+
+One package of certified cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). The rules of [pack 1](#r26--card-pack-1) apply.
 
 ### Rules corrections before the first comparison
 
@@ -213,9 +217,9 @@ One package of certified cards, under the fields and rules of the [R26 increment
 | Risks | The missing certifications may be the largest part of the work. New readings change `reader` only, so the second panel does not move. |
 | Complexity and evidence | M to L. The approved list, then one PR for each package. |
 
-### R26 — Card pack 3
+### R26 — Card pack 4
 
-One package of certified cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). It has a place in the order because the maintainer asked on 27 December 2026 for at least one batch of cards in every three tasks. The same rules as for [pack 1](#r26--card-pack-1) apply. A package made for the comparison profile counts as this pack.
+One package of certified cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). The rules of [pack 1](#r26--card-pack-1) apply. A package made for the comparison profile counts as this pack.
 
 ### R19.1–3 + R19.6 — First controlled comparison
 
@@ -256,7 +260,7 @@ One package of certified cards, under the fields and rules of the [R26 increment
 | Field | Content |
 |---|---|
 | Outcome | More certified designs, each closed end to end. |
-| Priority | Continuous lane on track B, in parallel with the numbered tasks. At least one package in every three tasks, through the [card packs](#r26--card-pack-1) in the order. Chest identity and group damage are delivered, so neither blocks a design. By maintainer decision on 24 December 2026, the basic loot and the characters that the [comparison profile](#r19--comparison-profile) needs are certified first. |
+| Priority | Continuous lane on track B, in parallel with the numbered tasks. At least one package in every three items of NEXT, through the [card packs](#r26--card-pack-1) in the order. Chest identity and group damage are delivered, so neither blocks a design. By maintainer decision on 24 December 2026, the basic loot and the characters that the [comparison profile](#r19--comparison-profile) needs are certified first. |
 | Prerequisites | All other requirements of the chosen design are proven in code. The identity check used for the two [Chest printings](EFFECT_INVENTORY.md#r26-chest-variants) applies to every card, including the [46 designs without a destination](EFFECT_INVENTORY.md#base-game-v2-delivery-routing). |
 | Selection rule | Count only designs whose other conditions are all met. On a tie, prefer the higher correctness risk, then a second user of the same capability, then the smaller surface. Propose the smallest coherent set and wait for the maintainer's choice before coding. |
 | Non-goals | Default demo changes, a language that can express every card, and designs whose other needs are missing. |

@@ -6,7 +6,7 @@ import argparse
 import webbrowser
 from collections.abc import Sequence
 
-from foursouls.gui.session import Lobby, Session
+from foursouls.gui.session import SEED, Lobby, Session
 from foursouls.hosting import new_table
 from foursouls.profiles import MIXED_EDITION_DEMO_3C
 from foursouls.saves import Setup
@@ -17,9 +17,16 @@ from foursouls.text import text
 SCENE_SEED = 9
 
 
+def _seed(value: str) -> int:
+    """Accept the same seeds as the start of the page."""
+    if not SEED.fullmatch(value):
+        raise argparse.ArgumentTypeError("use a whole number of at most 15 digits")
+    return int(value)
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m foursouls.gui")
-    parser.add_argument("--seed", type=int, help="the seed of the first game")
+    parser.add_argument("--seed", type=_seed, help="the seed of the first game")
     parser.add_argument(
         "--two-people", action="store_true", help="one page for each seat, no bot"
     )
