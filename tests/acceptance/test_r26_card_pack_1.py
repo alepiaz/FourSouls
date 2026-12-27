@@ -65,7 +65,7 @@ from foursouls.cards.loot import (
 )
 from foursouls.cards.monsters import CLOTTY, FLY
 from foursouls.cards.names import pretty_name
-from foursouls.cards.treasures import THE_D6, YUM_HEART
+from foursouls.cards.treasures import THE_D6, TREASURE_REGISTRY, YUM_HEART
 from foursouls.diagnostics import _digest, _summary
 from foursouls.engine.events import (
     CombatRollResult,
@@ -267,6 +267,7 @@ def test_a_character_has_its_printed_stats_and_starting_item(seat):
     assert (printed.base_hp, printed.attack) == (2, 1)
     game = table(seats=(seat, ISAAC))
     title, item_id, item_title = SEATS[seat]
+    assert TREASURE_REGISTRY[item_id].eternal  # also when it is not a starting item
     item = item_of(game, A)
     assert item.card_ref.card_id == item_id
     assert item.eternal and not item.is_tapped
@@ -765,18 +766,28 @@ def test_random_games_with_the_whole_pack_replay_exactly(monkeypatch, seed):
             treasure_cards=[],
             monster_cards=refs("monster", [CLOTTY, FLY] * 10),
             rng=RNG(seed=seed),
+            starting_hand_size=9,
             check_conservation=True,
         )
 
     choices, played, game = random.Random(seed), [], new_game()
-    for _ in range(400):
+    unseen = {loot.card for loot in LOOT}
+    for _ in range(600):
         if game.game_over:
             break
         actor = game.acting_seat
-        command = choices.choice(game.legal_commands(actor=actor))
+        legal = game.legal_commands(actor=actor)
+        plays = [c for c in legal if isinstance(c, PlayLoot)]
+        new = [c for c in plays if c.card_ref.card_id in unseen]
+        if unseen:  # keep the loot plays for cards that the game has not seen yet
+            legal = new or [c for c in legal if c not in plays]
+        command = choices.choice(legal)
+        if isinstance(command, PlayLoot):
+            unseen.discard(command.card_ref.card_id)
         game.step(command, actor=actor)
         game.assert_card_conservation()
         played.append((actor, command, everything(game)[:2]))
+    assert not unseen
     again = new_game()
     for actor, command, state in played:
         again.step(command, actor=actor)

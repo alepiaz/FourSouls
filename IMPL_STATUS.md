@@ -225,7 +225,7 @@ The [twenty designs](EFFECT_INVENTORY.md#r26-card-pack-1) needed no new effect, 
 - **Declared interpretations.** The player of Book of Belial chooses between adding and subtracting when the ability resolves. A roll stays between 1 and 6. A character is not an item, so Butter Bean! cannot cancel its ability.
 - **A shield with an amount on a monster.** The engine still supports it, but no registered card gives one now. One test sets it directly. The other tests that used Soul Heart on a monster use Yum Heart.
 
-Each loot card and each starting item has a test of its cost, a response, a cancellation and a rejected command that leaves state, log and RNG unchanged. Each character has a test of its cost, of its use on another player's turn and of rejected commands. Nothing can cancel its ability, so a test checks that Butter Bean! is not offered for it. Random games with four seats replay exactly, with conservation. [Acceptance](tests/acceptance/test_r26_card_pack_1.py)
+Each loot card and each starting item has a test of its cost, a response, a cancellation and a rejected command that leaves state, log and RNG unchanged. Each character has a test of its cost, of its use on another player's turn and of rejected commands. Nothing can cancel its ability, so a test checks that Butter Bean! is not offered for it. Random games with four seats, each with a play of all twelve loot cards, replay exactly with conservation. [Acceptance](tests/acceptance/test_r26_card_pack_1.py)
 
 ### R26 fixed-reward monster pack
 
