@@ -106,12 +106,39 @@ generated reports. The commands below retain reports locally.
 python -m pip install --upgrade "pip>=26.2.2"
 python -m pip install -e ".[dev,quality]"
 python scripts/quality.py
+python scripts/card_coverage.py
 python -m pip_audit --local --format json --output reports/dependency-audit.json
 python scripts/mutation_review.py
 python -m pytest tests/acceptance/test_dice_on_stack.py tests/acceptance/test_player_decisions.py tests/unit/test_continuation.py
 python -m foursouls.diagnostics --output diagnostic-report
 python -m foursouls.diagnostics --panel scoring --output scoring-report
 ```
+
+### Card coverage
+
+```bash
+python scripts/card_coverage.py
+```
+
+It prints how many of the 287 Base Game V2 designs are [complete](ROADMAP.md#definition-of-done),
+the designs in the game that are not, with the reason, and the designs that are not in the game.
+It fails when [the list](scripts/base-game-v2.yaml) is wrong. The suite makes the same checks.
+
+When a PR changes a card, change its design in the list:
+
+| Case | Entry |
+|---|---|
+| Not in the game | `b2-example:` |
+| In the game, not complete | `card:` with its card ID, and `gap:` with the reason in one sentence |
+| Complete | `card:`, and `tests:` with the tests in `tests/acceptance` that cover its printed abilities, stats and rewards |
+
+Then write the new count in `complete:`. The check fails when that number is higher or lower than
+the designs that count, so a card cannot be lost unseen. Lower it only with the reason in the PR.
+A registered card that is none of the 287 designs goes under `outside:`, with its edition.
+
+The check sees that a test function exists. It does not see whether that test covers the card, is
+skipped, or lost the one case that uses the card. To find out, change a printed number or remove a
+condition in the card data and run the tests of that design: one of them must fail.
 
 ### Package check
 

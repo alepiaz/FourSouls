@@ -91,6 +91,16 @@ def _grant_curse(*, refill_from: CardId | None = None):
     return game, active, opponent, curse, soul
 
 
+def test_curse_of_loss_ignores_the_death_of_another_player():
+    game, active, opponent, curse, _ = _grant_curse()
+    souls = list(opponent.souls)
+    _step(game, PlayLoot(card_ref=active.hand[0], target=PlayerTarget(PlayerId("P1"))))
+    events = [*pass_cycle(game).events, *pass_cycle(game).events, *pass_death(game)]
+    assert [e.player_id for e in events if isinstance(e, PlayerDied)] == ["P1"]
+    assert game.pending_decision is None and game.stack.empty()
+    assert (opponent.souls, opponent.curses) == (souls, [curse])
+
+
 @pytest.mark.parametrize("top", ["curse_discard", "curse_of_loss_destroy_soul"])
 def test_curse_of_loss_discards_and_destroys_soul_before_penalty(top):
     game, active, opponent, curse, soul = _grant_curse()
