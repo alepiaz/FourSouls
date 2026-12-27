@@ -229,7 +229,7 @@ Each loot card and each starting item has a test of its cost, a response, a canc
 
 ### R26 card coverage
 
-One number says how much of Base Game V2 is in the game, like code coverage. On 27 December 2026 it is **107 of 287 designs, 37.3%**. A test-only change: no card, command, event or digest differs.
+One number says how much of Base Game V2 is in the game, like code coverage. On 27 December 2026 it is **108 of 287 designs, 37.6%**. A test-only change: no card, command, event or digest differs.
 
 | Part | Where |
 |---|---|
@@ -238,12 +238,12 @@ One number says how much of Base Game V2 is in the game, like code coverage. On 
 | The tests of the command and of the list | [test_card_coverage.py](tests/unit/test_card_coverage.py) |
 
 - **Registered cards.** There are 130. The list links 122 of them to a design. The other 8 are cards of other sets, or have no official page.
-- **In the game, not complete.** 15 designs: six with other data or a missing effect (Cursed Chest, Boom Fly, Dinga, Mega Fatty, Sleight of Hand, The Curse), Guppy's Head and Guppy's Paw without an effect, Cain and Eve, two 3+ player cards (Razor Blade, Remote Detonator) and the three bonus souls. The list gives the reason for each.
-- **Maintainer decisions of 27 December 2026.** Conjoined Fatty counts. A 3+ player card counts when setup removes it from a game of two. A bonus soul counts when it is settled who claims it if two players qualify together. A character counts when its starting item does.
-- **How the start was checked.** Titles, stats and rewards of the linked cards were compared with their official pages. A single run, outside the repository, checked that each test in the list passes and creates the physical card that it is cited for. Nine monsters had no public test of their printed reward, so [one was added](tests/acceptance/test_card_sentences.py).
-- **In CI.** The unit tests fail in the `pytest` and `static-and-coverage` jobs when a counted card or test disappears. The `pytest` job also prints the number, which takes about a second locally.
+- **In the game, not complete.** 14 designs: five with other data or a missing effect (Cursed Chest, Boom Fly, Dinga, Sleight of Hand, The Curse), Guppy's Head and Guppy's Paw without an effect, Cain and Eve, two 3+ player cards (Razor Blade, Remote Detonator) and the three bonus souls. The list gives the reason for each.
+- **Maintainer decisions of 27 December 2026.** Conjoined Fatty counts. A 3+ player card counts when setup removes it from a game of two. A bonus soul counts when it is settled who claims it if two players qualify together. A character counts when its starting item does. Mega Fatty, Keeper Head and Scolex count: they react to any damage they deal, but they only ever deal combat damage.
+- **How the start was checked.** Titles, stats and rewards of the linked cards were compared with their official pages. Then trials outside the repository changed the loot, treasure and monster files, one value or one condition of a counted card at a time, and ran only the tests that the list names for it. They noticed every printed number and condition. What they missed is technical, such as the check that the monster is in its slot. The trials found missing tests, so there are [new ones](tests/acceptance/test_card_sentences.py): one for the printed stats and reward of all 45 counted monsters, and some for the limits of an ability, such as a monster that must react only to its own death.
+- **In CI.** The unit tests fail in the `pytest` and `static-and-coverage` jobs when a counted card or a whole test function disappears. They also fail when a counted monster leaves the test of the stats and rewards. The `pytest` job also prints the number, which takes about a second locally.
 
-**Limits.** The command knows that a test exists, not whether it is good, and it does not read the official texts. It checks the number written in the list, so lowering that number is possible, but only with a visible change that a reviewer sees. [How to change the list](CODE_QUALITY.md#card-coverage)
+**Limits.** The command knows that a test function exists. It does not know whether that test is good, is skipped, or lost the one case that uses the card, and it does not read the official texts. It checks the number written in the list, so lowering that number is possible, but only with a visible change that a reviewer sees. [How to change the list](CODE_QUALITY.md#card-coverage)
 
 ### R26 fixed-reward monster pack
 

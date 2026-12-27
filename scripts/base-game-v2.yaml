@@ -7,7 +7,7 @@
 #   b2-example: {card: KEY, tests: []} complete. The tests are in tests/acceptance
 
 # The number of complete designs. It must equal the count, so it changes with it.
-complete: 107
+complete: 108
 
 designs:
   b2-a_dime:
@@ -34,6 +34,7 @@ designs:
     tests:
       - test_card_sentences.py::test_big_spider_offers_an_attack_that_can_be_skipped
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_card_sentences.py::test_a_monster_reacts_only_to_its_own_death
   b2-black_bony:
   b2-blank_card:
   b2-blank_rune:
@@ -57,6 +58,8 @@ designs:
     tests:
       - test_r26_card_pack_1.py::test_an_item_taps_as_a_cost_and_works_when_it_resolves
       - test_r26_card_pack_1.py::test_only_the_items_that_say_so_recharge_at_the_end_of_the_turn
+      - test_r26_card_pack_1.py::test_book_of_belial_can_turn_the_hit_of_another_player_into_a_miss
+      - test_r26_card_pack_1.py::test_a_character_has_its_printed_stats_and_starting_item
   b2-book_of_sin:
   b2-boom_fly:
     card: BOOM_FLY
@@ -89,11 +92,13 @@ designs:
       - test_card_sentences.py::test_carrion_queen_takes_no_combat_damage_on_four_or_five
       - test_card_sentences.py::test_carrion_queen_takes_other_damage
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_card_sentences.py::test_carrion_queen_protects_only_itself
   b2-champion_belt:
     card: CHAMPION_BELT
     tests:
       - test_r26_ready_designs_pack_a.py::test_champion_belt_allows_exactly_two_attacks
       - test_r26_ready_designs_pack_a.py::test_champion_belt_adds_atk_only_to_the_first_attack_roll
+      - test_r26_ready_designs_pack_a.py::test_champion_belt_first_roll_hit_deals_two_and_resets_each_turn
   b2-chaos:
     card: CHAOS
     tests:
@@ -114,20 +119,26 @@ designs:
     tests:
       - test_r26_combat_death_pack.py::test_chub_heals_two_on_an_attack_roll_of_one_before_the_miss
       - test_r26_combat_death_pack.py::test_chub_dies_and_gives_its_soul_and_seven_cents
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_card_sentences.py::test_chub_heals_two_on_an_attack_roll_of_one
+      - test_r26_combat_death_pack.py::test_chub_ignores_an_attack_roll_of_one_against_another_monster
   b2-clotty:
     card: CLOTTY
     tests:
       - test_v2_demo_pack.py::test_clotty_takes_two_hits_and_pays_four_cents_once
       - test_v2_demo_pack.py::test_clotty_miss_deals_one_damage_after_priority_passes
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-cod_worm:
     card: COD_WORM
     tests:
       - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-compost:
   b2-conjoined_fatty:
     card: CONJOINED_FATTY
     tests:
       - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-conquest:
   b2-contract_from_below:
   b2-counterfeit_penny:
@@ -144,6 +155,7 @@ designs:
     card: CURSE_OF_LOSS
     tests:
       - test_curse_lifecycle.py::test_curse_of_loss_discards_and_destroys_soul_before_penalty
+      - test_curse_lifecycle.py::test_curse_of_loss_ignores_the_death_of_another_player
   b2-curse_of_pain:
     card: CURSE_OF_PAIN
     tests:
@@ -165,11 +177,13 @@ designs:
     tests:
       - test_r26_combat_death_pack.py::test_cursed_horf_damages_each_roller_of_a_two_with_its_own_damage
       - test_r26_combat_death_pack.py::test_cursed_horf_dies_to_one_hit_and_gives_three_cents
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-cursed_keeper_head:
     card: CURSED_KEEPER_HEAD
     tests:
       - test_r26_cents_pack.py::test_roll_monster_moves_the_rollers_cents_on_its_face_only
       - test_r26_cents_pack.py::test_keeper_heads_reward_the_active_player_with_a_rolled_amount
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-cursed_moms_hand:
   b2-cursed_psy_horf:
     card: CURSED_PSY_HORF
@@ -186,12 +200,16 @@ designs:
     card: DADDY_LONG_LEGS
     tests:
       - test_r26_combat_death_pack.py::test_daddy_long_legs_raises_each_monster_until_end_of_turn
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_r26_combat_death_pack.py::test_daddy_long_legs_ignores_an_attack_roll_of_one_on_another_monster
   b2-dads_lost_coin:
   b2-dagaz:
   b2-dank_globin:
     card: DANK_GLOBIN
     tests:
       - test_r26_combat_death_pack_b.py::test_dank_globin_forces_the_chosen_player_to_discard_up_to_two
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_r26_combat_death_pack_b.py::test_death_trigger_ignores_the_death_of_another_monster
   b2-dark_bum:
   b2-dark_chest:
     card: DARK_CHEST
@@ -205,6 +223,7 @@ designs:
     tests:
       - test_v2_demo_pack.py::test_death_direct_kill_bypasses_damage_and_leaves_the_shield
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_card_sentences.py::test_a_monster_reacts_only_to_its_own_death
   b2-decoy:
     card: DECOY
     tests:
@@ -227,6 +246,7 @@ designs:
     tests:
       - test_v2_demo_pack.py::test_basic_monster_threshold_kill_and_reward
       - test_v2_demo_pack.py::test_basic_monster_miss_damage
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-diplopia:
   b2-donation_machine:
   b2-dople:
@@ -254,15 +274,19 @@ designs:
     card: FAMINE
     tests:
       - test_r26_ready_designs_pack_b.py::test_famine_death_skips_the_killers_next_turn_and_pays_loot_and_a_soul
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_card_sentences.py::test_a_monster_reacts_only_to_its_own_death
   b2-fanny_pack:
   b2-fat_bat:
     card: FAT_BAT
     tests:
       - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-fatty:
     card: FATTY
     tests:
       - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-finger:
   b2-flush:
   b2-fly:
@@ -283,6 +307,7 @@ designs:
     card: GODHEAD
     tests:
       - test_dice_on_stack.py::test_roll_control_chooses_value_on_resolution_and_resumes_physical_loot
+      - test_r26_ready_designs_pack_b.py::test_a_natural_six_lowered_to_a_one_is_not_a_six
   b2-gold_bomb:
     card: "GOLD_BOMB!!"
     tests:
@@ -301,6 +326,8 @@ designs:
     card: GREEDLING
     tests:
       - test_r26_cents_pack.py::test_greedling_takes_up_to_seven_from_the_chosen_player_before_its_reward
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_card_sentences.py::test_a_monster_reacts_only_to_its_own_death
   b2-greeds_gullet:
     card: GREEDS_GULLET
     tests:
@@ -317,25 +344,32 @@ designs:
     card: GURDY
     tests:
       - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-gurdy_jr:
   b2-hanger:
     card: HANGER
     tests:
       - test_r26_combat_death_pack_b.py::test_hanger_expands_the_shop_and_refills_the_new_slot_from_the_treasure_deck
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_r26_combat_death_pack_b.py::test_death_trigger_ignores_the_death_of_another_monster
   b2-holy_dinga:
     card: HOLY_DINGA
     tests:
       - test_v2_demo_pack.py::test_holy_dinga_heals_the_off_turn_roller_on_a_final_six
       - test_v2_demo_pack.py::test_holy_dinga_rewards_the_final_face_of_a_separate_die
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_card_sentences.py::test_holy_dinga_heals_who_rolls_a_six_by_one
   b2-holy_dip:
     card: HOLY_DIP
     tests:
       - test_r26_cents_pack.py::test_roll_monster_moves_the_rollers_cents_on_its_face_only
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-holy_keeper_head:
     card: HOLY_KEEPER_HEAD
     tests:
       - test_r26_cents_pack.py::test_roll_monster_moves_the_rollers_cents_on_its_face_only
       - test_r26_cents_pack.py::test_keeper_heads_reward_the_active_player_with_a_rolled_amount
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-holy_moms_eye:
   b2-holy_squirt:
   b2-hopper:
@@ -344,11 +378,14 @@ designs:
       - test_r26_ready_designs_pack_b.py::test_a_natural_six_deals_no_combat_damage_and_a_five_hits
       - test_r26_ready_designs_pack_b.py::test_ability_damage_after_a_prevented_six_still_applies
       - test_r26_ready_designs_pack_b.py::test_death_pays_the_printed_reward_once_and_removes_the_listener
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_r26_ready_designs_pack_b.py::test_the_prevention_protects_only_the_card_itself
   b2-horf:
     card: HORF
     tests:
       - test_card_sentences.py::test_horf_deals_one_more_on_a_two
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_card_sentences.py::test_horf_strengthens_only_its_own_damage
   b2-host_hat:
   b2-i_can_see_forever:
     card: "I_CAN_SEE_FOREVER!"
@@ -365,6 +402,7 @@ designs:
     tests:
       - test_r21_interaction_pack.py::test_incubus_inspects_and_can_exchange_exact_copies_privately
       - test_r21_interaction_pack.py::test_incubus_can_put_its_new_draw_back_on_top
+      - test_r26_card_pack_1.py::test_a_character_has_its_printed_stats_and_starting_item
   b2-ipecac:
   b2-isaac:
     card: ISAAC
@@ -384,6 +422,8 @@ designs:
     tests:
       - test_r26_cents_pack.py::test_keeper_head_takes_two_cents_per_combat_damage_instance
       - test_r26_cents_pack.py::test_keeper_heads_reward_the_active_player_with_a_rolled_amount
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_r26_cents_pack.py::test_keeper_head_takes_nothing_for_prevented_damage
   b2-larry_jr:
   b2-lazarus:
   b2-lazarus_rags:
@@ -392,6 +432,7 @@ designs:
     card: LEECH
     tests:
       - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-lil_battery:
   b2-lilith:
     card: LILITH
@@ -402,6 +443,7 @@ designs:
     card: LITTLE_HORN
     tests:
       - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-lost_soul:
   b2-lucky_foot:
     card: LUCKY_FOOT
@@ -422,7 +464,10 @@ designs:
   b2-mega_battery:
   b2-mega_fatty:
     card: MEGA_FATTY
-    gap: It heals on any damage it deals, not only on combat damage.
+    tests:
+      - test_card_sentences.py::test_mega_fatty_heals_one_when_it_deals_damage
+      - test_card_sentences.py::test_mega_fatty_heals_only_for_its_own_damage
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-mega_troll_bomb:
   b2-mini_mush:
     card: MINI_MUSH
@@ -445,16 +490,21 @@ designs:
     card: MONSTRO
     tests:
       - test_v2_demo_pack.py::test_monstro_combat_kill_has_unique_soul_destination
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-monstros_tooth:
   b2-mr_boom:
   b2-mulliboom:
     card: MULLIBOOM
     tests:
       - test_r26_combat_death_pack_b.py::test_mulliboom_death_deals_three_damage_from_the_active_player_and_card
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_r26_combat_death_pack_b.py::test_death_trigger_ignores_the_death_of_another_monster
   b2-mulligan:
     card: MULLIGAN
     tests:
       - test_r26_combat_death_pack_b.py::test_mulligan_fills_its_new_slot_before_the_rewards_and_its_own_slot_after
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_r26_combat_death_pack_b.py::test_death_trigger_ignores_the_death_of_another_monster
   b2-mystery_sack:
   b2-no:
     card: "NO!"
@@ -467,6 +517,7 @@ designs:
     tests:
       - test_v2_demo_pack.py::test_basic_monster_threshold_kill_and_reward
       - test_v2_demo_pack.py::test_basic_monster_miss_damage
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-pandoras_box:
   b2-pay_to_play:
   b2-peep:
@@ -480,6 +531,8 @@ designs:
       - test_r26_ready_designs_pack_b.py::test_a_natural_six_deals_no_combat_damage_and_a_five_hits
       - test_r26_ready_designs_pack_b.py::test_ability_damage_after_a_prevented_six_still_applies
       - test_r26_ready_designs_pack_b.py::test_death_pays_the_printed_reward_once_and_removes_the_listener
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_r26_ready_designs_pack_b.py::test_the_prevention_protects_only_the_card_itself
   b2-placebo:
   b2-polydactyly:
     card: POLYDACTYLY
@@ -490,6 +543,7 @@ designs:
     card: POOTER
     tests:
       - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-portable_slot_machine:
   b2-portal:
   b2-potato_peeler:
@@ -509,6 +563,7 @@ designs:
     tests:
       - test_v2_demo_pack.py::test_basic_monster_threshold_kill_and_reward
       - test_v2_demo_pack.py::test_basic_monster_miss_damage
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-remote_detonator:
     card: REMOTE_DETONATOR
     gap: Setup does not remove this 3+ player card from a game of two.
@@ -527,6 +582,7 @@ designs:
     tests:
       - test_r26_combat_death_pack_b.py::test_scolex_makes_the_attacker_discard_a_loot_card_on_combat_damage
       - test_r26_combat_death_pack_b.py::test_scolex_dies_after_three_hits_and_gives_its_soul_and_a_treasure
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-secret_room:
   b2-shadow:
   b2-shiny_rock:
@@ -571,6 +627,7 @@ designs:
     card: SQUIRT
     tests:
       - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-starter_deck:
   b2-steamy_sale:
     card: "STEAMY_SALE!"
@@ -583,6 +640,7 @@ designs:
       - test_r25_stoney.py::test_stoney_is_never_an_attack_target_and_raises_every_evasion
       - test_r25_stoney.py::test_stoney_dies_when_another_monster_dies
       - test_r25_stoney.py::test_destroyed_stoney_pays_one_loot_and_takes_its_aura_away
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-suicide_king:
     card: SUICIDE_KING
     tests:
@@ -594,6 +652,8 @@ designs:
     tests:
       - test_r26_combat_death_pack.py::test_swarm_of_flies_damages_the_attacker_on_an_attack_roll_of_five
       - test_r26_combat_death_pack.py::test_swarm_of_flies_dies_after_five_hits_and_gives_five_cents
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_r26_combat_death_pack.py::test_swarm_of_flies_ignores_an_attack_roll_of_five_on_another_monster
   b2-synthoil:
     card: SYNTHOIL
     tests:
@@ -607,6 +667,7 @@ designs:
     tests:
       - test_r26_ready_designs_pack_c.py::test_a_map_reorders_the_top_four_of_its_own_deck
       - test_r26_ready_designs_pack_c.py::test_a_map_triggers_once_at_the_end_of_only_its_controllers_turn
+      - test_r26_ready_designs_pack_c.py::test_the_blue_map_may_be_declined_only_before_the_first_pick
   b2-the_bone:
   b2-the_chest:
   b2-the_compass:
@@ -625,12 +686,14 @@ designs:
     card: THE_D6
     tests:
       - test_card_sentences.py::test_the_d6_lets_the_roller_roll_again_and_recharges_at_the_end
+      - test_r26_card_pack_1.py::test_a_character_has_its_printed_stats_and_starting_item
   b2-the_dead_cat:
   b2-the_duke_of_flies:
     card: THE_DUKE_OF_FLIES
     tests:
       - test_v2_demo_pack.py::test_duke_rolls_to_prevent_the_current_damage
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_group_damage.py::test_mama_mega_damage_can_be_replaced_by_the_duke
   b2-the_forgotten:
   b2-the_habit:
   b2-the_haunt:
@@ -659,6 +722,7 @@ designs:
     card: TRITE
     tests:
       - test_v2_demo_pack.py::test_r26_fixed_monster_reward_and_destination
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-troll_bombs:
     card: TROLL_BOMBS
     tests:
@@ -682,6 +746,8 @@ designs:
     card: WIZOOB
     tests:
       - test_v2_demo_pack.py::test_wizoob_death_choices_resolve_before_loot_and_refill
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_card_sentences.py::test_a_monster_reacts_only_to_its_own_death
   b2-wrath:
   b2-x_wheel_of_fortune:
   b2-xi_strength:
@@ -704,6 +770,8 @@ designs:
     card: YUM_HEART
     tests:
       - test_card_sentences.py::test_yum_heart_prevents_a_whole_instance_of_damage
+      - test_r26_card_pack_1.py::test_an_item_taps_as_a_cost_and_works_when_it_resolves
+      - test_r26_card_pack_1.py::test_a_character_has_its_printed_stats_and_starting_item
 
 # Registered cards that are none of the 287 designs.
 outside:

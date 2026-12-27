@@ -136,7 +136,9 @@ Then write the new count in `complete:`. The check fails when that number is hig
 the designs that count, so a card cannot be lost unseen. Lower it only with the reason in the PR.
 A registered card that is none of the 287 designs goes under `outside:`, with its edition.
 
-The check sees that a test exists. The reviewer decides whether it covers the card.
+The check sees that a test function exists. It does not see whether that test covers the card, is
+skipped, or lost the one case that uses the card. To find out, change a printed number or remove a
+condition in the card data and run the tests of that design: one of them must fail.
 
 ### Package check
 

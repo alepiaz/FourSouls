@@ -7,6 +7,7 @@ scripts/base-game-v2.yaml no longer matches the registered cards and the tests.
 """
 
 import ast
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -46,7 +47,13 @@ class CardList(BaseModel):
 
 
 def load(path=LIST):
-    return CardList.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    text = path.read_text(encoding="utf-8")
+    # YAML keeps only the last of two equal keys, so look for them in the text.
+    names = re.findall(r"^  (b2-\w+):", text, re.MULTILINE)
+    for name, count in Counter(names).items():
+        if count > 1:
+            raise ValueError(f"{name} is listed twice")
+    return CardList.model_validate(yaml.safe_load(text))
 
 
 def registered_cards():

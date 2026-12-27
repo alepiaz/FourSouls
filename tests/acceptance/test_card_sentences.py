@@ -26,18 +26,17 @@ from foursouls.cards.monsters import (
     CARRION_QUEEN,
     CURSED_CHEST,
     CURSED_GAPER,
-    CURSED_PSY_HORF,
     DEATH,
     FLY,
     GAPER,
     HEADLESS_HORSEMAN,
+    HOLY_DINGA,
     HORF,
     MEGA_FATTY,
     MONSTRO,
     PALE_FATTY,
-    SPIDER,
-    THE_DUKE_OF_FLIES,
     WE_NEED_TO_GO_DEEPER,
+    WIZOOB,
 )
 from foursouls.cards.treasures import (
     DRY_BABY,
@@ -66,7 +65,7 @@ from foursouls.model.commands import (
 from foursouls.model.game_state import GameState
 from foursouls.model.item_in_play import ItemInPlay
 from foursouls.model.player_state import PlayerState
-from foursouls.model.refs import CardRef, InstanceId, PlayerId
+from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.target import (
     MonsterTarget,
     PlayerTarget,
@@ -78,6 +77,7 @@ from foursouls.text.cards import card_sentences
 from tests.roll_support import choose_attack, complete_turn, reach_action
 
 A, B = PlayerId("A"), PlayerId("B")
+CHUB, FAMINE, GREEDLING = map(CardId, ("CHUB", "FAMINE", "GREEDLING"))
 
 
 def says(card_id):
@@ -500,12 +500,36 @@ def test_cursed_gaper_counts_attack_rolls_too(dice):
     assert attack_stat(game, CURSED_GAPER) == attack_stat(game, MONSTRO) == 2
 
 
+def test_holy_dinga_heals_who_rolls_a_six_by_one(dice):
+    game = table(monsters=[HOLY_DINGA, PALE_FATTY])
+    fight(game, PALE_FATTY, dice, 1, 1)
+    assert hp(game, A) == 7
+    fight(game, PALE_FATTY, dice, 5)
+    assert hp(game, A) == 7
+    fight(game, PALE_FATTY, dice, 6)
+    assert hp(game, A) == 8
+
+
+def test_chub_heals_two_on_an_attack_roll_of_one(dice):
+    game = table(monsters=[CHUB])
+    fight(game, CHUB, dice, 6, 6, 6)
+    assert monster(game, CHUB).current_hp == 1
+    fight(game, CHUB, dice, 1)
+    assert monster(game, CHUB).current_hp == 3
+
+
 @pytest.mark.parametrize(("face", "damage"), [(1, 1), (2, 2), (3, 1)])
 def test_horf_deals_one_more_on_a_two(dice, face, damage):
     assert says(HORF) == "On an attack roll of 2, this deals +1 combat damage."
     game = table(monsters=[HORF])
     fight(game, HORF, dice, face)
     assert hp(game, A) == 9 - damage
+
+
+def test_horf_strengthens_only_its_own_damage(dice):
+    game = table(monsters=[HORF, PALE_FATTY])
+    fight(game, PALE_FATTY, dice, 2)
+    assert hp(game, A) == 8
 
 
 @pytest.mark.parametrize("again", [False, True])
@@ -536,6 +560,15 @@ def test_mega_fatty_heals_one_when_it_deals_damage(dice):
     assert monster(game, MEGA_FATTY).current_hp == 2
 
 
+def test_mega_fatty_heals_only_for_its_own_damage(dice):
+    game = table(own=[BOMB_BANG], monsters=[MEGA_FATTY, PALE_FATTY])
+    play(game, BOMB_BANG, game.monster_target(0))
+    settle(game)
+    fight(game, PALE_FATTY, dice, 1)
+    assert hp(game, A) == 8
+    assert monster(game, MEGA_FATTY).current_hp == 2
+
+
 @pytest.mark.parametrize(("face", "damage"), [(4, 0), (5, 0), (6, 1)])
 def test_carrion_queen_takes_no_combat_damage_on_four_or_five(dice, face, damage):
     assert says(CARRION_QUEEN) == (
@@ -551,6 +584,12 @@ def test_carrion_queen_takes_other_damage():
     play(game, BOMB_BANG, game.monster_target(0))
     settle(game)
     assert monster(game, CARRION_QUEEN).current_hp == 2
+
+
+def test_carrion_queen_protects_only_itself(dice):
+    game = table(monsters=[CARRION_QUEEN, FLY], deck=[PALE_FATTY] * 2)
+    fight(game, FLY, dice, 4)
+    assert [ref.card_id for ref in game.zones.monster_discard.cards] == [FLY]
 
 
 def test_headless_horseman_survives_its_first_death_of_the_turn(dice):
@@ -629,47 +668,120 @@ def test_we_need_to_go_deeper_returns_monsters_and_adds_an_attack(count):
 # ── Rewards ─────────────────────────────────────────────────────────────────
 
 
+def sources_on_the_stack(game, answer=lambda options: options[0]):
+    """Settle the game and return the cards whose abilities were on the stack."""
+    found = set()
+    for _ in range(60):
+        contexts = [entry.context for entry in game.stack.items()]
+        found |= {c.source.card_ref.card_id for c in contexts if c is not None}
+        if game.pending_decision is None and game.stack.empty():
+            return found
+        asked = game.pending_decision is not None
+        step(game, answer(game.legal_commands()) if asked else PassPriority())
+    raise AssertionError("the stack did not become empty")
+
+
+@pytest.mark.parametrize("card", [BIG_SPIDER, DEATH, FAMINE, GREEDLING, WIZOOB])
+def test_a_monster_reacts_only_to_its_own_death(card):
+    game = table(
+        own=[BOMB_BANG, GOLD_BOMB_BANG_BANG],
+        monsters=[card, FLY],
+        deck=[PALE_FATTY] * 3,
+        treasures=[DRY_BABY] * 4,
+    )
+    game.state.turn_flags.loot_plays_allowed = 2
+    play(game, BOMB_BANG, game.monster_target(1))
+    assert card not in sources_on_the_stack(game)
+    assert [ref.card_id for ref in game.zones.monster_discard.cards] == [FLY]
+    play(game, GOLD_BOMB_BANG_BANG, game.monster_target(0))
+    assert card in sources_on_the_stack(game)
+
+
+# HP, DC and ATK, then cents, loot, treasures and souls, from the official pages.
+# The page of Famine leaves out the soul that its printed card shows.
+ROLL = 5  # the cents of a reward that is rolled, with this face
+MONSTERS = [
+    ("BIG_SPIDER", (3, 4, 1), 0, 1, 0, 0),
+    ("CARRION_QUEEN", (3, 4, 1), 0, 0, 1, 1),
+    ("CHUB", (4, 3, 1), 7, 0, 0, 1),
+    ("CLOTTY", (2, 3, 1), 4, 0, 0, 0),
+    ("COD_WORM", (2, 5, 0), 3, 0, 0, 0),
+    ("CONJOINED_FATTY", (4, 3, 2), 0, 2, 0, 0),
+    ("CURSED_GAPER", (2, 4, 1), 3, 0, 0, 0),
+    ("CURSED_HORF", (1, 4, 1), 3, 0, 0, 0),
+    ("CURSED_KEEPER_HEAD", (2, 4, 1), ROLL, 0, 0, 0),
+    ("CURSED_PSY_HORF", (1, 5, 1), 0, 2, 0, 0),
+    ("DADDY_LONG_LEGS", (4, 4, 1), 7, 0, 0, 1),
+    ("DANK_GLOBIN", (2, 4, 2), 0, 2, 0, 0),
+    ("DEATH", (3, 4, 2), 0, 0, 1, 1),
+    ("DIP", (1, 4, 1), 1, 0, 0, 0),
+    ("FAMINE", (2, 3, 1), 0, 3, 0, 1),
+    ("FAT_BAT", (3, 5, 1), 0, 0, 1, 0),
+    ("FATTY", (4, 2, 1), 0, 1, 0, 0),
+    ("FLY", (1, 2, 1), 1, 0, 0, 0),
+    ("GREEDLING", (2, 5, 1), 7, 0, 0, 0),
+    ("GURDY", (5, 4, 1), 7, 0, 0, 1),
+    ("HANGER", (2, 4, 2), 7, 0, 0, 0),
+    ("HOLY_DINGA", (3, 3, 1), ROLL, 0, 0, 0),
+    ("HOLY_DIP", (1, 4, 1), 1, 0, 0, 0),
+    ("HOLY_KEEPER_HEAD", (2, 4, 1), ROLL, 0, 0, 0),
+    ("HOPPER", (2, 3, 1), 3, 0, 0, 0),
+    ("HORF", (1, 4, 1), 3, 0, 0, 0),
+    ("KEEPER_HEAD", (2, 4, 1), ROLL, 0, 0, 0),
+    ("LEECH", (1, 4, 2), 0, 1, 0, 0),
+    ("LITTLE_HORN", (2, 6, 1), 0, 2, 0, 1),
+    ("MEGA_FATTY", (3, 3, 1), 0, 2, 0, 1),
+    ("MONSTRO", (4, 4, 1), 6, 0, 0, 1),
+    ("MULLIBOOM", (1, 2, 4), 6, 0, 0, 0),
+    ("MULLIGAN", (1, 3, 1), 3, 0, 0, 0),
+    ("PALE_FATTY", (4, 3, 1), 6, 0, 0, 0),
+    ("PIN", (2, 4, 1), 5, 0, 0, 1),
+    ("POOTER", (2, 3, 1), 0, 1, 0, 0),
+    ("RED_HOST", (2, 3, 2), 5, 0, 0, 0),
+    ("SCOLEX", (3, 5, 1), 0, 0, 1, 1),
+    ("SPIDER", (1, 4, 1), 0, 1, 0, 0),
+    ("SQUIRT", (2, 3, 1), 0, 1, 0, 0),
+    ("STONEY", (3, 0, 0), 0, 1, 0, 0),
+    ("SWARM_OF_FLIES", (5, 2, 1), 5, 0, 0, 0),
+    ("THE_DUKE_OF_FLIES", (4, 3, 1), 0, 2, 0, 1),
+    ("TRITE", (1, 5, 1), 0, 2, 0, 0),
+    ("WIZOOB", (3, 5, 1), 0, 3, 0, 0),
+]
+
+
 @pytest.mark.parametrize(
     ("card", "stats", "cents", "loot", "treasures", "souls"),
-    [
-        (FLY, (1, 2, 1), 1, 0, 0, 0),
-        (SPIDER, (1, 4, 1), 0, 1, 0, 0),
-        (HORF, (1, 4, 1), 3, 0, 0, 0),
-        (BIG_SPIDER, (3, 4, 1), 0, 1, 0, 0),
-        (CARRION_QUEEN, (3, 4, 1), 0, 0, 1, 1),
-        (CURSED_PSY_HORF, (1, 5, 1), 0, 2, 0, 0),
-        (CURSED_GAPER, (2, 4, 1), 3, 0, 0, 0),
-        (THE_DUKE_OF_FLIES, (4, 3, 1), 0, 2, 0, 1),
-        (DEATH, (3, 4, 2), 0, 0, 1, 1),
-    ],
+    MONSTERS,
+    ids=[row[0] for row in MONSTERS],
 )
 def test_a_monster_gives_its_printed_reward_when_it_dies(
-    dice, card, stats, cents, loot, treasures, souls
+    monkeypatch, card, stats, cents, loot, treasures, souls
 ):
     game = table(
         own=[GOLD_BOMB_BANG_BANG] * 2,
+        other=[LOOT_COIN] * 3,
         monsters=[card],
-        deck=[PALE_FATTY] * 2,
-        treasures=[DRY_BABY] * 3,
+        deck=[PALE_FATTY] * 3,
+        treasures=[DRY_BABY] * 4,
     )
+    monkeypatch.setattr(RNG, "roll_d6", lambda _rng: ROLL)
     game.state.turn_flags.loot_plays_allowed = 2
     found = monster(game, card)
     assert (found.current_hp, found.evade, found.attack) == stats
     bombs = 2 if stats[0] > 3 else 1
-    a, b = game.state.players.values()
-    before = (a.cents, len(a.hand) - bombs, len(a.items), len(a.souls))
-    rival = (b.cents, len(b.hand), len(b.items), len(b.souls))
-    dice[:] = [6] * bombs if card == THE_DUKE_OF_FLIES else []  # no prevention
+    player = game.state.get_player(A)
+    before = (player.cents, len(player.hand) - bombs, len(player.items))
 
-    def choose_b(options):  # Death kills a player
-        return next(c for c in options if c.target == PlayerTarget(B))
+    def choose_b(options):  # the ability of a dying monster can ask for a player
+        targeted = [c for c in options if getattr(c, "target", None) == PlayerTarget(B)]
+        return (targeted or options)[0]
 
     for _ in range(bombs):
         play(game, GOLD_BOMB_BANG_BANG, game.monster_target(0))
         settle(game, choose_b)
-    after = (a.cents, len(a.hand), len(a.items), len(a.souls))
+    after = (player.cents, len(player.hand), len(player.items))
     gained = tuple(now - then for now, then in zip(after, before, strict=True))
-    assert gained == (cents, loot, treasures, souls)
-    assert (b.cents, len(b.hand), len(b.items), len(b.souls)) == rival
+    assert (*gained, len(player.souls)) == (cents, loot, treasures, souls)
+    assert not game.state.get_player(B).souls
     in_discard = [ref.card_id for ref in game.zones.monster_discard.cards]
     assert in_discard == ([] if souls else [card])

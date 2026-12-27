@@ -6,6 +6,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from tests.acceptance.test_card_sentences import MONSTERS as TESTED_MONSTERS
+
 ROOT = Path(__file__).resolve().parents[2]
 COVERAGE = runpy.run_path(str(ROOT / "scripts" / "card_coverage.py"))
 load, report, main = (COVERAGE[name] for name in ("load", "report", "main"))
@@ -36,6 +38,24 @@ def test_the_list_has_the_designs_of_the_inventory(cards):
     routing = text.split("## Base Game V2 delivery routing")[1].split("\n## ")[0]
     named = {word for word in routing.split("`") if word.startswith("b2-")}
     assert set(cards.designs) == named
+
+
+def test_the_stats_and_reward_of_every_counted_monster_are_tested(cards):
+    monsters = {
+        str(card)
+        for card, definition in COVERAGE["MONSTERS"].items()
+        if not definition.is_event
+    }
+    counted = {d.card for d in COVERAGE["complete_designs"](cards).values()}
+    assert {row[0] for row in TESTED_MONSTERS} == counted & monsters
+
+
+def test_a_design_listed_twice_is_rejected(tmp_path):
+    text = COVERAGE["LIST"].read_text(encoding="utf-8")
+    path = tmp_path / "list.yaml"
+    path.write_text(text.replace("  b2-ambush:\n", "  b2-bomb:\n"), encoding="utf-8")
+    with pytest.raises(ValueError, match="b2-bomb is listed twice"):
+        load(path)
 
 
 def test_the_command_prints_the_number_and_the_missing_designs(cards, capsys):
