@@ -8,7 +8,7 @@ This file is the only source for priorities, status and execution order. It repl
 |---|---|
 | ROADMAP.md | Strategy, priorities, dependencies, acceptance and status |
 | [IMPL_STATUS.md](IMPL_STATUS.md) | Architecture, [shared execution contracts](IMPL_STATUS.md#shared-execution-contracts), declared rules interpretations and implementation evidence |
-| [EFFECT_INVENTORY.md](EFFECT_INVENTORY.md) | Capabilities, card wiring, [design routing](EFFECT_INVENTORY.md#base-game-v2-delivery-routing), [missing capabilities](EFFECT_INVENTORY.md#remaining-designs-by-missing-capability) and certification evidence |
+| [EFFECT_INVENTORY.md](EFFECT_INVENTORY.md) | Capabilities, card wiring, [design routing](EFFECT_INVENTORY.md#base-game-v2-delivery-routing), [missing capabilities](EFFECT_INVENTORY.md#remaining-designs-by-missing-capability) and card evidence |
 | [docs/PYTEST_CICD_ROADMAP.md](docs/PYTEST_CICD_ROADMAP.md) | Pytest and packaging procedures, benchmarks and past CI decisions |
 | [CODE_QUALITY.md](CODE_QUALITY.md) | Quality checks, ratchet and measured debt |
 | [BASE_GAME_V2_AUDIT.md](BASE_GAME_V2_AUDIT.md) | Immutable card audit at the Sprint 14 baseline |
@@ -24,25 +24,25 @@ Two delivery tracks run in parallel, supported by a third:
 - **Track B. Rules fidelity and Base Game V2.** Deliver correct mechanics and verified cards until the 287 designs are closed.
 - **Track C. Engineering quality.** Testing, CI/CD and packaging that keep both tracks trustworthy.
 
-Tracks A and B meet at the certified Base V2 profile. The first experiments do not wait for the full catalog, a graphical client or strong bots. An experiment states which profile it used, because mixing editions without saying so makes a result impossible to interpret.
+Tracks A and B meet at the complete Base V2 profile. The first experiments do not wait for the full catalog, a graphical client or strong bots. An experiment states which profile it used, because mixing editions without saying so makes a result impossible to interpret.
 
 ## Current verified baseline
 
-Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel of that day were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gave them after [#111](https://github.com/alepiaz/FourSouls/pull/111), [#112](https://github.com/alepiaz/FourSouls/pull/112), [#113](https://github.com/alepiaz/FourSouls/pull/113), [#114](https://github.com/alepiaz/FourSouls/pull/114), [#119](https://github.com/alepiaz/FourSouls/pull/119), [#121](https://github.com/alepiaz/FourSouls/pull/121), [#122](https://github.com/alepiaz/FourSouls/pull/122), [#123](https://github.com/alepiaz/FourSouls/pull/123), [#126](https://github.com/alepiaz/FourSouls/pull/126), [#127](https://github.com/alepiaz/FourSouls/pull/127), [#128](https://github.com/alepiaz/FourSouls/pull/128) and [#129](https://github.com/alepiaz/FourSouls/pull/129). The [end-of-turn discard](IMPL_STATUS.md#r234-end-of-turn-discard) changed the panel values below, with the same winners. They did not change after [#131](https://github.com/alepiaz/FourSouls/pull/131) and the [whole game in the page](IMPL_STATUS.md#r273-5-whole-game-in-the-page). Update this table when a merged PR changes it.
+Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls/commit/d594306d673b98e6244fca9a09bcd732e187e634), the merge of [PR #100](https://github.com/alepiaz/FourSouls/pull/100). The replay and the fixed panel of that day were repeated with the same results at [`c4abc65`](https://github.com/alepiaz/FourSouls/commit/c4abc652c4d99e8ba67e709599991a67147fa73d), whose code is identical. The panel still gave them after [#111](https://github.com/alepiaz/FourSouls/pull/111), [#112](https://github.com/alepiaz/FourSouls/pull/112), [#113](https://github.com/alepiaz/FourSouls/pull/113), [#114](https://github.com/alepiaz/FourSouls/pull/114), [#119](https://github.com/alepiaz/FourSouls/pull/119), [#121](https://github.com/alepiaz/FourSouls/pull/121), [#122](https://github.com/alepiaz/FourSouls/pull/122), [#123](https://github.com/alepiaz/FourSouls/pull/123), [#126](https://github.com/alepiaz/FourSouls/pull/126), [#127](https://github.com/alepiaz/FourSouls/pull/127), [#128](https://github.com/alepiaz/FourSouls/pull/128) and [#129](https://github.com/alepiaz/FourSouls/pull/129). The [end-of-turn discard](IMPL_STATUS.md#r234-end-of-turn-discard) changed the panel values below, with the same winners. They did not change after [#131](https://github.com/alepiaz/FourSouls/pull/131) and [#132](https://github.com/alepiaz/FourSouls/pull/132), and the [exposure pilot](IMPL_STATUS.md#r19-exposure-pilot) did not change them either. Update this table when a merged PR changes it.
 
 | Area | Evidence |
 |---|---|
-| Tests | 2,148 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R27.3–5, whole game). There were 2,139 in [#131](https://github.com/alepiaz/FourSouls/pull/131). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
+| Tests | 2,163 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R19, exposure pilot). There were 2,148 in [#132](https://github.com/alepiaz/FourSouls/pull/132). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,775 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `c0fe2f7c3405f1e6f554a4828111575712df5f511f3b2b2f3c65d7278da72d9a`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
 | Panel coverage | 45,216 of 49,775 commands (90.8%) are PASS. The rest are attacks, target choices, end-of-turn discards, revealed-monster placement and end of turn. **No command buys, activates or plays loot**, so the panel proves repeatability on that path and says nothing about card strength. The [second panel](IMPL_STATUS.md#second-panel-with-the-scoring-bot) covers the other paths. |
 | Second panel | Seeds 1–10, two seats, scoring bot, `mixed-edition-demo-3c`, 4,000-command cap. 10 wins (P1 7, P2 3), 13,306 commands, with 86 purchases, 396 item activations and 329 loot plays. CI compares it with [scoring_panel.json](foursouls/data/scoring_panel.json), in a job of its own. |
-| Batch runs | 100 games of master seed 0 with the combat bot on both seats: 85 wins, 15 caps, no ties or errors. With a higher cap those 15 also end in a win. Peak memory is 44 MiB and does not grow with the number of games. The speed is about 1,400 commands per second. [Totals, digest, cause and measurements](IMPL_STATUS.md#r1813-and-r186-batch-runs)<br>With the scoring bot on both seats, the same 100 seeds all end in a win, with 803 purchases, 3,482 item activations and 3,059 loot plays. [Totals and limits](IMPL_STATUS.md#r19-scoring-policy) |
+| Batch runs | 100 games of master seed 0 with the combat bot on both seats: 85 wins, 15 caps, no ties or errors. With a higher cap those 15 also end in a win. Peak memory is 44 MiB and does not grow with the number of games. The speed is about 1,400 commands per second. [Totals, digest, cause and measurements](IMPL_STATUS.md#r1813-and-r186-batch-runs)<br>With the scoring bot on both seats, the same 100 seeds all end in a win, with 803 purchases, 3,482 item activations and 3,059 loot plays. [Totals and limits](IMPL_STATUS.md#r19-scoring-policy)<br>Over 500 games at 3¢, the scoring bot met every card of the three decks and used every one that has a use. [Counts for each card](IMPL_STATUS.md#r19-exposure-pilot) |
 | Replay | [`foursouls/scenario.py`](foursouls/scenario.py) captures and replays a profile chosen by ID. It rejects an unknown profile and reports the first mismatching boundary. The suite replays [demo-v1.json](tests/unit/fixtures/demo-v1.json), 60 commands of seed 0 captured at `c4abc65`, with `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch needs an explanation from the commits in between before anyone captures again. The fixture names hidden cards, so do not present it as player-visible data. |
 | Playable game | Two or more seats play the seeded CLI demo to four souls through seat-specific views. Each seat is a person or a [bot](IMPL_STATUS.md#r17-bot-seats-in-the-cli), with at least one person. A game [saves itself at the end of every turn](IMPL_STATUS.md#r17-and-r186-save-and-resume) and can be continued. One person can also play a [whole game against the scoring bot in the browser](IMPL_STATUS.md#r273-5-whole-game-in-the-page), without saves. New games start at 3¢, with `mixed-edition-demo-3c`. The four CPU policies receive an `Observation`, not the mutable `Game`. Demo decks are hand-built and mix editions. |
 | Catalog scope | 370 audit rows and 287 distinct designs. 241 have a delivery destination and 46 do not. 20 representative IDs are provisional, and 53 more copies are needed to reach 340 physical entries. |
-| Certification | The maintainer has certified 51 designs by name, listed in the [inventory](EFFECT_INVENTORY.md#what-the-numbers-measure). R26 still has to reconcile that count with the audit IDs, so publish no completion percentage. |
+| Cards in the game | Not counted yet. The [card coverage](#r26--card-coverage) task counts the [complete](#definition-of-done) designs out of 287, so publish no percentage before it. Certification by the maintainer is no longer a step, by maintainer decision on 27 December 2026. The 51 designs certified before then are listed in the [inventory](EFFECT_INVENTORY.md#what-the-numbers-measure). |
 
 **Changing the panel.** A candidate that changes the panel on purpose updates the expected values in the same PR and explains the change. Never update them only to pass. [How to update them](IMPL_STATUS.md#expected-values-of-the-fixed-panel)
 
@@ -50,7 +50,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 1. **One contract, one owner.** Extend the [shared execution contracts](IMPL_STATUS.md#shared-execution-contracts). Do not add a second zone engine, event path, observation API or legality check.
 2. **Engine first, presentation last.** Rules stay in the engine and rulesets. The CLI, bots and any client use the same viewer and the same offered commands.
-3. **Real path before credit.** Keep four states apart: a primitive exists, a card is wired, public-command tests pass, the maintainer has certified the design. A shared name does not identify a design. Use the `b2-…` ID.
+3. **Real path before credit.** Keep three states apart: a primitive exists, a card is wired, public-command tests pass on the whole design. A shared name does not identify a design. Use the `b2-…` ID.
 4. **Never mix a rules change with a parity refactor** in one candidate. The refactor proves identical traces, and the rules change explains its deltas.
 5. **Serialize shared surfaces.** Run one candidate at a time on setup, the stack, or [effects.py](foursouls/rulesets/common/effects.py), and verify again on the updated base. Independent lanes may overlap.
 6. **Add an abstraction on its second use.** Pick the smallest set of capabilities that closes a real design.
@@ -62,33 +62,35 @@ Complexity is relative: **S** is one local path, **M** several modules under an 
 
 This section holds open work only, in order. Finished tasks move to the [roadmap history](docs/ROADMAP_HISTORY.md).
 
-### R19 — Exposure pilot
+### R26 — Card pack 1
 
-**Status:** ready · **Track:** A · **Complexity:** M
+**Status:** ready · **Track:** B · **Complexity:** M to L
 
-In NOW since 27 December 2026, as the first item of NEXT, confirmed by the maintainer in the review after the first playable table.
+In NOW since 27 December 2026. In the review after the exposure pilot, the maintainer moved it ahead of the faster checks.
 
 | Field | Content |
 |---|---|
-| Outcome | A measure of how often a chosen card is offered, obtained and used. |
-| Prerequisites | Met: the [batch runs](IMPL_STATUS.md#r1813-and-r186-batch-runs), the [scoring policy](IMPL_STATUS.md#r19-scoring-policy) and the [purchase declaration](IMPL_STATUS.md#r234-purchase-declaration). |
-| Current state | Batch files count commands by kind, not by card. A trace keeps the chosen command and not the other offers. So no output gives these numbers today. |
-| Scope | First record, for each card, how often it was offered, obtained and used. This was added by maintainer decision on 23 December 2026. Then run on `mixed-edition-demo-3c`, because the starting balance affects purchases. The pilot tests the method and says nothing about the strength of a card in the real game. |
-| Stop rule | **If the pilot shows no exposure, no effect can be estimated.** Stop the analysis and fix the policy or the scenario. |
-| Acceptance | The protocol says when a card counts as offered, obtained and used. A card bought unseen from the top of the treasure deck counts as obtained and not as offered (maintainer decision of 25 December 2026). For purchases, item activations and loot plays, the counts by card add up to the counts by kind. Recording changes no command, event or digest. |
-| Verify | A second run reproduces the counts. |
-| Complexity and evidence | M. PR with the record, the protocol and the counts. |
+| Outcome | One package of [complete](#definition-of-done) Base Game V2 cards. |
+| Priority | The maintainer asked on 27 December 2026 for at least one batch of cards in every three items of NEXT. This is the first. |
+| Prerequisites | Met: the shared contracts, the [group damage](IMPL_STATUS.md#r24-and-r173-group-damage-diagnosis) and the [game profiles](IMPL_STATUS.md#r234-and-r18-game-profiles). Each chosen design must also meet its own. |
+| First step | Propose the smallest coherent set of cards and wait for the maintainer's choice before coding. The [basic loot and the characters](#r19--comparison-profile) that the comparison profile needs come first. |
+| Scope | The fields and rules of the [R26 increments](#r26--next-base-game-v2-increments), with their selection rule. |
+| Non-goals | Changes to the two demo profiles, certification of single cards, and designs whose other needs are missing. |
+| Acceptance | Every chosen design is [complete](#definition-of-done): data of its edition, every printed ability, and public-command tests with costs, responses, cancellation and an invalid case. |
+| Verify | The acceptance file of each card, then the [delivery checks](#definition-of-done). |
+| Risks | The set must also move towards the first goal of the [card coverage](#r26--card-coverage), 115 designs before the first comparison. |
+| Complexity and evidence | M to L. One PR with the updated inventory rows. |
 
 ## NEXT
 
-Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the reviews after the verified package and after the decision prompts, on the same day, the maintainer confirmed this order. Later that day the maintainer moved optional passing back to LATER, and save and resume was delivered. In the review that followed, the maintainer moved the end-of-turn discard to the place after the purchase declaration, added a response timer to R27.8, and confirmed the rest of the order. After that, the maintainer asked for automatic saves, which were delivered before R27.1. In the review after the prototype, the maintainer added the first playable table after the end-of-turn discard and confirmed the rest of the order. In the reviews of 25 December 2026, after CI 5c, after the second panel and after the purchase declaration, the maintainer confirmed the order. In the review of 26 December 2026, after the end-of-turn discard, the maintainer confirmed it again. In the review of 27 December 2026, after the first playable table, the maintainer confirmed it once more, asked for faster CI, and asked for at least one batch of cards in every three items of NEXT. The four card packs below keep that pace up to the first comparison. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one. The card packs are the part of the R26 lane that has a fixed place.
+Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the reviews after the verified package and after the decision prompts, on the same day, the maintainer confirmed this order. Later that day the maintainer moved optional passing back to LATER, and save and resume was delivered. In the review that followed, the maintainer moved the end-of-turn discard to the place after the purchase declaration, added a response timer to R27.8, and confirmed the rest of the order. After that, the maintainer asked for automatic saves, which were delivered before R27.1. In the review after the prototype, the maintainer added the first playable table after the end-of-turn discard and confirmed the rest of the order. In the reviews of 25 December 2026, after CI 5c, after the second panel and after the purchase declaration, the maintainer confirmed the order. In the review of 26 December 2026, after the end-of-turn discard, the maintainer confirmed it again. In the review of 27 December 2026, after the first playable table, the maintainer confirmed it once more, asked for faster CI, and asked for at least one batch of cards in every three items of NEXT. In the review of the same day after the exposure pilot, the maintainer moved the first card pack to NOW, added the card coverage after the faster checks, and added a fifth pack. Before that PR closed, the maintainer added the look of the table after the second pack, so packs 3 to 5 moved to keep the pace. The four packs below, and then the cards of the comparison profile, keep it up to the first comparison. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one. The card packs are the part of the R26 lane that has a fixed place.
 
 ### CI 5d — Faster checks on every PR
 
 | Field | Content |
 |---|---|
 | Outcome | A PR waits less for its checks, and no check is lost. |
-| Priority | Requested by the maintainer on 27 December 2026. It comes first in NEXT because every later PR gains from it. |
+| Priority | Requested by the maintainer on 27 December 2026. It came first in NEXT because every later PR gains from it, and the maintainer then moved the first card pack ahead of it. |
 | Prerequisites | None. |
 | Current state | The last three runs on `main`, on 26 and 27 December 2026: the Tests job took 111 to 128 s, with the suite (52 to 61 s) and then the fixed panel (49 to 57 s) in the same job. The coverage job took 92 to 193 s. The scoring panel took 32 to 36 s and the package check 30 to 39 s. The jobs run side by side, so a PR waits for the slowest. |
 | Scope | Find what the slowest jobs spend their time on, then change only what the measurements justify. A first candidate is the fixed panel in a job of its own, as the scoring panel already is. |
@@ -97,6 +99,45 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Verify | The times of each job before and after, and a PR in which a changed panel still fails. |
 | Risks | Times vary a lot between runs: the coverage job took 92 s in one and 193 s in another. |
 | Complexity and evidence | S to M. One PR with the measurements in the [technical reference](docs/PYTEST_CICD_ROADMAP.md). |
+
+### R26 — Card coverage
+
+| Field | Content |
+|---|---|
+| Outcome | One number, like code coverage, that says how many Base Game V2 designs are in the game, and goals to reach. |
+| Priority | Requested by the maintainer on 27 December 2026, after the faster checks. |
+| Prerequisites | None. |
+| Current state | The code does not say which registered card is which `b2-…` design. Several names have more than one printing, and some registered cards differ from the official text. So nobody can compute the number today. |
+| Scope | Link each registered card to its `b2-…` design, check the [registered designs to check](#r26--next-base-game-v2-increments), and count the [complete](#definition-of-done) designs out of 287. A command prints the number and the missing designs. CI fails if the number falls. |
+| Goals | Set by the maintainer: 115 designs (40%) before the [first comparison](#r1913--r196--first-controlled-comparison), and all 287 before the [graphical release](#r27610--graphical-beta-and-release). |
+| Non-goals | New cards, certification of single cards, and a card outside the 287 designs, such as Mama Mega. |
+| Acceptance | Every counted design names its registered card and its public test. A card with a known difference from the official text is not counted. Two printings of one name count once each. Removing a counted card makes the check fail. |
+| Verify | The command, its tests, and a comparison with the [inventory](EFFECT_INVENTORY.md#what-the-numbers-measure). |
+| Risks | The start is not known yet. If the 51 designs certified earlier all count, at most 64 are missing for the first goal, about 13 for each of the five packs. The packs so far had 4 to 10. |
+| Complexity and evidence | S to M. One PR with the first number. |
+
+### R26 — Card pack 2
+
+One package of complete cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). The rules of [pack 1](#r26--card-pack-1) apply.
+
+### R27.2 + R27.3 — Look of the table
+
+| Field | Content |
+|---|---|
+| Outcome | The page looks like a table of The Binding of Isaac: Four Souls, with the real card images, a themed background and a clearer layout. |
+| Priority | Requested by the maintainer on 27 December 2026, after the second card pack. It brings forward a part of the [graphical alpha](#r2715--graphical-alpha). |
+| Prerequisites | Met: the [playable page](IMPL_STATUS.md#r273-5-whole-game-in-the-page). Still needed: the [card coverage](#r26--card-coverage), which links each registered card to its `b2-…` design. |
+| Current state | A card is a box of text. The demo mixes editions, so some of its cards are not `b2-…` designs and need the printed ID of their own edition. |
+| Scope: images | The maintainer names a folder on their computer when starting the page. Each image is matched by printed ID, such as `b2-jawbone`, and can be enlarged. The rules text stays available beside it. |
+| Scope: missing image | By maintainer decision, a card without an image is reported as an error and taken out. The page leaves it out of the decks before the game is set up, and lists every card left out. |
+| Scope: table | A themed background, and a better place for the zones, the hand and the stack. |
+| Optional | Animations. They can be left to [R27.7](#r27610--graphical-beta-and-release). Skipping one changes no outcome. |
+| Decide first | What happens when the missing image is of a character or a starting item, which are not in a deck, and when too few cards are left to play. Whether the page still starts without a folder, with the text cards of today. |
+| Non-goals | Images in the repository or in the package, downloads by the game, and any change to the rules, the named profiles, the panels or the batches. |
+| Acceptance | With a full folder, every face-up card shows its image. With one image missing, the page names that card and it is in no deck of that game. The same seed and the same cards left out give the same game. A hidden card shows only its back, and the page never receives its ID or image. The server gives out only the matched images, never another file of the computer. |
+| Verify | Public tests of the matching, of a missing image and of a path outside the folder. A whole game played in the page, and both panels, which do not change. |
+| Risks | Without some cards the game is a different one, so its results must not be mixed with those of the full profile. No test in CI runs the page yet. The [browser test](#r2715--graphical-alpha) is the first step of the alpha, so ask at the start whether it comes first here. |
+| Complexity and evidence | M to L. One PR for the images and one for the table. |
 
 ### R28.1 — Table facts in the view
 
@@ -113,9 +154,9 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Risks | The CLI prints the same card text that the bots read. |
 | Complexity and evidence | S to M. One PR. |
 
-### R26 — Card pack 1
+### R26 — Card pack 3
 
-One package of certified cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). It has a place in the order because the maintainer asked on 27 December 2026 for at least one batch of cards in every three items of NEXT. The [basic loot and the characters](#r19--comparison-profile) that the comparison profile needs come first. The maintainer chooses the cards before coding.
+One package of complete cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). The rules of [pack 1](#r26--card-pack-1) apply.
 
 ### R28.2 — Card reader
 
@@ -123,7 +164,7 @@ One package of certified cards, under the fields and rules of the [R26 increment
 |---|---|
 | Outcome | A `reader` policy that knows what a card gives to or takes from each player in the current position. |
 | Priority | Approved by the maintainer with R28. Correct reading is the requirement. Strength only has to be no worse. |
-| Prerequisites | [R28.1](#r281--table-facts-in-the-view). The per-card record of the [exposure pilot](#r19--exposure-pilot) shows which cards the bot never uses. |
+| Prerequisites | [R28.1](#r281--table-facts-in-the-view). The [exposure pilot](IMPL_STATUS.md#r19-exposure-pilot) is delivered: the scoring bot uses every card of the demo that can be used. |
 | Current state | The scoring bot prices 8 of 43 effect types and ignores monster abilities. It attacked Carrion Queen in 34 of 36 sampled positions, where the engine gives a 5% chance to win. |
 | Scope | Read each effect by type into outcomes. Each outcome has a chance, a time, and the change for every seat in cents, loot, items, souls, HP and death. Cover the immediate effects of the demo profiles, monster abilities in fights, rerolls, shields and the choice of a player. Value every outcome with one position value, which counts how close each seat is to winning. List each effect that is not read, with its reason. |
 | Non-goals | Any change to `scoring`, which stays the yardstick. Votes, a price for each shop item, and legality, which stays in the engine. |
@@ -132,7 +173,7 @@ One package of certified cards, under the fields and rules of the [R26 increment
 | Acceptance: strength | In 1,000 paired games against `scoring` on `mixed-edition-demo-3c`, with new seeds, the lower end of the 95% interval is above 47%. |
 | Verify | The new tests, the published duel, both panels and the reference batches, which do not change. |
 | Risks | The reader is a second model of the rules. The agreement tests catch a difference. In a prototype it won 55.5% ± 3.6 on the demo, but 46.8% ± 5.1 with every registered card, most of them unread. |
-| Complexity and evidence | M to L. One PR with the duel and the list of unread effects. |
+| Complexity and evidence | M to L. Two PRs, by maintainer decision on 27 December 2026. The first reads loot and treasures, with their agreement and coverage tests. The second adds the abilities of monsters, the duel and the final list of unread effects, and closes the task. |
 
 ### R28.3 — Look-ahead on imagined games
 
@@ -152,9 +193,9 @@ One package of certified cards, under the fields and rules of the [R26 increment
 | Risks | Games are much slower: in a prototype, about 16 seconds of processor time with one look-ahead seat against 1.4 without. Each new zone or turn fact must join the imagined game, and the fidelity test shows when one is missing. |
 | Complexity and evidence | L. One PR. Prototype: 64.0% ± 6.5 against the reader prototype in 200 games. |
 
-### R26 — Card pack 2
+### R26 — Card pack 4
 
-One package of certified cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). The rules of [pack 1](#r26--card-pack-1) apply.
+One package of complete cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). The rules of [pack 1](#r26--card-pack-1) apply.
 
 ### R18.1–3 + R18.6 — Failure injection and generated sequences
 
@@ -184,9 +225,9 @@ One package of certified cards, under the fields and rules of the [R26 increment
 | Verify | Working links and anchors. |
 | Complexity and evidence | M. Documentation PR. |
 
-### R26 — Card pack 3
+### R26 — Card pack 5
 
-One package of certified cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). The rules of [pack 1](#r26--card-pack-1) apply.
+One package of complete cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). The rules of [pack 1](#r26--card-pack-1) apply. A package made for the comparison profile counts as this pack.
 
 ### Rules corrections before the first comparison
 
@@ -206,20 +247,16 @@ One package of certified cards, under the fields and rules of the [R26 increment
 
 | Field | Content |
 |---|---|
-| Outcome | A versioned profile of certified cards from one edition, which the `reader` policy can play. |
+| Outcome | A versioned profile of [complete](#definition-of-done) cards from one edition, which the `reader` policy can play. |
 | Priority | Approved by the maintainer on 23 December 2026. The comparison needs this profile, and no task built it. |
-| Prerequisites | Met for the list. The [game profiles](IMPL_STATUS.md#r234-and-r18-game-profiles) exist. Each card also needs its certification, and the check of the bot needs the per-card record of the [exposure pilot](#r19--exposure-pilot) and the [card reader](#r282--card-reader). |
-| Current state | The demo mixes editions and has three treasure designs. The certified designs are Trinkets, curses, monsters, events and treasures. No coin, bomb or other basic loot is certified, and no character. |
-| Scope | Propose the exact list of cards and copies, and wait for the maintainer's approval. Certify the designs that are missing, under the rules of [R26](#r26--next-base-game-v2-increments). Check the list against the unread effects of [R28.2](#r282--card-reader), including monster abilities. Each package adds the readings that its cards need, with their agreement tests. |
+| Prerequisites | Met for the list. The [game profiles](IMPL_STATUS.md#r234-and-r18-game-profiles) exist. The [per-card record](IMPL_STATUS.md#r19-exposure-pilot) is delivered. The check of the bot also needs the [card reader](#r282--card-reader). |
+| Current state | The demo mixes editions and has three treasure designs. The Base Game V2 designs with public tests are mostly Trinkets, curses, monsters, events and treasures. The basic loot and the characters still need a check of the whole design. |
+| Scope | Propose the exact list of cards and copies, and wait for the maintainer's approval. Complete the designs that are missing, under the rules of [R26](#r26--next-base-game-v2-increments). Check the list against the unread effects of [R28.2](#r282--card-reader), including monster abilities. Each package adds the readings that its cards need, with their agreement tests. |
 | Non-goals | The full Base V2 catalog, a change to the default demo, and bot strength as a requirement. |
-| Acceptance | The maintainer has approved the list, and every design in it is certified. Whole seeded games end without errors and replay. The per-card record of the [exposure pilot](#r19--exposure-pilot) shows which cards are used, and each card that never is has a stated reason. |
-| Verify | The certification evidence, a seeded batch on the profile, and both panels. |
-| Risks | The missing certifications may be the largest part of the work. New readings change `reader` only, so the second panel does not move. |
+| Acceptance | The maintainer has approved the list, and every design in it is complete. Whole seeded games end without errors and replay. The [per-card record](IMPL_STATUS.md#r19-exposure-pilot), repeated on this profile, shows which cards are used, and each card that never is has a stated reason. |
+| Verify | The public tests of each card, a seeded batch on the profile, and both panels. |
+| Risks | The missing designs may be the largest part of the work. New readings change `reader` only, so the second panel does not move. |
 | Complexity and evidence | M to L. The approved list, then one PR for each package. |
-
-### R26 — Card pack 4
-
-One package of certified cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). The rules of [pack 1](#r26--card-pack-1) apply. A package made for the comparison profile counts as this pack.
 
 ### R19.1–3 + R19.6 — First controlled comparison
 
@@ -227,9 +264,9 @@ One package of certified cards, under the fields and rules of the [R26 increment
 |---|---|
 | Outcome | One reproducible 500-game comparison with stated uncertainty. |
 | Priority | First direct attempt at the project's question. |
-| Prerequisites | The exposure pilot, the failure cases of the batch runs, the [rules corrections](#rules-corrections-before-the-first-comparison), the [coverage check](#rulebook-coverage-check) and the [comparison profile](#r19--comparison-profile). |
+| Prerequisites | Met: the [exposure pilot](IMPL_STATUS.md#r19-exposure-pilot). Still needed: 115 complete designs, as the [card coverage](#r26--card-coverage) counts them, the failure cases of the batch runs, the [rules corrections](#rules-corrections-before-the-first-comparison), the [coverage check](#rulebook-coverage-check) and the [comparison profile](#r19--comparison-profile). |
 | Profile | Not the mixed-edition demo. Use the comparison profile, which is closer to the real game. It is labelled as partial until [Base V2 closes](#r26--base-game-v2-closure). |
-| Scope | Run paired seeds with reversed seats. Fix the intervention, comparator, legal profile, policy, outcome and estimand before running. If [R28.3](#r283--look-ahead-on-imagined-games) is merged, the protocol may repeat the comparison with `lookahead` as a second policy. |
+| Scope | Run paired seeds with reversed seats. Fix the intervention, comparator, legal profile, policy, outcome and estimand before running. State also the smallest effect that the planned number of games can show, and plan more games if it is larger than the effect sought. Added by the maintainer on 27 December 2026: with 500 independent games, the 95% interval of a win rate is about ±4.4 points, and one card may move it less. If [R28.3](#r283--look-ahead-on-imagined-games) is merged, the protocol may repeat the comparison with `lookahead` as a second policy. |
 | Non-goals | Reinforcement learning, bot strength as a release gate, and general claims about a card. |
 | Acceptance | Publish the protocol, wins, losses, ties, caps and errors, the seat split, uncertainty per pair, and sensitivity to caps and errors. A second run reproduces the totals. The old plan's 55% target stays an experiment, not a pass mark. |
 | Risks | Ownership follows from winning as much as it causes it, so correlation is not evidence of strength. Paired seeds reduce variance but do not match later draws once commands differ. Comparing two bots is a different question from comparing a card. |
@@ -259,8 +296,8 @@ One package of certified cards, under the fields and rules of the [R26 increment
 
 | Field | Content |
 |---|---|
-| Outcome | More certified designs, each closed end to end. |
-| Priority | Continuous lane on track B, in parallel with the numbered tasks. At least one package in every three items of NEXT, through the [card packs](#r26--card-pack-1) in the order. Chest identity and group damage are delivered, so neither blocks a design. By maintainer decision on 24 December 2026, the basic loot and the characters that the [comparison profile](#r19--comparison-profile) needs are certified first. |
+| Outcome | More [complete](#definition-of-done) designs, each closed end to end. |
+| Priority | Continuous lane on track B, in parallel with the numbered tasks. At least one package in every three items of NEXT, through the [card packs](#r26--card-pack-1) in the order. Chest identity and group damage are delivered, so neither blocks a design. By maintainer decision on 24 December 2026, the basic loot and the characters that the [comparison profile](#r19--comparison-profile) needs come first. |
 | Prerequisites | All other requirements of the chosen design are proven in code. The identity check used for the two [Chest printings](EFFECT_INVENTORY.md#r26-chest-variants) applies to every card, including the [46 designs without a destination](EFFECT_INVENTORY.md#base-game-v2-delivery-routing). |
 | Selection rule | Count only designs whose other conditions are all met. On a tie, prefer the higher correctness risk, then a second user of the same capability, then the smaller surface. Propose the smallest coherent set and wait for the maintainer's choice before coding. |
 | Non-goals | Default demo changes, a language that can express every card, and designs whose other needs are missing. |
@@ -268,7 +305,7 @@ One package of certified cards, under the fields and rules of the [R26 increment
 | Acceptance | One card end to end per capability, with costs, response, cancellation and an invalid case. Test a second consumer before claiming reuse. |
 | Complexity | XL as a line. Each package is S to L. |
 | Verify | The card's public acceptance file, then the [delivery checks](#definition-of-done). |
-| Evidence | Certification decision and what it does not cover, recorded in the PR that registers the card. |
+| Evidence | What the tests of the card do not cover, recorded in the PR that registers it. |
 
 **Capability order.** Checked against the [maps](EFFECT_INVENTORY.md#remaining-designs-by-missing-capability) at `d594306`. PR #100 shipped the gain or loss of cents by one player and closed Curse of Greed. A capability not listed here follows the selection rule. That covers the single missing parts of Mom's Dead Hand, The Polaroid and There's Options, and the mandatory extra attack of Conquest, Envy and Portal, which stays under R23.4.
 
@@ -280,7 +317,7 @@ One package of certified cards, under the fields and rules of the [R26 increment
 6. **Counters, "if you do", cancelling everything unresolved, and item-to-soul.** These come before the characters, which depend on their starting items.
 7. **Characters**, then **copies** last.
 
-**Certification backlog.** Designs with public acceptance but no recorded certification include Stoney, I. The Magician, Decoy, Incubus, Chaos, Remote Detonator, Soul of Gluttony, Soul of Greed, Soul of Guppy, Wizoob, Holy Dinga, Yum Heart, and the ten [fixed-reward monsters](EFFECT_INVENTORY.md#r26-fixed-reward-monster-pack). Registered cards among the [46 designs without a destination](EFFECT_INVENTORY.md#base-game-v2-delivery-routing), such as Cursed Gaper and We Need to Go Deeper!, also need a decision.
+**Registered designs to check.** They have public acceptance, and the [card coverage](#r26--card-coverage) task decides whether they count: Stoney, I. The Magician, Decoy, Incubus, Chaos, Remote Detonator, Soul of Gluttony, Soul of Greed, Soul of Guppy, Wizoob, Holy Dinga, Yum Heart, and the ten [fixed-reward monsters](EFFECT_INVENTORY.md#r26-fixed-reward-monster-pack). So do the registered cards among the [46 designs without a destination](EFFECT_INVENTORY.md#base-game-v2-delivery-routing), such as Cursed Gaper and We Need to Go Deeper!.
 
 ### R20, R21, R22 and R25 — Residual card families
 
@@ -295,7 +332,7 @@ Curse of the Blind waits for the curse aura listed under R25. The other cases do
 |---|---|---|
 | R20 Trinkets | **Broken Ankh:** a player would-die event, rolled prevention, and cancelling everything unresolved. **Counterfeit Penny:** the triggering player on `CoinsWouldBeGained`. **Guppy's Hairball:** damage-to-controller condition and a rolled partial prevention of 1, plus the untested Guppy tag on Trinkets. **Lost Soul:** turning an item into a soul, with a soul destination for a loot-origin card. **Swallowed Penny:** only the damage-to-controller condition, now that `gain_cents` exists. | Private look and public reveal stay distinct. Buried cards have no active subscriptions. A destroyed Trinket goes to loot discard. Lost Soul becomes exactly one soul. |
 | R21 Interaction | Card-specific transfers, votes and payments still routed to R21 or R26. | Exchange is atomic and keeps counters. A stacked ability keeps its original controller. A tied vote destroys nothing. A failed cost changes nothing. Test an opponent's hand with different cards. |
-| R22 Curses and souls | **Curse of the Blind:** a continuous aura whose source is a curse. Certification of the three bonus souls. | A curse fires for its new owner after a transfer. A bonus soul is claimed and retired once. |
+| R22 Curses and souls | **Curse of the Blind:** a continuous aura whose source is a curse. A check of the three bonus souls against their whole text. | A curse fires for its new owner after a transfer. A bonus soul is claimed and retired once. |
 | R25 Continuous effects | Add source kinds only for a real card, such as a curse aura or a monster static that depends on its own HP (Gemini, Larry Jr., Mask of Infamy). | The aura ends when its source leaves. Repeated queries never accumulate. |
 
 R16 cards still waiting for effects: Battery Bum and The Bone, with their [requirements](EFFECT_INVENTORY.md#r1637-content-decisions). Uniform test hands and boards can hide a leak or a wrong target, so use distinct cards.
@@ -312,7 +349,7 @@ XL. **Enter when** the needed families, open rulings and profiles are done.
 - **Designs.** Each of the 287 has a matching edition-specific definition, normal setup or entry, every required ability and a repeatable normal-play test. R26 owns every residual case in the [370-row index](EFFECT_INVENTORY.md#audit-row-routing), even where an earlier feature shipped.
 - **Entries.** Verify the 20 provisional IDs and reconcile the 53 extra copies to reach 340 physical entries before filters. Reject missing, duplicate and unknown IDs.
 - **Matches.** Mixed V2 decks pass victory, cap, replay and conservation checks.
-- **Accounting.** Report registered, demo-wired, partial, certified, physical entries and open rulings separately. These sets overlap. A primitive, a fixture or a documentation change adds no credit.
+- **Accounting.** Report registered, demo-wired, partial, complete, physical entries and open rulings separately. These sets overlap. A primitive, a fixture or a documentation change adds no credit.
 - **Scope.** Every blocking ruling is closed. A design needed only at three or more players, such as Monster Manual or Razor Blade, still counts. Leaving one out needs maintainer approval. Rooms have [their own lane](#r222-and-r225--room-deck-and-first-room-cards) and do not count towards the 287. Other expansion cards stay outside.
 
 ### R17.1 and R17.2 — All-human table options
@@ -377,7 +414,7 @@ XL, split into the three steps below. **Enter when** the [first controlled compa
 **Goal.** Give every card a value in one unit, where A Penny! (`b2-a_penny`) is worth 1¢. The idea comes from expected goals (xG) in football: estimate what a card should be worth in a situation, then compare it with what the card produced.
 
 - **Working definition,** which the study must test: a card is worth the number of cents that would raise its owner's chance of winning by the same amount.
-- **Record.** For each card, save the expected value, the value produced, the sample size and the uncertainty, split by situation, for example turn, cents and souls. Each value names its profile, bot and number of seats, because it can change with them. Build on the per-card record of the [exposure pilot](#r19--exposure-pilot), without widening the pilot.
+- **Record.** For each card, save the expected value, the value produced, the sample size and the uncertainty, split by situation, for example turn, cents and souls. Each value names its profile, bot and number of seats, because it can change with them. Build on the [per-card record](IMPL_STATUS.md#r19-exposure-pilot).
 - **Method.** Compare games with and without the card on paired seeds. A win rate among the games where the card appeared is not enough, because owning cards also follows from winning. A [paper on Magic drafts](https://arxiv.org/abs/2604.18314) explains why such win rates can be heavily biased, even though players find them useful. A ranking built from correlation alone stays [out of scope](#out-of-scope).
 - **Bot prices are not evidence.** The [scoring bot](IMPL_STATUS.md#r19-scoring-policy) already uses prices in cents, such as 10 for a purchase. They are assumptions and never show what a card is worth.
 
@@ -422,8 +459,8 @@ L. **Enter when** a stable profile exists and the human value is confirmed. The 
 |---|---|
 | First step: browser test in CI | A test that plays a whole game in the page with a real browser, by keyboard, on every PR. Added by the maintainer on 27 December 2026. Until then no test in CI runs [scene.js](foursouls/gui/page/scene.js). A new test dependency needs a stated reason in the PR. |
 | R27.1 Foundation | Delivered with the [prototype](IMPL_STATUS.md#r271-local-web-client): a local web page, without new dependencies. No rules, hidden state, RNG or mutable `Game` in the client. |
-| R27.2 Artwork | Edition-correct fronts and backs, matched by printed ID such as `b2-jawbone`, with a local cache, enlarged preview and safe fallback. Check permissions before bundling, and keep a user-supplied path. Never render a hidden face from privileged state. |
-| R27.3 Board | All public zones and own hand in the prototype's layout, driven by offered engine actions, with stable identity and stale-selection handling. Basic keys, and the available, unavailable, charged and exhausted states with an icon or text as well as colour. |
+| R27.2 Artwork | The [look of the table](#r272--r273--look-of-the-table) delivers the images from a folder of the user. Still open: the right image when a card has several printings, and a permission check before any image is bundled. Never render a hidden face from privileged state. |
+| R27.3 Board | The [look of the table](#r272--r273--look-of-the-table) delivers the background and the layout. Still open: all public zones and own hand, driven by offered engine actions, with stable identity and stale-selection handling. Basic keys, and the available, unavailable, charged and exhausted states with an icon or text as well as colour. |
 | R27.4 Human against AI | Delivered for [one human against one AI](IMPL_STATUS.md#r273-5-whole-game-in-the-page), from setup to victory without the CLI. Still open: more AI seats. Both use the same viewer. AI pacing changes neither RNG nor priority. |
 | R27.5 Stack and decisions | An always visible stack with one readable sentence per entry, its targets, dice and windows, and a short history of what resolved. Active player, priority holder and decision owner stay distinct. |
 
@@ -431,7 +468,7 @@ L. **Enter when** a stable profile exists and the human value is confirmed. The 
 
 ### R27.6–10 — Graphical beta and release
 
-XL. **Enter when** the alpha is done and effect feedback, accessibility and configuration are ready. Difficulty labels also need R19 results. The release also needs R18.6 replay, the certified R26 profile and tested packaging. Full task wording is in the [previous roadmap][prev-r27].
+XL. **Enter when** the alpha is done and effect feedback, accessibility and configuration are ready. Difficulty labels also need R19 results. The release also needs R18.6 replay, the complete R26 profile and tested packaging. Full task wording is in the [previous roadmap][prev-r27].
 
 | Task | Must deliver |
 |---|---|
@@ -439,9 +476,9 @@ XL. **Enter when** the alpha is done and effect feedback, accessibility and conf
 | R27.7 Usability | Inspection, tooltips, target links, animations, full history, complete keyboard use, reduced motion and colour-independent cues. Skipping animation changes no outcome. |
 | R27.8 Match setup | Profile, seats, policies and pacing. The page already asks for a name and a seed. Continue a game from the same [file](IMPL_STATUS.md#r17-and-r186-save-and-resume) as the CLI, and save at the end of every turn in the same way. An optional response timer, off by default, added by the maintainer on 24 December 2026: when it runs out, the client submits the offered `PassPriority` of that seat, and never answers a mandatory choice. The clock stays in the client, so the engine and replay never read it. Label incomplete profiles. Difficulty labels need measured behaviour (R19). Only the highest level may know the deck lists ([R28.3](#r283--look-ahead-on-imagined-games)). |
 | R27.9 Replay tools | Step through R18.6 traces, find a divergence and export a bug report. Privileged views stay separate, and the AI is not run again. |
-| R27.10 Release | Certified Base V2 profile, packaging and licences checked, platform instructions, automated and manual UI acceptance. |
+| R27.10 Release | Complete Base V2 profile, packaging and licences checked, platform instructions, automated and manual UI acceptance. |
 
-**Exit.** A person completes local games against AI without the CLI. Cover purchase, attack, off-turn response, pending die, cancellation, invalid target, recharge, delegated choice and modifier expiry. Traces and digests are identical with animations on, off and headless. Headless installs contain no GUI dependency. A failing engine rule returns to its original owner. A client workaround never counts as certification.
+**Exit.** A person completes local games against AI without the CLI. Cover purchase, attack, off-turn response, pending die, cancellation, invalid target, recharge, delegated choice and modifier expiry. Traces and digests are identical with animations on, off and headless. Headless installs contain no GUI dependency. A failing engine rule returns to its original owner. A client workaround never completes a card.
 
 ### CI 6b — `src/` layout
 
@@ -474,15 +511,13 @@ These create no work until a concrete case and maintainer approval exist:
 
 ```mermaid
 flowchart LR
-  E[R19: exposure pilot] --> CP[R19: comparison profile]
-  CP --> C[R19: 500-game comparison]
+  CP[R19: comparison profile] --> C[R19: 500-game comparison]
   FI[R18: failure injection] --> C
   RF[Rules corrections] --> C
   AU[Rulebook coverage check] --> C
   AU -.may add corrections.-> RF
 
-  E -.cards never used.-> KR[R28.2: card reader]
-  V1[R28.1: table facts in the view] --> KR
+  V1[R28.1: table facts in the view] --> KR[R28.2: card reader]
   KR --> CP
   KR --> LA[R28.3: look-ahead]
   LA -.second policy.-> C
@@ -490,12 +525,16 @@ flowchart LR
 
   I[R26: increments] --> F[R20-R22, R25: residual families]
   I --> Z[R26: Base V2 closure]
+  I -.115 designs.-> C
+  CC[R26: card coverage] -.counts them.-> I
   G[R26: group-damage designs] --> Z
   F --> Z
 
   RD[R22.2: room deck] --> RC[R22.5: room cards]
 
-  GA[R27.1-5: alpha] --> GB[R27.6-8: beta]
+  CC --> LT[R27.2-3: look of the table]
+  LT --> GA[R27.1-5: alpha]
+  GA --> GB[R27.6-8: beta]
   GA --> TU[R27: tutorial]
   LG[R17.3 + R27: languages]
   GB --> GR[R27.9-10: release]
@@ -513,14 +552,14 @@ flowchart LR
 
 | Goal | Critical path | Free to run in parallel |
 |---|---|---|
-| First comparison | Exposure pilot → R28.1 → R28.2 → comparison profile → comparison. The comparison also needs failure injection, the rules corrections and the coverage check | R28.3, the rules corrections, the coverage check, and the list and certifications of the comparison profile. No GUI or full catalog is needed. |
-| Base V2 release | Identity per design → missing contracts → entry and public proof → certification → full reconciliation and profile matches | Copy mapping, rulings and group-damage cards |
+| First comparison | R28.1 → R28.2 → comparison profile → comparison. The comparison also needs failure injection, the rules corrections, the rulebook coverage check and 115 complete designs | R28.3, the rules corrections, the coverage check, and the list and missing cards of the comparison profile. No GUI or full catalog is needed. |
+| Base V2 release | Identity per design → missing contracts → entry and public proof → full reconciliation and profile matches | Copy mapping, rulings and group-damage cards |
 | Rooms | Room deck → room cards | Choosing the first pack |
 | Package | Delivered. Only 6b is left, if justified | None |
-| Client | Alpha, which needs a stable profile → beta → release with R18.6, R26 and packaging | Licence checks |
+| Client | Card coverage → look of the table → alpha, which needs a stable profile → beta → release with R18.6, R26 and packaging | Licence checks |
 | Card values and rebalancing | Comparison → card values and stronger bots → feasibility study, which also needs the R27 release. The rooms step of the card values needs the room cards | Card values and stronger bots, once the comparison is published |
 
-This is an order of dependencies, not a time estimate. Delivered foundations (the replay baseline, the game profiles, the batch runs, the scoring policy, the verified package, the second panel, the purchase declaration, the end-of-turn discard, the damage targets and decision prompts, save and resume, the graphical prototype, the first playable table, Chest identity, the group-damage migrations, R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
+This is an order of dependencies, not a time estimate. Delivered foundations (the replay baseline, the game profiles, the batch runs, the scoring policy, the exposure pilot, the verified package, the second panel, the purchase declaration, the end-of-turn discard, the damage targets and decision prompts, save and resume, the graphical prototype, the first playable table, Chest identity, the group-damage migrations, R15, R16, R17.6, R20.1, R21.1–3, R22.1, R23.1–3, R24, R25) are left out of the graph.
 
 ## Engineering quality and CI/CD
 
@@ -567,13 +606,13 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 | At what stage and amount do Dople, Evil Twin and Rage Creep duplicate damage, and how are linked instances prevented? | R24, before these cards. Test two seats, both neighbours and shields, with no recursive copy. |
 | Does looking at an empty deck recycle its discard? | R20. State the interpretation in [pile_operations.py](foursouls/engine/pile_operations.py) and test it. |
 | What happens when a deck and its discard cannot supply a full draw and the card does not say? | R20, before the first card that needs it. |
-| Who claims a bonus soul when two players qualify at the same time? | R22, before bonus-soul certification. |
+| Who claims a bonus soul when two players qualify at the same time? | R22, before a bonus soul counts as complete. |
 | Does an "enters play" ability of the starting room trigger during setup, and does it resolve before the first turn? | R22.2, before a room such as Dice Room 1. The rulebook does not say. |
 | Who are the attacker and defender in Satan!'s text? | R26, before the card. |
-| Is Conjoined Fatty a Base Game V2 design? | R26, before certification. The official entry found was Summer of Isaac. |
+| Is Conjoined Fatty a Base Game V2 design? | R26, before it counts as complete. The official entry found was Summer of Isaac. |
 | Whose value is measured for a monster, an event or a room? | R19, before step 2 of the [card values](#r19--expected-card-value-in-cents). Decide also how to count rewards, souls and the risk of death. |
 
-For other per-card ambiguities the audit row records the dispute. Add the official citation and a test that tells the readings apart. Unresolved designs stay out of certified totals.
+For other per-card ambiguities the audit row records the dispute. Add the official citation and a test that tells the readings apart. Unresolved designs stay out of the count of complete cards.
 
 **Settled ruling (R24, 22 December 2026).** When one ability damages each monster and each player, as Mama Mega does, the monsters take their damage before the players. The rulebook settles the order inside each half but not between them. The maintainer followed its rule for "each player and each monster dies", which puts monsters first.
 
@@ -656,7 +695,7 @@ git diff --check
 - [ ] The full diff is reviewed with [CODE_REVIEW.md](CODE_REVIEW.md), with a disposition for each critical finding.
 - [ ] CI passes on the PR head. Local and CI results are reported separately.
 
-**Card certification.** All rows of the design are covered: every mode, target and shared interaction. The maintainer decides explicitly. Ask before freezing the candidate, and record the mark and what it does not cover in the same PR as the card. No test layer replaces another: unit, integration, printed-card acceptance, invariants, fixed seeds and research each prove a different thing.
+**Complete card.** A design is complete when it is in the game with the data of its edition and public-command tests cover its printed abilities. A known difference from the official text keeps it out of the count. The PR that registers the card records what its tests do not cover. The maintainer chooses the cards and settles unclear texts, but does not certify each card (maintainer decision of 27 December 2026). No test layer replaces another: unit, integration, printed-card acceptance, invariants, fixed seeds and research each prove a different thing.
 
 **Documentation-only PRs** need `git diff --check`, working links and anchors, no non-documentation change, and CI.
 
@@ -674,7 +713,7 @@ git diff --check
 
 - a new ID, a different order, a wider scope or a changed quality threshold is needed
 - the rulebook and the printed card leave a ruling open
-- a certification, a card selection or a default-demo change is due
+- a card selection or a default-demo change is due
 - publishing outside the repository, or committing generated evidence, is proposed
 
 **Record for each delivery, in the PR description:** task ID, source, base and head SHA, commands with results, local and CI status, deviations and the next blocker.
@@ -699,16 +738,16 @@ Dispositions: **Retained**, **Modified**, **Split**, **Consolidated**, **Deferre
 | R17.1 table talk, R17.2 undo and optional passing | Split. All three deferred | [LATER](#r171-and-r172--all-human-table-options) |
 | Human-playability integration and manual CLI follow-up | P0 and P1 completed through #30, #33–#42 and #78–#81. P2 deferred | [Original criteria][prev-cli], LATER |
 | R18 statistics pipeline | Split into baseline, profiles, batch, failure injection and performance. The first three are completed | [NEXT](#r1813--r186--failure-injection-and-generated-sequences), [LATER](#r1845-and-r1945--performance-and-variants) |
-| R19 heuristic bot and comparison | Modified: scoring policy, exposure pilot, comparison profile, then the comparison. The first is completed. Card reading moved to R28 | [NEXT](#r19--exposure-pilot) |
-| R20 Trinkets | Five certified on [#82](https://github.com/alepiaz/FourSouls/pull/82). Five retained | [NEXT](#r20-r21-r22-and-r25--residual-card-families) |
-| R22 curses | Amnesia, Pain and Loss certified on [#85](https://github.com/alepiaz/FourSouls/pull/85), Greed on [#100](https://github.com/alepiaz/FourSouls/pull/100). The Blind retained | NEXT |
+| R19 heuristic bot and comparison | Modified: scoring policy, exposure pilot, comparison profile, then the comparison. The first two are completed. Card reading moved to R28 | [Counts](IMPL_STATUS.md#r19-exposure-pilot), [NEXT](#r19--comparison-profile) |
+| R20 Trinkets | Five completed in [#82](https://github.com/alepiaz/FourSouls/pull/82). Five retained | [NEXT](#r20-r21-r22-and-r25--residual-card-families) |
+| R22 curses | Amnesia, Pain and Loss completed in [#85](https://github.com/alepiaz/FourSouls/pull/85), Greed on [#100](https://github.com/alepiaz/FourSouls/pull/100). The Blind retained | NEXT |
 | R22.2 and R22.5 rooms | Modified: back in scope by maintainer decision on 22 December 2026, as an optional deck outside Base V2 | [NEXT](#r222-and-r225--room-deck-and-first-room-cards) |
 | R23.4 timing | Completed for scheduling, setup and combat, [#26](https://github.com/alepiaz/FourSouls/pull/26) and [#30](https://github.com/alepiaz/FourSouls/pull/30). Purchase declaration completed, [#129](https://github.com/alepiaz/FourSouls/pull/129). Hand-limit choice completed, [#130](https://github.com/alepiaz/FourSouls/pull/130). The mandatory extra attack and the obligation ruling retained | [Follow-ups](#open-follow-ups), [decisions](#decisions) |
-| R25.1–5 and Stoney | Completed, [#45](https://github.com/alepiaz/FourSouls/pull/45), [#59](https://github.com/alepiaz/FourSouls/pull/59)–[#63](https://github.com/alepiaz/FourSouls/pull/63). Stoney certification retained | [Previous section][prev-r25], NEXT backlog |
-| R26 fixed-reward pack and I. The Magician | Completed, [#43](https://github.com/alepiaz/FourSouls/pull/43), [#44](https://github.com/alepiaz/FourSouls/pull/44). Certification retained | NEXT backlog |
+| R25.1–5 and Stoney | Completed, [#45](https://github.com/alepiaz/FourSouls/pull/45), [#59](https://github.com/alepiaz/FourSouls/pull/59)–[#63](https://github.com/alepiaz/FourSouls/pull/63). The check of Stoney retained | [Previous section][prev-r25], [R26 list to check](#r26--next-base-game-v2-increments) |
+| R26 fixed-reward pack and I. The Magician | Completed, [#43](https://github.com/alepiaz/FourSouls/pull/43), [#44](https://github.com/alepiaz/FourSouls/pull/44). The check of the whole designs retained | [R26 list to check](#r26--next-base-game-v2-increments) |
 | Seven designs not ready, and Monster Manual | Retained. Chest (loot) completed, Pay To Play and Contract From Below first in NEXT, the others under the selection rule | [Readiness list](EFFECT_INVENTORY.md#other-designs) |
 | R26 closure exit | Retained | [LATER](#r26--base-game-v2-closure) |
-| R27 graphical client | Retained as alpha, beta and release. The interaction prototype moved ahead of the alpha and is completed. The first playable table was split from the alpha and is completed | [Evidence](IMPL_STATUS.md#r273-5-whole-game-in-the-page), [LATER](#r2715--graphical-alpha) |
+| R27 graphical client | Retained as alpha, beta and release. The interaction prototype moved ahead of the alpha and is completed. The first playable table was split from the alpha and is completed. The look of the table was split from it too and is planned | [Evidence](IMPL_STATUS.md#r273-5-whole-game-in-the-page), [NEXT](#r272--r273--look-of-the-table), [LATER](#r2715--graphical-alpha) |
 | R28 card reading and look-ahead | New, with the maintainer's approval. Split into R28.1–R28.3 in NEXT and R28.4 in LATER. The hand-written turn plan of the draft was dropped, because R28.3 covers it | [NEXT](#r281--table-facts-in-the-view), [LATER](#r284--longer-look-ahead) |
 | Engineering findings table | Superseded. The engine findings went to R17 and R20–R25, now delivered. Replay and research gaps stay under R18 and R19, group damage is completed | [Previous table][prev-find] |
 | Test layers, regression gate and audit accounting | Consolidated. Generated command sequences moved to R18 | [Definition of Done](#definition-of-done), [generated sequences](#r1813--r186--failure-injection-and-generated-sequences), R26 closure |
