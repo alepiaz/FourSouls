@@ -32,7 +32,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 | Area | Evidence |
 |---|---|
-| Tests | 2,402 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R26, trial deck). There were 2,301 in [#134](https://github.com/alepiaz/FourSouls/pull/134). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
+| Tests | 2,403 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R26, trial deck). There were 2,301 in [#134](https://github.com/alepiaz/FourSouls/pull/134). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,775 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `c0fe2f7c3405f1e6f554a4828111575712df5f511f3b2b2f3c65d7278da72d9a`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. It runs in a job of its own. |
@@ -609,6 +609,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R17.3 | Debug shows no physical copy ID for a source that has left the board ([render.py](foursouls/cli/render.py)). |
 | R17.3 | The CLI text can say "A roll was cancelled" without naming its owner. It happens when the attacker falls to 0 HP with the attack roll on the stack and the roll is cancelled after the next choice. Rare, with or without bots ([app.py](foursouls/cli/app.py)). |
 | R17.3 | The combat preview does not show when a shield expires. |
+| R17.3 | Two people with the same name stop the CLI setup with an error, instead of a new question ([app.py](foursouls/cli/app.py)). |
 | R17.3 | The hand discard in printed sequences records display names in its event payload. No production card uses it yet. |
 | R18 | A batch or scenario file does not always name the code that made it. In a game installed from the wheel, the revision is `unavailable`, or the commit of any repository that contains the environment ([diagnostics.py](foursouls/diagnostics.py)). [Saved games](IMPL_STATUS.md#r17-and-r186-save-and-resume) use a fingerprint of the files instead. |
 | R19 | The scoring bot's [description](IMPL_STATUS.md#r19-scoring-policy) of damage from its own cards leaves out two parts of the price. Damage that does not kill a monster counts as 1 cent, and on a rival's turn the rewards of a killed monster count as a loss. |

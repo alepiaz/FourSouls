@@ -102,7 +102,9 @@ class Lobby:
             seed = "" if self._seed is None else str(self._seed)
             return {"revision": 0, "start": {"seed": seed, "decks": _decks()}}
         scene = session.scene(self._seat(session, chair))
-        ending = {"note": session.ending(), "again": self._starts}
+        # A page that was opened during the game has never seen the start.
+        decks = _decks() if self._starts else []
+        ending = {"note": session.ending(), "decks": decks}
         return {**scene.as_dict(), "ending": ending if scene.outcome else None}
 
     def submit(self, chair: str, revision: object, number: object) -> bool:

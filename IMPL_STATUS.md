@@ -267,7 +267,7 @@ One number says how much of Base Game V2 is in the game, like code coverage. On 
 **Limits.**
 
 - The scoring bot does not read many of these cards. In the 100 games it never played I. The Magician, and never activated Chaos, Decoy, Godhead, Lucky Foot, Mini Mush, No!, Sack Head or Spoon Bender, although it had them.
-- The deck has twelve souls. With four seats all of them can be taken while nobody has four, and that game would never end. It did not happen in these games.
+- The deck has twelve souls. With four seats all of them can be taken while nobody has four. The game then goes on until a card makes a player destroy a soul, such as Wizoob or Curse of Loss.
 - A change to the profile makes older saves unusable, like any change to the package.
 - `--two-people` in the page still plays the demo deck.
 
@@ -384,7 +384,7 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 One person plays the scoring bot from the start to the victory without the CLI, on `mixed-edition-demo-3c` or on the [trial deck](#r26-trial-deck).
 
 - **Start.** The page asks for a name of up to 20 characters and a seed of up to 15 digits. Both are optional. An empty name is Ann. An empty seed is a random number below one million. Any other value is refused with a message, and nothing starts. The same goes for a name with hidden characters, such as those that join emoji or some Persian letters. `--seed` accepts the same seeds.
-- **Cards.** The page also asks for the deck, and the demo deck is the default. With the trial deck it asks for the person's character. The seed draws the bot's.
+- **Cards.** The page also asks for the deck, and the demo deck is the default. With the trial deck it asks for the person's character. The seed draws the bot's. A new game asks again, also on a page that was reloaded during the last one.
 - **Seats.** The person sits first and plays the first turn, as in the CLI. The bot is Bob, or Ann if the person is called Bob.
 - **The seed is secret until the end.** With the seed and the code, anyone can work out the hidden cards. So the page receives it only when the game is over. The exception is a seed given with `--seed`, which fills the start screen.
 - **End.** The page shows the winner, the turn and the seed above the final table, and a button for a new game. The keyboard focus goes to the result and not to the button, so a last Enter does not leave the final table.
@@ -417,7 +417,7 @@ Every card of the named profiles reads as a sentence, in the page and in the CLI
 
 **Limits.** English only. The texts of the offered actions, the decision prompts, and the menus, board and setup of the CLI are still written in the code. They belong to the [languages](ROADMAP.md#r173-and-r27--languages). An older save cannot be continued, as after any change to the package.
 
-[Text and key tests](tests/unit/test_texts.py) · [Each sentence against the engine](tests/acceptance/test_card_sentences.py)
+[Text and key tests](tests/unit/test_texts.py) · [The sentences of the demo cards against the engine](tests/acceptance/test_card_sentences.py). The sentences of the other trial cards were read against their rule data, and the [reviewed rules](tests/unit/fixtures/ability_sentences.json) hold them
 
 ### R23.6 cross-window timing
 

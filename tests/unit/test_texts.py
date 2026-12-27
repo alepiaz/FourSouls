@@ -3,7 +3,7 @@
 import ast
 import json
 import re
-from dataclasses import fields
+from dataclasses import fields, replace
 from pathlib import Path
 
 import pytest
@@ -24,6 +24,7 @@ from foursouls.engine.observation import _PUBLIC_EVENTS, HiddenDraw, _card
 from foursouls.engine.rng import RNG
 from foursouls.gui import web
 from foursouls.gui.scene import Scene, draw
+from foursouls.model.abilities import PayCentsCost, TapSourceCost
 from foursouls.model.decisions import DecisionOutcome, DecisionResult
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
@@ -108,6 +109,16 @@ def test_a_card_without_a_sentence_keeps_its_data():
     ):
         odd = type(card)(card.ref, card.name, instructions=(data,))
         assert card_sentences(odd) == (data,)
+
+
+def test_an_ability_with_another_cost_is_not_told_as_a_tap(monkeypatch):
+    sack = TREASURE_REGISTRY[CardId("SACK_HEAD")]
+    assert card_sentences(shown(CardId("SACK_HEAD")))[0].startswith("Tap: ")
+    paid = replace(sack.activations[0], costs=(TapSourceCost(), PayCentsCost(amount=1)))
+    changed = replace(sack, activations=(paid, *sack.activations[1:]))
+    monkeypatch.setitem(TREASURE_REGISTRY, CardId("SACK_HEAD"), changed)
+    card = shown(CardId("SACK_HEAD"))
+    assert card_sentences(card)[0] == next(filter(None, card.instructions))
 
 
 @pytest.mark.parametrize(

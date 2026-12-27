@@ -338,7 +338,7 @@ def test_a_game_of_the_page_is_the_same_game_in_the_cli(
         page = server.lobby._session._table
     assert re.fullmatch(r"Game over\. (Zoe|Bob) wins!", last["outcome"])
     assert f"Its seed was {seed}." in last["ending"]["note"]
-    assert last["ending"]["again"] and not last["offers"]
+    assert not last["offers"]
 
     player = scoring_policy(RNG(1))
     answers = iter([deck, "2", "Zoe", "", *character, "Bob", "scoring", str(seed)])
@@ -381,9 +381,13 @@ def test_the_page_starts_one_game_at_a_time():
         assert server.lobby._session._table is table_before
 
         ended = play_on(server)
-        assert ended["ending"]
-        answer, body = begin(server, "Eve", "4")
+        # A page that was reloaded during the game needs the decks for a new one.
+        assert ended["ending"]["decks"] == first["start"]["decks"]
+        # Without a choice the person gets the first character of the deck.
+        answer, body = begin(server, "Eve", "4", deck=trial["id"])
         again = json.loads(body)
+        cards = next(p["cards"] for p in again["players"] if p["you"])
+        assert [card["name"] for card in cards] == ["Isaac", "The D6"]
         assert answer.status == 200 and again["you"] == "Eve" and not again["ending"]
         # An old page of the first game cannot act in the second one.
         assert again["revision"] == ended["revision"] + 1

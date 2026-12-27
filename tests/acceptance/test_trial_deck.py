@@ -42,6 +42,9 @@ def test_the_decks_have_the_copies_that_the_maintainer_chose():
     single = (*BASE_GAME_V2_TRIAL.treasure, *BASE_GAME_V2_TRIAL.monster)
     assert {copies for _, copies in single} == {1}
     assert BASE_GAME_V2_TRIAL.starting_cents == 3
+    game = build_game(BASE_GAME_V2_TRIAL, ("A", "B"))
+    assert len(game.state.get_player("A").hand) == 3
+    assert len(game.zones.monster_slots.slots) == len(game.zones.shop_slots.slots) == 2
 
 
 def test_the_usual_deck_stays_the_first_choice():

@@ -43,11 +43,19 @@ async function ask(path, action) {
 }
 
 function fill(list, options) {
+  const before = list.value;
   list.replaceChildren(...options.map((option) => {
     const line = make("option", option.name);
     line.value = option.id;
     return line;
   }));
+  if (options.some((option) => option.id === before)) list.value = before;
+}
+
+function offerDecks(offered) {
+  decks = offered;
+  fill(byId("deck"), decks);
+  offerCharacters();
 }
 
 function offerCharacters() {
@@ -249,9 +257,7 @@ function turnTo(start) {
 function show(next) {
   if (next.start) {
     byId("seed").value = next.start.seed;
-    decks = next.start.decks;
-    fill(byId("deck"), decks);
-    offerCharacters();
+    offerDecks(next.start.decks);
     turnTo(true);
     return;
   }
@@ -263,7 +269,8 @@ function show(next) {
   if (scene.ending) {
     byId("status").textContent = byId("outcome").textContent = scene.outcome;
     byId("ending-note").textContent = scene.ending.note;
-    byId("again").hidden = !scene.ending.again;
+    byId("again").hidden = !scene.ending.decks.length;
+    if (scene.ending.decks.length) offerDecks(scene.ending.decks); // for a new game
     byId("outcome").focus(); // not the button: a last Enter must not press it
     return;
   }
