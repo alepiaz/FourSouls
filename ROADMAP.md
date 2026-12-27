@@ -83,7 +83,7 @@ In NOW since 27 December 2026, after the first card pack.
 
 ## NEXT
 
-Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the reviews after the verified package and after the decision prompts, on the same day, the maintainer confirmed this order. Later that day the maintainer moved optional passing back to LATER, and save and resume was delivered. In the review that followed, the maintainer moved the end-of-turn discard to the place after the purchase declaration, added a response timer to R27.8, and confirmed the rest of the order. After that, the maintainer asked for automatic saves, which were delivered before R27.1. In the review after the prototype, the maintainer added the first playable table after the end-of-turn discard and confirmed the rest of the order. In the reviews of 25 December 2026, after CI 5c, after the second panel and after the purchase declaration, the maintainer confirmed the order. In the review of 26 December 2026, after the end-of-turn discard, the maintainer confirmed it again. In the review of 27 December 2026, after the first playable table, the maintainer confirmed it once more, asked for faster CI, and asked for at least one batch of cards in every three items of NEXT. In the review of the same day after the exposure pilot, the maintainer moved the first card pack to NOW, added the card coverage after the faster checks, and added a fifth pack. Before that PR closed, the maintainer added the look of the table after the second pack, so packs 3 to 5 moved to keep the pace. The four packs below, and then the cards of the comparison profile, keep it up to the first comparison. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one. The card packs are the part of the R26 lane that has a fixed place.
+Tasks are in order, as approved by the maintainer on 23 December 2026: quality and playable work first, then the path to the first comparison, then rooms. R28.1–R28.3 joined the order on the same day, with the maintainer's approval of R28. On 24 December 2026 the maintainer moved the rulebook coverage check before the rules corrections, moved the bot seats ahead of the verified package, and added CI 5c before the second panel. In the review of the same day, after the bot seats, the maintainer moved optional passing and save and resume from LATER to the places after R17.3. In the reviews after the verified package and after the decision prompts, on the same day, the maintainer confirmed this order. Later that day the maintainer moved optional passing back to LATER, and save and resume was delivered. In the review that followed, the maintainer moved the end-of-turn discard to the place after the purchase declaration, added a response timer to R27.8, and confirmed the rest of the order. After that, the maintainer asked for automatic saves, which were delivered before R27.1. In the review after the prototype, the maintainer added the first playable table after the end-of-turn discard and confirmed the rest of the order. In the reviews of 25 December 2026, after CI 5c, after the second panel and after the purchase declaration, the maintainer confirmed the order. In the review of 26 December 2026, after the end-of-turn discard, the maintainer confirmed it again. In the review of 27 December 2026, after the first playable table, the maintainer confirmed it once more, asked for faster CI, and asked for at least one batch of cards in every three items of NEXT. In the review of the same day after the exposure pilot, the maintainer moved the first card pack to NOW, added the card coverage after the faster checks, and added a fifth pack. Before that PR closed, the maintainer added the look of the table after the second pack, so packs 3 to 5 moved to keep the pace. In the review of the same day after the first card pack, the maintainer added the trial deck before the second pack, and chose the demo cards that differ from the official text as the start of that pack. The four packs below, and then the cards of the comparison profile, keep it up to the first comparison. The last two sections, R26 and the residual card families, are continuous lanes. They run in parallel, so they never hold back a task above them and do not wait for one. The card packs are the part of the R26 lane that has a fixed place.
 
 ### R26 — Card coverage
 
@@ -101,9 +101,24 @@ Tasks are in order, as approved by the maintainer on 23 December 2026: quality a
 | Risks | The start is not known yet. If the 51 designs certified earlier and the 20 of the first card pack all count, at most 44 are missing for the first goal, about 11 for each of the four packs left. |
 | Complexity and evidence | S to M. One PR with the first number. |
 
+### R26 — Trial deck of complete cards
+
+| Field | Content |
+|---|---|
+| Outcome | A game with only [complete](#definition-of-done) Base Game V2 cards, which a person can choose in the CLI and in the page. |
+| Priority | Added by the maintainer on 27 December 2026, after the first card pack. Without it, new cards such as Judas and Lilith cannot be played before the [comparison profile](#r19--comparison-profile). |
+| Prerequisites | Met: the [game profiles](IMPL_STATUS.md#r234-and-r18-game-profiles). Still needed: the [card coverage](#r26--card-coverage), which says which cards are complete. |
+| First step | Propose the cards and the number of copies, and wait for the maintainer's choice before coding. |
+| Scope | A new profile with its own ID, labelled as partial. The person chooses it, and their character, before the game starts. Each later card pack adds its cards. |
+| Non-goals | Any change to the two demo profiles, the default game, the panels or the batches. A balanced deck or the official number of copies, which belong to the [comparison profile](#r19--comparison-profile). |
+| Acceptance | A test fails when the profile holds a card that is not complete. Whole seeded games end without errors and replay. A person can start and finish such a game in the CLI and in the page. |
+| Verify | The profile tests, seeded games with the scoring bot, a game in the CLI and one in the page, and both panels, which do not change. |
+| Risks | The scoring bot does not read many of these cards, so it plays them badly or not at all. Every card of the profile needs a [sentence](IMPL_STATUS.md#r273-5-texts-of-the-cards-and-of-the-page) instead of rule data. A saved game does not survive a change of the profile. |
+| Complexity and evidence | M. One PR. |
+
 ### R26 — Card pack 2
 
-One package of complete cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments).
+One package of complete cards, under the fields and rules of the [R26 increments](#r26--next-base-game-v2-increments). By maintainer decision on 27 December 2026 it starts from the demo cards that differ from the official text: Cursed Chest, Boom Fly, Dinga and Mega Fatty, as listed in the [follow-ups](#open-follow-ups). This changes the panels and the reference batches on purpose, so the PR explains the changes and updates the expected values.
 
 ### R27.2 + R27.3 — Look of the table
 
@@ -112,7 +127,7 @@ One package of complete cards, under the fields and rules of the [R26 increments
 | Outcome | The page looks like a table of The Binding of Isaac: Four Souls, with the real card images, a themed background and a clearer layout. |
 | Priority | Requested by the maintainer on 27 December 2026, after the second card pack. It brings forward a part of the [graphical alpha](#r2715--graphical-alpha). |
 | Prerequisites | Met: the [playable page](IMPL_STATUS.md#r273-5-whole-game-in-the-page). Still needed: the [card coverage](#r26--card-coverage), which links each registered card to its `b2-…` design. |
-| Current state | A card is a box of text. The demo mixes editions, so some of its cards are not `b2-…` designs and need the printed ID of their own edition. |
+| Current state | A card is a box of text. The demo mixes editions, so some of its cards are not `b2-…` designs and need the printed ID of their own edition. Every card of the [trial deck](#r26--trial-deck-of-complete-cards) is a `b2-…` design. |
 | Scope: images | The maintainer names a folder on their computer when starting the page. Each image is matched by printed ID, such as `b2-jawbone`, and can be enlarged. The rules text stays available beside it. |
 | Scope: missing image | By maintainer decision, a card without an image is reported as an error and taken out. The page leaves it out of the decks before the game is set up, and lists every card left out. |
 | Scope: table | A themed background, and a better place for the zones, the hand and the stack. |
@@ -517,6 +532,7 @@ flowchart LR
 
   RD[R22.2: room deck] --> RC[R22.5: room cards]
 
+  CC --> TD[R26: trial deck]
   CC --> LT[R27.2-3: look of the table]
   LT --> GA[R27.1-5: alpha]
   GA --> GB[R27.6-8: beta]
@@ -645,7 +661,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R24 | A player at 0 HP still takes damage, but none is marked (rulebook, Damage). `DamageOutcome.committed` reports the full amount instead of zero. Keep `DamageDealt`, because the player did take damage. |
 | R24 | **Rules change.** No player can act between a death trigger resolving and the rewards. An added slot left empty by an empty supply is not refilled later. |
 | R24 and R26 | Wizoob lacks a test for a changed soul area and for a cancelled trigger. Holy Dinga lacks healing tests during pending, prevented and committed death. |
-| R26 | **Rules change.** The effect texts of these cards differ from the official text, and their sentences say what the engine does. Cursed Chest does nothing on a 6, instead of searching for a Guppy item. Sleight of Hand and The Curse have no effect. Mega Fatty heals on any damage it deals, not only on combat damage. Boom Fly and Dinga have other stats and rewards than the Base Game V2 cards, and no effect. The official Boom Fly deals 1 damage to each player when it dies, and the official Dinga doubles its rewards when it dies on an attack roll of 6. No official page was found for Attack Fly and Mulliboil. |
+| R26 | **Rules change.** The effect texts of these cards differ from the official text, and their sentences say what the engine does. [Card pack 2](#r26--card-pack-2) starts from Cursed Chest, Boom Fly, Dinga and Mega Fatty. Cursed Chest does nothing on a 6, instead of searching for a Guppy item. Sleight of Hand and The Curse have no effect. Mega Fatty heals on any damage it deals, not only on combat damage. Boom Fly and Dinga have other stats and rewards than the Base Game V2 cards, and no effect. The official Boom Fly deals 1 damage to each player when it dies, and the official Dinga doubles its rewards when it dies on an attack roll of 6. No official page was found for Attack Fly and Mulliboil. |
 | R26 | **Rules change.** Bony (Four Souls+ V2) triggers on attacks against any monster. By the same rule it should react only to attacks against itself. Check also a roll of 1 against the rulebook: the damage of that same miss stays 1, although Bony's bonus resolves before it. |
 | R26 | **Rules change.** Setup has no player-count filter, so a two-player layout keeps 3+ cards such as Razor Blade. |
 | R26 | A monster definition whose `roll_branches` holds an empty branch is rejected with a bare `AttributeError` that does not name the face ([monsters.py](foursouls/cards/monsters.py)). |
