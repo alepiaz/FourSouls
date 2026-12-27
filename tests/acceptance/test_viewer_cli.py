@@ -169,7 +169,7 @@ def test_grouped_copies_expand_to_exact_command_and_inspection_is_read_only(
     output = capsys.readouterr().out
     assert "A Penny! (copy 2)" in output and "copy 2" in output
     assert "coin-2" not in output and "Physical copy" not in output
-    assert "gain cents" in output
+    assert "Gain 1¢." in output
     assert snapshot(game) == before
     debug = choose_in_terminal(
         monkeypatch,

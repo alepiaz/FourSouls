@@ -1,10 +1,12 @@
 // Draws the scene that the game sends and sends back the number of an offered
 // action. It knows no rules: what cannot be chosen is what was not offered.
+// It holds no text either: every sentence comes from the scene or from a key.
 "use strict";
 
 const key = location.hash.slice(1);
 const byId = (id) => document.getElementById(id);
-const FIXED = { PASS: ["P", "Pass priority, only for me"], END_TURN: ["E", "End turn"] };
+const TEXTS = JSON.parse(byId("texts").textContent);
+const FIXED = { PASS: ["P", "page.pass"], END_TURN: ["E", "page.end_turn"] };
 
 let scene = null;
 let picked = ""; // the place chosen first, while its target is still open
@@ -13,6 +15,12 @@ let changedAt = 0;
 
 // A second click this soon was aimed at the table before the last action.
 const DOUBLE_CLICK_MS = 500;
+
+function say(name, values = {}) {
+  const found = TEXTS[name];
+  const sentence = typeof found === "string" ? found : found[values.n === 1 ? "one" : "other"];
+  return sentence.replace(/\{(\w+)\}/g, (_, value) => values[value]);
+}
 
 function make(tag, text = "", className = "") {
   const node = document.createElement(tag);
@@ -36,11 +44,11 @@ async function send(offer) {
   try {
     const answer = await ask("act", { revision: scene.revision, number: offer.number });
     byId("message").textContent = answer.refused
-      ? "The game had moved on, so nothing was played. This is the current table."
+      ? say("page.refused")
       : "";
     show(answer.scene);
   } catch {
-    byId("message").textContent = "The game does not answer. Is it still running?";
+    byId("message").textContent = say("page.no_answer");
   } finally {
     busy = false;
   }
@@ -78,11 +86,12 @@ function spotButton(spot, where, className = "") {
   button.dataset.place = spot.place;
   button.append(make("strong", spot.name));
   if (spot.note) button.append(make("span", spot.note));
+  const isPicked = spot.place === picked;
   let state = "";
-  if (spot.place === picked) state = "picked";
-  else if (open) state = picked ? "possible target" : "can be chosen";
+  if (isPicked) state = say("page.state_picked");
+  else if (open) state = say(picked ? "page.state_target" : "page.state_open");
   if (state) {
-    button.classList.add(state === "picked" ? "picked" : "open");
+    button.classList.add(isPicked ? "picked" : "open");
     button.append(make("span", state, "tag"));
   }
   button.setAttribute("aria-label", [spot.name, where, spot.note, state].filter(Boolean).join(", "));
@@ -98,18 +107,18 @@ function row(title, spots, where = title) {
   box.append(make("h3", title));
   const cards = make("div", "", "row");
   cards.append(...spots.map((spot) => spotButton(spot, where)));
-  if (!spots.length) cards.append(make("span", "none"));
+  if (!spots.length) cards.append(make("span", say("page.no_cards")));
   box.append(cards);
   return box;
 }
 
 function seatBox(player) {
-  const name = player.you ? `${player.name} (you)` : player.name;
+  const name = player.you ? say("page.you", { name: player.name }) : player.name;
   const note = [player.roles, player.stats].filter(Boolean).join(". ");
   const box = make("div", "", "seat-box");
   box.append(
-    spotButton({ place: player.place, name, note }, "player", "seat"),
-    row(player.you ? "Your character, items and souls" : "Character, items and souls", player.cards),
+    spotButton({ place: player.place, name, note }, say("page.where_player"), "seat"),
+    row(say(player.you ? "page.row_own_cards" : "page.row_player_cards"), player.cards),
   );
   return box;
 }
@@ -128,26 +137,26 @@ function paintChoices() {
   const listed = picked
     ? free.filter((o) => o.at === picked)
     : free.filter((o) => scene.question || !o.at);
-  let hint = `Waiting for another player. ${scene.status}`;
+  let hint = say("page.hint_waiting", { status: scene.status });
   if (scene.outcome) hint = scene.outcome;
-  else if (scene.question) hint = `${scene.question}. ${scene.limit}`;
-  else if (picked) hint = "Choose how to use it.";
-  else if (scene.your_turn) hint = "Choose a card marked “can be chosen”, or one of these.";
+  else if (scene.question) hint = say("page.hint_question", scene);
+  else if (picked) hint = say("page.hint_picked");
+  else if (scene.your_turn) hint = say("page.hint_choose");
   byId("hint").textContent = hint;
   byId("choices").replaceChildren(...listed.map(choiceButton));
   if (picked) {
-    const back = make("button", "Esc · Go back");
+    const back = make("button", say("page.go_back"));
     back.type = "button";
     back.addEventListener("click", goBack);
     byId("choices").append(back);
   }
   byId("fixed").replaceChildren(...Object.entries(FIXED).map(([kind, [letter, text]]) => {
     const offer = scene.offers.find((o) => o.kind === kind);
-    const button = make("button", `${letter} · ${text}`);
+    const button = make("button", `${letter} · ${say(text)}`);
     button.type = "button";
     button.dataset.kind = kind;
     button.disabled = !offer;
-    button.title = offer ? "" : "The game does not offer this now";
+    button.title = offer ? "" : say("page.not_offered");
     if (offer) button.addEventListener("click", () => send(offer));
     return button;
   }));
@@ -163,20 +172,20 @@ function numbered() {
 function paint() {
   const others = scene.players.filter((p) => !p.you);
   const own = scene.players.find((p) => p.you);
-  byId("status").textContent = `You are ${scene.you}. ${scene.status}`;
+  byId("status").textContent = say("page.status", scene);
   byId("table").dataset.active = scene.players.findIndex((p) => p.active);
   byId("opponents").replaceChildren(...others.map(seatBox));
   byId("shared").replaceChildren(
-    row("Monsters", scene.monsters, "monster"),
-    row("Shop", scene.shop, "shop"),
-    row("Decks", scene.piles, ""),
-    ...(scene.others.length ? [row("Other cards", scene.others)] : []),
+    row(say("page.row_monsters"), scene.monsters, say("page.where_monster")),
+    row(say("page.row_shop"), scene.shop, say("page.where_shop")),
+    row(say("page.row_decks"), scene.piles, ""),
+    ...(scene.others.length ? [row(say("page.row_other_cards"), scene.others)] : []),
   );
-  byId("own").replaceChildren(row("Your loot cards", scene.hand, "loot in your hand"), seatBox(own));
+  byId("own").replaceChildren(row(say("page.row_hand"), scene.hand, say("page.where_hand")), seatBox(own));
   byId("stack").replaceChildren(
     ...(scene.stack.length
-      ? scene.stack.map((entry) => spotButton(entry, "stack"))
-      : [make("p", "The stack is empty.")]),
+      ? scene.stack.map((entry) => spotButton(entry, say("page.where_stack")))
+      : [make("p", say("page.stack_empty"))]),
   );
   byId("notes").replaceChildren(...scene.notes.map((line) => make("li", line)));
   byId("happened").replaceChildren(...scene.happened.map((line) => make("li", line)));
@@ -223,7 +232,7 @@ async function refresh() {
     const answer = await ask("scene");
     if (!busy && answer.scene.revision !== scene?.revision) show(answer.scene);
   } catch {
-    byId("message").textContent = "This link does not open a seat, or the game was closed.";
+    byId("message").textContent = say("page.no_seat");
   }
 }
 

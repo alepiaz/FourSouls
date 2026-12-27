@@ -32,7 +32,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 | Area | Evidence |
 |---|---|
-| Tests | 2,050 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (end-of-turn discard). There were 2,030 in [#129](https://github.com/alepiaz/FourSouls/pull/129). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
+| Tests | 2,139 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R27.3–5, texts). There were 2,050 in [#130](https://github.com/alepiaz/FourSouls/pull/130). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 20 wins (P1 8, P2 12), 49,775 commands, zero ties, caps, errors and replay divergences, conservation on. |
 | Panel digest | `c0fe2f7c3405f1e6f554a4828111575712df5f511f3b2b2f3c65d7278da72d9a`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. |
@@ -64,22 +64,22 @@ This section holds open work only, in order. Finished tasks move to the [roadmap
 
 ### R27.3–5 — First playable table
 
-**Status:** ready · **Track:** B · **Complexity:** M to L
+**Status:** in progress · **Track:** B · **Complexity:** M to L
 
-In NOW since 26 December 2026, as the first item of NEXT.
+In NOW since 26 December 2026, as the first item of NEXT. The first PR, the [texts](IMPL_STATUS.md#r273-5-texts-of-the-cards-and-of-the-page), is delivered. The second PR, the whole game in the page, is open.
 
 | Field | Content |
 |---|---|
 | Outcome | A person plays a whole game against a bot in the browser, and can read every card. |
 | Priority | Split from the [graphical alpha](#r2715--graphical-alpha) by maintainer decision on 24 December 2026, in the review after the prototype. It comes after the end-of-turn discard. |
 | Prerequisites | Met: the [prototype scene](IMPL_STATUS.md#r271-local-web-client) and the [end-of-turn discard](IMPL_STATUS.md#r234-end-of-turn-discard). It does not wait for a stable profile, unlike the rest of the alpha. |
-| Current state | The scene shows one seed at a time, with fixed names and one bot. It has no setup and no save. Some card details are raw effect data, such as "window tap, type control roll, operation reroll". The texts are English sentences in the code. No test in CI runs the script of the page. |
-| Scope | One person against one bot, from the start to the victory, without the CLI. A readable sentence for each effect of the cards in the profile, for the page and for the CLI. Every text of the client comes from a key, with English as the only language, ready for the [languages](#r173-and-r27--languages). |
+| Current state | The scene shows one seed at a time, with fixed names and one bot. It has no setup and no save. Every card of the profile reads as a sentence, and every text of the page comes from a key. No test in CI runs the script of the page. |
+| Scope | Open: one person against one bot, from the start to the victory, without the CLI. New texts of the page need a key in [en.json](foursouls/text/en.json).<br>Delivered: a readable sentence for each effect of the cards in the profile, for the page and for the CLI, and a key for every text of the page, ready for the [languages](#r173-and-r27--languages). |
 | Non-goals | Artwork, more seats, the choice of profile and bots ([R27.8](#r27610--graphical-beta-and-release)), animation, and the translations. |
-| Acceptance | A whole seeded game against a bot ends in the page with a winner. The same choices in the CLI give the same digest. A test lists every card of the profile whose details still show raw data, and the list is empty. A test lists missing or unused keys. The page still reads only its seat's `Observation` and works from the keyboard. |
+| Acceptance | A whole seeded game against a bot ends in the page with a winner. The same choices in the CLI give the same digest. The two lists of the [text tests](tests/unit/test_texts.py), cards that show raw data and keys missing or unused, stay empty. The page still reads only its seat's `Observation` and works from the keyboard. |
 | Verify | The [scene tests](tests/acceptance/test_gui_scene.py), a whole game in a real browser, and both panels, which do not change. |
 | Risks | The bots may read the card text, as in [R28.1](#r281--table-facts-in-the-view), so check that their choices do not change. |
-| Complexity and evidence | M to L. One PR for the texts, then one for the whole game. |
+| Complexity and evidence | M to L. One PR for the texts, delivered, then one for the whole game. |
 
 ## NEXT
 
@@ -340,6 +340,7 @@ L. **Enter when** the [first playable table](#r2735--first-playable-table) is do
 - Keep each language in its own file. Adding a language means adding one file, with no code change.
 - A missing text falls back to English, and a check lists missing or unused keys.
 - Convert the [decision prompts](IMPL_STATUS.md#r173-damage-targets-chosen-modes-and-decision-prompts) too. Today they are English sentences written in [engine code](foursouls/engine/decision_prompts.py). Added by the maintainer on 24 December 2026.
+- Convert the texts of the offered actions, written in [actions.py](foursouls/engine/actions.py), and the CLI texts that are still in its code: menus, board rows and setup. The maintainer left the action texts to this task on 27 December 2026. The events, the card sentences and the page already read [en.json](foursouls/text/en.json).
 - The language never reaches the engine: commands, events, traces and digests are identical in every language.
 - Card names and card text stay in English until a translation source and its rights are approved.
 
@@ -589,7 +590,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R17.3 | Debug shows no physical copy ID for a source that has left the board ([render.py](foursouls/cli/render.py)). |
 | R17.3 | The CLI text can say "A roll was cancelled" without naming its owner. It happens when the attacker falls to 0 HP with the attack roll on the stack and the roll is cancelled after the next choice. Rare, with or without bots ([app.py](foursouls/cli/app.py)). |
 | R17.3 | The combat preview does not show when a shield expires. |
-| R17.3 | Some event lines show internal names such as `DeathPenaltyPaid`, in the CLI and in the page ([render.py](foursouls/cli/render.py)). Fix them with the readable texts of the [first playable table](#r2735--first-playable-table). |
+| R27.3–5 | **Rules change.** The effect texts of these cards differ from the official text, and their sentences say what the engine does. Soul Heart can also protect a monster, the official card only a player. Cursed Chest does nothing on a 6, instead of searching for a Guppy item. Sleight of Hand and The Curse have no effect. Mega Fatty heals on any damage it deals, not only on combat damage. Boom Fly and Dinga have other stats and rewards than the Base Game V2 cards, and no effect. The official Boom Fly deals 1 damage to each player when it dies, and the official Dinga doubles its rewards when it dies on an attack roll of 6. No official page was found for Attack Fly and Mulliboil. |
 | R17.3 | The hand discard in printed sequences records display names in its event payload. No production card uses it yet. |
 | R18 | A batch or scenario file does not always name the code that made it. In a game installed from the wheel, the revision is `unavailable`, or the commit of any repository that contains the environment ([diagnostics.py](foursouls/diagnostics.py)). [Saved games](IMPL_STATUS.md#r17-and-r186-save-and-resume) use a fingerprint of the files instead. |
 | R19 | The scoring bot's [description](IMPL_STATUS.md#r19-scoring-policy) of damage from its own cards leaves out two parts of the price. Damage that does not kill a monster counts as 1 cent, and on a rival's turn the rewards of a killed monster count as a loss. |
@@ -686,7 +687,7 @@ Dispositions: **Retained**, **Modified**, **Split**, **Consolidated**, **Deferre
 | R20 Trinkets | Five certified on [#82](https://github.com/alepiaz/FourSouls/pull/82). Five retained | [NEXT](#r20-r21-r22-and-r25--residual-card-families) |
 | R22 curses | Amnesia, Pain and Loss certified on [#85](https://github.com/alepiaz/FourSouls/pull/85), Greed on [#100](https://github.com/alepiaz/FourSouls/pull/100). The Blind retained | NEXT |
 | R22.2 and R22.5 rooms | Modified: back in scope by maintainer decision on 22 December 2026, as an optional deck outside Base V2 | [NEXT](#r222-and-r225--room-deck-and-first-room-cards) |
-| R23.4 timing | Completed for scheduling, setup and combat, [#26](https://github.com/alepiaz/FourSouls/pull/26) and [#30](https://github.com/alepiaz/FourSouls/pull/30). Purchase declaration completed, [#129](https://github.com/alepiaz/FourSouls/pull/129). Hand-limit choice completed (end-of-turn discard). The mandatory extra attack and the obligation ruling retained | [Follow-ups](#open-follow-ups), [decisions](#decisions) |
+| R23.4 timing | Completed for scheduling, setup and combat, [#26](https://github.com/alepiaz/FourSouls/pull/26) and [#30](https://github.com/alepiaz/FourSouls/pull/30). Purchase declaration completed, [#129](https://github.com/alepiaz/FourSouls/pull/129). Hand-limit choice completed, [#130](https://github.com/alepiaz/FourSouls/pull/130). The mandatory extra attack and the obligation ruling retained | [Follow-ups](#open-follow-ups), [decisions](#decisions) |
 | R25.1–5 and Stoney | Completed, [#45](https://github.com/alepiaz/FourSouls/pull/45), [#59](https://github.com/alepiaz/FourSouls/pull/59)–[#63](https://github.com/alepiaz/FourSouls/pull/63). Stoney certification retained | [Previous section][prev-r25], NEXT backlog |
 | R26 fixed-reward pack and I. The Magician | Completed, [#43](https://github.com/alepiaz/FourSouls/pull/43), [#44](https://github.com/alepiaz/FourSouls/pull/44). Certification retained | NEXT backlog |
 | Seven designs not ready, and Monster Manual | Retained. Chest (loot) completed, Pay To Play and Contract From Below first in NEXT, the others under the selection rule | [Readiness list](EFFECT_INVENTORY.md#other-designs) |

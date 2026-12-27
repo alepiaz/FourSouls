@@ -10,6 +10,7 @@ from foursouls.gui.session import Session
 from foursouls.hosting import new_table
 from foursouls.profiles import MIXED_EDITION_DEMO_3C
 from foursouls.saves import Setup
+from foursouls.text import text
 
 # This game soon offers a loot card with a target, an attack and a decision.
 SCENE_SEED = 9
@@ -35,14 +36,14 @@ def _serve(session: Session, *, open_browser: bool) -> None:
 
     with SceneServer(session) as server:
         for seat, link in server.links().items():
-            print(f"{seat}: {link}", flush=True)
+            print(text("program.link", player=seat, link=link), flush=True)
             if open_browser:
                 webbrowser.open(link)
-        print("Each link shows the hand of its seat. Press Ctrl+C to stop.", flush=True)
+        print(text("program.note"), flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
-            print("The game was closed.")
+            print(text("program.closed"))
 
 
 if __name__ == "__main__":
