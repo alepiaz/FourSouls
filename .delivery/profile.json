@@ -1,0 +1,16 @@
+{
+  "repository": "https://github.com/alepiaz/FourSouls",
+  "branchPrefix": "codex/four-souls-delivery/",
+  "taskId": "^R\\d{1,2}(?:\\.\\d{1,2})?(?:-[a-z0-9-]{1,48})?$",
+  "coordinationSchema": "four-souls-public-coordination/v1",
+  "reviewCategories": [
+    "rules-fidelity", "timing", "conservation", "determinism", "viewer-boundary",
+    "contracts", "tests", "docs", "scope", "other"
+  ],
+  "sensitiveCategories": ["rules-fidelity", "timing", "conservation", "determinism", "viewer-boundary"],
+  "productionPaths": ["agents/", "foursouls/"],
+  "sensitivePaths": [
+    "agents/", "foursouls/engine/", "foursouls/rulesets/", "foursouls/model/",
+    "foursouls/cards/", "foursouls/data/"
+  ]
+}
