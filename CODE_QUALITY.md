@@ -132,6 +132,10 @@ When a PR changes a card, change its design in the list:
 | In the game, not complete | `card:` with its card ID, and `gap:` with the reason in one sentence |
 | Complete | `card:`, and `tests:` with the tests in `tests/acceptance` that cover its printed abilities, stats and rewards |
 
+Add a complete design also to `BASE_GAME_V2_TRIAL` in [profiles.py](foursouls/profiles.py), the
+[trial deck](IMPL_STATUS.md#r26-trial-deck), with a sentence for each ability. A test fails while
+the two lists differ. Only a starting item waits, until its character is complete. The maintainer chooses the copies of a loot card.
+
 Then write the new count in `complete:`. The check fails when that number is higher or lower than
 the designs that count, so a card cannot be lost unseen. Lower it only with the reason in the PR.
 A registered card that is none of the 287 designs goes under `outside:`, with its edition.

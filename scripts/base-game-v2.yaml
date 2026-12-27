@@ -35,6 +35,7 @@ designs:
       - test_card_sentences.py::test_big_spider_offers_an_attack_that_can_be_skipped
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
       - test_card_sentences.py::test_a_monster_reacts_only_to_its_own_death
+      - test_sprint13_completion.py::test_real_death_grants_deck_only_attack
   b2-black_bony:
   b2-blank_card:
   b2-blank_rune:
@@ -178,12 +179,14 @@ designs:
       - test_r26_combat_death_pack.py::test_cursed_horf_damages_each_roller_of_a_two_with_its_own_damage
       - test_r26_combat_death_pack.py::test_cursed_horf_dies_to_one_hit_and_gives_three_cents
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_r26_combat_death_pack.py::test_cursed_horf_damages_an_off_turn_roller_not_the_active_player
   b2-cursed_keeper_head:
     card: CURSED_KEEPER_HEAD
     tests:
       - test_r26_cents_pack.py::test_roll_monster_moves_the_rollers_cents_on_its_face_only
       - test_r26_cents_pack.py::test_keeper_heads_reward_the_active_player_with_a_rolled_amount
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_r26_cents_pack.py::test_roll_monster_follows_the_off_turn_roller
   b2-cursed_moms_hand:
   b2-cursed_psy_horf:
     card: CURSED_PSY_HORF
@@ -270,12 +273,15 @@ designs:
     card: EYE_OF_GREED
     tests:
       - test_r26_cents_pack.py::test_eye_of_greed_pays_its_controller_for_any_players_five
+      - test_r26_cents_pack.py::test_eye_of_greed_counts_a_non_attack_roll_of_another_player
   b2-famine:
     card: FAMINE
     tests:
       - test_r26_ready_designs_pack_b.py::test_famine_death_skips_the_killers_next_turn_and_pays_loot_and_a_soul
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
       - test_card_sentences.py::test_a_monster_reacts_only_to_its_own_death
+      - test_r26_ready_designs_pack_b.py::test_famine_killed_on_a_later_turn_skips_that_turns_active_player
+      - test_r26_ready_designs_pack_b.py::test_famine_off_turn_kill_skips_the_active_player_not_the_killer
   b2-fanny_pack:
   b2-fat_bat:
     card: FAT_BAT
@@ -364,12 +370,14 @@ designs:
     tests:
       - test_r26_cents_pack.py::test_roll_monster_moves_the_rollers_cents_on_its_face_only
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_r26_cents_pack.py::test_roll_monster_follows_the_off_turn_roller
   b2-holy_keeper_head:
     card: HOLY_KEEPER_HEAD
     tests:
       - test_r26_cents_pack.py::test_roll_monster_moves_the_rollers_cents_on_its_face_only
       - test_r26_cents_pack.py::test_keeper_heads_reward_the_active_player_with_a_rolled_amount
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
+      - test_r26_cents_pack.py::test_roll_monster_follows_the_off_turn_roller
   b2-holy_moms_eye:
   b2-holy_squirt:
   b2-hopper:
@@ -589,6 +597,7 @@ designs:
     card: SHINY_ROCK
     tests:
       - test_r26_cents_pack.py::test_shiny_rock_pays_its_controller_before_the_activation_resolves
+      - test_r26_cents_pack.py::test_shiny_rock_pays_an_off_turn_activation
   b2-shop_upgrade:
     card: "SHOP_UPGRADE!"
     tests:
@@ -687,6 +696,7 @@ designs:
     tests:
       - test_card_sentences.py::test_the_d6_lets_the_roller_roll_again_and_recharges_at_the_end
       - test_r26_card_pack_1.py::test_a_character_has_its_printed_stats_and_starting_item
+      - test_dice_on_stack.py::test_attack_reroll_preserves_identity_owner_and_final_only_observer
   b2-the_dead_cat:
   b2-the_duke_of_flies:
     card: THE_DUKE_OF_FLIES
@@ -742,6 +752,7 @@ designs:
     card: WE_NEED_TO_GO_DEEPER
     tests:
       - test_card_sentences.py::test_we_need_to_go_deeper_returns_monsters_and_adds_an_attack
+      - test_sprint10_acceptance.py::test_we_need_to_go_deeper_grants_an_additional_attack
   b2-wizoob:
     card: WIZOOB
     tests:

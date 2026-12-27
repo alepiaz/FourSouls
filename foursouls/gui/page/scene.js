@@ -8,6 +8,7 @@ const byId = (id) => document.getElementById(id);
 const TEXTS = JSON.parse(byId("texts").textContent);
 const FIXED = { PASS: ["P", "page.pass"], END_TURN: ["E", "page.end_turn"] };
 
+let decks = []; // what the start offers, each with the characters to choose from
 let scene = null; // null until a game is on the screen
 let starting = false; // the start is on the screen, before a game or after one
 let picked = ""; // the place chosen first, while its target is still open
@@ -41,12 +42,31 @@ async function ask(path, action) {
   return { scene: await answer.json(), refused: answer.status === 409 };
 }
 
+function fill(list, options) {
+  list.replaceChildren(...options.map((option) => {
+    const line = make("option", option.name);
+    line.value = option.id;
+    return line;
+  }));
+}
+
+function offerCharacters() {
+  const { characters } = decks.find((deck) => deck.id === byId("deck").value);
+  fill(byId("character"), characters); // an empty list sends an empty character
+  byId("character-choice").hidden = !characters.length;
+}
+
 async function start(event) {
   event.preventDefault();
   if (busy) return;
   busy = true;
   try {
-    const answer = await ask("start", { name: byId("name").value, seed: byId("seed").value });
+    const answer = await ask("start", {
+      name: byId("name").value,
+      seed: byId("seed").value,
+      deck: byId("deck").value,
+      character: byId("character").value,
+    });
     byId("message").textContent = answer.refused ? say("page.refused") : "";
     show(answer.scene);
   } catch (error) {
@@ -229,6 +249,9 @@ function turnTo(start) {
 function show(next) {
   if (next.start) {
     byId("seed").value = next.start.seed;
+    decks = next.start.decks;
+    fill(byId("deck"), decks);
+    offerCharacters();
     turnTo(true);
     return;
   }
@@ -272,6 +295,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 byId("start").addEventListener("submit", start);
+byId("deck").addEventListener("change", offerCharacters);
 byId("again").addEventListener("click", () => {
   byId("seed").value = ""; // the same seed would give the same cards
   turnTo(true);

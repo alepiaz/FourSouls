@@ -10,15 +10,39 @@ from foursouls.engine.events import AllPlayersPassed, Event, PriorityPassed
 from foursouls.engine.game_loop import Game
 from foursouls.engine.rng import RNG
 from foursouls.model.commands import PassPriority
-from foursouls.model.refs import PlayerId
+from foursouls.model.refs import CardId, PlayerId
 from foursouls.model.rolls import RollView
 from foursouls.profiles import build_game, get_profile
 from foursouls.saves import Setup, Table
+from foursouls.text import text
+
+
+def deck_name(profile_id: str) -> str:
+    """Name a profile for the person who chooses it, with how complete it is."""
+    return text(f"profile.{profile_id}", cards=len(get_profile(profile_id).designs()))
+
+
+def deal_characters(
+    profile_id: str, seats: Sequence[str], chosen: Mapping[str, CardId], seed: int
+) -> tuple[str, ...]:
+    """Return the character of each seat: the chosen one, or one that the seed draws.
+
+    A drawn character is one that nobody chose. The draw has its own RNG, so the
+    cards and the dice of the game do not depend on it.
+    """
+    rest = [c for c in get_profile(profile_id).characters if c not in chosen.values()]
+    RNG(seed=derive_seed(seed, 0, "characters")).shuffle(rest)
+    return tuple(chosen[seat] if seat in chosen else rest.pop() for seat in seats)
 
 
 def new_table(setup: Setup) -> Table:
     """Build a new game and its bots."""
-    game = build_game(get_profile(setup.profile_id), setup.seats, seed=setup.seed)
+    game = build_game(
+        get_profile(setup.profile_id),
+        setup.seats,
+        seed=setup.seed,
+        characters=setup.characters or None,
+    )
     # Each bot draws from its own RNG, never from the one of the game.
     rngs = {
         seat: RNG(seed=derive_seed(setup.seed, 0, f"policy-{position}"))

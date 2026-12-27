@@ -6,10 +6,11 @@ import re
 import secrets
 from threading import Lock
 
+from foursouls.cards.names import pretty_name
 from foursouls.gui.scene import Scene, draw
-from foursouls.hosting import Story, advance, new_table
-from foursouls.model.refs import PlayerId
-from foursouls.profiles import MIXED_EDITION_DEMO_3C
+from foursouls.hosting import Story, advance, deal_characters, deck_name, new_table
+from foursouls.model.refs import CardId, PlayerId
+from foursouls.profiles import CHOSEN_CHARACTERS, PLAYABLE, get_profile
 from foursouls.saves import Setup, Table
 from foursouls.text import text
 
@@ -19,7 +20,7 @@ RANDOM_SEEDS = 1_000_000  # few digits, so that a person can type one again
 
 
 class StartError(Exception):
-    """A name or a seed that no game can use."""
+    """A name, a seed, a deck or a character that no game can use."""
 
 
 class Session:
@@ -99,7 +100,7 @@ class Lobby:
         session = self._session
         if session is None:
             seed = "" if self._seed is None else str(self._seed)
-            return {"revision": 0, "start": {"seed": seed}}
+            return {"revision": 0, "start": {"seed": seed, "decks": _decks()}}
         scene = session.scene(self._seat(session, chair))
         ending = {"note": session.ending(), "again": self._starts}
         return {**scene.as_dict(), "ending": ending if scene.outcome else None}
@@ -110,12 +111,14 @@ class Lobby:
             self._seat(session, chair), revision, number
         )
 
-    def start(self, name: object, seed: object) -> bool:
+    def start(
+        self, name: object, seed: object, deck: object = "", character: object = ""
+    ) -> bool:
         """Start a game against the bot, or return False while one is in progress.
 
-        Both values may be empty. A value that no game can use raises StartError.
+        Every value may be empty. A value that no game can use raises StartError.
         """
-        setup = _solo_setup(name, seed)
+        setup = _solo_setup(name, seed, deck, character)
         with self._lock:
             old = self._session
             if not self._starts or (old is not None and not old.ending()):
@@ -129,15 +132,57 @@ class Lobby:
         return session.people[self.chairs.index(chair)]
 
 
-def _solo_setup(name: object, seed: object) -> Setup:
-    if not isinstance(name, str) or not isinstance(seed, str):
-        raise StartError("a name and a seed are texts")
-    name, seed = name.strip() or "Ann", seed.strip()
+def _choices(profile_id: str) -> tuple[CardId, ...]:
+    """Return the characters that the person can choose with a profile."""
+    chosen = profile_id in CHOSEN_CHARACTERS
+    return get_profile(profile_id).characters if chosen else ()
+
+
+def _decks() -> list[dict]:
+    """List what the start of the page offers. The first one is the default."""
+    return [
+        {
+            "id": profile_id,
+            "name": deck_name(profile_id),
+            "characters": [
+                {"id": card_id, "name": pretty_name(card_id)}
+                for card_id in _choices(profile_id)
+            ],
+        }
+        for profile_id in PLAYABLE
+    ]
+
+
+def _chosen(deck: object, character: object) -> tuple[str, CardId | None]:
+    """Return the profile and the person's character, None if it assigns them."""
+    profile = PLAYABLE[0] if deck == "" else deck
+    if not isinstance(profile, str) or profile not in PLAYABLE:
+        raise StartError("no such deck")
+    offered = _choices(profile)
+    if character == "":
+        return profile, offered[0] if offered else None
+    for card_id in offered:
+        if card_id == character:
+            return profile, card_id
+    raise StartError("no such character in this deck")
+
+
+def _person(name: str) -> str:
+    name = name.strip() or "Ann"
     if len(name) > LONGEST_NAME or not name.isprintable():
         raise StartError("the name is too long or has hidden characters")
+    return name
+
+
+def _solo_setup(name: object, seed: object, deck: object, character: object) -> Setup:
+    if not isinstance(name, str) or not isinstance(seed, str):
+        raise StartError("a name and a seed are texts")
+    profile, mine = _chosen(deck, character)
+    name, seed = _person(name), seed.strip()
     if seed and not SEED.fullmatch(seed):
         raise StartError("a seed is a whole number")
     bot = "Ann" if name.casefold() == "bob" else "Bob"  # seats have different names
     number = int(seed) if seed else secrets.randbelow(RANDOM_SEEDS)
-    profile = MIXED_EDITION_DEMO_3C.profile_id
-    return Setup(profile, number, (name, bot), {bot: "scoring"})
+    seats = (name, bot)
+    dealt = deal_characters(profile, seats, {name: mine}, number) if mine else ()
+    return Setup(profile, number, seats, {bot: "scoring"}, dealt)

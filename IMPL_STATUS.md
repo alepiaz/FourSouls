@@ -240,10 +240,38 @@ One number says how much of Base Game V2 is in the game, like code coverage. On 
 - **Registered cards.** There are 130. The list links 122 of them to a design. The other 8 are cards of other sets, or have no official page.
 - **In the game, not complete.** 14 designs: five with other data or a missing effect (Cursed Chest, Boom Fly, Dinga, Sleight of Hand, The Curse), Guppy's Head and Guppy's Paw without an effect, Cain and Eve, two 3+ player cards (Razor Blade, Remote Detonator) and the three bonus souls. The list gives the reason for each.
 - **Maintainer decisions of 27 December 2026.** Conjoined Fatty counts. A 3+ player card counts when setup removes it from a game of two. A bonus soul counts when it is settled who claims it if two players qualify together. A character counts when its starting item does. Mega Fatty, Keeper Head and Scolex count: they react to any damage they deal, but they only ever deal combat damage.
-- **How the start was checked.** Titles, stats and rewards of the linked cards were compared with their official pages. Then trials outside the repository changed the loot, treasure and monster files, one value or one condition of a counted card at a time, and ran only the tests that the list names for it. They noticed every printed number and condition. What they missed is technical, such as the check that the monster is in its slot. The trials found missing tests, so there are [new ones](tests/acceptance/test_card_sentences.py): one for the printed stats and reward of all 45 counted monsters, and some for the limits of an ability, such as a monster that must react only to its own death.
+- **How the start was checked.** Titles, stats and rewards of the linked cards were compared with their official pages. Then trials outside the repository changed the loot, treasure and monster files, one value or one condition of a counted card at a time, and ran only the tests that the list names for it. They did not cover every event and target: for ten cards the list left out a test of a part of the ability, such as who pays when a roll is made on another player's turn. Those tests existed and are now in the list. On the ten cards 53 trials then changed the numbers, faces, events, targets and effects, and the named tests noticed 48. The other five change no game: the check that a roll monster is in its slot, on four cards, and Famine's target when it names the killer, because the engine records the active player as the killer. The first trials found missing tests, so there are [new ones](tests/acceptance/test_card_sentences.py): one for the printed stats and reward of all 45 counted monsters, and some for the limits of an ability, such as a monster that must react only to its own death.
 - **In CI.** The unit tests fail in the `pytest` and `static-and-coverage` jobs when a counted card or a whole test function disappears. They also fail when a counted monster leaves the test of the stats and rewards. The `pytest` job also prints the number, which takes about a second locally.
 
 **Limits.** The command knows that a test function exists. It does not know whether that test is good, is skipped, or lost the one case that uses the card, and it does not read the official texts. It checks the number written in the list, so lowering that number is possible, but only with a visible change that a reviewer sees. [How to change the list](CODE_QUALITY.md#card-coverage)
+
+### R26 trial deck
+
+`base-game-v2-trial` is a [game profile](#r234-and-r18-game-profiles) with every complete Base Game V2 design and no other card: 108 of the 287, so it is partial. A person chooses it at the start, in the CLI or in the page. The demo deck stays the default there, and diagnostics and batches keep their own.
+
+| Part | Cards |
+|---|---|
+| Loot | 42 cards of 18 designs. 24 are coins |
+| Treasures | 25, one of each |
+| Monster deck | 57, one of each: 45 monsters, 8 events and 4 curses |
+| Characters | Isaac, Maggy, Judas and Lilith, with their starting items |
+| Start | 3¢, three loot cards, two shop slots, two monster slots |
+
+- **Copies.** The maintainer chose them on 27 December 2026. They are not the official distribution, and the deck is not balanced.
+- **Only complete cards.** A test compares the profile with the [card coverage](#r26-card-coverage) in both directions. The only card that may be missing is a starting item whose character is not complete. So a card pack that completes a design [adds it here too](CODE_QUALITY.md#card-coverage).
+- **Characters.** Each person chooses one, and no two seats share it. The seed draws those of the bots among the others, with an RNG of its own, so the choice changes no shuffle. `build_game(..., characters=...)` does the same from code. A saved game keeps the characters.
+- **Texts.** Every card of the deck has [sentences](#r273-5-texts-of-the-cards-and-of-the-page), and none shows rule data.
+
+**Games.** Master seed 0, games 0–99, scoring bot on both seats, 4,000-command cap: 100 wins (P1 54, P2 46), no caps or errors, 201,428 commands, between 835 and 3,927 for each game. The SHA-256 of `games.jsonl` is `7b98f7669e5161a1e963ff44c892992afb93ee62bf6f11e73fe062d2d729d511`. With three seats, 25 games of 25 were won, with a median of 3,502 commands. With four seats, 15 of 15 were won, but three needed more than 8,000 commands and the longest 20,829. Nothing here measures the strength of a card.
+
+**Limits.**
+
+- The scoring bot does not read many of these cards. In the 100 games it never played I. The Magician, and never activated Chaos, Decoy, Godhead, Lucky Foot, Mini Mush, No!, Sack Head or Spoon Bender, although it had them.
+- The deck has twelve souls. With four seats all of them can be taken while nobody has four, and that game would never end. It did not happen in these games.
+- A change to the profile makes older saves unusable, like any change to the package.
+- `--two-people` in the page still plays the demo deck.
+
+[Acceptance tests](tests/acceptance/test_trial_deck.py) · [Test of the card list](tests/unit/test_card_coverage.py)
 
 ### R26 fixed-reward monster pack
 
@@ -297,7 +325,7 @@ Only the owner of a choice receives its `DecisionView`. Every choice of a produc
 
 ### R17 bot seats in the CLI
 
-At setup each seat goes to a person or to one of the policies in [registry.py](agents/registry.py). One seat must be a person, so the last one is not offered to a bot when all the others have one. `run(game, bots={...})` does the same for a game built from code.
+At setup a person first chooses the cards: the demo deck, which is the default, or the [trial deck](#r26-trial-deck). Then each seat goes to a person or to one of the policies in [registry.py](agents/registry.py). One seat must be a person, so the last one is not offered to a bot when all the others have one. `run(game, bots={...})` does the same for a game built from code.
 
 - **What a bot gets.** Its own seat's `Observation`, with the offered commands, like in a batch. Its RNG is separate from the one of the game. The seed comes from the game seed and the seat position, so the same setup and the same choices repeat the game.
 - **Handoff.** With two or more people, the terminal asks for it before the first prompt and at each change from one person to another. With one person it never appears.
@@ -316,7 +344,7 @@ A game that was set up in the terminal saves itself at the end of every turn, al
 - **One file for each game.** Every save replaces the one before. A game continued with `--load` goes on saving to the file it came from. A finished game keeps the save of its last completed turn, and the game never deletes a file.
 - **When a save fails.** The game goes on. The reason stays on screen at every prompt until a save works, and the next turn tries again.
 
-- **What the file holds.** The profile ID, the seed, the seats and their bots, every command with its seat, the state of each bot's RNG, a digest of the game state, a fingerprint of the code and a checksum of the file. [Format and replay](foursouls/saves.py)
+- **What the file holds.** The profile ID, the seed, the seats and their bots, the characters if they were chosen, every command with its seat, the state of each bot's RNG, a digest of the game state, a fingerprint of the code and a checksum of the file. [Format and replay](foursouls/saves.py)
 - **Loading.** The game is built again and every command is played again, only if the game offers it. The bots are not asked again. Then the state digest must match. Nothing is shown before that check.
 - **After loading.** The person who had to choose sees the same screen, with the events they had yet to read. With two or more people, the terminal first asks for that person.
 - **Refused files.** A damaged file, another file format, a profile that does not exist, or different game code. The CLI prints the reason and exits with code 2.
@@ -353,15 +381,16 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 
 ### R27.3-5 whole game in the page
 
-One person plays the scoring bot from the start to the victory without the CLI, on `mixed-edition-demo-3c`.
+One person plays the scoring bot from the start to the victory without the CLI, on `mixed-edition-demo-3c` or on the [trial deck](#r26-trial-deck).
 
 - **Start.** The page asks for a name of up to 20 characters and a seed of up to 15 digits. Both are optional. An empty name is Ann. An empty seed is a random number below one million. Any other value is refused with a message, and nothing starts. The same goes for a name with hidden characters, such as those that join emoji or some Persian letters. `--seed` accepts the same seeds.
+- **Cards.** The page also asks for the deck, and the demo deck is the default. With the trial deck it asks for the person's character. The seed draws the bot's.
 - **Seats.** The person sits first and plays the first turn, as in the CLI. The bot is Bob, or Ann if the person is called Bob.
 - **The seed is secret until the end.** With the seed and the code, anyone can work out the hidden cards. So the page receives it only when the game is over. The exception is a seed given with `--seed`, which fills the start screen.
 - **End.** The page shows the winner, the turn and the seed above the final table, and a button for a new game. The keyboard focus goes to the result and not to the button, so a last Enter does not leave the final table.
 - **One game at a time.** A second start during a game is refused and shows the game in progress. The number of the scene goes on from one game to the next, so an old page cannot act in the new game.
-- **Same game as the CLI.** The same names, seed and choices give the same commands and the same final digest.
-- **Two people.** With `--two-people` the game starts at once, with Ann and Bob, and the page cannot start another.
+- **Same game as the CLI.** The same cards, names, seed and choices give the same commands and the same final digest.
+- **Two people.** With `--two-people` the game starts at once, with Ann and Bob and the demo deck, and the page cannot start another.
 - **Errors.** The page refuses a name or a seed that it cannot use. Any other error inside the game is a fault, so its traceback appears in the terminal.
 
 **Limits.** The page does not save the game. Closing the program loses it, but reloading or closing the page does not. Saves are part of [R27.8](ROADMAP.md#r27610--graphical-beta-and-release), by maintainer decision on 27 December 2026. Whole games were played in Edge on Windows with the keyboard only. No test in CI runs the script of the page yet.
@@ -378,7 +407,7 @@ Every card of the named profiles reads as a sentence, in the page and in the CLI
 | [text/](foursouls/text/__init__.py) | `text(key, **values)` fills a text. An unknown key is an error. `word(family, value)` names a value of the engine and falls back to the value itself, so a new value never stops a game. |
 | [cards.py](foursouls/text/cards.py) | Turns the rule data of a `CardView` into sentences. |
 
-- **Two kinds of sentence.** A simple effect, such as `gain_cents`, has one template for its type, filled from the data. An ability with a condition has a sentence written for its `ability_id`, with its numbers from the data.
+- **Two kinds of sentence.** A simple effect, such as `gain_cents`, has one template for its type, filled from the data. An ability with a condition, or with instructions of its own, has a sentence written for its `ability_id`, with its numbers from the data.
 - **A changed rule.** [ability_sentences.json](tests/unit/fixtures/ability_sentences.json) holds the rule that was read when each ability sentence was written. If the rule changes in anything but the numbers that the sentence shows, a test fails until someone reads the sentence again.
 - **An unexpected field.** An effect with a field that no template knows keeps its raw data. It never gets the sentence of a simpler effect. Cards outside the profiles can still show raw data.
 - **What the engine does.** The sentences describe the engine, also where the official text differs. The [follow-ups](ROADMAP.md#open-follow-ups) list the differences found.
@@ -528,9 +557,9 @@ After correctness gates, at R15/R17/R18 compare median commands/s, games/s, cap 
 
 [profiles.py](foursouls/profiles.py) defines a new game except for its RNG seed: ordered decks with counts, seats, characters by seat, starting seat, starting hand, shop and monster slots, and starting cents. `build_game()` turns a profile and a seed into a game through `setup_game()`. Deck order and counts fix the physical card IDs, and the shuffles consume the RNG in their previous order.
 
-Two profiles are registered, with the same decks, seats and characters. `mixed-edition-demo` starts at 0¢: `build_demo_game()` builds it, and it is the default for diagnostics and capture and the profile of the fixed panel. `mixed-edition-demo-3c` starts at 3¢, and new interactive CLI games use it. `python -m foursouls.diagnostics` and `python -m foursouls.scenario capture` accept `--profile ID`. Replay reads the ID from the trace, whose format is still version 1. An unknown ID is rejected before setup. The diagnostic report names the profile ID and its starting cents. Callers of `setup_game()` keep the balances of the state they pass.
+Three profiles are registered. The two demo profiles have the same decks, seats and characters. `mixed-edition-demo` starts at 0¢: `build_demo_game()` builds it, and it is the default for diagnostics and capture and the profile of the fixed panel. `mixed-edition-demo-3c` starts at 3¢, and is the default of new interactive games. The third is the [trial deck](#r26-trial-deck). `python -m foursouls.diagnostics` and `python -m foursouls.scenario capture` accept `--profile ID`. Replay reads the ID from the trace, whose format is still version 1. An unknown ID is rejected before setup. The diagnostic report names the profile ID and its starting cents. Callers of `setup_game()` keep the balances of the state they pass.
 
-A profile assigns characters by seat. It does not follow the official setup, and it has no fields for bonus souls or rooms. [Tests](tests/unit/test_profiles.py)
+A profile assigns characters by seat, unless `build_game()` receives others of the same profile. It does not follow the official setup, and it has no fields for bonus souls or rooms. [Tests](tests/unit/test_profiles.py)
 
 ### Expected values of the fixed panel
 

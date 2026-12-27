@@ -278,7 +278,7 @@ def test_server_plays_an_offer_once_and_refreshes_an_old_view(server):
     for wrong in ("[]", "{", "\xff"):
         assert ask(server, "POST", "/act", body=wrong, **key)[0].status == 400
     assert ask(server, "POST", "/act", body="{}", **key)[0].status == 409
-    assert ask(server, "POST", "/act", body=" " * 201, **key)[0].status == 413
+    assert ask(server, "POST", "/act", body=" " * 301, **key)[0].status == 413
     assert ask(server, "GET", "/../session.py")[0].status == 404
 
 
@@ -291,9 +291,10 @@ def test_page_runs_only_its_own_files_and_names_every_control(server):
     assert "innerHTML" not in script and "aria-label" in script
 
 
-def begin(server, name="", seed=""):
+def begin(server, name="", seed="", **choices):
     """Ask for a new game, as the start of the page does."""
-    body = json.dumps({"name": name, "seed": seed}, ensure_ascii=False).encode()
+    wish = {"name": name, "seed": seed, **choices}
+    body = json.dumps(wish, ensure_ascii=False).encode()
     (key,) = server.keys
     return ask(
         server, "POST", "/start", body=body, X_Seat_Key=key, Origin=server.origin
@@ -313,8 +314,18 @@ def play_on(server, commands=2_000, player=choose_command):
     return json.loads(ask(server, "GET", "/scene", X_Seat_Key=key)[1])
 
 
-@pytest.mark.parametrize("seed", [3, 12])
-def test_a_game_of_the_page_is_the_same_game_in_the_cli(seed, monkeypatch, tmp_path):
+@pytest.mark.parametrize(
+    ("seed", "choices", "deck", "character"),
+    [
+        (3, {}, "", []),
+        (12, {"deck": "mixed-edition-demo-3c", "character": ""}, "1", []),
+        (5, {"deck": "base-game-v2-trial", "character": "LILITH"}, "2", ["4"]),
+    ],
+    ids=["default", "demo", "trial"],
+)
+def test_a_game_of_the_page_is_the_same_game_in_the_cli(
+    seed, choices, deck, character, monkeypatch, tmp_path
+):
     chosen = []
 
     def choose(view, *, debug=False):
@@ -322,7 +333,7 @@ def test_a_game_of_the_page_is_the_same_game_in_the_cli(seed, monkeypatch, tmp_p
         return next(a for a in view.actions if a.command == command)
 
     with serving(Lobby()) as server:
-        assert begin(server, " Zoe ", f" {seed} ")[0].status == 200
+        assert begin(server, " Zoe ", f" {seed} ", **choices)[0].status == 200
         last = play_on(server, player=scoring_policy(RNG(1)))
         page = server.lobby._session._table
     assert re.fullmatch(r"Game over\. (Zoe|Bob) wins!", last["outcome"])
@@ -330,7 +341,7 @@ def test_a_game_of_the_page_is_the_same_game_in_the_cli(seed, monkeypatch, tmp_p
     assert last["ending"]["again"] and not last["offers"]
 
     player = scoring_policy(RNG(1))
-    answers = iter(["2", "Zoe", "", "Bob", "scoring", str(seed)])
+    answers = iter([deck, "2", "Zoe", "", *character, "Bob", "scoring", str(seed)])
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
@@ -349,7 +360,14 @@ def test_the_page_starts_one_game_at_a_time():
     with serving(Lobby(seed=3)) as server:
         (key,) = server.keys
         first = json.loads(ask(server, "GET", "/scene", X_Seat_Key=key)[1])
-        assert first == {"revision": 0, "start": {"seed": "3"}}
+        assert first["revision"] == 0 and first["start"]["seed"] == "3"
+        demo, trial = first["start"]["decks"]
+        assert (demo["id"], demo["characters"]) == ("mixed-edition-demo-3c", [])
+        assert trial["name"].startswith(
+            "Base Game V2 trial deck, partial: 108 of the 287"
+        )
+        names = [character["name"] for character in trial["characters"]]
+        assert names == ["Isaac", "Maggy", "Judas", "Lilith"]
         act_early = json.dumps({"revision": 0, "number": 0})
         headers = {"X_Seat_Key": key, "Origin": server.origin}
         assert ask(server, "POST", "/act", body=act_early, **headers)[0].status == 409
@@ -396,9 +414,25 @@ def test_only_usable_names_and_seeds_start_a_game():
             ("", 3),
         ):
             assert begin(server, name, seed)[0].status == 400
+        for choices in (
+            {"deck": "mixed-edition-demo"},  # registered, but not offered
+            {"deck": "base-game-v2-trial", "character": "EVE"},
+            {"deck": "base-game-v2-trial", "character": ["ISAAC"]},
+            {"character": "ISAAC"},  # the demo deals its characters by seat
+            {"deck": None},
+            {"deck": ["base-game-v2-trial"]},
+        ):
+            assert begin(server, **choices)[0].status == 400
         assert server.lobby.screen("You")["revision"] == 0
-        answer, body = begin(server, "\U0001f600" * 20, "-999999999999999")
-        assert answer.status == 200 and json.loads(body)["you"] == "\U0001f600" * 20
+        # The longest values that the page can send.
+        choices = {"deck": "base-game-v2-trial", "character": "MAGDALENE"}
+        answer, body = begin(server, "\U0001f600" * 20, "-999999999999999", **choices)
+        screen = json.loads(body)
+        assert answer.status == 200 and screen["you"] == "\U0001f600" * 20
+        assert {card["name"] for card in screen["players"][0]["cards"]} == {
+            "Maggy",
+            "Yum Heart",
+        }
 
 
 @pytest.mark.parametrize("path", ["/start", "/act"])

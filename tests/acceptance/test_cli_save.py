@@ -21,9 +21,9 @@ from foursouls.scenario import _matching_commands
 
 ROOT = Path(foursouls.__file__).parents[1]
 # Short games, so that several of them can be played to the end.
-BOT_TABLE = ["2", "Ann", "", "Bot", "scoring", "3"]
-PEOPLE = ["2", "Ann", "", "Ben", "", "11"]
-THREE_SEATS = ["3", "Ann", "", "Bot", "scoring", "Cat", "", "3"]
+BOT_TABLE = ["", "2", "Ann", "", "Bot", "scoring", "3"]
+PEOPLE = ["", "2", "Ann", "", "Ben", "", "11"]
+THREE_SEATS = ["", "3", "Ann", "", "Bot", "scoring", "Cat", "", "3"]
 
 
 class Player:
@@ -121,6 +121,18 @@ def test_a_resumed_game_goes_on_like_one_never_stopped(monkeypatch, tmp_path, an
         assert rest.shown[:40] == whole.shown[stop : stop + 40]
         assert rest.digest == whole.digest
         assert rest.tables[0].moves == whole.tables[0].moves
+
+
+def test_a_game_with_chosen_characters_goes_on_after_a_load(monkeypatch, tmp_path):
+    answers = ["2", "2", "Ann", "", "3", "Bot", "scoring", "11"]
+    first = saved(monkeypatch, tmp_path / "trial.json", answers, quit_at=40)
+    setup = first.tables[0].setup
+    assert setup.profile_id == "base-game-v2-trial"
+    assert setup.characters[0] == "JUDAS" != setup.characters[1]
+    second = load(monkeypatch, tmp_path / "trial.json", quit_at=0)
+    assert second.tables[0].setup == setup
+    assert second.views[0] == first.views[-1]
+    assert second.digest == first.digest
 
 
 def test_loading_gives_the_saved_state_and_bot_rngs(monkeypatch, tmp_path):
@@ -496,7 +508,7 @@ UPDATED_DURING_THE_GAME = """
 import builtins, pathlib, sys
 from foursouls.cli import app
 
-answers = iter(["2", "Ann", "", "Bot", "scoring", "3", "q"])
+answers = iter(["", "2", "Ann", "", "Bot", "scoring", "3", "q"])
 menu = app.prompt_action
 
 def choose(*args, **options):

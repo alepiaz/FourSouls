@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from foursouls.profiles import BASE_GAME_V2_TRIAL
 from tests.acceptance.test_card_sentences import MONSTERS as TESTED_MONSTERS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,6 +49,15 @@ def test_the_stats_and_reward_of_every_counted_monster_are_tested(cards):
     }
     counted = {d.card for d in COVERAGE["complete_designs"](cards).values()}
     assert {row[0] for row in TESTED_MONSTERS} == counted & monsters
+
+
+def test_the_trial_deck_holds_every_complete_design_and_no_other_card(cards):
+    complete = {d.card for d in COVERAGE["complete_designs"](cards).values()}
+    # A starting item is in no deck, so it cannot be played before its character.
+    waiting = {i for owner, i in STARTING_ITEMS.items() if owner not in complete}
+    trial = BASE_GAME_V2_TRIAL.designs()
+    assert trial - complete == set(), "not complete, so not in the trial deck"
+    assert complete - trial - waiting == set(), "complete, so the trial deck needs it"
 
 
 def test_a_design_listed_twice_is_rejected(tmp_path):

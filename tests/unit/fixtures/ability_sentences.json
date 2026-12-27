@@ -42,6 +42,22 @@
       ]
     }
   },
+  "bloody_penny_loot": {
+    "sentence": "Each time a player dies, you draw a loot card before they pay the death penalty.",
+    "rule": {
+      "ability_id": "bloody_penny_loot",
+      "kind": "triggered",
+      "trigger": {
+        "event_type": "PlayerDied"
+      },
+      "effects": [
+        {
+          "type": "draw_controller_loot"
+        }
+      ],
+      "conditions": []
+    }
+  },
   "bony_attack_bonus": {
     "sentence": "Each time an attack roll is {value}, this gets {attack_delta} attack until the end of the turn.",
     "rule": {
@@ -75,6 +91,63 @@
       ]
     }
   },
+  "breakfast_max_hp": {
+    "sentence": "You have {max_hp_delta} maximum HP.",
+    "rule": {
+      "ability_id": "breakfast_max_hp",
+      "kind": "static",
+      "effects": [
+        {
+          "type": "modify_controller_stats",
+          "max_hp_delta": "{max_hp_delta}"
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "cains_eye_start": {
+    "sentence": "At the start of your turn, look at the top card of the loot deck. You may put it on the bottom.",
+    "rule": {
+      "ability_id": "cains_eye_start",
+      "kind": "triggered",
+      "trigger": {
+        "event_type": "TurnStarted"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "look_and_bottom",
+          "deck": "loot",
+          "count": 1,
+          "optional": true
+        }
+      ]
+    }
+  },
+  "cancel": {
+    "sentence": "Cancel an activated ability of an item.",
+    "rule": {
+      "ability_id": "cancel",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "cancel_stack_item"
+        }
+      ],
+      "cancellation_scope": "item_activation",
+      "conditions": []
+    }
+  },
   "carrion_queen_prevent_combat_damage": {
     "sentence": "This takes no combat damage on attack rolls of {values}.",
     "rule": {
@@ -100,6 +173,185 @@
       "effects": [
         {
           "type": "prevent_event"
+        }
+      ]
+    }
+  },
+  "champion_belt_extra_attack": {
+    "sentence": "You may attack an additional time on your turn.",
+    "rule": {
+      "ability_id": "champion_belt_extra_attack",
+      "kind": "static",
+      "effects": [
+        {
+          "type": "modify_controller_limits",
+          "attacks_delta": 1
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "champion_belt_first_attack": {
+    "sentence": "You have {attack_delta} attack for your first attack roll each turn.",
+    "rule": {
+      "ability_id": "champion_belt_first_attack",
+      "kind": "static",
+      "conditions": [
+        {
+          "type": "attack_roll_occurrence"
+        }
+      ],
+      "effects": [
+        {
+          "type": "modify_controller_stats",
+          "attack_delta": "{attack_delta}"
+        }
+      ]
+    }
+  },
+  "chub_attack_roll_heal": {
+    "sentence": "Each time the attacking player rolls a {value} on an attack against this, this heals {amount} HP.",
+    "rule": {
+      "ability_id": "chub_attack_roll_heal",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "CombatRollResult"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "event_target_is_ability_source"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "targets": [
+        {
+          "type": "source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "heal_source",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "curse_of_amnesia_discard_loot": {
+    "sentence": "At the end of its controller's turn, they discard two loot cards.",
+    "rule": {
+      "ability_id": "curse_of_amnesia_discard_loot",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "TurnEnding"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "targets": [
+        {
+          "type": "controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "discard_loot_from_hand"
+        },
+        {
+          "type": "discard_loot_from_hand"
+        }
+      ]
+    }
+  },
+  "curse_of_greed_lose": {
+    "sentence": "At the end of its controller's turn, they lose {amount}¢.",
+    "rule": {
+      "ability_id": "curse_of_greed_lose",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "TurnEnding"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "targets": [
+        {
+          "type": "controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "lose_cents",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "curse_of_loss_destroy_soul": {
+    "sentence": "When its controller dies, they destroy a soul they control.",
+    "rule": {
+      "ability_id": "curse_of_loss_destroy_soul",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "PlayerDied"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "targets": [
+        {
+          "type": "controller"
+        },
+        {
+          "type": "chosen_soul"
+        }
+      ],
+      "effects": [
+        {
+          "type": "destroy_soul"
+        }
+      ]
+    }
+  },
+  "curse_of_pain_damage": {
+    "sentence": "At the start of its controller's turn, they take {amount} damage.",
+    "rule": {
+      "ability_id": "curse_of_pain_damage",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "TurnStarted"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "targets": [
+        {
+          "type": "controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "deal_damage",
+          "amount": "{amount}"
         }
       ]
     }
@@ -133,6 +385,221 @@
       ]
     }
   },
+  "cursed_horf_roll_damage": {
+    "sentence": "Each time a player rolls a {value}, they take {amount} damage.",
+    "rule": {
+      "ability_id": "cursed_horf_roll_damage",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "RollFinalized"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "targets": [
+        {
+          "type": "triggering_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "deal_damage",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "cursed_keeper_head_roll_lose": {
+    "sentence": "Each time a player rolls a {value}, they lose {amount}¢.",
+    "rule": {
+      "ability_id": "cursed_keeper_head_roll_lose",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "RollFinalized"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "targets": [
+        {
+          "type": "triggering_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "lose_cents",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "cursed_psy_horf_item_damage": {
+    "sentence": "Each time a player activates an item, they take {amount} damage.",
+    "rule": {
+      "ability_id": "cursed_psy_horf_item_damage",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "ItemActivated"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        }
+      ],
+      "targets": [
+        {
+          "type": "triggering_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "deal_damage",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "curved_horn_first_attack": {
+    "sentence": "You have {attack_delta} attack for your first attack roll each turn.",
+    "rule": {
+      "ability_id": "curved_horn_first_attack",
+      "kind": "static",
+      "conditions": [
+        {
+          "type": "attack_roll_occurrence"
+        }
+      ],
+      "effects": [
+        {
+          "type": "modify_controller_stats",
+          "attack_delta": "{attack_delta}"
+        }
+      ]
+    }
+  },
+  "daddy_long_legs_attack_roll_evasion": {
+    "sentence": "Each time the attacking player rolls a {value} on an attack against this, each monster gets {evade_delta} evasion until the end of the turn.",
+    "rule": {
+      "ability_id": "daddy_long_legs_attack_roll_evasion",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "CombatRollResult"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "event_target_is_ability_source"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "targets": [
+        {
+          "type": "all_monsters",
+          "stage": "resolution"
+        }
+      ],
+      "effects": [
+        {
+          "type": "modify_monster_group_stats",
+          "evade_delta": "{evade_delta}"
+        }
+      ]
+    }
+  },
+  "dank_globin_death_discard": {
+    "sentence": "When this dies, the active player chooses a player. That player discards two loot cards.",
+    "rule": {
+      "ability_id": "dank_globin_death_discard",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "targets": [
+        {
+          "type": "chosen_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "discard_loot_from_hand"
+        },
+        {
+          "type": "discard_loot_from_hand"
+        }
+      ]
+    }
+  },
+  "death_kill_player": {
+    "sentence": "When this dies, the active player kills a player.",
+    "rule": {
+      "ability_id": "death_kill_player",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "targets": [
+        {
+          "type": "chosen_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "kill_player"
+        }
+      ]
+    }
+  },
+  "dinner_max_hp": {
+    "sentence": "You have {max_hp_delta} maximum HP.",
+    "rule": {
+      "ability_id": "dinner_max_hp",
+      "kind": "static",
+      "effects": [
+        {
+          "type": "modify_controller_stats",
+          "max_hp_delta": "{max_hp_delta}"
+        }
+      ],
+      "conditions": []
+    }
+  },
   "dry_baby_damage_limit": {
     "sentence": "Damage you would take is reduced to {maximum}.",
     "rule": {
@@ -145,6 +612,126 @@
         }
       ],
       "conditions": []
+    }
+  },
+  "duke_of_flies_prevent_damage": {
+    "sentence": "Each time this would take damage, the active player rolls a die. On a {face}, that damage is prevented.",
+    "rule": {
+      "ability_id": "duke_of_flies_prevent_damage",
+      "kind": "replacement",
+      "trigger": {
+        "type": "event",
+        "event_type": "DamageWouldBeDealt"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "event_target_is_ability_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "prevent_damage_on_roll",
+          "face": "{face}"
+        }
+      ]
+    }
+  },
+  "empty_vessel_empty_hand": {
+    "sentence": "While you have {value} loot cards in your hand, you have {attack_delta} attack.",
+    "rule": {
+      "ability_id": "empty_vessel_empty_hand",
+      "kind": "static",
+      "conditions": [
+        {
+          "type": "controller_resource_equals",
+          "resource": "hand_size",
+          "value": "{value}"
+        }
+      ],
+      "effects": [
+        {
+          "type": "modify_controller_stats",
+          "attack_delta": "{attack_delta}"
+        }
+      ]
+    }
+  },
+  "empty_vessel_no_cents": {
+    "sentence": "While you have {value}¢, you have +{amount} to attack rolls.",
+    "rule": {
+      "ability_id": "empty_vessel_no_cents",
+      "kind": "static",
+      "conditions": [
+        {
+          "type": "controller_resource_equals",
+          "resource": "cents",
+          "value": "{value}"
+        }
+      ],
+      "effects": [
+        {
+          "type": "modify_attack_roll",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "eye_of_greed_gain": {
+    "sentence": "Each time a player rolls a {value}, you gain {amount}¢.",
+    "rule": {
+      "ability_id": "eye_of_greed_gain",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "RollFinalized"
+      },
+      "conditions": [
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "targets": [
+        {
+          "type": "controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "gain_cents",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "famine_skip_turn": {
+    "sentence": "When this dies, the active player skips their next turn.",
+    "rule": {
+      "ability_id": "famine_skip_turn",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "targets": [
+        {
+          "type": "active_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "skip_turn"
+        }
+      ]
     }
   },
   "gaper_forced_attack": {
@@ -169,6 +756,106 @@
         {
           "type": "grant_deck_attack",
           "required": true
+        }
+      ]
+    }
+  },
+  "golden_horseshoe_start": {
+    "sentence": "At the start of your turn, look at the top card of the treasure deck. You may put it on the bottom.",
+    "rule": {
+      "ability_id": "golden_horseshoe_start",
+      "kind": "triggered",
+      "trigger": {
+        "event_type": "TurnStarted"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "look_and_bottom",
+          "deck": "treasure",
+          "count": 1,
+          "optional": true
+        }
+      ]
+    }
+  },
+  "greedling_death_lose": {
+    "sentence": "When this dies, the active player chooses a player. That player loses {amount}¢.",
+    "rule": {
+      "ability_id": "greedling_death_lose",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "targets": [
+        {
+          "type": "chosen_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "lose_cents",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "greeds_gullet_gain": {
+    "sentence": "Each time you die, you gain {amount}¢ before you pay the death penalty.",
+    "rule": {
+      "ability_id": "greeds_gullet_gain",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "PlayerDied"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "targets": [
+        {
+          "type": "controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "gain_cents",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "hanger_death_expand_shop": {
+    "sentence": "When this dies, the shop gets one more slot.",
+    "rule": {
+      "ability_id": "hanger_death_expand_shop",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "expand_slots",
+          "slots": "shop"
         }
       ]
     }
@@ -217,6 +904,131 @@
       }
     }
   },
+  "holy_dinga_heal_roller": {
+    "sentence": "Each time a player rolls a {value}, they heal {amount} HP.",
+    "rule": {
+      "ability_id": "holy_dinga_heal_roller",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "RollFinalized"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "targets": [
+        {
+          "type": "triggering_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "heal",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "holy_dip_roll_gain": {
+    "sentence": "Each time a player rolls a {value}, they gain {amount}¢.",
+    "rule": {
+      "ability_id": "holy_dip_roll_gain",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "RollFinalized"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "targets": [
+        {
+          "type": "triggering_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "gain_cents",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "holy_keeper_head_roll_gain": {
+    "sentence": "Each time a player rolls a {value}, they gain {amount}¢.",
+    "rule": {
+      "ability_id": "holy_keeper_head_roll_gain",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "RollFinalized"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "targets": [
+        {
+          "type": "triggering_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "gain_cents",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "hopper_prevent_six": {
+    "sentence": "This takes no combat damage on attack rolls of {value}.",
+    "rule": {
+      "ability_id": "hopper_prevent_six",
+      "kind": "replacement",
+      "trigger": {
+        "type": "event",
+        "event_type": "DamageWouldBeDealt"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "event_target_is_ability_source"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "effects": [
+        {
+          "type": "prevent_event"
+        }
+      ]
+    }
+  },
   "horf_extra_miss_damage": {
     "sentence": "On an attack roll of {value}, this deals {delta} combat damage.",
     "rule": {
@@ -245,6 +1057,109 @@
           "delta": "{delta}"
         }
       ]
+    }
+  },
+  "i_can_see_forever_look": {
+    "sentence": "When this enters play, the active player looks at the top {count} cards of the loot deck, puts them back in any order, then draws a loot card.",
+    "rule": {
+      "ability_id": "i_can_see_forever_look",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "EventEntered"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "reorder",
+          "deck": "loot",
+          "count": "{count}"
+        },
+        {
+          "type": "draw_controller_loot"
+        }
+      ]
+    }
+  },
+  "inspect_and_swap": {
+    "sentence": "Look at a player's hand. You may swap a card from your hand with one of theirs.",
+    "rule": {
+      "ability_id": "inspect_and_swap",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "hand_operation",
+          "operation": "look_and_swap"
+        }
+      ],
+      "target_type": "player",
+      "conditions": []
+    }
+  },
+  "keeper_head_damage_lose": {
+    "sentence": "Each time this deals damage to a player, they lose {amount}¢.",
+    "rule": {
+      "ability_id": "keeper_head_damage_lose",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "DamageDealt"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "event_source_is_ability_source"
+        },
+        {
+          "type": "positive_damage"
+        }
+      ],
+      "targets": [
+        {
+          "type": "trigger_target"
+        }
+      ],
+      "effects": [
+        {
+          "type": "lose_cents",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "loot_and_return": {
+    "sentence": "Draw a loot card, then put a card from your hand on top of the loot deck.",
+    "rule": {
+      "ability_id": "loot_and_return",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "draw_controller_loot"
+        },
+        {
+          "type": "hand_operation",
+          "operation": "put_on_deck"
+        }
+      ],
+      "conditions": []
     }
   },
   "meat_attack_roll": {
@@ -295,6 +1210,140 @@
       ]
     }
   },
+  "mulliboom_death_damage": {
+    "sentence": "When this dies, the active player deals {amount} damage to a player.",
+    "rule": {
+      "ability_id": "mulliboom_death_damage",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "targets": [
+        {
+          "type": "chosen_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "deal_damage",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "mulligan_death_expand_monster": {
+    "sentence": "When this dies, there is one more monster slot.",
+    "rule": {
+      "ability_id": "mulligan_death_expand_monster",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "expand_slots",
+          "slots": "monster"
+        }
+      ]
+    }
+  },
+  "pin_prevent_six": {
+    "sentence": "This takes no combat damage on attack rolls of {value}.",
+    "rule": {
+      "ability_id": "pin_prevent_six",
+      "kind": "replacement",
+      "trigger": {
+        "type": "event",
+        "event_type": "DamageWouldBeDealt"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "event_target_is_ability_source"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "effects": [
+        {
+          "type": "prevent_event"
+        }
+      ]
+    }
+  },
+  "polydactyly_extra_loot": {
+    "sentence": "You may play an additional loot card on your turn.",
+    "rule": {
+      "ability_id": "polydactyly_extra_loot",
+      "kind": "static",
+      "effects": [
+        {
+          "type": "modify_controller_limits",
+          "loot_plays_delta": 1
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "polydactyly_first_attack": {
+    "sentence": "You have {attack_delta} attack for your first attack roll each turn.",
+    "rule": {
+      "ability_id": "polydactyly_first_attack",
+      "kind": "static",
+      "conditions": [
+        {
+          "type": "attack_roll_occurrence"
+        }
+      ],
+      "effects": [
+        {
+          "type": "modify_controller_stats",
+          "attack_delta": "{attack_delta}"
+        }
+      ]
+    }
+  },
+  "purple_heart_start": {
+    "sentence": "At the start of your turn, look at the top card of the monster deck. You may put it on the bottom.",
+    "rule": {
+      "ability_id": "purple_heart_start",
+      "kind": "triggered",
+      "trigger": {
+        "event_type": "TurnStarted"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "look_and_bottom",
+          "deck": "monster",
+          "count": 1,
+          "optional": true
+        }
+      ]
+    }
+  },
   "return_monsters": {
     "sentence": "When this enters play, the active player puts any number of non-event monster cards from the monster discard on top of the monster deck.",
     "rule": {
@@ -315,6 +1364,560 @@
           "operation": "return_non_event_monsters",
           "deck": "monster",
           "pile": "discard"
+        }
+      ]
+    }
+  },
+  "rotate": {
+    "sentence": "Each player gives their hand to the player to their left.",
+    "rule": {
+      "ability_id": "rotate",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "hand_operation",
+          "operation": "rotate_left"
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "sack_head_loot": {
+    "sentence": "Look at the top card of the loot deck. You may put it on the bottom.",
+    "rule": {
+      "ability_id": "sack_head_loot",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "look_and_bottom",
+          "deck": "loot",
+          "count": 1,
+          "optional": true
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "sack_head_monster": {
+    "sentence": "Look at the top card of the monster deck. You may put it on the bottom.",
+    "rule": {
+      "ability_id": "sack_head_monster",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "look_and_bottom",
+          "deck": "monster",
+          "count": 1,
+          "optional": true
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "sack_head_treasure": {
+    "sentence": "Look at the top card of the treasure deck. You may put it on the bottom.",
+    "rule": {
+      "ability_id": "sack_head_treasure",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "look_and_bottom",
+          "deck": "treasure",
+          "count": 1,
+          "optional": true
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "scolex_combat_damage_discard": {
+    "sentence": "Each time this deals damage to a player, they discard a loot card.",
+    "rule": {
+      "ability_id": "scolex_combat_damage_discard",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "DamageDealt"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "event_source_is_ability_source"
+        },
+        {
+          "type": "positive_damage"
+        }
+      ],
+      "targets": [
+        {
+          "type": "trigger_target"
+        }
+      ],
+      "effects": [
+        {
+          "type": "discard_loot_from_hand"
+        }
+      ]
+    }
+  },
+  "shiny_rock_gain": {
+    "sentence": "Each time you activate an item, you gain {amount}¢.",
+    "rule": {
+      "ability_id": "shiny_rock_gain",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "ItemActivated"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "targets": [
+        {
+          "type": "controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "gain_cents",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "shop_upgrade_additional_attack": {
+    "sentence": "When this enters play, the active player may attack an additional time this turn.",
+    "rule": {
+      "ability_id": "shop_upgrade_additional_attack",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "EventEntered"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "grant_attack"
+        }
+      ]
+    }
+  },
+  "shop_upgrade_expand": {
+    "sentence": "When this enters play, the shop gets two more slots.",
+    "rule": {
+      "ability_id": "shop_upgrade_expand",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "EventEntered"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "expand_slots",
+          "slots": "shop"
+        },
+        {
+          "type": "expand_slots",
+          "slots": "shop"
+        }
+      ]
+    }
+  },
+  "steamy_sale_shop_cost": {
+    "sentence": "The items that you buy from the shop cost 5¢ less.",
+    "rule": {
+      "ability_id": "steamy_sale_shop_cost",
+      "kind": "static",
+      "effects": [
+        {
+          "type": "modify_controller_limits",
+          "shop_cost_delta": -5
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "stoney_arena_evasion": {
+    "sentence": "Each monster has +{amount} evasion.",
+    "rule": {
+      "ability_id": "stoney_arena_evasion",
+      "kind": "static",
+      "effects": [
+        {
+          "type": "modify_arena_evasion",
+          "amount": "{amount}"
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "stoney_cannot_be_attacked": {
+    "sentence": "This cannot be attacked.",
+    "rule": {
+      "ability_id": "stoney_cannot_be_attacked",
+      "kind": "static",
+      "effects": [
+        {
+          "type": "restrict_monster_attack"
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "stoney_dies_with_another_monster": {
+    "sentence": "When another monster dies, this dies.",
+    "rule": {
+      "ability_id": "stoney_dies_with_another_monster",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "event_source_is_not_ability_source"
+        }
+      ],
+      "targets": [
+        {
+          "type": "source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "destroy_source"
+        }
+      ]
+    }
+  },
+  "suicide_king_loot": {
+    "sentence": "Each time you die, you draw three loot cards before you pay the death penalty.",
+    "rule": {
+      "ability_id": "suicide_king_loot",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "PlayerDied"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "draw_controller_loot"
+        },
+        {
+          "type": "draw_controller_loot"
+        },
+        {
+          "type": "draw_controller_loot"
+        }
+      ]
+    }
+  },
+  "swap": {
+    "sentence": "Swap this with a non-eternal item that another player controls.",
+    "rule": {
+      "ability_id": "swap",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "swap_source_item"
+        }
+      ],
+      "target_type": "opponent_item",
+      "conditions": []
+    }
+  },
+  "swarm_of_flies_attack_roll_damage": {
+    "sentence": "Each time the attacking player rolls a {value} on an attack against this, they take {amount} damage.",
+    "rule": {
+      "ability_id": "swarm_of_flies_attack_roll_damage",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "CombatRollResult"
+      },
+      "conditions": [
+        {
+          "type": "source_in_zone",
+          "zone": "monster_slot"
+        },
+        {
+          "type": "event_target_is_ability_source"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "targets": [
+        {
+          "type": "triggering_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "deal_damage",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "synthoil_attack_roll": {
+    "sentence": "You have +{amount} to attack rolls.",
+    "rule": {
+      "ability_id": "synthoil_attack_roll",
+      "kind": "static",
+      "effects": [
+        {
+          "type": "modify_attack_roll",
+          "amount": "{amount}"
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "the_blue_map_end": {
+    "sentence": "At the end of your turn, look at the top {count} cards of the treasure deck. You may put them back in any order.",
+    "rule": {
+      "ability_id": "the_blue_map_end",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "TurnEnding"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "reorder",
+          "deck": "treasure",
+          "count": "{count}",
+          "optional": true
+        }
+      ]
+    }
+  },
+  "the_compass_end": {
+    "sentence": "At the end of your turn, look at the top {count} cards of the loot deck. Put them back in any order.",
+    "rule": {
+      "ability_id": "the_compass_end",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "TurnEnding"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "reorder",
+          "deck": "loot",
+          "count": "{count}"
+        }
+      ]
+    }
+  },
+  "the_map_end": {
+    "sentence": "At the end of your turn, look at the top {count} cards of the monster deck. Put them back in any order.",
+    "rule": {
+      "ability_id": "the_map_end",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "TurnEnding"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "reorder",
+          "deck": "monster",
+          "count": "{count}"
+        }
+      ]
+    }
+  },
+  "the_midas_touch_gain": {
+    "sentence": "Each time a monster dies, you gain {amount}¢.",
+    "rule": {
+      "ability_id": "the_midas_touch_gain",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "targets": [
+        {
+          "type": "controller"
+        }
+      ],
+      "effects": [
+        {
+          "type": "gain_cents",
+          "amount": "{amount}"
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "troll_bombs_damage": {
+    "sentence": "When this enters play, the active player takes {amount} damage.",
+    "rule": {
+      "ability_id": "troll_bombs_damage",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "EventEntered"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "targets": [
+        {
+          "type": "active_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "deal_damage",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
+  "wizoob_destroy_chosen_soul": {
+    "sentence": "When this dies, the active player chooses a player. That player destroys a soul they control.",
+    "rule": {
+      "ability_id": "wizoob_destroy_chosen_soul",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "targets": [
+        {
+          "type": "chosen_player"
+        },
+        {
+          "stage": "resolution",
+          "type": "chosen_soul"
+        }
+      ],
+      "effects": [
+        {
+          "type": "destroy_soul"
+        }
+      ]
+    }
+  },
+  "xl_floor_additional_attack": {
+    "sentence": "When this enters play, the active player may attack an additional time this turn.",
+    "rule": {
+      "ability_id": "xl_floor_additional_attack",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "EventEntered"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "grant_attack"
+        }
+      ]
+    }
+  },
+  "xl_floor_expand": {
+    "sentence": "When this enters play, there is one more monster slot.",
+    "rule": {
+      "ability_id": "xl_floor_expand",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "EventEntered"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "expand_slots",
+          "slots": "monster"
         }
       ]
     }
