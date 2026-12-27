@@ -209,6 +209,24 @@ Declared interpretations (extended rulebook, https://foursouls.com/rules/extende
 
 Public commands verify each amount and recipient on and off turn, faces that must not trigger, another source's damage or death, replaced and reordered gains and losses, losses with too few or no cents, a Soul of Greed claim, a cancelled activation, two cards triggered by one death, Greedling's choice by the active player only, rejected commands with unchanged state and RNG, entry and exit with one location and one listener, log lines, and identical replays with conservation. No registered card transfers a curse, so the transfer test moves Curse of Greed directly. [Treasures](foursouls/data/treasures.yaml) · [Monsters and curse](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_r26_cents_pack.py)
 
+### R26 card pack 1
+
+The [twenty designs](EFFECT_INVENTORY.md#r26-card-pack-1) needed no new effect, schema field, event or command. Most were registered before, some without a test of every case that a [complete](ROADMAP.md#definition-of-done) design needs.
+
+| Change | Where |
+|---|---|
+| Judas and Lilith, HP 2 and ATK 1, start with Book of Belial and Incubus. | [characters.py](foursouls/cards/characters.py) |
+| Book of Belial is a `control_roll` add with the options 1 and -1 on any pending roll. It is Eternal and also recharges at the end of its player's turn. | [treasures.yaml](foursouls/data/treasures.yaml) |
+| **Rules change:** Soul Heart no longer offers a monster. Its sentence now says "Choose a player." | [loot.yaml](foursouls/data/loot.yaml), [en.json](foursouls/text/en.json) |
+| Official titles for 3 Cents!, 4 Cents!, A Nickel!, Butter Bean! and Maggy. The card IDs stay the same. | [names.py](foursouls/cards/names.py) |
+
+- **Panels and batches.** Every game of both panels, of the [reference batches](#r1813-and-r186-batch-runs) and of the [exposure pilot](#r19-exposure-pilot) has the same commands and events as before, although Soul Heart is in the demo decks. The combat bot plays no loot, and the scoring bot never gave a Soul Heart to a monster in those games. One digest changes. Game 63 of the combat batch stops at the cap while Soul Heart can be played, and the digest of a final state includes the offered commands. Two monsters are no longer among them.
+- **Source of the texts.** The page of Book of Belial leaves out the tap symbol, and the page of Dice Shard has no text. Both follow the image of the printed card.
+- **Declared interpretations.** The player of Book of Belial chooses between adding and subtracting when the ability resolves. A roll stays between 1 and 6. A character is not an item, so Butter Bean! cannot cancel its ability.
+- **A shield with an amount on a monster.** The engine still supports it, but no registered card gives one now. One test sets it directly. The other tests that used Soul Heart on a monster use Yum Heart.
+
+Each loot card and each starting item has a test of its cost, a response, a cancellation and a rejected command that leaves state, log and RNG unchanged. Each character has a test of its cost, of its use on another player's turn and of rejected commands. Nothing can cancel its ability, so a test checks that Butter Bean! is not offered for it. Random games with four seats replay exactly, with conservation. [Acceptance](tests/acceptance/test_r26_card_pack_1.py)
+
 ### R26 fixed-reward monster pack
 
 Ten Base Game V2 definitions load through the existing monster registry and are available through normal setup with an explicit monster deck. Public commands verify printed stats, hit thresholds, Cod Worm's zero damage on a miss, once-only coins, loot and treasure, exclusive soul or discard destinations and refill. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_v2_demo_pack.py)
@@ -553,7 +571,7 @@ So it adds about half a minute of machine time, and nothing to the wait while th
 
 **Traces.** `--trace N` keeps the whole trace of game N, only until it is saved in the version 1 scenario format, so replay checks it without running the policies again. The trace of a game that failed stops before the failing command, and its replay can report a different final state. A game that fails on its first command has no command to replay, so replay refuses its trace. Traces are not part of the batch files. Any game can be played again alone with `--start N --games 1`.
 
-**Reference batch, 26 December 2026.** Games 0–99 of master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats: 85 wins (P1 39, P2 46), 15 caps, no ties or errors, 262,937 commands. The SHA-256 of `games.jsonl` is `2233372ea6b2974a2be810dd56a3029f13c3d850118f9eff1ed4ed151454111f`. It replaces the batch of 23 December (261,981 commands), played before the [end-of-turn discard](#r234-end-of-turn-discard). Every game has the same winner or cap as then. The 15 capped games are long, not stalled: with a higher cap each one ends in a win, after 4,158 to 6,640 commands. In all 15 the monster fought most is Carrion Queen, which takes combat damage only on a roll of 6, and the combat bot keeps attacking the first monster it is offered. In one game no monster dies in the last 2,985 commands before the cap. Seeds 0–19 of the fixed panel do not show this.
+**Reference batch, 27 December 2026.** Games 0–99 of master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats: 85 wins (P1 39, P2 46), 15 caps, no ties or errors, 262,937 commands. The SHA-256 of `games.jsonl` is `1198ffb151e0fe3c3c09f1734bdb401d878a51716fb9823ba038dcf7d2a3904a`. Until the [first card pack](#r26-card-pack-1) it was `2233372ea6b2974a2be810dd56a3029f13c3d850118f9eff1ed4ed151454111f`, with the same commands and events in every game. Both replace the batch of 23 December (261,981 commands), played before the [end-of-turn discard](#r234-end-of-turn-discard). Every game has the same winner or cap as then. The 15 capped games are long, not stalled: with a higher cap each one ends in a win, after 4,158 to 6,640 commands. In all 15 the monster fought most is Carrion Queen, which takes combat damage only on a roll of 6, and the combat bot keeps attacking the first monster it is offered. In one game no monster dies in the last 2,985 commands before the cap. Seeds 0–19 of the fixed panel do not show this.
 
 **Memory and speed.** `run --measure` also writes `performance.json` with the games and commands per second, the peak memory of the process, the machine, the Python version and the log settings. It is not part of the batch files, because it differs in every run, and `merge` ignores it. `run --exposure` writes the [counts of each card](#r19-exposure-pilot), also beside the batch files. For a true peak, run one batch in each process. [performance.py](foursouls/performance.py)
 
@@ -665,14 +683,14 @@ The three units answer different questions. Soul Heart was played 624 times: in 
 |---|---:|---:|---:|---:|---:|---:|
 | Blank Rune | 1,443 | 1,092 | 836 | 848 | 150 | 784 |
 | Bomb! | 2,742 | 2,102 | 1,714 | 1,747 | 311 | 1,616 |
-| Butter Bean | 1,399 | 1,093 | 1,034 | 1,319 | 201 | 911 |
+| Butter Bean! | 1,399 | 1,093 | 1,034 | 1,319 | 201 | 911 |
 | A Dime!! | 465 | 455 | 454 | 455 | 84 | 454 |
-| Four Cents | 1,537 | 1,360 | 1,318 | 1,339 | 228 | 1,309 |
+| 4 Cents! | 1,537 | 1,360 | 1,318 | 1,339 | 228 | 1,309 |
 | Gold Bomb!! | 466 | 448 | 440 | 454 | 83 | 439 |
 | A Penny! | 8,020 | 5,834 | 4,636 | 4,863 | 862 | 3,758 |
-| Nickel | 951 | 874 | 861 | 875 | 137 | 859 |
+| A Nickel! | 951 | 874 | 861 | 875 | 137 | 859 |
 | Soul Heart | 33,011 | 2,865 | 1,281 | 1,313 | 215 | 624 |
-| Three Cents | 2,229 | 1,860 | 1,721 | 1,752 | 290 | 1,695 |
+| 3 Cents! | 2,229 | 1,860 | 1,721 | 1,752 | 290 | 1,695 |
 | 2 Cents! | 3,669 | 2,912 | 2,534 | 2,617 | 439 | 2,393 |
 
 | Treasure | Purchase offered: choices | turns | stays | Bought from the shop | Bought unseen | Obtained | of which starting |
@@ -719,7 +737,7 @@ The three units answer different questions. Soul Heart was played 624 times: in 
 **Limits.**
 
 - The counts belong to this profile and this bot. The [prices of the bot](#r19-scoring-policy) decide what it uses, and another bot gives other counts.
-- Characters are not counted. Their abilities were used 10,988 times. With two seats the profile deals only Isaac and Magdalene, so Cain and Eve never appear.
+- Characters are not counted. Their abilities were used 10,988 times. With two seats the profile deals only Isaac and Maggy, so Cain and Eve never appear.
 - Hands and items are compared after each command. A card that a player loses and gets back within one command is not counted as obtained again. In these 500 games the counts match every draw and purchase event.
 - No registered card prevents a purchase. If one did, a purchase from the deck without a card would have no line.
 - The recorder reads the whole game, hidden cards too. It is a research tool, not a view for a player.
@@ -1373,7 +1391,7 @@ The rules that depend on this zone:
 ## Card Types — Character Cards
 
 **"A random character card is assigned to each player. While in play, character cards are referred to as characters."**
-- ⚠️ Assignment is sequential (not random). Four characters exist: Isaac, Magdalene, Cain, Eve. [Trivial] — shuffle before assigning.
+- ⚠️ Assignment is sequential (not random). Six characters exist: Isaac, Maggy, Cain, Eve, Judas, Lilith. [Trivial] — shuffle before assigning.
 
 **"A character card may list a starting item. This is a triggered ability that doesn't use the stack."**
 - ✅ `_assign_starting_eternals()` creates an `ItemInPlay(eternal=True)` for each character's starting item and calls `fire_on_enters_play()` without going through the stack.
