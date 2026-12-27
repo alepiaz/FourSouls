@@ -23,7 +23,7 @@ jobs:
       - run: python -m pip install -e ".[dev,quality]"
       - run: python scripts/quality.py
         env:
-          PYTEST_ADDOPTS: -n 4  # one worker per CPU, for the coverage pass only
+          PYTEST_ADDOPTS: -n 2  # two workers for the coverage pass only
       - name: Upload static analysis and coverage
         if: always()
         uses: actions/upload-artifact@v4

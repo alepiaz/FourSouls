@@ -23,7 +23,7 @@ BOOM_FLY:
 
 CLOTTY:
   base_hp: 2
-  evade: 4
+  evade: 3
   attack: 1
   reward_coin: 4
   has_soul: false
