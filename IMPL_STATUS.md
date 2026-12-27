@@ -294,13 +294,13 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 
 ### R27.1 local web client
 
-`python -m foursouls.gui` shows one game in the browser of the same computer. It is a prototype: a first scene with real commands, without setup, saves or artwork. The [comparison](docs/GUI_TECHNOLOGY.md) says why it is a web page.
+`python -m foursouls.gui` plays a game in the browser of the same computer. It started as a prototype scene with real commands. The [whole game](#r273-5-whole-game-in-the-page) came later. It has no saves and no artwork. The [comparison](docs/GUI_TECHNOLOGY.md) says why it is a web page.
 
 | Part | Role |
 |---|---|
 | [hosting.py](foursouls/hosting.py) | Bots, forced passes and unread events. The CLI uses the same code. |
 | [scene.py](foursouls/gui/scene.py) | Turns one `Observation` into texts and places on the table. |
-| [session.py](foursouls/gui/session.py) | Holds the game, gives each seat its scene and plays the offered action it sends back. |
+| [session.py](foursouls/gui/session.py) | `Session` holds one game, gives each seat its scene and plays the offered action it sends back. `Lobby` starts the games of one person. |
 | [web.py](foursouls/gui/web.py) and [page/](foursouls/gui/page/) | The local server and the page. The page holds no rules. |
 
 - **Offered actions only.** The page sends the number of the scene and the number of an offer. A wrong seat, an unknown offer or an older scene is refused, nothing is played, and the page draws the current table.
@@ -311,7 +311,24 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 - **What a person reads.** All the events since their own last choice, without the passes, also when two people play.
 - **Local only.** The server listens on `127.0.0.1` with a free port. It refuses another host name, another origin, and a POST without an origin. Each link holds a random secret that opens one seat. The secret never takes part in the game.
 
-**Limits.** The seats are always Ann and Bob. Digits reach the first nine choices, and the others need Tab. Tried in Edge on Windows only, and no test in CI runs the script of the page.
+**Limits.** Digits reach the first nine choices, and the others need Tab. Tried in Edge on Windows only, and no test in CI runs the script of the page.
+
+[Acceptance tests](tests/acceptance/test_gui_scene.py)
+
+### R27.3-5 whole game in the page
+
+One person plays the scoring bot from the start to the victory without the CLI, on `mixed-edition-demo-3c`.
+
+- **Start.** The page asks for a name of up to 20 characters and a seed of up to 15 digits. Both are optional. An empty name is Ann. An empty seed is a random number below one million. Any other value is refused with a message, and nothing starts. The same goes for a name with hidden characters, such as those that join emoji or some Persian letters. `--seed` accepts the same seeds.
+- **Seats.** The person sits first and plays the first turn, as in the CLI. The bot is Bob, or Ann if the person is called Bob.
+- **The seed is secret until the end.** With the seed and the code, anyone can work out the hidden cards. So the page receives it only when the game is over. The exception is a seed given with `--seed`, which fills the start screen.
+- **End.** The page shows the winner, the turn and the seed above the final table, and a button for a new game. The keyboard focus goes to the result and not to the button, so a last Enter does not leave the final table.
+- **One game at a time.** A second start during a game is refused and shows the game in progress. The number of the scene goes on from one game to the next, so an old page cannot act in the new game.
+- **Same game as the CLI.** The same names, seed and choices give the same commands and the same final digest.
+- **Two people.** With `--two-people` the game starts at once, with Ann and Bob, and the page cannot start another.
+- **Errors.** The page refuses a name or a seed that it cannot use. Any other error inside the game is a fault, so its traceback appears in the terminal.
+
+**Limits.** The page does not save the game. Closing the program loses it, but reloading or closing the page does not. Saves are part of [R27.8](ROADMAP.md#r27610--graphical-beta-and-release), by maintainer decision on 27 December 2026. Whole games were played in Edge on Windows with the keyboard only. No test in CI runs the script of the page yet.
 
 [Acceptance tests](tests/acceptance/test_gui_scene.py)
 

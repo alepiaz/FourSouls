@@ -48,6 +48,7 @@ Dispositions: **Completed**, **Modified**, **Consolidated**, **Removed**, **Supe
 | R26 Chest variant and identity | Completed and certified, [#103](https://github.com/alepiaz/FourSouls/pull/103) | [Inventory](../EFFECT_INVENTORY.md#r26-chest-variants) |
 | Routing of 241 designs | Consolidated in the inventory. 46 unrouted IDs added | [Routing](../EFFECT_INVENTORY.md#base-game-v2-delivery-routing) |
 | R26 maps by missing capability | Consolidated in the inventory. Order stays in the roadmap | [Maps](../EFFECT_INVENTORY.md#remaining-designs-by-missing-capability) |
+| R27.3–5 first playable table | Completed: readable card texts and text keys [#131](https://github.com/alepiaz/FourSouls/pull/131), then the whole game in the page (R27.3–5, whole game) | [Texts](../IMPL_STATUS.md#r273-5-texts-of-the-cards-and-of-the-page), [whole game](../IMPL_STATUS.md#r273-5-whole-game-in-the-page) |
 | R27.1 graphical interaction prototype | Completed, [#126](https://github.com/alepiaz/FourSouls/pull/126). The maintainer chose the local web page on 24 December 2026, and the PySide6 scene was discarded | [Comparison](GUI_TECHNOLOGY.md), [evidence](../IMPL_STATUS.md#r271-local-web-client) |
 | Shared execution contracts and migration choice | Consolidated in IMPL_STATUS | [Contracts](../IMPL_STATUS.md#shared-execution-contracts) |
 | Dependency order and graph | Superseded | [Dependency map](../ROADMAP.md#dependency-map-and-critical-path), [previous graph][prev-dep] |

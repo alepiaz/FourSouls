@@ -12,7 +12,22 @@
   <p id="status" role="status">{{page.loading}}</p>
   <p id="message" role="alert"></p>
 </header>
-<main>
+<form id="start" aria-labelledby="start-title" hidden>
+  <h1 id="start-title">{{page.start_title}}</h1>
+  <p>{{page.start_note}}</p>
+  <label for="name">{{page.start_name}}</label>
+  <input id="name" maxlength="20" autocomplete="off">
+  <label for="seed">{{page.start_seed}}</label>
+  <input id="seed" inputmode="numeric" autocomplete="off" aria-describedby="seed-note">
+  <p id="seed-note">{{page.start_seed_note}}</p>
+  <button>{{page.start}}</button>
+</form>
+<section id="ending" aria-labelledby="outcome" hidden>
+  <h1 id="outcome" tabindex="-1"></h1>
+  <p id="ending-note"></p>
+  <button id="again" type="button">{{page.new_game}}</button>
+</section>
+<main hidden>
   <div id="table">
     <section id="opponents" aria-label="{{page.opponents}}"></section>
     <section id="shared" aria-label="{{page.shared}}"></section>
@@ -41,7 +56,7 @@
     </section>
   </aside>
 </main>
-<footer>{{page.keys}}</footer>
+<footer hidden>{{page.keys}}</footer>
 <script id="texts" type="application/json">{{texts}}</script>
 </body>
 </html>

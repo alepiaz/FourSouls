@@ -13,11 +13,20 @@
   --seat3: #d6a2ff;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--ground); color: var(--text); font: 15px/1.4 system-ui, sans-serif; }
 header, footer { padding: .5rem 1rem; background: var(--panel); }
 header p { margin: 0; }
 footer { color: var(--quiet); }
 #message:not(:empty) { margin-top: .25rem; font-weight: 600; color: var(--open); }
+h1 { margin: 0 0 .5rem; font-size: 1.4rem; }
+h1:focus { outline: none; }
+#start, #ending { margin: 1rem; padding: 1rem; background: var(--panel); border-radius: 8px; }
+#start { max-width: 34rem; }
+#start label { display: block; margin: .75rem 0 .35rem; font-weight: 600; }
+#ending { border: 2px solid var(--open); }
+input { font: inherit; width: 100%; padding: .4rem .6rem; color: var(--text); background: var(--ground); border: 2px solid var(--line); border-radius: 7px; }
+input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 22rem; gap: 1rem; padding: 1rem; }
 #table { display: grid; gap: .75rem; align-content: start; padding: .75rem; border: 4px solid var(--line); border-radius: 10px; }
 #table[data-active="0"] { border-color: var(--seat0); }

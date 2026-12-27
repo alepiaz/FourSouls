@@ -8,7 +8,8 @@ const byId = (id) => document.getElementById(id);
 const TEXTS = JSON.parse(byId("texts").textContent);
 const FIXED = { PASS: ["P", "page.pass"], END_TURN: ["E", "page.end_turn"] };
 
-let scene = null;
+let scene = null; // null until a game is on the screen
+let starting = false; // the start is on the screen, before a game or after one
 let picked = ""; // the place chosen first, while its target is still open
 let busy = false;
 let changedAt = 0;
@@ -34,8 +35,25 @@ async function ask(path, action) {
   if (action) headers["Content-Type"] = "application/json";
   const body = action && JSON.stringify(action);
   const answer = await fetch(path, { method: action ? "POST" : "GET", headers, body });
-  if (answer.status !== 200 && answer.status !== 409) throw new Error(answer.statusText);
+  if (answer.status !== 200 && answer.status !== 409) {
+    throw Object.assign(new Error(answer.statusText), { status: answer.status });
+  }
   return { scene: await answer.json(), refused: answer.status === 409 };
+}
+
+async function start(event) {
+  event.preventDefault();
+  if (busy) return;
+  busy = true;
+  try {
+    const answer = await ask("start", { name: byId("name").value, seed: byId("seed").value });
+    byId("message").textContent = answer.refused ? say("page.refused") : "";
+    show(answer.scene);
+  } catch (error) {
+    byId("message").textContent = say(error.status === 400 ? "page.start_refused" : "page.no_answer");
+  } finally {
+    busy = false;
+  }
 }
 
 async function send(offer) {
@@ -196,12 +214,36 @@ function paint() {
   });
 }
 
+// Shows the start, the table, or the table of a finished game below its result.
+function turnTo(start) {
+  starting = start;
+  changedAt = performance.now();
+  byId("start").hidden = !start;
+  document.querySelector("main").hidden = document.querySelector("footer").hidden = start;
+  byId("ending").hidden = start || !scene.ending;
+  if (!start) return;
+  byId("status").textContent = say("page.start_title");
+  byId("name").focus();
+}
+
 function show(next) {
+  if (next.start) {
+    byId("seed").value = next.start.seed;
+    turnTo(true);
+    return;
+  }
   const focused = document.activeElement?.dataset?.place;
   scene = next;
-  changedAt = performance.now();
+  turnTo(false);
   picked = "";
   paint();
+  if (scene.ending) {
+    byId("status").textContent = byId("outcome").textContent = scene.outcome;
+    byId("ending-note").textContent = scene.ending.note;
+    byId("again").hidden = !scene.ending.again;
+    byId("outcome").focus(); // not the button: a last Enter must not press it
+    return;
+  }
   // Keep the place where the person was if it still offers something.
   const again = focused && document.querySelector(`[data-place="${focused}"].open`);
   const answer = byId("choices").querySelector("button");
@@ -212,13 +254,16 @@ function show(next) {
 
 // Only a mouse click has a detail. Keys choose as fast as the person likes.
 document.addEventListener("click", (event) => {
-  if (event.detail > 0 && performance.now() - changedAt < DOUBLE_CLICK_MS) event.stopPropagation();
+  if (event.detail > 0 && performance.now() - changedAt < DOUBLE_CLICK_MS) {
+    event.stopPropagation();
+    event.preventDefault(); // or the click would still send the start
+  }
 }, true);
 
 document.addEventListener("keydown", (event) => {
   // A held key acts once. Without this the browser clicks at every repeat.
   if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
-  if (!scene || event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
+  if (!scene || starting || event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
   const letter = event.key.toUpperCase();
   const fixed = Object.entries(FIXED).find(([, [name]]) => name === letter);
   if (event.key === "Escape" && picked) goBack();
@@ -226,11 +271,17 @@ document.addEventListener("keydown", (event) => {
   else if (/^[1-9]$/.test(event.key)) numbered()[Number(event.key) - 1]?.click();
 });
 
+byId("start").addEventListener("submit", start);
+byId("again").addEventListener("click", () => {
+  byId("seed").value = ""; // the same seed would give the same cards
+  turnTo(true);
+});
+
 async function refresh() {
-  if (busy || (scene && (scene.your_turn || scene.outcome))) return;
+  if (busy || starting || (scene && (scene.your_turn || scene.outcome))) return;
   try {
     const answer = await ask("scene");
-    if (!busy && answer.scene.revision !== scene?.revision) show(answer.scene);
+    if (!busy && !starting && answer.scene.revision !== scene?.revision) show(answer.scene);
   } catch {
     byId("message").textContent = say("page.no_seat");
   }
