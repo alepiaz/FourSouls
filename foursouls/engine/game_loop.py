@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Optional, TypeVar
+from typing import TYPE_CHECKING, Optional, TypeVar, cast
 
 from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
 from foursouls.cards.loot import item_abilities
@@ -115,6 +115,7 @@ from foursouls.rulesets.common.resources import prepare_resource_resolution
 from foursouls.rulesets.common.shop import on_purchase, service_pending_shop_refills
 from foursouls.rulesets.common.turn import (
     declare_end_turn,
+    discard_excess_loot,
     enter_start_phase,
     finish_active_death_cleanup,
     on_activate_character_ability,
@@ -177,6 +178,7 @@ class Game:
     purchase_declared: bool = field(default=False, init=False)
     purchase_choice_pending: bool = field(default=False, init=False)
     end_cleanup_pending: bool = field(default=False, init=False)
+    hand_limit_choice: PendingDecision | None = field(default=None, init=False)
     active_death_cleanup_pending: bool = field(default=False, init=False)
     death_frames: list[MonsterDeathFrame | PlayerDeathFrame] = field(
         default_factory=list, init=False
@@ -294,6 +296,13 @@ class Game:
         frame = self.death_frames[-1] if self.death_frames else None
         return frame if isinstance(frame, PlayerDeathFrame) else None
 
+    def _rule_choice(self) -> PendingDecision | None:
+        """The choice that a rule, and not an ability, is waiting for."""
+        death = self._player_death_frame()
+        if death is not None and death.decision is not None:
+            return death.decision
+        return self.hand_limit_choice
+
     @property
     def pending_decision(self) -> PendingDecision | None:
         if self.game_over:
@@ -307,9 +316,9 @@ class Game:
             wait = sequence.execution.frame(sequence.current.stack_id).waiting
             if isinstance(wait, WaitForDecision):
                 return wait.decision
-        death = self._player_death_frame()
-        if death is not None and death.decision is not None:
-            return death.decision
+        rule_choice = self._rule_choice()
+        if rule_choice is not None:
+            return rule_choice
         queue = self.ability_engine.trigger_queue
         pending = queue.peek()
         return queue.order_choice or (pending.choice if pending is not None else None)
@@ -613,6 +622,10 @@ class Game:
                 frame.select(result.target)
                 self.log.clear()
                 self.log.append(DecisionCompleted(result))
+            elif decision.kind is DecisionKind.HAND_LIMIT:
+                self.log.clear()
+                self.log.append(DecisionCompleted(result))
+                discard_excess_loot(self, cast(HandCardTarget, result.target))
             else:
                 sequence = self._sequences[-1]
                 sequence.execution.receive_decision(sequence.current.stack_id, result)

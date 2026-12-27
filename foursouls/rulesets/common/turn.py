@@ -15,6 +15,7 @@ from foursouls.engine.events import (
 )
 from foursouls.engine.monster_stats import monster_max_hp
 from foursouls.engine.replacement import resolve_inline_amount
+from foursouls.model.decisions import DecisionKind
 from foursouls.model.phase import Phase
 from foursouls.model.stack_metadata import (
     ActivationMode,
@@ -22,7 +23,7 @@ from foursouls.model.stack_metadata import (
     StackMetadata,
     StackSourceKind,
 )
-from foursouls.model.target import CharacterTarget
+from foursouls.model.target import CharacterTarget, HandCardTarget
 from foursouls.rulesets.common.effects import DrawLoot1Effect, GrantExtraLootPlayEffect
 from foursouls.rulesets.common.items import fire_on_start_of_turn, queue_end_recharges
 from foursouls.rulesets.common.shop import open_purchase_choice
@@ -128,8 +129,7 @@ def on_activate_character_ability(game: Game) -> None:
 def on_all_passed_empty_stack(game: Game) -> None:
     """Advance the rules window after every player has passed."""
     if game.end_cleanup_pending:
-        game.end_cleanup_pending = False
-        on_end_turn(game)
+        finish_end_phase(game)
     elif game.end_declared:
         game.end_declared = False
         force_end_turn(game)
@@ -189,39 +189,55 @@ def force_end_turn(game: Game) -> None:
     queue_end_recharges(game)
 
 
+def finish_end_phase(game: Game) -> None:
+    """Ask the active player for each loot card over the hand limit, then end the turn."""
+    active_id = game.state.active_player_id
+    active = game.state.get_player(active_id)
+    if len(active.hand) > hand_limit(active):
+        game.hand_limit_choice = game.ability_engine.rule_decision(
+            DecisionKind.HAND_LIMIT,
+            active_id,
+            f"hand_limit:{game.state.turn_number}:{active_id}",
+            tuple(HandCardTarget(active_id, ref) for ref in active.hand),
+            game,
+        )
+        return
+    game.end_cleanup_pending = False
+    on_end_turn(game)
+
+
+def discard_excess_loot(game: Game, chosen: HandCardTarget) -> None:
+    game.hand_limit_choice = None
+    if game.zones is None:
+        raise RuntimeError("a hand-limit discard requires game zones")
+    game.state.get_player(chosen.player_id).hand.remove(chosen.card_ref)
+    game.zones.loot_discard.add(chosen.card_ref)
+    card_id = chosen.card_ref.card_id
+    game.log.append(
+        CardDiscarded(
+            player_id=chosen.player_id,
+            card_id=card_id,
+            card_name=str(card_id or "unknown"),
+            zone="loot_discard",
+        )
+    )
+    finish_end_phase(game)
+
+
 def on_end_turn(game: Game) -> None:
     """
-    Execute end-of-turn sequence:
-      1. Trim the active player's hand to 10 cards.
-      2. Heal all players and monsters and expire temporary effects.
-      3. Emit TurnEnded.
-      4. Advance active_player_id to next in turn order.
-      5. Reset turn_number, turn_flags, and phase via reset_for_new_turn().
-      6. Emit ActivePlayerChanged + PhaseChanged(END→START).
-      7. Reset priority to new active player.
-      8. Enter START phase.
+    Execute end-of-turn sequence, after the hand-limit discards:
+      1. Heal all players and monsters and expire temporary effects.
+      2. Emit TurnEnded.
+      3. Advance active_player_id to next in turn order.
+      4. Reset turn_number, turn_flags, and phase via reset_for_new_turn().
+      5. Emit ActivePlayerChanged + PhaseChanged(END→START).
+      6. Reset priority to new active player.
+      7. Enter START phase.
     """
     state = game.state
     old_active_id = state.active_player_id
     old_turn_number = state.turn_number
-    active = state.get_player(old_active_id)
-
-    # Preserve physical cards when applying the existing deterministic hand limit.
-    limit = hand_limit(active)
-    if len(active.hand) > limit:
-        assert game.zones is not None
-        excess = active.hand[limit:]
-        game.zones.loot_discard.extend(excess)
-        del active.hand[limit:]
-        for ref in excess:
-            game.log.append(
-                CardDiscarded(
-                    player_id=old_active_id,
-                    card_id=ref.card_id,
-                    card_name=str(ref.card_id or "unknown"),
-                    zone="loot_discard",
-                )
-            )
 
     # All players (including dead) heal to full and clear damage shields at end of every turn
     for player in state.players.values():

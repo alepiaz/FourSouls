@@ -61,7 +61,19 @@ def reach_action(game):
     raise AssertionError("did not reach the action phase")
 
 
+def discard_to_limit(game):
+    """Give up the first card of the hand while the end phase asks for one."""
+    events = []
+    while (
+        decision := game.pending_decision
+    ) is not None and decision.kind is DecisionKind.HAND_LIMIT:
+        command = game.legal_commands(actor=decision.owner_id)[0]
+        events.extend(game.step(command, actor=decision.owner_id).events)
+    return events
+
+
 def complete_turn(game):
+    """End the turn, with the first cards of the hand as hand-limit discards."""
     events = []
     if game.state.phase is Phase.ACTION:
         events.extend(game.step(EndTurn(), actor=game.acting_seat).events)
@@ -70,6 +82,8 @@ def complete_turn(game):
         if game.state.phase is Phase.START:
             return StepResult(events=tuple(events))
         events.extend(pass_cycle(game).events)
+        if game.state.phase is Phase.END:
+            events.extend(discard_to_limit(game))
     raise AssertionError("did not complete the end phase")
 
 

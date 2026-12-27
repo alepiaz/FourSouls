@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from foursouls.cards.names import pretty_name
 from foursouls.cards.treasures import TREASURE_REGISTRY
+from foursouls.engine.controlled_effects import hand_limit
 from foursouls.engine.dice import RollControl
 from foursouls.engine.printed_sequence import PreparedInstruction
 from foursouls.model.abilities import (
@@ -71,6 +72,13 @@ def decision_prompt(game: Game, decision: PendingDecision) -> str:
             "choose an item to destroy"
             if isinstance(decision.candidates[0], ItemTarget)
             else "choose a loot card to discard"
+        )
+    if decision.kind is DecisionKind.HAND_LIMIT:
+        owner = game.state.get_player(decision.owner_id)
+        limit = hand_limit(owner)
+        return (
+            f"End of turn, hand limit {limit}: choose a loot card to discard "
+            f"({len(owner.hand) - limit} to go)"
         )
     text = (
         _target_text(game, decision)

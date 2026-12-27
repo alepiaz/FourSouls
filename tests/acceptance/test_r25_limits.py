@@ -22,8 +22,8 @@ from foursouls.rulesets.common.setup import setup_game
 from tests.roll_support import (
     choose_attack,
     choose_purchase,
-    complete_turn,
     declare_purchase,
+    discard_to_limit,
     pass_cycle,
     reach_action,
     roll_and_pass,
@@ -200,9 +200,15 @@ def test_end_phase_uses_live_hand_limit(limits, transfer, expected):
     assert len(active.hand) == 11
     if transfer:
         steal_limits(game)
-    assert offer(game, EndTurn)
-    complete_turn(game)
+    step(game, EndTurn())
+    pass_cycle(game)
+    pass_cycle(game)
+    prompt = game.observe(active.player_id).decision.prompt
+    assert f"hand limit {expected}: " in prompt
+    assert f"({11 - expected} to go)" in prompt
+    discard_to_limit(game)
     assert len(active.hand) == expected
+    assert game.state.active_player_id == other.player_id
     game.assert_card_conservation()
 
 

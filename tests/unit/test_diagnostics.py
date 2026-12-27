@@ -372,7 +372,7 @@ def test_hand_limit_discards_instead_of_destroying_cards():
         check_conservation=True,
     )
     reach_action(game)
-    excess = list(player.hand[10:])
+    excess = list(player.hand[:2])
     result = complete_turn(game)
     assert len(player.hand) == 10
     assert game.zones.loot_discard.cards == excess

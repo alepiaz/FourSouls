@@ -48,7 +48,7 @@ from foursouls.model.abilities import (
     TapSourceCost,
 )
 from foursouls.model.combat_state import CombatState
-from foursouls.model.decisions import PendingDecision
+from foursouls.model.decisions import DecisionKind, PendingDecision
 from foursouls.model.refs import CardRef, PlayerId
 from foursouls.model.rolls import PendingRoll, RollCategory
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
@@ -1172,16 +1172,13 @@ def _open_penalty_choice(
     frame: PlayerDeathFrame,
     candidates: tuple[ItemTarget, ...] | tuple[HandCardTarget, ...],
 ) -> None:
-    source_id = f"death:{game.state.turn_number}:{frame.player_id}"
-    context = AbilityContext(
-        source_id,
-        AbilitySource(candidates[0].card_ref, "death_penalty", source_id),
+    frame.decision = game.ability_engine.rule_decision(
+        DecisionKind.DEATH_PENALTY,
         frame.player_id,
-        ability_id="death_penalty",
-        active_player_id=game.state.active_player_id,
-        decision_owner_id=frame.player_id,
+        f"death:{game.state.turn_number}:{frame.player_id}",
+        candidates,
+        game,
     )
-    frame.decision = game.ability_engine.death_penalty_decision(context, candidates)
 
 
 def _select_death_penalty_cards(game: Game, frame: PlayerDeathFrame) -> bool:
