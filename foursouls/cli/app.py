@@ -32,6 +32,8 @@ from foursouls.cli.controller import (
     handoff,
     prompt_action,
     prompt_bot,
+    prompt_character,
+    prompt_deck,
     prompt_num_players,
     prompt_player_name,
     prompt_seed,
@@ -43,13 +45,15 @@ from foursouls.engine.events import (
 )
 from foursouls.engine.game_loop import Game
 from foursouls.engine.observation import Observation
-from foursouls.hosting import Story, advance, new_table
-from foursouls.model.refs import PlayerId
+from foursouls.hosting import Story, advance, deal_characters, new_table
+from foursouls.model.refs import CardId, PlayerId
 from foursouls.model.rolls import RollView
 from foursouls.profiles import (
+    CHOSEN_CHARACTERS,
     MIXED_EDITION_DEMO,
-    MIXED_EDITION_DEMO_3C,
+    PLAYABLE,
     build_game,
+    get_profile,
 )
 from foursouls.saves import (
     FOLDER,
@@ -74,7 +78,7 @@ def build_demo_game(
     """
     Build a ``mixed-edition-demo`` game, at 0 cents, ready for the first step.
 
-    New interactive games start from ``mixed-edition-demo-3c`` instead.
+    New interactive games ask for a profile, by default ``mixed-edition-demo-3c``.
 
     Parameters
     ----------
@@ -105,10 +109,9 @@ def run(
     """
     Run the interactive CLI game loop.
 
-    If *game* is None the user is prompted for setup and a game of the
-    ``mixed-edition-demo-3c`` profile is built. Otherwise ``bots`` gives the
-    policy of each seat of *game* that no person plays. ``debug`` adds internal
-    identifiers to the same seat-bound presentation.
+    If *game* is None the user is prompted for setup, which includes the profile.
+    Otherwise ``bots`` gives the policy of each seat of *game* that no person
+    plays. ``debug`` adds internal identifiers to the same seat-bound presentation.
     """
     if game is None:
         if bots:
@@ -136,7 +139,7 @@ def resume(path: Path, *, debug: bool = False) -> None:
 
 
 def _set_up() -> Setup:
-    """Ask for the seats and the seed of a new game."""
+    """Ask for the cards, the seats and the seed of a new game."""
     _WIDTH = 72
     print("=" * _WIDTH)
     print("  Four Souls - CLI")
@@ -147,6 +150,12 @@ def _set_up() -> Setup:
     print("they reveal the hidden cards, in the hands and in the decks.")
     print()
 
+    profile_id = prompt_deck(PLAYABLE)
+    # The characters that a person can still take. The seed draws those of the bots.
+    free: list[CardId] = []
+    if profile_id in CHOSEN_CHARACTERS:
+        free.extend(get_profile(profile_id).characters)
+    characters: dict[str, CardId] = {}
     n = prompt_num_players()
     player_ids: list[str] = []
     chosen: dict[int, str] = {}
@@ -158,12 +167,17 @@ def _set_up() -> Setup:
                 chosen[i] = bot
         elif n > 1:
             print(f"  {player_ids[i]} is human: a game needs at least one person.")
+        if free and i not in chosen:
+            characters[player_ids[i]] = prompt_character(player_ids[i], free)
+            free.remove(characters[player_ids[i]])
 
     seed = prompt_seed()
     print()
 
     bots = {player_ids[i]: bot for i, bot in chosen.items()}
-    return Setup(MIXED_EDITION_DEMO_3C.profile_id, seed, tuple(player_ids), bots)
+    seats = tuple(player_ids)
+    dealt = deal_characters(profile_id, seats, characters, seed) if characters else ()
+    return Setup(profile_id, seed, seats, bots, dealt)
 
 
 def _play(table: Table, story: Story, debug: bool = False) -> None:

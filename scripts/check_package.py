@@ -30,8 +30,8 @@ WORKERS = 4
 # Answers typed to the CLI, and what a person must then read. When the answers
 # end, the CLI quits. In the second game the bot moves before Bob can read.
 SESSIONS = {
-    "two people": (["2", "Ann", "", "Bob", "", "1", ""], "You are Ann"),
-    "a bot seat": (["2", "Ann", "scoring", "Bob", "1"], "You are Bob"),
+    "two people": (["", "2", "Ann", "", "Bob", "", "1", ""], "You are Ann"),
+    "a bot seat": (["", "2", "Ann", "scoring", "Bob", "1"], "You are Bob"),
 }
 
 

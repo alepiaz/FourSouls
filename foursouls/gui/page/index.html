@@ -17,6 +17,13 @@
   <p>{{page.start_note}}</p>
   <label for="name">{{page.start_name}}</label>
   <input id="name" maxlength="20" autocomplete="off">
+  <label for="deck">{{page.start_deck}}</label>
+  <select id="deck"></select>
+  <div id="character-choice" hidden>
+    <label for="character">{{page.start_character}}</label>
+    <select id="character" aria-describedby="character-note"></select>
+    <p id="character-note">{{page.start_character_note}}</p>
+  </div>
   <label for="seed">{{page.start_seed}}</label>
   <input id="seed" inputmode="numeric" autocomplete="off" aria-describedby="seed-note">
   <p id="seed-note">{{page.start_seed_note}}</p>

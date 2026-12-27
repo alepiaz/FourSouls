@@ -19,7 +19,7 @@ from foursouls.gui.session import Lobby, StartError
 from foursouls.text import catalog, text
 
 HOST = "127.0.0.1"
-LONGEST_BODY = 200
+LONGEST_BODY = 300
 PAGE = Path(__file__).with_name("page")
 FILES = {
     "/": ("index.html", "text/html"),
@@ -134,7 +134,12 @@ class _Handler(BaseHTTPRequestHandler):
             # Any other error is a fault of the game, and the terminal must show it.
             try:
                 if self.path == "/start":
-                    done = lobby.start(wish.get("name"), wish.get("seed"))
+                    done = lobby.start(
+                        wish.get("name"),
+                        wish.get("seed"),
+                        wish.get("deck", ""),
+                        wish.get("character", ""),
+                    )
                 else:
                     done = lobby.submit(chair, wish.get("revision"), wish.get("number"))
             except StartError:

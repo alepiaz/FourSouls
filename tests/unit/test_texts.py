@@ -3,7 +3,7 @@
 import ast
 import json
 import re
-from dataclasses import fields
+from dataclasses import fields, replace
 from pathlib import Path
 
 import pytest
@@ -12,7 +12,6 @@ import foursouls
 from agents.scoring_bot import scoring_policy
 from foursouls import text as texts
 from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
-from foursouls.cards.characters import get_character_def
 from foursouls.cards.loot import _LOOT_REGISTRY, DIME, LOOT_COIN
 from foursouls.cards.monsters import _REGISTRY as MONSTERS
 from foursouls.cards.monsters import FLY
@@ -25,15 +24,26 @@ from foursouls.engine.observation import _PUBLIC_EVENTS, HiddenDraw, _card
 from foursouls.engine.rng import RNG
 from foursouls.gui import web
 from foursouls.gui.scene import Scene, draw
+from foursouls.model.abilities import PayCentsCost, TapSourceCost
 from foursouls.model.decisions import DecisionOutcome, DecisionResult
 from foursouls.model.phase import Phase
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.rolls import RollCategory, RollOperation
 from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import ItemTarget, MonsterTarget, PlayerTarget
-from foursouls.profiles import MIXED_EDITION_DEMO_3C, PROFILES, build_game
+from foursouls.profiles import (
+    MIXED_EDITION_DEMO_3C,
+    PLAYABLE,
+    PROFILES,
+    build_game,
+)
 from foursouls.text import catalog, text, word
-from foursouls.text.cards import card_sentences, is_raw, rule_numbers
+from foursouls.text.cards import (
+    activation_rule,
+    card_sentences,
+    is_raw,
+    rule_numbers,
+)
 
 PACKAGE = Path(foursouls.__file__).parent
 REVIEWED = Path(__file__).parent / "fixtures" / "ability_sentences.json"
@@ -45,13 +55,7 @@ FLY_CARD, COIN, BABY = (
 
 def profile_cards():
     """List every card of a named profile, with the characters and their items."""
-    cards = set()
-    for profile in PROFILES.values():
-        for deck in (profile.loot, profile.treasure, profile.monster):
-            cards.update(card for card, _ in deck)
-        cards.update(profile.characters)
-        cards.update(get_character_def(c).starting_eternal for c in profile.characters)
-    return sorted(cards)
+    return sorted(set().union(*(profile.designs() for profile in PROFILES.values())))
 
 
 def shown(card_id):
@@ -61,8 +65,14 @@ def shown(card_id):
 def abilities():
     """Find the rules with an ability ID on the cards of the profiles."""
     lines = (line for card in profile_cards() for line in shown(card).instructions)
-    rules = (json.loads(line) for line in lines if is_raw(line))
-    return {rule["ability_id"]: rule for rule in rules if "ability_id" in rule}
+    rules = [json.loads(line) for line in lines if is_raw(line)]
+    for card in profile_cards():
+        if card in TREASURE_REGISTRY:
+            rules += map(activation_rule, TREASURE_REGISTRY[card].activations)
+    named = [rule for rule in rules if "ability_id" in rule]
+    found = {rule["ability_id"]: rule for rule in named}
+    assert len(found) == len(named)  # two cards never share a sentence by accident
+    return found
 
 
 # ── Cards ───────────────────────────────────────────────────────────────────
@@ -70,12 +80,13 @@ def abilities():
 
 def test_no_card_of_a_profile_shows_raw_data():
     cards = profile_cards()
-    assert len(cards) == 35 + 4 + 4  # the decks, the characters and their items
+    # The demo alone has 43, with the characters and their items.
+    assert len(MIXED_EDITION_DEMO_3C.designs()) == 43 < len(cards)
     raw = {
         card: line
         for card in cards
         for line in card_sentences(shown(card))
-        if is_raw(line) or "_" in line or "Stub" in line
+        if re.search(r"[{}_→]|Stub", line)
     }
     assert raw == {}
     for card in cards:
@@ -91,9 +102,49 @@ def test_a_card_without_a_sentence_keeps_its_data():
         '{"type": "unheard_of", "amount": 1}',
         '{"ability_id": "unheard_of", "kind": "static"}',
         '{"window": "roll", "type": "gain_cents", "amount": 10}',
+        '{"type": "set_roll", "options": [1, 6], "only_if": "dead"}',
+        '{"type": "control_roll", "operation": "add", "options": [0, 2]}',
+        '{"type": "control_roll", "operation": "add", "options": [1], "category": "x"}',
+        '{"type": "unheard_of", "options": [1]}',
     ):
         odd = type(card)(card.ref, card.name, instructions=(data,))
         assert card_sentences(odd) == (data,)
+
+
+def test_an_ability_with_another_cost_is_not_told_as_a_tap(monkeypatch):
+    sack = TREASURE_REGISTRY[CardId("SACK_HEAD")]
+    assert card_sentences(shown(CardId("SACK_HEAD")))[0].startswith("Tap: ")
+    paid = replace(sack.activations[0], costs=(TapSourceCost(), PayCentsCost(amount=1)))
+    changed = replace(sack, activations=(paid, *sack.activations[1:]))
+    monkeypatch.setitem(TREASURE_REGISTRY, CardId("SACK_HEAD"), changed)
+    card = shown(CardId("SACK_HEAD"))
+    assert card_sentences(card)[0] == next(filter(None, card.instructions))
+
+
+@pytest.mark.parametrize(
+    ("card", "first", "last"),
+    [
+        ("BOOK_OF_BELIAL", "Tap: Add 1 to a dice roll, or subtract 1 from it.", None),
+        ("SPOON_BENDER", "Tap: Add 1 to a dice roll.", None),
+        ("LUCKY_FOOT", "Tap: Add up to 2 to a non-attack roll.", None),
+        ("MINI_MUSH", "Tap: Subtract up to 2 from a dice roll.", None),
+        ("GODHEAD", "Tap: Change the result of a dice roll to 1 or 6.", None),
+        ("DICE_SHARD", "Choose a dice roll. Its controller rerolls it.", None),
+        ("NO!", "Tap: Cancel an activated ability of an item.", None),
+        ("DARK_CHEST", "Roll a die:", "5-6: The active player takes 2 damage."),
+        ("CHEST", "Roll a die:", "5-6: The active player gains 6¢."),
+        ("CHEST_2", "Roll a die:", "5-6: The active player draws 3 loot cards."),
+        (
+            "CURVED_HORN",
+            "Trinket: when you play this, it becomes an item that you control.",
+            "You have +1 attack for your first attack roll each turn.",
+        ),
+    ],
+)
+def test_a_card_of_the_trial_deck_reads_as_a_sentence(card, first, last):
+    lines = "\n".join(card_sentences(shown(CardId(card)))).split("\n")
+    assert lines[0] == first
+    assert last is None or lines[-1] == last
 
 
 def test_every_registered_card_can_be_read_without_an_error():
@@ -150,6 +201,7 @@ FAMILIES = {
     "deck": ["loot", "monster", "treasure"],
     "deck_name": ["loot", "monster", "treasure"],
     "pile": ["deck", "discard"],
+    "profile": PLAYABLE,
     "bonus": [bonus.metric for bonus in BONUS_SOUL_REGISTRY.values()],
     "fizzle": [
         *(reason.value for reason in StopReason),

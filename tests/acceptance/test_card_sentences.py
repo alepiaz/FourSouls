@@ -1,4 +1,7 @@
-"""R27.3-5: each sentence of a profile card says what the engine does.
+"""R27.3-5: the sentence of a card says what the engine does.
+
+The demo cards, and the stats and rewards of the counted monsters. The packs test
+the other cards of the trial deck, without their sentences.
 
 Every test reads the sentence first, then plays the card through public commands,
 on both sides of each number that the sentence names.

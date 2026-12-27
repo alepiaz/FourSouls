@@ -68,7 +68,12 @@ The first two commands play games 0–49 and 50–99 of the same batch, at the s
 python -m foursouls.cli
 ```
 
-You will be prompted for the number of players, the name of each one and who plays that seat, and an RNG seed. Type the name of a [bot](#available-bots) without `_bot`, or press Enter for a person. At least one seat is a person. At a table with bots, [the text on screen is a little different](IMPL_STATUS.md#r17-bot-seats-in-the-cli). The board is rendered in the terminal after each action and you pick moves from a numbered menu. New games use the `mixed-edition-demo-3c` profile, so each player starts with three loot cards and 3¢. The demo uses a deliberately small, non-official card distribution with registered loot, monsters and functional non-eternal treasures. Starting eternals and several rules remain incomplete.
+You will be prompted for the cards, the number of players, the name of each one and who plays that seat, and an RNG seed. Type the name of a [bot](#available-bots) without `_bot`, or press Enter for a person. At least one seat is a person. At a table with bots, [the text on screen is a little different](IMPL_STATUS.md#r17-bot-seats-in-the-cli). The board is rendered in the terminal after each action and you pick moves from a numbered menu. Each player starts with three loot cards and 3¢. There are two decks:
+
+- **Demo deck** (`mixed-edition-demo-3c`), the default: a deliberately small, non-official card distribution with registered loot, monsters and functional non-eternal treasures. Two of its starting items have no effect.
+- **[Base Game V2 trial deck](IMPL_STATUS.md#r26-trial-deck)** (`base-game-v2-trial`): only complete cards, 108 of the 287 of the set. Each person chooses a character: Isaac, Maggy, Judas or Lilith.
+
+Several rules remain incomplete.
 
 The game saves itself at the end of every turn and when you quit. The program names the file, in the `.foursouls/saves` folder of your home folder, and shows this command when you leave. Continue with the same version of the code:
 
@@ -84,9 +89,9 @@ A continued game goes on saving to the same file. If the window closes, continue
 python -m foursouls.gui
 ```
 
-One person plays a whole game against the scoring bot. The page asks for a name and a seed, and both can stay empty: an empty seed is chosen at random. At the end it shows the winner and the seed, and can start a new game. The program runs in the terminal and the page only draws the game. It needs no other package.
+One person plays a whole game against the scoring bot. The page asks for a name, one of the two decks, your character in the trial deck, and a seed. The name and the seed can stay empty: an empty seed is chosen at random. At the end it shows the winner and the seed, and can start a new game. The program runs in the terminal and the page only draws the game. It needs no other package.
 
-The game is not saved. You can close the page and open its link again, but Ctrl+C in the terminal ends the game. `--seed N` fills in the seed of the first game. `--two-people` gives one link for each seat instead of the bot, without the start screen. Each link shows the hand of its seat. [How it works](IMPL_STATUS.md#r273-5-whole-game-in-the-page)
+The game is not saved. You can close the page and open its link again, but Ctrl+C in the terminal ends the game. `--seed N` fills in the seed of the first game. `--two-people` gives one link for each seat instead of the bot, with the demo deck and without the start screen. Each link shows the hand of its seat. [How it works](IMPL_STATUS.md#r273-5-whole-game-in-the-page)
 
 ### Start a game from code
 
@@ -100,7 +105,7 @@ game = build_game(MIXED_EDITION_DEMO_3C, ["Alice", "Bob"], seed=42)
 run(game, bots={"Bob": scoring_policy(RNG(1))})  # without bots, everyone is a person
 ```
 
-`build_game` accepts a profile, any number of player name strings and an integer seed for full reproducibility. `build_demo_game` in `foursouls.cli.app` builds the 0¢ demo that the tests use.
+`build_game` accepts a profile, player names and an integer seed for full reproducibility. With `characters=` you also give the character of each player, all different and from that profile. `build_demo_game` in `foursouls.cli.app` builds the 0¢ demo that the tests use.
 
 ### Available bots
 

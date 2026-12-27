@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
+from foursouls.cards.characters import get_character_def
+from foursouls.cards.names import pretty_name
 from foursouls.cli.menus import build_menu, copy_numbers
 from foursouls.cli.render import (
     current_card_state,
@@ -12,6 +14,7 @@ from foursouls.cli.render import (
     render_events,
     render_inspection,
 )
+from foursouls.hosting import deck_name
 
 if TYPE_CHECKING:
     from foursouls.engine.events import Event
@@ -21,7 +24,7 @@ if TYPE_CHECKING:
         Observation,
         PlayerView,
     )
-    from foursouls.model.refs import InstanceId, PlayerId
+    from foursouls.model.refs import CardId, InstanceId, PlayerId
     from foursouls.model.rolls import RollView
 
 
@@ -189,6 +192,35 @@ def prompt_player_name(index: int, default: str) -> str:
     """Ask for a player name, accepting the default on blank input."""
     raw = input(f"  Player {index + 1} name [{default}]: ").strip()
     return raw if raw else default
+
+
+def _prompt_number(title: str, options: Sequence[str]) -> int:
+    """Ask for one of the numbered options, and take the first on blank input."""
+    print(title)
+    for number, option in enumerate(options, start=1):
+        print(f"  {number}. {option}")
+    while True:
+        raw = input(f"  Your choice (1-{len(options)}) [1]: ").strip()
+        index = _menu_index(raw or "1", len(options))
+        if index is not None:
+            return index
+        print(f"  Please enter a number between 1 and {len(options)}.")
+
+
+def prompt_deck(profile_ids: Sequence[str]) -> str:
+    """Ask which cards to play with."""
+    names = [deck_name(profile_id) for profile_id in profile_ids]
+    return profile_ids[_prompt_number("Cards:", names)]
+
+
+def prompt_character(seat: str, characters: Sequence[CardId]) -> CardId:
+    """Ask a person for one of the characters that are left."""
+    names = [
+        f"{pretty_name(card_id)} ({pretty_name(item)})"
+        for card_id in characters
+        for item in (get_character_def(card_id).starting_eternal,)
+    ]
+    return characters[_prompt_number(f"  Character of {seat}:", names)]
 
 
 def prompt_bot(seat: str, bots: Sequence[str]) -> str | None:

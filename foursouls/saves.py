@@ -51,6 +51,8 @@ class Setup:
     seed: int
     seats: tuple[str, ...]
     bots: Mapping[str, str] = field(default_factory=dict)  # seat to registry name
+    # In seat order. Empty when the profile assigns the characters by seat.
+    characters: tuple[str, ...] = ()
 
 
 @dataclass(slots=True)
@@ -174,7 +176,9 @@ def read_save(path: Path) -> Save:
             "The game was saved with different game code. "
             "Continue it with the version that saved it."
         )
-    setup = Setup(**{**setup, "seats": tuple(setup["seats"])})  # JSON has only lists
+    # JSON has only lists.
+    seats, characters = tuple(setup["seats"]), tuple(setup["characters"])
+    setup = Setup(**{**setup, "seats": seats, "characters": characters})
     return Save(setup, content["moves"], content["rngs"], content["state"])
 
 

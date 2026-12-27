@@ -1,26 +1,29 @@
 """Say in plain sentences what a visible card does in this game.
 
 The rules come from the data that the card shows. A simple effect has one sentence
-for each type. An ability with a condition has a written sentence, found by its
-``ability_id``, that takes its numbers from the data. A rule without a sentence
+for each type. An ability with a condition, or with instructions of its own, has a
+written sentence, found by its ``ability_id``, that takes its numbers from the data.
+A rule without a sentence
 stays raw data, so that nobody mistakes a missing text for a missing rule.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from itertools import groupby
 
 from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY, BonusSoulDef
 from foursouls.cards.characters import _REGISTRY as CHARACTERS
-from foursouls.cards.loot import _LOOT_REGISTRY
+from foursouls.cards.loot import _LOOT_REGISTRY, LootDef
 from foursouls.cards.monsters import _REGISTRY as MONSTERS
 from foursouls.cards.monsters import MonsterDef
-from foursouls.cards.treasures import TREASURE_REGISTRY, TreasureDef
+from foursouls.cards.treasures import TREASURE_REGISTRY, ItemActivation, TreasureDef
 from foursouls.engine.observation import CardView
 from foursouls.text import catalog, text
 
 _TAP_RULE = '{"window": "tap"'
+_TAP = {"type": "tap_source"}
 
 
 def card_sentences(card: CardView) -> tuple[str, ...]:
@@ -35,13 +38,15 @@ def card_sentences(card: CardView) -> tuple[str, ...]:
     if card_id in MONSTERS:
         return (
             *_monster(MONSTERS[card_id]),
-            *map(_sentence, filter(is_raw, card.instructions)),
+            *(
+                _sentence(line, event=True)
+                for line in card.instructions
+                if is_raw(line)
+            ),
         )
     if card_id in TREASURE_REGISTRY:
         return _treasure(TREASURE_REGISTRY[card_id], card.instructions)
-    loot = _LOOT_REGISTRY.get(card_id)
-    scope = loot.cancellation_scope if loot else None
-    return tuple(_sentence(line, scope=scope) for line in card.instructions if line)
+    return _loot(_LOOT_REGISTRY.get(card_id), card.instructions)
 
 
 def coin_reward(coins: int, rolled: bool) -> str:
@@ -79,16 +84,35 @@ def _monster(monster: MonsterDef) -> tuple[str, ...]:
     )
 
 
+def _loot(loot: LootDef | None, instructions: tuple[str, ...]) -> tuple[str, ...]:
+    scope = loot.cancellation_scope if loot else None
+    said = tuple(_sentence(line, scope=scope) for line in instructions if line)
+    return (text("rule.trinket"), *said) if loot and loot.is_trinket else said
+
+
 def _treasure(treasure: TreasureDef, instructions: tuple[str, ...]) -> tuple[str, ...]:
     tap = treasure.tap_effect_description or ""
     if tap and not treasure.activation_options():
         return (text("rule.no_effect"),)
-    said = {line: _sentence(line) for line in instructions if line}
+    said = {line: _sentence(line) for line in filter(None, instructions)}
+    for activation in treasure.activations:
+        _say_tap(activation, said)
     if any(line.startswith(_TAP_RULE) and not is_raw(said[line]) for line in said):
         said.pop(tap, None)  # the sentence of the rule takes its place
     if treasure.recharge_on == "end_of_turn":
         said["recharge"] = text("rule.recharge_end")
     return tuple(said.values())
+
+
+def _say_tap(activation: ItemActivation, said: dict[str, str]) -> None:
+    """Put a sentence on the line of an ability that costs only its own tap."""
+    rule = activation_rule(activation)
+    sentence = _ability(rule)
+    if sentence is None or rule["costs"] != [_TAP]:
+        return
+    data = f"{activation.ability_id} ("
+    line = next(line for line in said if line.startswith(data))
+    said[line] = text("rule.tap", effect=sentence)
 
 
 # ── Rules ───────────────────────────────────────────────────────────────────
@@ -99,8 +123,26 @@ def is_raw(line: str) -> bool:
     return line.startswith("{")
 
 
-def _sentence(line: str, *, scope: str | None = None) -> str:
-    """Turn a line of effect data into a sentence, or return it as it is."""
+def activation_rule(activation: ItemActivation) -> dict:
+    """Write an activated ability in the form of the other rules with an ID."""
+    effect = json.loads(activation.inspection_effect)
+    rule = {
+        "ability_id": activation.ability_id,
+        "kind": str(activation.mode),
+        "costs": [json.loads(cost.model_dump_json()) for cost in activation.costs],
+        "effects": effect.pop("instructions", None) or [effect],
+    }
+    for name in ("target_type", "cancellation_scope"):
+        if (value := getattr(activation, name)) is not None:
+            rule[name] = str(value)
+    return rule
+
+
+def _sentence(line: str, *, scope: str | None = None, event: bool = False) -> str:
+    """Turn a line of effect data into a sentence, or return it as it is.
+
+    What an ``event`` gives goes to the active player, who may not be the reader.
+    """
     if not is_raw(line):
         return line
     rule = json.loads(line)
@@ -109,7 +151,7 @@ def _sentence(line: str, *, scope: str | None = None) -> str:
     window = rule.pop("window", None)
     if scope is not None:
         rule["cancellation_scope"] = str(scope)
-    said = _effect(rule)
+    said = _effect(rule, event=event)
     if said is None or window not in (None, "tap"):
         return line
     return text("rule.tap", effect=said) if window else said
@@ -137,33 +179,70 @@ def _number(name: str, value: int | list[int]) -> str:
     return f"{value:+d}" if name.endswith("delta") else str(value)
 
 
-def _effect(effect: dict) -> str | None:
+def _effect(effect: dict, *, event: bool = False) -> str | None:
     """Describe one effect. A field that no sentence mentions leaves it raw."""
     if effect["type"] == "roll_branches":
-        return _faces(effect["branches"])
+        return _faces(effect["branches"], event=event)
+    if "options" in effect:
+        return _changed_roll(effect)
     amounts = [effect[name] for name in ("amount", "count") if name in effect]
-    # The key names the type and every other field, so an effect with an
-    # unexpected field never gets the sentence of a simpler one.
-    key = ".".join(
-        [
-            "effect",
-            effect["type"],
-            *(
-                value if isinstance(value, str) else name
-                for name, value in effect.items()
-                if name not in ("type", "amount", "count")
-            ),
-        ]
-    )
+    key = _effect_key(effect, event=event)
     if key not in catalog() or len(amounts) > 1:
         return None
-    return text(key, n=amounts[0] if amounts else 0)
+    # Without a count, a card draws one.
+    return text(key, n=amounts[0] if amounts else 1)
 
 
-def _faces(branches: dict[str, dict]) -> str | None:
+def _effect_key(effect: dict, *, event: bool) -> str:
+    """Name the type and every other field.
+
+    So an effect with an unexpected field never gets the sentence of a simpler one.
+    """
+    kind = effect["type"]
+    if event and f"effect.event.{kind}" in catalog():
+        kind = f"event.{kind}"
+    fields = (
+        value if isinstance(value, str) else name
+        for name, value in effect.items()
+        if name not in ("type", "amount", "count")
+    )
+    return ".".join(["effect", kind, *fields])
+
+
+def _changed_roll(effect: dict) -> str | None:
+    """Describe a change to a roll that is chosen among some numbers."""
+    rest = {**effect}
+    options, kind = rest.pop("options"), rest.pop("type")
+    operation = rest.pop("operation", "set" if kind == "set_roll" else None)
+    category = rest.pop("category", "any")
+    if kind not in ("control_roll", "set_roll") or rest:
+        return None
+    if operation == "add":
+        operation = _addition(options)
+    key = f"effect.roll.{operation}.{category}"
+    if key not in catalog():
+        return None
+    return text(key, n=max(map(abs, options)), options=_number("options", options))
+
+
+def _addition(options: Sequence[int]) -> str | None:
+    """Name the shape of the numbers that can be added to a roll."""
+    top = max(map(abs, options))
+    shapes = {
+        "add": [top],
+        "add_or_subtract": [top, -top],
+        "add_up_to": list(range(top + 1)),
+        "subtract_up_to": [-n for n in range(top + 1)],
+    }
+    return next((name for name, shape in shapes.items() if shape == options), None)
+
+
+def _faces(branches: dict[str, dict], *, event: bool) -> str | None:
     """Give one line to each group of faces in a row that do the same."""
     said = [
-        _effect(branches[str(face)]) if str(face) in branches else text("rule.nothing")
+        _effect(branches[str(face)], event=event)
+        if str(face) in branches
+        else text("rule.nothing")
         for face in range(1, 7)
     ]
     if None in said:

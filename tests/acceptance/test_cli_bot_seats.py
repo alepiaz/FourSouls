@@ -151,7 +151,7 @@ def capture_game(monkeypatch):
     ("bots", "seed"), [(("economy",), 0), (("scoring", "combat", "economy"), 50)]
 )
 def test_one_person_plays_bots_from_setup_to_victory(monkeypatch, capsys, bots, seed):
-    answers = [str(len(bots) + 1), "Ann", "human"]
+    answers = ["", str(len(bots) + 1), "Ann", "human"]
     for bot in bots:
         answers += ["", bot]
     terminal = Terminal(monkeypatch, [*answers, str(seed)])
@@ -194,7 +194,7 @@ def test_one_person_plays_bots_from_setup_to_victory(monkeypatch, capsys, bots, 
 
 
 def test_people_share_the_terminal_without_a_handoff_for_the_bot(monkeypatch, capsys):
-    answers = ["3", "Ann", "", "Bot", "scoring", "Cat", "", "3"]
+    answers = ["", "3", "Ann", "", "Bot", "scoring", "Cat", "", "3"]
     terminal = Terminal(monkeypatch, answers, limit=60)
     seen, _ = record_bots(monkeypatch)
     Reading(monkeypatch, capture_game(monkeypatch), mixed=True)
@@ -224,7 +224,7 @@ def test_people_share_the_terminal_without_a_handoff_for_the_bot(monkeypatch, ca
 
 
 def test_last_screen_is_for_the_person_who_chose_last(monkeypatch, capsys):
-    answers = ["3", "Ann", "", "Bot", "scoring", "Cat", "", "0"]
+    answers = ["", "3", "Ann", "", "Bot", "scoring", "Cat", "", "0"]
     terminal = Terminal(monkeypatch, answers)
     reading = Reading(monkeypatch, capture_game(monkeypatch), mixed=True)
     step = Game.step
@@ -249,7 +249,7 @@ def test_last_screen_is_for_the_person_who_chose_last(monkeypatch, capsys):
 
 
 def test_mixed_table_ends_with_the_board_and_leaves_passes_out(monkeypatch, capsys):
-    Terminal(monkeypatch, ["2", "Ann", "", "Bot", "combat", "0"], limit=20)
+    Terminal(monkeypatch, ["", "2", "Ann", "", "Bot", "combat", "0"], limit=20)
     with pytest.raises(Quit):
         app.run()
     output = capsys.readouterr().out
@@ -262,7 +262,7 @@ def test_mixed_table_ends_with_the_board_and_leaves_passes_out(monkeypatch, caps
 
 
 def test_only_people_read_what_follows_the_last_choice(monkeypatch, capsys):
-    terminal = Terminal(monkeypatch, ["2", "Ann", "", "Ben", "", "0"], limit=30)
+    terminal = Terminal(monkeypatch, ["", "2", "Ann", "", "Ben", "", "0"], limit=30)
     seen, _ = record_bots(monkeypatch)
     Reading(monkeypatch, capture_game(monkeypatch), mixed=False)
     with pytest.raises(Quit):
@@ -276,7 +276,7 @@ def test_only_people_read_what_follows_the_last_choice(monkeypatch, capsys):
 
 
 def test_setup_asks_again_and_keeps_one_person(monkeypatch, capsys):
-    answers = ["2", "Ann", "robot", " Scoring ", "Ben", "0"]
+    answers = ["", "2", "Ann", "robot", " Scoring ", "Ben", "0"]
     terminal = Terminal(monkeypatch, answers, limit=1)
     with pytest.raises(Quit):
         app.run()
@@ -288,7 +288,7 @@ def test_setup_asks_again_and_keeps_one_person(monkeypatch, capsys):
 
 
 def test_one_player_game_does_not_ask_who_plays(monkeypatch, capsys):
-    terminal = Terminal(monkeypatch, ["1", "Ann", "0"], limit=1)
+    terminal = Terminal(monkeypatch, ["", "1", "Ann", "0"], limit=1)
     with pytest.raises(Quit):
         app.run()
     assert not any("Who plays" in ask for ask in terminal.asked)
@@ -298,7 +298,7 @@ def test_one_player_game_does_not_ask_who_plays(monkeypatch, capsys):
 def test_each_bot_draws_from_its_own_repeatable_rng(monkeypatch):
     streams = []
     for _ in range(2):
-        answers = ["3", "Ann", "", "", "scoring", "", "scoring", "5"]
+        answers = ["", "3", "Ann", "", "", "scoring", "", "scoring", "5"]
         Terminal(monkeypatch, answers, limit=1)
         _, rngs = record_bots(monkeypatch)
         games = capture_game(monkeypatch)
