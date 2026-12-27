@@ -15,8 +15,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from foursouls.gui.session import Session
-from foursouls.model.refs import PlayerId
+from foursouls.gui.session import Lobby
 from foursouls.text import catalog, text
 
 HOST = "127.0.0.1"
@@ -53,20 +52,20 @@ class SceneServer(ThreadingHTTPServer):
     # On Windows, reuse would let another program take the same port.
     allow_reuse_address = False
 
-    def __init__(self, session: Session, port: int = 0) -> None:
+    def __init__(self, lobby: Lobby, port: int = 0) -> None:
         super().__init__((HOST, port), _Handler)
-        self.session = session
+        self.lobby = lobby
         self.origin = f"http://{HOST}:{self.server_port}"
-        self.keys = {secrets.token_urlsafe(24): seat for seat in session.people}
+        self.keys = {secrets.token_urlsafe(24): chair for chair in lobby.chairs}
 
-    def links(self) -> dict[PlayerId, str]:
-        return {seat: f"{self.origin}/#{key}" for key, seat in self.keys.items()}
+    def links(self) -> dict[str, str]:
+        return {chair: f"{self.origin}/#{key}" for key, chair in self.keys.items()}
 
-    def seat_of(self, key: str) -> PlayerId | None:
+    def chair_of(self, key: str) -> str | None:
         return next(
             (
-                seat
-                for known, seat in self.keys.items()
+                chair
+                for known, chair in self.keys.items()
                 if secrets.compare_digest(known.encode(), key.encode())
             ),
             None,
@@ -99,7 +98,7 @@ class _Handler(BaseHTTPRequestHandler):
         named = self.headers.get("Origin") is not None
         if not (named and self._from_our_page()):
             self._refuse(HTTPStatus.FORBIDDEN)
-        elif self.path != "/act":
+        elif self.path not in ("/act", "/start"):
             self._refuse(HTTPStatus.NOT_FOUND)
         elif not (length.isascii() and length.isdigit()) or len(length) > 4:
             self._refuse(HTTPStatus.BAD_REQUEST)
@@ -117,26 +116,28 @@ class _Handler(BaseHTTPRequestHandler):
         )
 
     def _answer(self, body: bytes | None) -> None:
-        """Play the action in the body, if any, and send the seat's scene."""
-        seat = self.server.seat_of(self.headers.get("X-Seat-Key", ""))
-        if seat is None:
+        """Do what the body asks, if there is one, and send the screen of the chair."""
+        lobby = self.server.lobby
+        chair = self.server.chair_of(self.headers.get("X-Seat-Key", ""))
+        if chair is None:
             self._refuse(HTTPStatus.FORBIDDEN)
             return
         status = HTTPStatus.OK
         if body is not None:
             try:
-                action = json.loads(body)
+                wish = json.loads(body)
+                if not isinstance(wish, dict):
+                    raise ValueError("not an object")
+                if self.path == "/start":
+                    done = lobby.start(wish.get("name"), wish.get("seed"))
+                else:
+                    done = lobby.submit(chair, wish.get("revision"), wish.get("number"))
             except (ValueError, RecursionError):
-                action = None
-            if not isinstance(action, dict):
                 self._refuse(HTTPStatus.BAD_REQUEST)
                 return
-            played = self.server.session.submit(
-                seat, action.get("revision"), action.get("number")
-            )
-            status = HTTPStatus.OK if played else HTTPStatus.CONFLICT
-        scene = self.server.session.scene(seat).as_dict()
-        self._send(status, json.dumps(scene).encode(), "application/json")
+            status = HTTPStatus.OK if done else HTTPStatus.CONFLICT
+        screen = json.dumps(lobby.screen(chair)).encode()
+        self._send(status, screen, "application/json")
 
     def _refuse(self, status: HTTPStatus) -> None:
         self.close_connection = True  # an unread body must not become a request

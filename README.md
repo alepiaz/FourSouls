@@ -78,13 +78,15 @@ python -m foursouls.cli --load FILE
 
 A continued game goes on saving to the same file. If the window closes, continue from the file you loaded or, for a new game, from the file of that folder that changed last. During the first turn of a new game there is no file yet, so the file that changed last belongs to another game. The file reveals the hidden cards, so do not open it during a game. The game never deletes a save. [What it holds and when it is refused](IMPL_STATUS.md#r17-and-r186-save-and-resume)
 
-### Try the table in the browser (prototype)
+### Play in the browser
 
 ```bash
 python -m foursouls.gui
 ```
 
-You are Ann, against Bob, who is played by the scoring bot. The game runs in the terminal and the page only draws it. It needs no other package. `--seed N` starts another game, and `--two-people` gives one link for each seat instead of the bot. Each link shows the hand of its seat. Closing the page does not stop the game: press Ctrl+C in the terminal. This prototype does not save the game. [How it works](IMPL_STATUS.md#r271-local-web-client)
+One person plays a whole game against the scoring bot. The page asks for a name and a seed, and both can stay empty: an empty seed is chosen at random. At the end it shows the winner and the seed, and can start a new game. The program runs in the terminal and the page only draws the game. It needs no other package.
+
+The game is not saved. You can close the page and open its link again, but Ctrl+C in the terminal ends the game. `--seed N` fills in the seed of the first game. `--two-people` gives one link for each seat instead of the bot, without the start screen. Each link shows the hand of its seat. [How it works](IMPL_STATUS.md#r273-5-whole-game-in-the-page)
 
 ### Start a game from code
 

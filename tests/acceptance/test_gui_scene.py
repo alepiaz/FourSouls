@@ -1,23 +1,29 @@
 """R27.1: the graphical scene, its session and its local server."""
 
 import json
+import re
 import subprocess
 import sys
 from collections.abc import Iterator
+from contextlib import contextmanager
 from http.client import HTTPConnection
 from threading import Thread
 
 import pytest
 
+from agents.combat_bot import choose_command
 from agents.scoring_bot import scoring_policy
 from foursouls.cards.loot import BOMB_BANG, DIME, LOOT_COIN
 from foursouls.cards.monsters import FLY
 from foursouls.cards.names import pretty_name
+from foursouls.cli import app
+from foursouls.diagnostics import _digest, _summary
 from foursouls.engine.rng import RNG
+from foursouls.gui import session as session_module
 from foursouls.gui import web
 from foursouls.gui.__main__ import main
 from foursouls.gui.scene import draw
-from foursouls.gui.session import Session
+from foursouls.gui.session import Lobby, Session
 from foursouls.hosting import new_table
 from foursouls.model.commands import PassPriority
 from foursouls.model.refs import PlayerId
@@ -190,14 +196,20 @@ def test_votes_in_progress_are_drawn_for_the_next_voter():
     assert not any("votes for" in line for line in scene.happened)
 
 
-@pytest.fixture
-def server() -> Iterator[web.SceneServer]:
-    with web.SceneServer(Session(table(bots={}))) as running:
+@contextmanager
+def serving(lobby) -> Iterator[web.SceneServer]:
+    with web.SceneServer(lobby) as running:
         thread = Thread(target=running.serve_forever, args=(0.01,))
         thread.start()
         yield running
         running.shutdown()
         thread.join()
+
+
+@pytest.fixture
+def server() -> Iterator[web.SceneServer]:
+    with serving(Lobby(Session(table(bots={})))) as running:
+        yield running
 
 
 def key_of(server, seat):
@@ -254,7 +266,7 @@ def test_server_refuses_other_origins_and_names(server):
     answer, _ = ask(server, "OPTIONS", "/act", Origin="http://example.com")
     assert answer.status == 501
     assert answer.getheader("Access-Control-Allow-Origin") is None
-    assert server.session.scene(ANN).revision == 1
+    assert server.lobby.screen(ANN)["revision"] == 1
 
 
 def test_server_plays_an_offer_once_and_refreshes_an_old_view(server):
@@ -279,6 +291,130 @@ def test_page_runs_only_its_own_files_and_names_every_control(server):
     assert "innerHTML" not in script and "aria-label" in script
 
 
+def begin(server, name="", seed=""):
+    """Ask for a new game, as the start of the page does."""
+    body = json.dumps({"name": name, "seed": seed}, ensure_ascii=False).encode()
+    (key,) = server.keys
+    return ask(
+        server, "POST", "/start", body=body, X_Seat_Key=key, Origin=server.origin
+    )
+
+
+def play_on(server, commands=2_000, player=choose_command):
+    """Play the person's seat and return the last screen, as the page gets it."""
+    lobby, (key,) = server.lobby, server.keys
+    game = lobby._session._table.game
+    for _ in range(commands):
+        if game.game_over:
+            break
+        view = game.observe(game.acting_seat)
+        number = [action.command for action in view.actions].index(player(view))
+        assert lobby.submit("You", lobby.screen("You")["revision"], number)
+    return json.loads(ask(server, "GET", "/scene", X_Seat_Key=key)[1])
+
+
+@pytest.mark.parametrize("seed", [3, 12])
+def test_a_game_of_the_page_is_the_same_game_in_the_cli(seed, monkeypatch, tmp_path):
+    chosen = []
+
+    def choose(view, *, debug=False):
+        command = player(view)
+        return next(a for a in view.actions if a.command == command)
+
+    with serving(Lobby()) as server:
+        assert begin(server, " Zoe ", f" {seed} ")[0].status == 200
+        last = play_on(server, player=scoring_policy(RNG(1)))
+        page = server.lobby._session._table
+    assert re.fullmatch(r"Game over\. (Zoe|Bob) wins!", last["outcome"])
+    assert f"Its seed was {seed}." in last["ending"]["note"]
+    assert last["ending"]["again"] and not last["offers"]
+
+    player = scoring_policy(RNG(1))
+    answers = iter(["2", "Zoe", "", "Bob", "scoring", str(seed)])
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
+    monkeypatch.setattr(app, "prompt_action", choose)
+    monkeypatch.setattr(
+        app, "new_table", lambda s: chosen.append(new_table(s)) or chosen[0]
+    )
+    app.main([])
+    (terminal,) = chosen
+    assert terminal.setup == page.setup
+    assert terminal.moves == page.moves
+    assert _digest(_summary(terminal.game)) == _digest(_summary(page.game))
+
+
+def test_the_page_starts_one_game_at_a_time():
+    with serving(Lobby(seed=3)) as server:
+        (key,) = server.keys
+        first = json.loads(ask(server, "GET", "/scene", X_Seat_Key=key)[1])
+        assert first == {"revision": 0, "start": {"seed": "3"}}
+        act_early = json.dumps({"revision": 0, "number": 0})
+        headers = {"X_Seat_Key": key, "Origin": server.origin}
+        assert ask(server, "POST", "/act", body=act_early, **headers)[0].status == 409
+
+        answer, body = begin(server, "", "3")
+        scene = json.loads(body)
+        assert answer.status == 200 and scene["you"] == "Ann" and scene["revision"] == 1
+        table_before = server.lobby._session._table
+        answer, body = begin(server, "Eve", "4")
+        assert answer.status == 409 and json.loads(body)["you"] == "Ann"
+        assert server.lobby._session._table is table_before
+
+        ended = play_on(server)
+        assert ended["ending"]
+        answer, body = begin(server, "Eve", "4")
+        again = json.loads(body)
+        assert answer.status == 200 and again["you"] == "Eve" and not again["ending"]
+        # An old page of the first game cannot act in the second one.
+        assert again["revision"] == ended["revision"] + 1
+
+
+def test_the_seed_stays_secret_until_the_end(monkeypatch):
+    monkeypatch.setattr(session_module.secrets, "randbelow", lambda _limit: 987_654)
+    with serving(Lobby()) as server:
+        answer, body = begin(server)
+        assert answer.status == 200 and b"987654" not in body
+        for _ in range(40):
+            screen = play_on(server, 1)
+            assert screen["ending"] is None and "987654" not in json.dumps(screen)
+        assert "Its seed was 987654." in play_on(server)["ending"]["note"]
+
+
+def test_only_usable_names_and_seeds_start_a_game():
+    with serving(Lobby()) as server:
+        for name, seed in (
+            ("x" * 21, ""),
+            ("a\nb", ""),
+            ("", "three"),
+            ("", "1.5"),
+            ("", "\u00b2"),
+            ("", "1" * 16),
+            (None, ""),
+            ("", 3),
+        ):
+            assert begin(server, name, seed)[0].status == 400
+        assert server.lobby.screen("You")["revision"] == 0
+        answer, body = begin(server, "\U0001f600" * 20, "-999999999999999")
+        assert answer.status == 200 and json.loads(body)["you"] == "\U0001f600" * 20
+
+
+def test_the_bot_never_has_the_name_of_the_person():
+    lobby = Lobby()
+    assert lobby.start("bob", "3")
+    assert [p["name"] for p in lobby.screen("You")["players"]] == ["bob", "Ann"]
+
+
+def test_two_people_cannot_start_another_game(server):
+    body = json.dumps({"name": "", "seed": ""})
+    headers = {"X_Seat_Key": key_of(server, ANN), "Origin": server.origin}
+    assert ask(server, "POST", "/start", body=body, **headers)[0].status == 409
+    assert (
+        ask(server, "POST", "/start", body=body, Origin=server.origin)[0].status == 403
+    )
+
+
 def test_program_shows_a_link_for_each_person_and_stops(monkeypatch, capsys):
     def stop(_server):
         raise KeyboardInterrupt
@@ -289,7 +425,7 @@ def test_program_shows_a_link_for_each_person_and_stops(monkeypatch, capsys):
     main([])
     (link,) = opened
     shown = capsys.readouterr().out
-    assert f"Ann: {link}" in shown and "Bob:" not in shown
+    assert f"You: {link}" in shown and "Bob:" not in shown
     assert "The game was closed." in shown
     main(["--two-people", "--no-browser", "--seed", "3"])
     shown = capsys.readouterr().out
