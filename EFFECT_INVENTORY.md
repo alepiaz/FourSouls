@@ -158,7 +158,7 @@ Each of the 287 audit design IDs appears here once: 241 with a delivery destinat
 | R26 · Transfers and choices between players | `b2-baby_haunt`, `b2-boomerang`, `b2-contract_from_below`, `b2-daddy_haunt`, `b2-dead_bird`, `b2-donation_machine`, `b2-finger`, `b2-forever_alone`, `b2-guppys_head`, `b2-jawbone`, `b2-moms_dead_hand`, `b2-moms_shovel`, `b2-pay_to_play`, `b2-ring_of_flies`, `b2-tarot_cloth`, `b2-the_lamb`, `b2-xv_the_devil` | 17 |
 | R26 · Fixed values and rewards | `b2-cod_worm`, `b2-conjoined_fatty`, `b2-fat_bat`, `b2-fatty`, `b2-gurdy`, `b2-leech`, `b2-little_horn`, `b2-pooter`, `b2-squirt`, `b2-trite` | 10 |
 
-The audit key `b2-conjoined_fatty` still needs edition reconciliation before certification: the official card entry found during routing review is Summer of Isaac, not Base Game V2. [PR #43](https://github.com/alepiaz/FourSouls/pull/43) registered the card under the Base Game V2 page address, so its route stays provisional until the audit mapping is resolved.
+The audit key `b2-conjoined_fatty` still needs edition reconciliation before it counts as complete: the official card entry found during routing review is Summer of Isaac, not Base Game V2. [PR #43](https://github.com/alepiaz/FourSouls/pull/43) registered the card under the Base Game V2 page address, so its route stays provisional until the audit mapping is resolved.
 
 The official card page lists `b2-curse_of_the_tower` as a Passive Treasure card, not a curse, so it is routed with the passive treasures instead of R22.
 

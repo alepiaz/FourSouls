@@ -178,7 +178,9 @@ def test_an_exchange_obtains_both_items_and_starts_new_stays():
     assert game.count(DECOY, "obtained", "starting", "activated") == (2, 1, 1)
     assert game.count(MAMA_MEGA, "obtained", "starting", "activated") == (2, 1, 0)
     game.step(PassPriority(), actor=A)  # A could use it now
-    assert game.offers(MAMA_MEGA, "activate")[2] == 2
+    # Two stays, but one physical card offered in one turn.
+    assert game.state.turn_number == 1
+    assert game.offers(MAMA_MEGA, "activate")[1:] == (1, 2)
 
 
 def test_a_passive_treasure_has_no_use_to_count():

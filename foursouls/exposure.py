@@ -141,15 +141,19 @@ class Exposure(Watcher):
 
     def __init__(self, profile: GameProfile) -> None:
         self._counts: dict[CardId, Counter[str]] = {}
-        # A card of the profile that never appears still has its line of zeros.
+        # A card of these decks that never appears still has its line of zeros.
         for card_id, _ in (*profile.loot, *profile.treasure, *profile.monster):
             self._counts[card_id] = Counter()
         self._holders: dict[CardRef, str] = {}
-        self._offered: dict[Stay, int] = {}  # the last turn of each offer
+        self._offered: set[Stay] = set()  # the open stays with an offer so far
+        # The last turn in which each action was offered for a physical card. It
+        # outlives a stay, because a card can leave and come back in one turn.
+        self._last_turn: dict[tuple[str, CardRef], int] = {}
         self._chosen: Stay | None = None
 
     def start(self, game: Game) -> None:
-        self._offered = {}
+        self._offered = set()
+        self._last_turn = {}
         self._holders = _holders(game)
         for ref in self._holders:
             self._add(ref.card_id, "obtained", "starting")
@@ -167,11 +171,12 @@ class Exposure(Watcher):
         for stay in offers.values():
             choices, turns, periods = _offered(stay.action)
             self._add(stay.ref.card_id, choices)
-            if self._offered.get(stay) != turn:
+            if self._last_turn.get((stay.action, stay.ref)) != turn:
                 self._add(stay.ref.card_id, turns)
             if stay not in self._offered:
                 self._add(stay.ref.card_id, periods)
-            self._offered[stay] = turn
+            self._last_turn[stay.action, stay.ref] = turn
+            self._offered.add(stay)
         chosen = _choice(seat, command)
         self._chosen = stays[chosen] if chosen else None
 
@@ -184,10 +189,7 @@ class Exposure(Watcher):
             if self._holders.get(ref) != seat:
                 self._add(ref.card_id, "obtained")
         self._holders = holders
-        still_open = set(_open_stays(game).values())
-        self._offered = {
-            stay: turn for stay, turn in self._offered.items() if stay in still_open
-        }
+        self._offered.intersection_update(_open_stays(game).values())
 
     def cards(self) -> dict[str, dict]:
         """Return every count of every card, with zeros."""
