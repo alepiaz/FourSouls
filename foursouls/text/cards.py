@@ -20,6 +20,7 @@ from foursouls.cards.monsters import _REGISTRY as MONSTERS
 from foursouls.cards.monsters import MonsterDef
 from foursouls.cards.treasures import TREASURE_REGISTRY, ItemActivation, TreasureDef
 from foursouls.engine.observation import CardView
+from foursouls.model.refs import CardId
 from foursouls.text import catalog, text
 
 _TAP_RULE = '{"window": "tap"'
@@ -60,26 +61,33 @@ def ability_sentence(ability_id: str) -> str:
     return ""
 
 
-def rolled_sentence(card_id: str | None, face: int) -> str:
+def rolled_sentence(card_id: CardId | None, face: int) -> str:
     """Say what a die rolled for a card does, or return an empty text.
 
     It covers a card that has something for each face, a reward in cents and a
     monster that a face protects.
     """
-    monster = MONSTERS.get(card_id)
-    card = monster or _LOOT_REGISTRY.get(card_id)
-    if card is None:
+    if card_id is None:
         return ""
-    if card.inspection_effect:
-        branches = json.loads(card.inspection_effect).get("branches", {})
-        if str(face) not in branches:
-            return text("rule.nothing") if branches else ""
-        return _effect(branches[str(face)], event=monster is not None) or ""
-    if monster is None:
+    if card_id in _LOOT_REGISTRY:
+        return _face_effect(_LOOT_REGISTRY[card_id], face, event=False)
+    if card_id not in MONSTERS:
         return ""
+    monster = MONSTERS[card_id]
     if (safe := _protecting_face(monster)) is not None:
         return text("rule.die_protects" if face == safe else "rule.die_fails")
-    return text("rule.die_reward", n=face) if monster.reward_coin_roll else ""
+    if monster.reward_coin_roll:
+        return text("rule.die_reward", n=face)
+    return _face_effect(monster, face, event=True)
+
+
+def _face_effect(card: LootDef | MonsterDef, face: int, *, event: bool) -> str:
+    branches = json.loads(card.inspection_effect or "{}").get("branches")
+    if not branches:
+        return ""
+    if str(face) not in branches:
+        return text("rule.nothing")
+    return _effect(branches[str(face)], event=event) or ""
 
 
 def _protecting_face(monster: MonsterDef) -> int | None:

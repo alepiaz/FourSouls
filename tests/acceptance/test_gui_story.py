@@ -33,6 +33,7 @@ from foursouls.model.commands import (
     PlaceRevealedMonster,
 )
 from foursouls.model.refs import PlayerId
+from foursouls.model.rolls import RollCategory
 from foursouls.model.target import PlayerTarget
 from foursouls.profiles import PLAYABLE
 from foursouls.saves import Setup
@@ -49,10 +50,12 @@ from tests.acceptance.test_decision_prompts import (
     reach_decision,
     use,
 )
+from tests.acceptance.test_viewer_cli import ref
 from tests.roll_support import (
     choose_attack,
     declare_attack,
 )
+from tests.unit.test_texts import EVENTS
 
 ANN, BOB = PlayerId("Ann"), PlayerId("Bob")
 BLANK_RUNE, CLOTTY = "BLANK_RUNE", "CLOTTY"
@@ -367,6 +370,37 @@ def test_every_event_that_a_seat_can_see_is_told_or_silent_on_purpose():
     )
     assert set(_TOLD) & set(SILENT) == set()
     assert set(_TOLD) | set(SILENT) == {*_PUBLIC_EVENTS, *private, Answer}
+
+
+def test_events_that_few_games_have_are_told_too():
+    """A wrong value in a sentence would stop the game of the page."""
+    shown = [line.text for event, _ in EVENTS for line in tell([event])[0]]
+    assert "A monster" not in str(shown)
+    card, cents = ref("card", DIME), RollCategory.NON_ATTACK
+    for event, line in (
+        (ev.PurchaseFailed(ANN, 10), "Ann buys nothing: cannot pay 10¢."),
+        (ev.PurchaseFailed(ANN, None), "Ann buys nothing: nothing is left."),
+        (
+            ev.ItemFound(ANN, "treasure", card),
+            "Ann finds A Dime!! in the treasure deck and gains it.",
+        ),
+        (
+            ev.RewardDrawShortfall(ANN, card, "loot", 2, 1),
+            "Ann gets only 1 of 2 cards: the loot deck is empty.",
+        ),
+        (ev.HandObserved(BOB, (card,), ANN), "Ann looks at Bob's hand: A Dime!!"),
+        (ev.HandObserved(BOB, (), ANN), "Ann looks at Bob's hand: empty."),
+        (
+            ev.PileObserved("loot", "deck", (), ANN),
+            "Ann looks at the loot deck: empty.",
+        ),
+    ):
+        assert [told.text for told in tell([event])[0]] == [line]
+    die = [ev.RollPlaced(1, ANN, cents, 3), ev.RollCancelled(1, "combat_ended")]
+    assert [line.text for line in tell(die)[0]] == [
+        "Ann rolls a 3.",
+        "Ann's die is cancelled.",
+    ]
 
 
 @pytest.mark.parametrize("deck", PLAYABLE)

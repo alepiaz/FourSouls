@@ -266,23 +266,25 @@ def _entry(view: Observation, entry: StackView, index: int) -> Spot:
 
 
 def _entry_name(view: Observation, entry: StackView) -> str:
-    source = entry.source.name if entry.source else str(entry.controller)
+    source = entry.source.name if entry.source else ""
+    player = entry.controller
     if entry.kind in DAMAGE_KINDS:
-        return text("scene.entry_damage", source=source)
+        return text("scene.entry_damage", source=source or player)
     if entry.kind is StackKind.DEATH:
-        dying = [player.seat for player in view.players if player.hp <= 0]
-        if entry.source is None and len(dying) == 1:
-            source = dying[0]
-        known = entry.source is not None or len(dying) == 1
-        return text("scene.entry_death", who=source if known else text("place.player"))
+        return text("scene.entry_death", who=source or _dying_player(view))
     if entry.kind is StackKind.DIE_ROLL:
-        player = entry.controller
-        if entry.source is None:
-            return text("roll.owned.attack", player=player)
-        return text("scene.entry_die", player=player, card=source)
+        if source:
+            return text("scene.entry_die", player=player, card=source)
+        return text("roll.owned.attack", player=player)
     if entry.label == "Recharge":
         return text("scene.entry_recharge", card=source)
-    return text("scene.entry", player=entry.controller, name=stack_entry_name(entry))
+    return text("scene.entry", player=player, name=stack_entry_name(entry))
+
+
+def _dying_player(view: Observation) -> str:
+    """Name who the next death is of. The entry does not say it when two die."""
+    dying = [player.seat for player in view.players if player.hp <= 0]
+    return dying[0] if len(dying) == 1 else text("place.player")
 
 
 def _dice(view: Observation) -> tuple[Line, ...]:

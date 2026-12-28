@@ -9,13 +9,14 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from foursouls.cards.monsters import _REGISTRY as MONSTERS
 from foursouls.cards.names import _STACK_LABELS, display_name, pretty_name
 from foursouls.cli.render import render_event
 from foursouls.engine import events as ev
 from foursouls.engine.observation import HiddenDraw, HiddenLootTransfer, HiddenPileLook
-from foursouls.model.refs import CardRef, PlayerId
+from foursouls.model.refs import CardId, CardRef, PlayerId
 from foursouls.model.rolls import RollCategory, RollOperation
 from foursouls.text import catalog, text, word
 from foursouls.text.cards import ability_sentence, rolled_sentence
@@ -104,8 +105,9 @@ def _kills(label: str) -> bool:
 
 
 def _name(ref: CardRef | None) -> str:
-    known = ref is not None and ref.card_id is not None
-    return pretty_name(ref.card_id) if known else text("place.an_effect")
+    if ref is None or ref.card_id is None:
+        return text("place.an_effect")
+    return pretty_name(ref.card_id)
 
 
 def _source(event: ev.DamageOutcome) -> str:
@@ -129,7 +131,9 @@ class _Teller:
     harm: dict[object, str] = field(default_factory=dict)  # by player, slot or card
     fought: str = ""  # the monster under attack
     killed: list[str] = field(default_factory=list)  # rewards: the last dies first
-    draws: list[ev.Event] = field(default_factory=list)  # one effect, told at once
+    draws: list[ev.CardDrawn | HiddenDraw] = field(
+        default_factory=list
+    )  # one effect, told at once
 
     def part(self, happenings: Iterable[Happening]) -> tuple[Line, ...]:
         start = len(self.lines)
@@ -161,7 +165,7 @@ class _Teller:
     @property
     def dead(self) -> str:
         """The monster whose rewards are being given."""
-        return self.killed[-1] if self.killed else text("place.a_monster")
+        return self.killed[-1] if self.killed else text("story.a_monster")
 
     def rewarded(self, event: ev.MonsterRewardsGained) -> None:
         if (monster := _name(event.card_ref)) in self.killed:
@@ -249,7 +253,8 @@ class _Teller:
         if isinstance(first, HiddenDraw):
             cards = text("story.loot_cards", n=len(draws))
         else:
-            cards = ", ".join(pretty_name(draw.card_ref.card_id) for draw in draws)
+            seen = (draw for draw in draws if isinstance(draw, ev.CardDrawn))
+            cards = ", ".join(_name(draw.card_ref) for draw in seen)
         player, by = first.player_id, self.acting_card
         if _draw_group(first)[1]:
             self.say("story.reward", player=player, reward=cards, monster=self.dead)
@@ -328,7 +333,7 @@ class _Teller:
                 "story.hits" if event.is_hit else "story.misses",
                 player=event.attacker_id,
                 n=event.roll,
-                monster=self.fought or text("place.a_monster"),
+                monster=self.fought or text("story.a_monster"),
                 evasion=event.evade,
             ),
             "die",
@@ -374,7 +379,7 @@ class _Teller:
 
     def destroyed(self, event: ev.DestructionCommitted) -> None:
         card, by = _name(event.card_ref), self.acting_card
-        monster = MONSTERS.get(event.card_ref.card_id)
+        monster = MONSTERS.get(event.card_ref.card_id or CardId(""))
         if monster is None or monster.is_curse:
             self.as_in_the_terminal(event)
         elif card == by:  # its rule comes next, then its death
@@ -456,7 +461,22 @@ class _Teller:
             player=event.viewer,
             deck=word("deck_name", event.deck),
             pile=word("pile", event.pile),
-            cards=", ".join(_name(ref) for ref in event.cards),
+            cards=", ".join(map(_name, event.cards)) or text("cards.empty"),
+        )
+
+    def sees_hand(self, event: ev.HandObserved) -> None:
+        cards = ", ".join(map(_name, event.cards)) or text("cards.empty")
+        self.say(
+            "story.sees_hand", player=event.viewer, owner=event.player_id, cards=cards
+        )
+
+    def draws_too_few(self, event: ev.RewardDrawShortfall) -> None:
+        self.say(
+            "story.draws_too_few",
+            player=event.player_id,
+            n=event.drawn,
+            wanted=event.requested,
+            deck=word("deck_name", event.deck),
         )
 
     def turn(self, event: ev.TurnStarted) -> None:
@@ -468,7 +488,7 @@ class _Teller:
         self.responds("story.chooses", answer.player, answer.text)
 
 
-def _draw_group(event: ev.Event) -> tuple[object, ...]:
+def _draw_group(event: ev.CardDrawn | HiddenDraw) -> tuple[object, ...]:
     """Tell apart draws that need a line of their own."""
     if isinstance(event, HiddenDraw):
         return event.player_id, event.loot_reward, HiddenDraw
@@ -486,7 +506,7 @@ def _plain(key: str, *names: str) -> Callable[[_Teller, ev.Event], None]:
 
 # What a type of event says. A visible one that is not here says nothing on purpose:
 # see SILENT.
-_TOLD: dict[type, Callable[[_Teller, object], None]] = {
+_TOLD: dict[type, Callable[[_Teller, Any], None]] = {
     Answer: _Teller.answers,
     HiddenDraw: _Teller.drawn,
     HiddenLootTransfer: _Teller.as_in_the_terminal,
@@ -512,7 +532,7 @@ _TOLD: dict[type, Callable[[_Teller, object], None]] = {
     ev.GameWon: lambda teller, event: teller.say(
         "story.wins", kind="death", player=event.player_id, n=event.soul_count
     ),
-    ev.HandObserved: _Teller.as_in_the_terminal,
+    ev.HandObserved: _Teller.sees_hand,
     ev.HpPaid: _Teller.pays_hp,
     ev.ItemActivated: _Teller.uses,
     ev.ItemFound: _Teller.as_in_the_terminal,
@@ -529,7 +549,7 @@ _TOLD: dict[type, Callable[[_Teller, object], None]] = {
     ev.PreventionGranted: _Teller.as_in_the_terminal,
     ev.PurchaseDeclared: _plain("story.will_buy", "player"),
     ev.PurchaseFailed: _Teller.buys_nothing,
-    ev.RewardDrawShortfall: _Teller.as_in_the_terminal,
+    ev.RewardDrawShortfall: _Teller.draws_too_few,
     ev.RollCancelled: _Teller.die_cancelled,
     ev.RollFinalized: _Teller.die_final,
     ev.RollModified: _Teller.die_changed,
