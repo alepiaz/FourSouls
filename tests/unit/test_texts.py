@@ -257,7 +257,7 @@ def named_abilities():
         f"ability_name.{name}"
         for name, rule in abilities().items()
         if rule["kind"] == "triggered"
-    }
+    } | {"ability_name.curse_discard"}  # the rule of every curse, not of a card
 
 
 def keys_in_code():
@@ -484,8 +484,9 @@ def test_no_public_event_shows_its_internal_name():
         # A type in a signature tells nothing. A table or an isinstance test does.
         places = node.keys if isinstance(node, ast.Dict) else ()
         if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "isinstance":
-            places = ast.walk(node.args[1])
+            places = list(ast.walk(node.args[1]))
         told |= {place.attr for place in places if isinstance(place, ast.Attribute)}
+        told |= {place.id for place in places if isinstance(place, ast.Name)}
     private = (
         ev.CardDrawn,
         ev.DecisionCompleted,

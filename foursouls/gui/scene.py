@@ -289,8 +289,11 @@ def _dying_player(view: Observation) -> str:
 
 def _dice(view: Observation) -> tuple[Line, ...]:
     """Say what each die on the stack would do, or what the final one does."""
-    fight = view.combat_preview
-    dice = [_die(view, die) for die in view.rolls]
+    fight = view.combat_forecast
+    dice = [
+        _die(view, die, counted)
+        for die, counted in zip(view.rolls, view.counted_rolls, strict=True)
+    ]
     if fight is not None and fight.finalized and fight.roll is not None:
         key = "scene.will_hit" if fight.is_hit else "scene.will_miss"
         said = text(key, player=fight.attacker, n=fight.roll)
@@ -299,26 +302,32 @@ def _dice(view: Observation) -> tuple[Line, ...]:
     return tuple(dice)
 
 
-def _die(view: Observation, die: RollView) -> Line:
+def _die(view: Observation, die: RollView, counted: int) -> Line:
     faces = (die.initial_value, die.value) if die.changes else (die.value,)
-    fight = view.combat_preview
+    n, fight = _value(die, counted), view.combat_forecast
     if die.category is RollCategory.ATTACK:
         if fight is None or fight.is_hit is None:
-            said = text("scene.rolled", player=die.roller, n=die.value)
+            said = text("scene.rolled", player=die.roller, n=n)
             return Line(said, "die", faces)
         key = "scene.would_hit" if fight.is_hit else "scene.would_miss"
-        said = text(key, player=die.roller, n=fight.roll)
+        said = text(key, player=die.roller, n=n)
         damage = _expected_damage(fight, "scene.would_take")
         return Line(f"{said} {damage}", "die", faces)
     cards = (e.source for e in view.stack if e.stack_id == die.stack_id)
     card = next(cards, None)
     if card is None:
-        said = text("scene.rolled", player=die.roller, n=die.value)
+        said = text("scene.rolled", player=die.roller, n=n)
         return Line(said, "die", faces)
-    said = text("scene.rolled_for", card=card.name, player=die.roller, n=die.value)
-    if effect := rolled_sentence(card.ref.card_id, die.value):
+    said = text("scene.rolled_for", card=card.name, player=die.roller, n=n)
+    if effect := rolled_sentence(card.ref.card_id, counted):
         said = f"{said} {text('scene.if_it_stays', effect=effect)}"
     return Line(said, "die", faces)
+
+
+def _value(die: RollView, counted: int) -> str:
+    if counted == die.value:
+        return str(die.value)
+    return text("scene.counts", n=die.value, counted=counted)
 
 
 def _expected_damage(fight: CombatPreviewView, key: str) -> str:
@@ -327,11 +336,14 @@ def _expected_damage(fight: CombatPreviewView, key: str) -> str:
     if not fight.damage:
         said = [text("scene.no_damage")]
     elif fight.shields:
-        what = ", ".join(
-            protection(s.kind, s.amount, s.source.name if s.source else "")
-            for s in fight.shields
-        )
-        said.append(text("scene.protections", what=what))
+        for key, changing in (("scene.changes", True), ("scene.protections", False)):
+            what = ", ".join(
+                protection(s.kind, s.amount, s.source.name if s.source else "")
+                for s in fight.shields
+                if (s.kind == "modify") is changing
+            )
+            if what:
+                said.append(text(key, what=what))
     return " ".join(said)
 
 

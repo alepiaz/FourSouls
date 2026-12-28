@@ -10,18 +10,20 @@ from foursouls.cards.loot import _LOOT_REGISTRY, BOMB_BANG, DIME, LOOT_COIN
 from foursouls.cards.monsters import _REGISTRY as MONSTERS
 from foursouls.cards.monsters import FLY
 from foursouls.cards.names import pretty_name
+from foursouls.cli.render import render_event
 from foursouls.engine import events as ev
 from foursouls.engine.observation import (
     _PUBLIC_EVENTS,
     HiddenDraw,
     HiddenLootTransfer,
     HiddenPileLook,
+    MonsterSurvived,
 )
 from foursouls.engine.rng import RNG
 from foursouls.gui import web
 from foursouls.gui.scene import draw
 from foursouls.gui.session import KEPT_TURNS, Session
-from foursouls.gui.story import _TOLD, SILENT, Answer, tell
+from foursouls.gui.story import _TOLD, SILENT, Answer, tell, tidy
 from foursouls.hosting import deal_characters, new_table
 from foursouls.model.commands import (
     AttackMonster,
@@ -524,3 +526,165 @@ def test_a_played_card_is_told_from_one_that_becomes_an_item(monkeypatch):
         assert line in lines
         assert sum("is now an item" in told for told in lines) == (card == "CAINS_EYE")
         assert not any("discards" in told for told in lines)
+
+
+# ── Effects without an event of their own ───────────────────────────────────
+
+
+def settle(reader):
+    """Pass until the stack is empty and A can act again."""
+    game = reader.game
+    while game.observe(A).stack or game.acting_seat != A:
+        reader.passes(1)
+
+
+def test_a_destroyed_soul_is_told_and_is_no_cause_of_another_death(monkeypatch):
+    reader = Reader(
+        monkeypatch,
+        hands=[(A, GOLD_BOMB)],
+        monsters=(CLOTTY, "WIZOOB"),
+        souls=[(B, CLOTTY)],
+        face=6,
+    )
+    game = reader.game
+    play(game, GOLD_BOMB, game.monster_target(0))
+    reach_decision(game)
+    offer(game, lambda c: getattr(c, "target", None) == PlayerTarget(B))
+    settle(reader)
+    assert not game.state.get_player(B).souls
+    assert "Clotty, a soul, is destroyed by Wizoob." in reader.lines
+    choose_attack(game, AttackMonster(1))
+    lines = reader.passes(14)
+    assert [line for line in lines if line.startswith("Clotty dies")] == [
+        "Clotty dies: 1 damage from A."
+    ]
+
+
+def test_a_waiting_die_counts_the_bonus_of_the_attacker(monkeypatch):
+    config = {"items": [(A, "MEAT!")], "monsters": (CLOTTY,), "face": 2}
+    reader = Reader(monkeypatch, **config)
+    choose_attack(reader.game, AttackMonster(0))
+    waiting = "A's roll is 2, which counts as 3: would hit. Clotty would take 1 damage."
+    while not reader.game.observe(A).rolls:
+        reader.passes(1)
+    assert reader.dice == [waiting]
+    # The terminal and the bots still read the die as it was rolled.
+    assert reader.game.observe(A).combat_preview.is_hit is False
+    lines = reader.passes(6)
+    assert "A's 3 hits Clotty, which needs 3 or more." in lines
+
+
+def test_more_damage_is_not_called_a_protection(monkeypatch):
+    reader = Reader(monkeypatch, monsters=("HORF",), face=2)
+    choose_attack(reader.game, AttackMonster(0))
+    lines = reader.passes(6)
+    assert reader.dice[0] == (
+        "A's roll is 2: would miss. A would take 1 damage. "
+        "Still to count: Horf (+1 damage)."
+    )
+    assert any(line.startswith("A takes 2 damage from Horf") for line in lines)
+
+
+@pytest.mark.parametrize(
+    ("card", "ability", "target", "rule"),
+    [
+        (
+            "CHAOS",
+            "rotate",
+            None,
+            "Each player gives their hand to the player to their left.",
+        ),
+        (
+            "INCUBUS",
+            "inspect_and_swap",
+            PlayerTarget(B),
+            "Look at a player's hand. "
+            "You may swap a card from your hand with one of theirs.",
+        ),
+    ],
+)
+def test_a_player_reads_why_their_hand_changed(
+    monkeypatch, card, ability, target, rule
+):
+    hands = [(A, DIME), (B, BLANK_RUNE)]
+    reader = Reader(monkeypatch, items=[(A, card)], hands=hands)
+    use(reader.game, ability, target)
+    lines = reader.passes(6)
+    hand = {card.ref.card_id for card in reader.game.observe(B).hand}
+    assert DIME in hand and BLANK_RUNE not in hand
+    assert lines == [
+        f"A uses {pretty_name(card)}.",
+        f'A\'s {pretty_name(card)}: "{rule}"',
+    ]
+
+
+def test_a_monster_that_does_not_die_says_why(monkeypatch):
+    config = {"monsters": ("HEADLESS_HORSEMAN",), "hands": [(A, GOLD_BOMB)]}
+    reader = Reader(monkeypatch, **config)
+    kill_the_monster(reader.game)
+    lines = reader.passes(6)
+    assert reader.game.observe(B).monsters[0].hp == 2
+    assert lines[-1] == (
+        'Headless Horseman: "The first time this would die each turn, it does not die. '
+        'It heals 2 HP and gets +1 evasion and -1 attack until the end of the turn."'
+    )
+    assert not any("dies:" in line for line in lines)
+    survived = [e for part in reader.parts for e in part if type(e) is MonsterSurvived]
+    assert [render_event(event) for event in survived] == [
+        "  > Headless Horseman would die, but stays in play"
+    ]
+
+
+@pytest.mark.parametrize("seat", [A, B])
+def test_a_rule_that_says_you_names_its_player(monkeypatch, seat):
+    config = {"items": [(B, "TAROT_CLOTH")], "monsters": (CLOTTY,), "face": 4}
+    reader = Reader(monkeypatch, seat, **config)
+    play(reader.game, LOOT_COIN)  # so A has no card to give
+    settle(reader)
+    choose_attack(reader.game, AttackMonster(0))
+    lines = reader.passes(8)
+    assert any(line.startswith("B's Tarot Cloth: \"Each time") for line in lines)
+
+
+@pytest.mark.parametrize("card", ["CAINS_EYE", DIME, BLANK_RUNE])
+def test_a_cancelled_card_is_told_once(monkeypatch, card):
+    reader = Reader(monkeypatch, hands=[(A, card), (A, "BUTTER_BEAN")])
+    reader.game.state.turn_flags.loot_plays_allowed = 2
+    play(reader.game, card)
+    play(reader.game, "BUTTER_BEAN")
+    lines = reader.passes(6)
+    name = pretty_name(card)
+    assert tidy(f"Butter Bean! cancels {name}.") in lines
+    assert not any("discards" in line for line in lines)
+
+
+def test_a_player_can_have_the_name_of_a_monster(monkeypatch):
+    clotty = PlayerId("Clotty")
+    config = {"hands": [(clotty, BOMB_BANG), (clotty, GOLD_BOMB)], "hp": 3}
+    seats = (clotty, B)
+    reader = Reader(monkeypatch, seats=seats, monsters=(CLOTTY,), **config)
+    game = reader.game
+    game.state.turn_flags.loot_plays_allowed = 2
+    play(game, BOMB_BANG, PlayerTarget(clotty))
+    reader.passes(4)
+    play(game, GOLD_BOMB, game.monster_target(0))
+    lines = reader.passes(8)
+    assert "Clotty dies: 3 damage from Clotty's Gold Bomb!!" in lines
+
+
+def test_the_end_of_a_curse_has_a_name_in_an_order(monkeypatch):
+    config = {"items": [(A, "BLOODY_PENNY")], "hands": [(A, GOLD_BOMB)], "hp": 3}
+    reader = Reader(monkeypatch, refills=("CURSE_OF_PAIN",), **config)
+    game = reader.game
+    declare_attack(game)
+    game.step(AttackMonsterDeck(), actor=A)
+    reader.passes(1)  # places the curse
+    settle(reader)  # the first player offered is A
+    assert game.state.get_player(A).curses
+    play(game, GOLD_BOMB, PlayerTarget(A))
+    reach_decision(game)
+    labels = {offered.text for offered in draw(game.observe(A), 1).offers}
+    assert labels == {
+        "The curse first, then Bloody Penny",
+        "Bloody Penny first, then The curse",
+    }

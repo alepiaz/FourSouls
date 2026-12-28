@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
@@ -15,6 +15,7 @@ from foursouls.engine import events as ev
 from foursouls.engine.actions import _target_label
 from foursouls.engine.controlled_effects import damage_cap, player_attack, player_max_hp
 from foursouls.engine.decision_prompts import decision_prompt, decision_purpose
+from foursouls.engine.dice import counted_value
 from foursouls.engine.monster_stats import (
     arena_evasion_delta,
     monster_attack,
@@ -217,12 +218,23 @@ class Observation:
     bonus_souls: tuple[CardView, ...] = ()
     retired_bonus_soul_count: int = 0
     combat_preview: CombatPreviewView | None = None
+    # The same attack, and the value of each of ``rolls``, with the bonuses that a
+    # die gets when it is final. ``combat_preview`` has the die as it was rolled.
+    combat_forecast: CombatPreviewView | None = None
+    counted_rolls: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class HiddenDraw(ev.Event):
     player_id: PlayerId
     loot_reward: bool
+
+
+@dataclass(frozen=True, slots=True)
+class MonsterSurvived(ev.Event):
+    """A monster would have died, and an ability kept it in play."""
+
+    card_ref: CardRef
 
 
 @dataclass(frozen=True, slots=True)
@@ -280,6 +292,7 @@ _PUBLIC_EVENTS = (
     ev.DamageDealt,
     ev.DamageOutcome,
     ev.MonsterDied,
+    MonsterSurvived,
     ev.MonsterRewardsGained,
     ev.PlayerDied,
     ev.SoulGranted,
@@ -296,7 +309,7 @@ def _visible_events(
     source: Sequence[ev.Event], viewer: PlayerId
 ) -> tuple[ev.Event, ...]:
     events: list[ev.Event] = []
-    for event in source:
+    for event in _with_survivors(source):
         if type(event) in _PUBLIC_EVENTS:
             events.append(event)
         elif isinstance(event, ev.CardDrawn):
@@ -320,6 +333,25 @@ def _visible_events(
         elif _visible_private_event(event, viewer):
             events.append(event)
     return tuple(events)
+
+
+def _with_survivors(source: Sequence[ev.Event]) -> Iterator[ev.Event]:
+    """Put a MonsterSurvived where a death was going to occur and did not."""
+    for index, event in enumerate(source):
+        if isinstance(event, ev.MonsterDeathWouldOccur) and not _goes_on(source, index):
+            yield MonsterSurvived(event.card_ref)
+        else:
+            yield event
+
+
+def _goes_on(source: Sequence[ev.Event], index: int) -> bool:
+    """Say whether a death that would occur then went on the stack."""
+    for event in source[index + 1 :]:
+        if isinstance(event, ev.StackItemPushed) and event.label == "MonsterDeath":
+            return True
+        if isinstance(event, ev.MonsterDeathWouldOccur):
+            break
+    return False
 
 
 def _visible_look(
@@ -724,10 +756,12 @@ def _bonus_soul_views(zones: GameZones | None) -> tuple[tuple[CardView, ...], in
     )
 
 
-def _combat_preview(game: Game, public: frozenset[CardRef]) -> CombatPreviewView | None:
+def _combat_preview(
+    game: Game, public: frozenset[CardRef], *, counted: bool = False
+) -> CombatPreviewView | None:
     from foursouls.rulesets.common.combat_preview import combat_preview
 
-    preview = combat_preview(game)
+    preview = combat_preview(game, counted=counted)
     if preview is None:
         return None
     # A shield whose source card is not public would reveal hidden information.
@@ -755,6 +789,17 @@ def _combat_preview(game: Game, public: frozenset[CardRef]) -> CombatPreviewView
     )
 
 
+def _attack_views(
+    game: Game, public: frozenset[CardRef], rolls: tuple[RollView, ...]
+) -> tuple[CombatPreviewView | None, CombatPreviewView | None, tuple[int, ...]]:
+    """Return the attack with the die as rolled, the same with bonuses, and each die."""
+    counted = tuple(counted_value(game, die) for die in rolls)
+    preview = forecast = _combat_preview(game, public)
+    if counted != tuple(die.value for die in rolls):
+        forecast = _combat_preview(game, public, counted=True)
+    return preview, forecast, counted
+
+
 def observe(
     game: Game, viewer: PlayerId, *, events: Sequence[ev.Event] | None = None
 ) -> Observation:
@@ -773,6 +818,8 @@ def observe(
     )
     bonus_souls, retired_bonus_soul_count = _bonus_soul_views(game.zones)
     actions = _actions(game, viewer)
+    rolls = game.pending_rolls()
+    preview, forecast, counted = _attack_views(game, public, rolls)
     return Observation(
         viewer,
         game.state.active_player_id,
@@ -797,7 +844,7 @@ def observe(
                 for item in game.stack.items()
             ),
         ),
-        game.pending_rolls(),
+        rolls,
         _decision(game, viewer, actions),
         actions,
         _visible_events(game.log.events if events is None else events, viewer),
@@ -807,5 +854,7 @@ def observe(
         pending_ballots(game),
         bonus_souls=bonus_souls,
         retired_bonus_soul_count=retired_bonus_soul_count,
-        combat_preview=_combat_preview(game, public),
+        combat_preview=preview,
+        combat_forecast=forecast,
+        counted_rolls=counted,
     )

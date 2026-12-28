@@ -11,7 +11,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from foursouls.engine.controlled_effects import damage_cap
-from foursouls.engine.dice import attack_roll_is_live
+from foursouls.engine.dice import attack_roll_is_live, counted_value
 from foursouls.engine.monster_stats import arena_evasion_delta, monster_evasion
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardRef, PlayerId
@@ -65,8 +65,11 @@ class CombatPreview:
     finalized: bool = False
 
 
-def combat_preview(game: Game) -> CombatPreview | None:
-    """Project the live attack from the current die and characteristics."""
+def combat_preview(game: Game, *, counted: bool = False) -> CombatPreview | None:
+    """Project the live attack from the current die and characteristics.
+
+    With ``counted`` a waiting die has the bonuses that it gets when it is final.
+    """
     combat, zones = game.combat, game.zones
     if combat is None or zones is None or not attack_roll_is_live(game, combat):
         return None
@@ -90,6 +93,8 @@ def combat_preview(game: Game) -> CombatPreview | None:
     die = _attack_die(game, combat)
     if die is None:
         return preview
+    if counted:
+        die = replace(die, value=counted_value(game, die))
     return _with_roll(game, combat, monster, die, preview, arena_delta)
 
 

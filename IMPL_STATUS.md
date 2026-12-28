@@ -499,15 +499,16 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 A player always reads what happened and why. The maintainer and the AI first played and read 17 games, and listed 18 defects. This part fixes eleven of them. The [roadmap](ROADMAP.md#r272--r273--look-of-the-table) has the others.
 
 - **One step at a time.** After a choice, the new lines appear one by one in a strip that stays at the top of the window. Each stays between 0.9 and 2.4 seconds. A long story goes faster, so it never takes more than 15 seconds. The old table stays until the end. A click, Enter or almost any other key shows everything at once, and never chooses a card by accident.
-- **The die.** Every die shows its face, and the one before if it changed. While it waits it says what it would do: "would miss", "would take 1 damage", or the effect of the card for that face.
+- **The die.** Every die shows its face, and the one before if it changed. While it waits it says what it would do: "would miss", "would take 1 damage", or the effect of the card for that face. A bonus counts at once: with Meat!, "A's roll is 2, which counts as 3: would hit." What adds damage, such as Horf, is listed apart from what protects.
 - **One line for each effect.** "Blank Rune: rolled 3. Each player takes 3 damage." The effect comes from the data of the card. The same goes for the other cards with a die, for the rewards in cents and for The Duke of Flies.
 - **Why a death.** "P1 dies: 3 damage from Blank Rune." The cause is the last damage that the player took, the HP they paid, or the card that kills. It does not come from `PlayerDied`, which names the attacked monster also when a bomb kills.
-- **Abilities.** An ability whose effect has no event of its own shows its rule, for example "Mega Fatty: Each time this deals combat damage, it heals 1 HP."
+- **Abilities.** An ability whose effect has no event of its own shows its rule in quotes, for example `Mega Fatty: "Each time this deals combat damage, it heals 1 HP."` The rule of an item starts with the name of its player, because it says "you". The same goes for an exchange of hands with Chaos or Incubus, and for Headless Horseman when it does not die.
+- **Souls.** A destroyed soul has a line of its own, "Clotty, a soul, is destroyed by Wizoob."
 - **Choices.** Each button says what it does. Cain's Eye asks where the card goes. Two abilities that trigger together are offered as "Cain's Eye first, then Golden Horseshoe", because the one put on the stack first happens last.
 - **Where the last turns are kept.** In the `Session` of the page, and nowhere else. It keeps for each person only events that an `Observation` had already filtered for their seat, and the answers of that person. The engine, the traces and the saves do not change.
-- **The engine side.** `DecisionView` has two more fields, `purpose` and `abilities`. They are computed from the pending decision and never stored.
+- **The engine side.** `DecisionView` has two more fields, `purpose` and `abilities`. They are computed from the pending decision and never stored. `Observation` has the attack and the dice with their bonuses, in `combat_forecast` and `counted_rolls`, and an event of its own for a monster that survives, `MonsterSurvived`. The preview that the CLI and the bots read is the same as before. The CLI has one new line, "Headless Horseman would die, but stays in play".
 
-**Limits.** The lines name players and never say "you". No test in CI runs the script of the page yet, so the steps in time were tried in Edge only. The CLI keeps its own lines.
+**Limits.** The lines name players and say "you" only inside a quoted rule. After Incubus the page gives its rule, and not which cards changed hands. No test in CI runs the script of the page yet, so the steps in time were tried in Edge only. The CLI keeps its own lines.
 
 [Acceptance tests](tests/acceptance/test_gui_story.py)
 

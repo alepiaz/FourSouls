@@ -61,6 +61,33 @@ def ability_sentence(ability_id: str) -> str:
     return ""
 
 
+def activation_sentence(card_id: CardId | None) -> str:
+    """Return the sentence of an item that was used and left no event.
+
+    The game does not say which ability was used. Of two, only an exchange of
+    hands leaves no event.
+    """
+    item = TREASURE_REGISTRY.get(card_id) if card_id else None
+    rules = [activation_rule(used) for used in item.activations] if item else []
+    if len(rules) > 1:
+        rules = [rule for rule in rules if _exchanges_hands(rule)]
+    return (_ability(rules[0]) or "") if rules else ""
+
+
+def _exchanges_hands(rule: dict) -> bool:
+    operations = {effect.get("operation") for effect in rule["effects"]}
+    return bool(operations & {"look_and_swap", "rotate_left"})
+
+
+def survival_sentence(card_id: CardId | None) -> str:
+    """Return the sentence of the ability that keeps a monster from dying."""
+    monster = MONSTERS.get(card_id) if card_id else None
+    for ability in monster.abilities if monster else ():
+        if getattr(ability.trigger, "event_type", "") == "MonsterDeathWouldOccur":
+            return ability_sentence(ability.ability_id)
+    return ""
+
+
 def rolled_sentence(card_id: CardId | None, face: int) -> str:
     """Say what a die rolled for a card does, or return an empty text.
 

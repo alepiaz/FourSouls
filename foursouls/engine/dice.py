@@ -35,6 +35,7 @@ from foursouls.model.rolls import (
     RollChange,
     RollOperation,
     RollStatus,
+    RollView,
 )
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import RollTarget
@@ -89,7 +90,7 @@ class DiceSequence(PrintedSequence):
             # Apply continuous modifiers after responses and before final-roll triggers.
             roll.status = RollStatus.PRE_FINAL
             roll.status = RollStatus.CONTINUOUS
-            roll.final_value = _continuous_roll_value(game, roll)
+            roll.final_value = counted_value(game, roll)
             roll.status = RollStatus.FINAL
             game.emit(
                 RollFinalized(
@@ -111,7 +112,8 @@ class DiceSequence(PrintedSequence):
         return execution.advance(stack_id, finalize)
 
 
-def _continuous_roll_value(game: Game, roll: PendingRoll) -> int:
+def counted_value(game: Game, roll: PendingRoll | RollView) -> int:
+    """Return what a die counts as with the bonuses of the player who rolled it."""
     player = game.state.get_player(roll.roller)
     return max(1, min(6, roll.value + roll_modifier(player, roll.category)))
 

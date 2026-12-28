@@ -15,11 +15,21 @@ from foursouls.cards.monsters import _REGISTRY as MONSTERS
 from foursouls.cards.names import _STACK_LABELS, display_name, pretty_name
 from foursouls.cli.render import render_event
 from foursouls.engine import events as ev
-from foursouls.engine.observation import HiddenDraw, HiddenLootTransfer, HiddenPileLook
-from foursouls.model.refs import CardId, CardRef, PlayerId
+from foursouls.engine.observation import (
+    HiddenDraw,
+    HiddenLootTransfer,
+    HiddenPileLook,
+    MonsterSurvived,
+)
+from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.rolls import RollCategory, RollOperation
 from foursouls.text import catalog, text, word
-from foursouls.text.cards import ability_sentence, rolled_sentence
+from foursouls.text.cards import (
+    ability_sentence,
+    activation_sentence,
+    rolled_sentence,
+    survival_sentence,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +61,7 @@ class _Entry:
     told: bool = False  # a line has already said what it did
     harm: dict[object, str] = field(default_factory=dict)  # why someone is dying
     killer: str = ""  # the card that kills without damage
+    item: CardId | None = None  # the item that a player used
 
 
 def tidy(said: str) -> str:
@@ -93,15 +104,20 @@ def _ability_name(label: str) -> str:
     return text(key) if key in catalog() else ""
 
 
-def _kills(label: str) -> bool:
-    """Say whether an ability kills without damage."""
+def _does(label: str, effect_type: str) -> bool:
+    """Say whether an ability of a monster has an effect of a type."""
     wanted = _ability_id(label)
     return any(
         ability.ability_id == wanted
-        and any(effect.type == "kill_player" for effect in ability.effects)
+        and any(effect.type == effect_type for effect in ability.effects)
         for monster in MONSTERS.values()
         for ability in monster.abilities
     )
+
+
+def _of_a_monster(label: str) -> bool:
+    wanted = _ability_id(label)
+    return any(a.ability_id == wanted for m in MONSTERS.values() for a in m.abilities)
 
 
 def _name(ref: CardRef | None) -> str:
@@ -128,7 +144,9 @@ class _Teller:
     last: _Entry | None = None  # the entry that left the stack most recently
     faces: dict[int, int] = field(default_factory=dict)  # each die as last shown
     rollers: dict[int, PlayerId] = field(default_factory=dict)
-    harm: dict[object, str] = field(default_factory=dict)  # by player, slot or card
+    harm: dict[object, str] = field(default_factory=dict)  # by player or slot
+    doomed: dict[InstanceId, str] = field(default_factory=dict)  # killed, no damage
+    held: ev.CardDiscarded | None = None  # it may be a card that is cancelled
     fought: str = ""  # the monster under attack
     killed: list[str] = field(default_factory=list)  # rewards: the last dies first
     draws: list[ev.CardDrawn | HiddenDraw] = field(
@@ -140,9 +158,11 @@ class _Teller:
         for happening in happenings:
             if not isinstance(happening, (ev.CardDrawn, HiddenDraw)):
                 self.tell_draws()
+            self.tell_held(happening)
             if (tell_it := _TOLD.get(type(happening))) is not None:
                 tell_it(self, happening)
         self.tell_draws()
+        self.tell_held()
         return tuple(self.lines[start:])
 
     def say(self, key: str, *, kind: str = "plain", die: tuple = (), **values) -> None:
@@ -177,7 +197,7 @@ class _Teller:
         entry = _Entry(event.stack_id, event.label, event.controller_id)
         if event.label == "PlayerDeath":
             entry.harm = dict(self.harm)
-            if self.last is not None and _kills(self.last.label):
+            if self.last is not None and _does(self.last.label, "kill_player"):
                 entry.killer = card_of(self.last.label)
         self.stack.append(entry)
 
@@ -196,8 +216,22 @@ class _Teller:
             if not entry.discarded:
                 card, player = card_of(entry.label), entry.controller
                 self.say("story.becomes_item", card=card, player=player)
-        elif rule := ability_sentence(_ability_id(entry.label)):
-            self.say("story.ability", card=card_of(entry.label), rule=rule)
+        elif rule := (
+            activation_sentence(entry.item)
+            or ability_sentence(_ability_id(entry.label))
+        ):
+            self.quotes(entry, rule)
+
+    def quotes(self, entry: _Entry, rule: str) -> None:
+        """Tell the rule of a card, where "you" is the player who controls it."""
+        card, owned = card_of(entry.label), not _of_a_monster(entry.label)
+        key = "story.ability_owned" if owned else "story.ability"
+        self.say(key, player=entry.controller, card=card, rule=rule)
+
+    def survives(self, event: MonsterSurvived) -> None:
+        card = event.card_ref
+        rule = survival_sentence(card.card_id)
+        self.say("story.ability", card=_name(card), rule=rule)
 
     def cancelled(self, event: ev.StackItemCancelled) -> None:
         self.leave(event.stack_id)
@@ -218,8 +252,10 @@ class _Teller:
         self.responds("story.plays", event.player_id, pretty_name(event.card_id))
 
     def uses(self, event: ev.ItemActivated) -> None:
-        card = pretty_name(event.source.partition(":")[2])
-        self.responds("story.uses", event.player_id, card)
+        item = CardId(event.source.partition(":")[2])
+        self.responds("story.uses", event.player_id, pretty_name(item))
+        if self.stack:
+            self.stack[-1].item = item
 
     def responds(self, key: str, player: PlayerId, card: str) -> None:
         """Tell a new action, which says nothing about the entry below it."""
@@ -237,6 +273,22 @@ class _Teller:
         if top is not None and top.label == played and not top.discarded:
             top.discarded = True  # a played card always goes there
             return
+        if any(e.label == played and not e.discarded for e in self.stack):
+            self.held = event
+            return
+        self.says_discard(event)
+
+    def tell_held(self, following: Happening | None = None) -> None:
+        """Tell a discard, unless it is of the card that is cancelled next."""
+        event, self.held = self.held, None
+        if event is None or (
+            isinstance(following, ev.StackItemCancelled)
+            and following.label == f"PlayLoot:{event.card_id}"
+        ):
+            return
+        self.says_discard(event)
+
+    def says_discard(self, event: ev.CardDiscarded) -> None:
         card = pretty_name(event.card_id) if event.card_id else event.card_name
         self.say("story.discards", player=event.player_id, card=card)
 
@@ -375,17 +427,20 @@ class _Teller:
     def monster_dies(self, event: ev.MonsterDied) -> None:
         self.killed.append(_name(event.card_ref))
         wound = self.harm.pop(event.slot_index, "")
-        self.dies(self.dead, self.harm.pop(self.dead, wound))
+        self.dies(self.dead, self.doomed.pop(event.card_ref.instance_id, wound))
 
     def destroyed(self, event: ev.DestructionCommitted) -> None:
         card, by = _name(event.card_ref), self.acting_card
         monster = MONSTERS.get(event.card_ref.card_id or CardId(""))
-        if monster is None or monster.is_curse:
+        if self.stack and _does(self.stack[-1].label, "destroy_soul"):
+            self.say("story.soul_destroyed", card=card, source=by)
+        elif monster is None or monster.is_curse:
             self.as_in_the_terminal(event)
         elif card == by:  # its rule comes next, then its death
-            self.harm[card] = text("story.cause_rule")
+            self.doomed[event.card_ref.instance_id] = text("story.cause_rule")
         elif by:
-            self.harm[card] = text("story.cause_killed", source=by)
+            cause = text("story.cause_killed", source=by)
+            self.doomed[event.card_ref.instance_id] = cause
 
     def dies(self, who: str, cause: str) -> None:
         if cause:
@@ -481,6 +536,7 @@ class _Teller:
 
     def turn(self, event: ev.TurnStarted) -> None:
         self.harm.clear()  # everyone has healed
+        self.doomed.clear()
         self.killed.clear()
         self.say("story.turn", kind="turn", n=event.turn_number, player=event.player_id)
 
@@ -511,6 +567,7 @@ _TOLD: dict[type, Callable[[_Teller, Any], None]] = {
     HiddenDraw: _Teller.drawn,
     HiddenLootTransfer: _Teller.as_in_the_terminal,
     HiddenPileLook: _Teller.as_in_the_terminal,
+    MonsterSurvived: _Teller.survives,
     ev.AttackDeclared: _plain("story.will_attack", "player"),
     ev.CappedPreventionGranted: _Teller.as_in_the_terminal,
     ev.CardDiscarded: _Teller.discards,
