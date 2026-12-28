@@ -93,7 +93,7 @@ def measurements():
     for path in python_files(PRODUCTION):
         name = relative(path)
         source = path.read_text(encoding="utf-8")
-        tree = ast.parse(source)
+        tree = ast.parse(source, name)
         violations.extend(architecture(name, tree))
         complexity = [
             {
@@ -167,7 +167,10 @@ def lint_fingerprints(lint):
 
 def unformatted():
     """Name the files that Ruff would reformat, without changing them."""
-    listed = run("ruff", "format", "--check", *PYTHON_DIRS, allowed=(0, 1))
+    try:
+        listed = run("ruff", "format", "--check", *PYTHON_DIRS, allowed=(0, 1))
+    except SystemExit as stop:  # for example, a file that does not parse
+        return [str(stop)]
     return [line for line in listed.splitlines() if line.startswith("Would reformat")]
 
 
