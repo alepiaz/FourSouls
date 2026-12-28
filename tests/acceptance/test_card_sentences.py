@@ -571,7 +571,7 @@ def test_a_monster_without_an_ability_offers_no_more_attacks(dice):
 
 
 def test_mega_fatty_heals_one_when_it_deals_damage(dice):
-    assert says(MEGA_FATTY) == "Each time this deals damage, it heals 1 HP."
+    assert says(MEGA_FATTY) == "Each time this deals combat damage, it heals 1 HP."
     game = table(monsters=[MEGA_FATTY])
     fight(game, MEGA_FATTY, dice, 6, 6)
     assert monster(game, MEGA_FATTY).current_hp == 1
@@ -631,7 +631,8 @@ def test_cursed_chest_hurts_only_the_active_player(dice):
         "Roll a die:",
         "1-3: The active player takes 1 damage.",
         "4-5: The active player takes 2 damage.",
-        "6: Nothing happens.",
+        "6: The active player searches the treasure deck for a Guppy item, gains it, "
+        "then shuffles the deck.",
     ]
     for face, damage in {1: 1, 2: 1, 3: 1, 4: 2, 5: 2, 6: 0}.items():
         game = table(deck=[CURSED_CHEST])
@@ -721,6 +722,7 @@ def test_a_monster_reacts_only_to_its_own_death(card):
 ROLL = 5  # the cents of a reward that is rolled, with this face
 MONSTERS = [
     ("BIG_SPIDER", (3, 4, 1), 0, 1, 0, 0),
+    ("BOOM_FLY", (1, 4, 1), 4, 0, 0, 0),
     ("CARRION_QUEEN", (3, 4, 1), 0, 0, 1, 1),
     ("CHUB", (4, 3, 1), 7, 0, 0, 1),
     ("CLOTTY", (2, 3, 1), 4, 0, 0, 0),
@@ -733,6 +735,7 @@ MONSTERS = [
     ("DADDY_LONG_LEGS", (4, 4, 1), 7, 0, 0, 1),
     ("DANK_GLOBIN", (2, 4, 2), 0, 2, 0, 0),
     ("DEATH", (3, 4, 2), 0, 0, 1, 1),
+    ("DINGA", (3, 3, 1), ROLL, 0, 0, 0),
     ("DIP", (1, 4, 1), 1, 0, 0, 0),
     ("FAMINE", (2, 3, 1), 0, 3, 0, 1),
     ("FAT_BAT", (3, 5, 1), 0, 0, 1, 0),

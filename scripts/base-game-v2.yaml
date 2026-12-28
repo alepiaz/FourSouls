@@ -7,7 +7,7 @@
 #   b2-example: {card: KEY, tests: []} complete. The tests are in tests/acceptance
 
 # The number of complete designs. It must equal the count, so it changes with it.
-complete: 111
+complete: 114
 
 designs:
   b2-a_dime:
@@ -64,7 +64,14 @@ designs:
   b2-book_of_sin:
   b2-boom_fly:
     card: BOOM_FLY
-    gap: Other stats and reward, and no damage to each player when it dies.
+    tests:
+      - test_r26_card_pack_2_corrections.py::test_boom_fly_deals_one_damage_to_each_player_and_then_gives_four_cents
+      - test_r26_card_pack_2_corrections.py::test_boom_fly_starts_with_the_active_player_when_another_player_kills_it
+      - test_r26_card_pack_2_corrections.py::test_boom_fly_can_kill_each_player_in_turn_order
+      - test_r26_card_pack_2_corrections.py::test_a_player_can_prevent_the_damage_of_boom_fly
+      - test_r26_card_pack_2_corrections.py::test_boom_fly_does_nothing_when_the_bomb_is_cancelled
+      - test_r26_card_pack_2_corrections.py::test_the_ability_of_boom_fly_cannot_be_cancelled
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-boomerang:
   b2-box:
   b2-breakfast:
@@ -165,7 +172,16 @@ designs:
   b2-curse_of_the_tower:
   b2-cursed_chest:
     card: CURSED_CHEST
-    gap: On a 6 nothing happens, instead of a search for a Guppy item.
+    tests:
+      - test_card_sentences.py::test_cursed_chest_hurts_only_the_active_player
+      - test_r26_card_pack_2_corrections.py::test_a_six_of_cursed_chest_finds_a_guppy_item_and_shuffles_the_deck
+      - test_r26_card_pack_2_corrections.py::test_only_the_searcher_sees_the_treasure_deck
+      - test_r26_card_pack_2_corrections.py::test_a_six_without_a_guppy_item_only_shuffles_the_deck
+      - test_r26_card_pack_2_corrections.py::test_the_other_faces_of_cursed_chest_do_not_touch_the_deck
+      - test_r26_card_pack_2_corrections.py::test_a_new_roll_decides_what_cursed_chest_does
+      - test_r26_card_pack_2_corrections.py::test_cursed_chest_searches_when_the_new_roll_is_cancelled
+      - test_r26_card_pack_2_corrections.py::test_the_search_accepts_only_a_guppy_item_from_the_searcher
+      - test_r26_card_pack_2_corrections.py::test_a_replaced_gain_moves_at_most_the_found_card
   b2-cursed_fatty:
   b2-cursed_gaper:
     card: CURSED_GAPER
@@ -239,7 +255,15 @@ designs:
       - test_r26_card_pack_1.py::test_dice_shard_gives_the_new_roll_to_the_player_who_rolled
   b2-dinga:
     card: DINGA
-    gap: Other stats and reward, and no doubled rewards on an attack roll of 6.
+    tests:
+      - test_r26_card_pack_2_corrections.py::test_dinga_doubles_its_rolled_reward_only_on_a_final_six
+      - test_r26_card_pack_2_corrections.py::test_dinga_counts_what_changes_the_attack_roll
+      - test_r26_card_pack_2_corrections.py::test_a_new_roll_decides_the_reward_of_dinga
+      - test_r26_card_pack_2_corrections.py::test_dinga_doubles_when_the_new_roll_is_cancelled
+      - test_r26_card_pack_2_corrections.py::test_dinga_is_not_doubled_by_a_bomb_after_a_six
+      - test_r26_card_pack_2_corrections.py::test_the_ability_of_dinga_cannot_be_cancelled
+      - test_r26_card_pack_2_corrections.py::test_dinga_ignores_the_death_of_another_monster
+      - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-dinner:
     card: DINNER
     tests:
@@ -430,6 +454,7 @@ designs:
   b2-keeper_head:
     card: KEEPER_HEAD
     tests:
+      - test_r26_card_pack_2_corrections.py::test_a_monster_reacts_to_its_combat_damage_and_not_to_other_damage
       - test_r26_cents_pack.py::test_keeper_head_takes_two_cents_per_combat_damage_instance
       - test_r26_cents_pack.py::test_keeper_heads_reward_the_active_player_with_a_rolled_amount
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
@@ -475,6 +500,7 @@ designs:
   b2-mega_fatty:
     card: MEGA_FATTY
     tests:
+      - test_r26_card_pack_2_corrections.py::test_a_monster_reacts_to_its_combat_damage_and_not_to_other_damage
       - test_card_sentences.py::test_mega_fatty_heals_one_when_it_deals_damage
       - test_card_sentences.py::test_mega_fatty_heals_only_for_its_own_damage
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
@@ -590,6 +616,7 @@ designs:
   b2-scolex:
     card: SCOLEX
     tests:
+      - test_r26_card_pack_2_corrections.py::test_a_monster_reacts_to_its_combat_damage_and_not_to_other_damage
       - test_r26_combat_death_pack_b.py::test_scolex_makes_the_attacker_discard_a_loot_card_on_combat_damage
       - test_r26_combat_death_pack_b.py::test_scolex_dies_after_three_hits_and_gives_its_soul_and_a_treasure
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies

@@ -53,6 +53,15 @@ class PileTopMoved(Event):
     card_ref: CardRef
 
 
+@dataclass(frozen=True, slots=True)
+class ItemFound(Event):
+    """A player searched a deck for an item, showed it and gained it."""
+
+    player_id: PlayerId
+    deck: DeckKind
+    card_ref: CardRef
+
+
 # ---------------------------------------------------------------------------
 # Dice
 # ---------------------------------------------------------------------------

@@ -1,11 +1,23 @@
 # ── Basic monsters ──────────────────────────────────────────────────────────
 
+# Base Game V2: https://foursouls.com/cards/b2-dinga/
+# "When this dies on an attack roll of 6, double its rewards." Reward:
+# "Roll- gain x ¢".
 DINGA:
-  base_hp: 1
-  evade: 2
+  base_hp: 3
+  evade: 3
   attack: 1
-  reward_coin: 2
+  reward_coin_roll: true
   has_soul: false
+  abilities:
+    - ability_id: dinga_double_rewards
+      kind: triggered
+      trigger: {type: event, event_type: MonsterDied}
+      conditions:
+        - {type: event_source_is_ability_source}
+        - {type: roll_equals, value: 6}
+      effects:
+        - {type: double_monster_rewards}
 
 ATTACK_FLY:
   base_hp: 1
@@ -14,12 +26,22 @@ ATTACK_FLY:
   reward_coin: 2
   has_soul: false
 
+# Base Game V2: https://foursouls.com/cards/b2-boom_fly/
+# "When this dies, it deals 1 damage to each player."
 BOOM_FLY:
   base_hp: 1
-  evade: 2
-  attack: 2
-  reward_coin: 3
+  evade: 4
+  attack: 1
+  reward_coin: 4
   has_soul: false
+  abilities:
+    - ability_id: boom_fly_death_damage
+      kind: triggered
+      trigger: {type: event, event_type: MonsterDied}
+      conditions:
+        - {type: event_source_is_ability_source}
+      effects:
+        - {type: damage_each_player, amount: 1}
 
 CLOTTY:
   base_hp: 2
@@ -173,6 +195,9 @@ HEADLESS_HORSEMAN:
 
 # ── Events ───────────────────────────────────────────────────────────────────
 
+# Base Game V2: https://foursouls.com/cards/b2-cursed_chest/
+# "6: Search the treasure deck for a Guppy item, gain it, then shuffle the
+# treasure deck."
 CURSED_CHEST:
   is_event: true
   event_effect:
@@ -183,6 +208,13 @@ CURSED_CHEST:
       3: {type: deal_damage, amount: 1}
       4: {type: deal_damage, amount: 2}
       5: {type: deal_damage, amount: 2}
+      6:
+        type: pile_operation
+        operation: search
+        deck: treasure
+        guppy: true
+        destination: gain
+        shuffle_after: true
 
 # Base Game V2: https://foursouls.com/cards/b2-we_need_to_go_deeper/
 WE_NEED_TO_GO_DEEPER:
@@ -401,6 +433,7 @@ BONY:
           duration: end_of_turn
 
 # R13.7 — Base Game V2: https://foursouls.com/cards/b2-mega_fatty/
+# "Each time this deals combat damage, it heals 1 HP."
 MEGA_FATTY:
   base_hp: 3
   evade: 3
@@ -415,6 +448,7 @@ MEGA_FATTY:
       conditions:
         - {type: source_in_zone, zone: monster_slot}
         - {type: event_source_is_ability_source}
+        - {type: combat_damage}
         - {type: positive_damage}
       targets:
         - {type: source}
@@ -887,8 +921,6 @@ MULLIGAN:
 
 # Base Game V2: https://foursouls.com/cards/b2-scolex/
 # "Each time this deals combat damage to a player, they discard a loot card."
-# Scolex only ever sources combat damage, so any positive damage it deals to a
-# player is combat damage.
 SCOLEX:
   base_hp: 3
   evade: 5
@@ -903,6 +935,7 @@ SCOLEX:
       conditions:
         - {type: source_in_zone, zone: monster_slot}
         - {type: event_source_is_ability_source}
+        - {type: combat_damage}
         - {type: positive_damage}
       targets:
         - {type: trigger_target}
@@ -952,7 +985,7 @@ GREEDLING:
 
 # Base Game V2: https://foursouls.com/cards/b2-keeper_head/
 # "Each time this deals combat damage to a player, they lose 2¢." Reward:
-# "Roll- gain x ¢". Like Scolex, it only ever sources combat damage.
+# "Roll- gain x ¢".
 KEEPER_HEAD:
   base_hp: 2
   evade: 4
@@ -965,6 +998,7 @@ KEEPER_HEAD:
       conditions:
         - {type: source_in_zone, zone: monster_slot}
         - {type: event_source_is_ability_source}
+        - {type: combat_damage}
         - {type: positive_damage}
       targets:
         - {type: trigger_target}

@@ -615,7 +615,8 @@ class AllPlayersGainCentsEffect:
 class AllPlayersTakeDamageEffect:
     """Put one damage instance per player on the stack, first recipient on top.
 
-    A player "takes" this damage, so its source is the game and not the card.
+    A card that "deals" the damage is its source, as ``dealer``. Without one the
+    players "take" it, so its source is the game and not the card.
     """
 
     amount: int
@@ -623,6 +624,7 @@ class AllPlayersTakeDamageEffect:
     controller_id: PlayerId
     metadata: StackMetadata
     label: str = "AbilityDamage"
+    dealer: AbilitySource | None = None
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
@@ -633,7 +635,10 @@ class AllPlayersTakeDamageEffect:
                 pid,
                 self.amount,
                 game=self.game,
+                controller_id=self.controller_id if self.dealer else None,
+                source_card_ref=self.dealer.card_ref if self.dealer else None,
                 origin_ref=self.metadata.source_ref,
+                source_zone=self.dealer.zone if self.dealer else None,
             )
             QueueAbilityDamageEffect(
                 self.game, self.controller_id, self.metadata, damage, self.label

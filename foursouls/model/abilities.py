@@ -57,6 +57,12 @@ class PositiveDamageCondition(_StrictDefinition):
     type: Literal["positive_damage"] = "positive_damage"
 
 
+class CombatDamageCondition(_StrictDefinition):
+    """The damage results from an attack roll."""
+
+    type: Literal["combat_damage"] = "combat_damage"
+
+
 class SourceInZoneCondition(_StrictDefinition):
     type: Literal["source_in_zone"] = "source_in_zone"
     zone: Literal["monster_slot", "item", "character", "loot", "discard"]
@@ -107,6 +113,7 @@ ConditionDefinition = Annotated[
         RollEqualsCondition,
         RollInCondition,
         PositiveDamageCondition,
+        CombatDamageCondition,
         SourceInZoneCondition,
         EventSourceIsAbilitySourceCondition,
         EventSourceIsNotAbilitySourceCondition,
@@ -282,6 +289,13 @@ class DealDamageEffect(_StrictDefinition):
     damage_type: Literal["combat", "ability"] = "ability"
 
 
+class DamageEachPlayerDefinition(_StrictDefinition):
+    """The source of the ability deals damage to each player, in turn order."""
+
+    type: Literal["damage_each_player"] = "damage_each_player"
+    amount: int = Field(gt=0)
+
+
 class ChangeCentsDefinition(_StrictDefinition):
     """The one bound player gains or loses cents. A loss is not a payment."""
 
@@ -363,7 +377,8 @@ class PileOperationEffect(_StrictDefinition):
     pile: PileKind = "deck"
     count: int | None = Field(default=None, ge=1)
     card_ids: tuple[str, ...] = ()
-    destination: PileDestination = "top"
+    guppy: bool = False  # a search finds only Guppy items
+    destination: PileDestination | Literal["gain"] = "top"
     optional: bool = False
     shuffle_after: bool = False
 
@@ -388,11 +403,20 @@ class PileOperationEffect(_StrictDefinition):
         if self.count is None and self.operation in ("look", "reveal", "reorder"):
             raise ValueError("look, reveal and reorder require a finite count")
         if self.operation != "search" and (
-            self.card_ids or self.destination != "top" or self.shuffle_after
+            self.card_ids
+            or self.guppy
+            or self.destination != "top"
+            or self.shuffle_after
         ):
             raise ValueError("search options require a search operation")
         if self.pile != "deck" and self.shuffle_after:
             raise ValueError("only a deck can be shuffled after searching")
+        return self
+
+    @model_validator(mode="after")
+    def validate_gain(self) -> PileOperationEffect:
+        if self.destination == "gain" and self.deck != "treasure":
+            raise ValueError("only a treasure can be gained as an item")
         return self
 
 
@@ -477,6 +501,7 @@ EffectDefinition = Annotated[
     | ScheduleTurnDefinition
     | ForceEndTurnDefinition
     | DealDamageEffect
+    | DamageEachPlayerDefinition
     | ChangeCentsDefinition
     | ModifyEventAmountEffect
     | PreventEventEffect

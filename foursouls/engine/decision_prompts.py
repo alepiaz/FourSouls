@@ -13,7 +13,8 @@ from typing import TYPE_CHECKING
 from foursouls.cards.names import pretty_name
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine.controlled_effects import hand_limit
-from foursouls.engine.dice import RollControl
+from foursouls.engine.dice import RollBranches, RollControl
+from foursouls.engine.pile_operations import PileInstruction
 from foursouls.engine.printed_sequence import PreparedInstruction
 from foursouls.model.abilities import (
     AssignCurseDefinition,
@@ -123,8 +124,8 @@ def _target_text(game: Game, decision: PendingDecision) -> str:
         effects = pending.ability.definition.effects if pending is not None else ()
         return _selector_text(target, effects)
     frame, sequence = waiting
-    if isinstance(sequence, RollControl):
-        return _roll_text(game, sequence)
+    if isinstance(sequence, (RollControl, RollBranches)):
+        return _die_text(game, sequence, frame, decision)
     match sequence.definitions[frame.cursor]:
         case PileOperationEffect() as step:
             return _pile_text(step, frame, decision)
@@ -137,6 +138,20 @@ def _target_text(game: Game, decision: PendingDecision) -> str:
         case PreparedInstruction(effect=AoDamageEffect()):
             return "choose the next monster to take damage, before the players"
     return _selector_text(target, sequence.definitions)
+
+
+def _die_text(
+    game: Game,
+    sequence: RollControl | RollBranches,
+    frame: ExecutionFrame,
+    decision: PendingDecision,
+) -> str:
+    if isinstance(sequence, RollControl):
+        return _roll_text(game, sequence)
+    branch = sequence.rolled(frame)
+    if isinstance(branch, PileInstruction):
+        return _pile_text(branch.definition, frame, decision)
+    return _PLAIN.get(type(decision.candidates[0]), "choose one option")
 
 
 def _selector_text(target: DecisionTarget, effects: tuple[object, ...]) -> str:
@@ -216,6 +231,9 @@ def _pile_text(
         text = f"put the cards back on {deck}, top card first{position}"
         declined = "leaves the order as it is"
     else:
-        text = f"choose a card from the {step.deck} {step.pile}"
+        wanted = "Guppy item" if step.guppy else "card"
+        text = f"choose a {wanted} from the {step.deck} {step.pile}"
+        if step.destination == "gain":
+            text += " to gain"
         declined = "takes no card"
     return f"{text}. Declining {declined}" if decision.optional else text

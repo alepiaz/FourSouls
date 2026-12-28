@@ -6,7 +6,7 @@ mechanics. No new engine features are required; every effect type used here
 was already supported before this batch.
 
 Loot coins:     TWO_CENTS, THREE_CENTS, FOUR_CENTS, NICKEL, DIME
-Basic monsters: DINGA, ATTACK_FLY, BOOM_FLY, CLOTTY, MULLIBOIL,
+Basic monsters: ATTACK_FLY, CLOTTY, MULLIBOIL,
                 DIP, PALE_FATTY, RED_HOST
 """
 
@@ -23,9 +23,7 @@ from foursouls.cards.loot import (
     _LOOT_REGISTRY,
 )
 from foursouls.cards.monsters import (
-    DINGA,
     ATTACK_FLY,
-    BOOM_FLY,
     CLOTTY,
     MULLIBOIL,
     DIP,
@@ -146,9 +144,7 @@ def test_coin_loot_resolves_correctly(card_id, expected_cents):
 
 BASIC_MONSTER_SPECS = [
     # (card_id, hp, evade, atk, reward_coin, reward_loot, has_soul)
-    (DINGA, 1, 2, 1, 2, 0, False),
     (ATTACK_FLY, 1, 1, 1, 2, 0, False),
-    (BOOM_FLY, 1, 2, 2, 3, 0, False),
     (CLOTTY, 2, 3, 1, 4, 0, False),
     (MULLIBOIL, 2, 3, 1, 2, 0, False),
     (DIP, 1, 4, 1, 1, 0, False),

@@ -91,6 +91,28 @@
       ]
     }
   },
+  "boom_fly_death_damage": {
+    "sentence": "When this dies, it deals {amount} damage to each player.",
+    "rule": {
+      "ability_id": "boom_fly_death_damage",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage_each_player",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
   "breakfast_max_hp": {
     "sentence": "You have {max_hp_delta} maximum HP.",
     "rule": {
@@ -582,6 +604,31 @@
       "effects": [
         {
           "type": "kill_player"
+        }
+      ]
+    }
+  },
+  "dinga_double_rewards": {
+    "sentence": "When this dies on an attack roll of {value}, its rewards are doubled.",
+    "rule": {
+      "ability_id": "dinga_double_rewards",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "effects": [
+        {
+          "type": "double_monster_rewards"
         }
       ]
     }
@@ -1107,7 +1154,7 @@
     }
   },
   "keeper_head_damage_lose": {
-    "sentence": "Each time this deals damage to a player, they lose {amount}¢.",
+    "sentence": "Each time this deals combat damage to a player, they lose {amount}¢.",
     "rule": {
       "ability_id": "keeper_head_damage_lose",
       "kind": "triggered",
@@ -1122,6 +1169,9 @@
         },
         {
           "type": "event_source_is_ability_source"
+        },
+        {
+          "type": "combat_damage"
         },
         {
           "type": "positive_damage"
@@ -1177,7 +1227,7 @@
     }
   },
   "mega_fatty_heal": {
-    "sentence": "Each time this deals damage, it heals {amount} HP.",
+    "sentence": "Each time this deals combat damage, it heals {amount} HP.",
     "rule": {
       "ability_id": "mega_fatty_heal",
       "kind": "triggered",
@@ -1192,6 +1242,9 @@
         },
         {
           "type": "event_source_is_ability_source"
+        },
+        {
+          "type": "combat_damage"
         },
         {
           "type": "positive_damage"
@@ -1454,7 +1507,7 @@
     }
   },
   "scolex_combat_damage_discard": {
-    "sentence": "Each time this deals damage to a player, they discard a loot card.",
+    "sentence": "Each time this deals combat damage to a player, they discard a loot card.",
     "rule": {
       "ability_id": "scolex_combat_damage_discard",
       "kind": "triggered",
@@ -1469,6 +1522,9 @@
         },
         {
           "type": "event_source_is_ability_source"
+        },
+        {
+          "type": "combat_damage"
         },
         {
           "type": "positive_damage"

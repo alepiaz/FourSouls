@@ -7,10 +7,15 @@ from foursouls.model.stack_metadata import StackKind, StackMetadata
 if TYPE_CHECKING:
     from foursouls.engine.dice import RollBranches
     from foursouls.engine.game_loop import Game
+    from foursouls.engine.printed_sequence import InteractiveInstruction
     from foursouls.model.effects import Effect
 
 
-def _resolve_inline_effect(cfg: dict, game: Game, origin: StackMetadata) -> Effect:
+def _resolve_inline_effect(
+    cfg: dict, game: Game, origin: StackMetadata
+) -> Effect | InteractiveInstruction:
+    from foursouls.engine.pile_operations import PileInstruction
+    from foursouls.model.abilities import PileOperationEffect
     from foursouls.rulesets.common.effects import (
         DealDamageEffect,
         DrawLoot1Effect,
@@ -19,6 +24,8 @@ def _resolve_inline_effect(cfg: dict, game: Game, origin: StackMetadata) -> Effe
         ResetAttackEffect,
     )
 
+    if cfg["type"] == "pile_operation":
+        return PileInstruction(PileOperationEffect.model_validate(cfg), game)
     cfg = dict(cfg)
     effect_type = cfg.pop("type")
     active_id = game.state.active_player_id
