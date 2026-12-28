@@ -4,13 +4,14 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 VERIFY = Path(__file__).with_name("verify.py")
 
 QUALITY = '''
-import json, subprocess, sys
+import json, subprocess, sys, time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "reports/quality"
@@ -19,6 +20,14 @@ def run(module, *args, allowed=(0,)):
 def main():
     REPORT.mkdir(parents=True, exist_ok=True)
     assert Path.cwd() == ROOT
+    static = ROOT / "static-fails"
+    if static.exists():
+        beats = ROOT.parent / "beats"
+        for _ in range(600 if (ROOT / "foursouls/beat.py").exists() else 0):
+            if list(beats.glob("test-*")) and list(beats.glob("panel-*")):
+                break
+            time.sleep(0.05)
+        raise SystemExit(static.read_text())
     print(run("pytest", "--cov", "--cov-report=json:reports/quality/coverage.json"))
     totals = json.loads((REPORT / "coverage.json").read_text())["totals"]
     bands = {"line": [totals["covered_lines"], totals["num_statements"]]}
@@ -43,6 +52,21 @@ split = Path(__file__).with_name("diverges").exists() and args.seed == [4]
 report = {"results": rows, "divergences": [{"seed": 4}] if split else []}
 (args.output / "report.json").write_text(json.dumps(report))
 sys.exit(int(split))
+'''
+
+# A process that shows it is alive: its file grows, for ten seconds at most.
+BEAT = '''
+import os, sys, time
+from pathlib import Path
+BEATS = Path(__file__).resolve().parents[2] / "beats"
+def beat(name):
+    BEATS.mkdir(exist_ok=True)
+    for _ in range(200):
+        with (BEATS / f"{name}-{os.getpid()}").open("a") as file:
+            file.write(".")
+        time.sleep(0.05)
+if __name__ == "__main__":
+    beat(sys.argv[1])
 '''
 
 
@@ -153,11 +177,47 @@ class VerifyTest(unittest.TestCase):
         self.assertIn("'broken' == 'fixed'", result["failures"][0])
         self.assertEqual(result["failures"][1:], [
             "panel default: seed 4: its replay differs", "panel other: seed 4: its replay differs"])
+        self.assertNotIn("not_completed", result)
+
+    def test_a_static_failure_stops_the_tests_and_the_panel(self):
+        # The slow test beats in a process of its own, as the tests of the CLI do.
+        self.commit({
+            "foursouls/beat.py": BEAT,
+            "foursouls/diagnostics.py": "from foursouls.beat import beat\nbeat('panel')\n",
+            "tests/test_slow.py": "import subprocess, sys\nfrom foursouls import beat\n"
+            "def test_slow():\n    subprocess.run([sys.executable, beat.__file__, 'test'])\n",
+            "static-fails": "a type error\nWould reformat: game.py",
+        })
+        # Fewer places than processes: some never start.
+        done, result = self.verify("--jobs", "8", "--profile", "default", "--profile", "other")
+        beats = {file: file.stat().st_size for file in (self.root.parent / "beats").iterdir()}
+        self.assertEqual({file.name.split("-")[0] for file in beats}, {"test", "panel"})
+        time.sleep(1)
+        self.assertEqual({file: file.stat().st_size for file in beats}, beats)
+        self.assertEqual(set((self.root.parent / "beats").iterdir()), set(beats))
+        self.assertEqual((done.returncode, result["ok"]), (1, False), done.stderr)
+        self.assertEqual(result["failures"], [
+            "scripts/quality.py: a type error\nWould reformat: game.py",
+            "tests and panel not completed: stopped after that failure"])
+        self.assertEqual(result["not_completed"], ["tests", "panel default", "panel other"])
+        self.assertEqual((result["panel"], "tests" in result), ({}, False))
+
+    def test_the_next_run_after_an_early_stop_is_complete(self):
+        self.commit({"static-fails": "a type error"})
+        self.assertEqual(self.verify()[1]["failures"][0], "scripts/quality.py: a type error")
+        (self.root / "static-fails").unlink()
+        self.commit({})
+        done, result = self.verify()
+        self.assertEqual((done.returncode, result["tests"]["passed"]), (0, 3), done.stdout)
+        self.assertEqual(result["panel"]["default"]["commands"], 2190)
+        self.assertNotIn("not_completed", result)
 
     def test_a_failed_ratchet_is_reported(self):
         self.commit({"ratchet-fails": ""})
         done, result = self.verify()
         self.assertEqual((done.returncode, result["failures"]), (1, ["scripts/quality.py: coverage fell"]))
+        # The tests had already run, so the panel is reported too.
+        self.assertEqual(result["panel"]["default"]["commands"], 2190)
 
     def test_a_new_pytest_call_is_not_replaced_silently(self):
         self.commit({"scripts/quality.py": QUALITY.replace('"--cov", ', '"--cov", "-x", ')})

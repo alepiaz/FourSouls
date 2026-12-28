@@ -9,6 +9,10 @@ into parts, and the fixed diagnostics panel on the base and on the candidate, on
 process for each seed. Nothing is skipped: the parts must add up to the number of
 tests that pytest collects, and quality.py keeps every other check and its ratchet.
 
+Everything starts together. When quality.py fails before its pytest call, as it does
+for a static check, the tests and the panel are stopped and reported as not completed.
+A failed test or a changed panel stops nothing, and the report is complete.
+
 OUT is a private directory outside the worktree. It receives verification.json,
 which names the exact head and base, and the log of every process. The exit code is
 0 only when everything passed and the panel equals the base for every seed. For a
@@ -25,6 +29,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -32,6 +37,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
+from threading import Lock
 from time import perf_counter
 
 SEEDS = range(20)
@@ -48,6 +54,10 @@ class Failure(Exception):
     """A check that did not pass, with the evidence to show."""
 
 
+class EarlyFailure(Failure):
+    """quality.py failed before it asked for the tests."""
+
+
 def git(root, *args):
     result = subprocess.run(["git", "-C", str(root), *args], capture_output=True)
     if result.returncode:
@@ -55,18 +65,64 @@ def git(root, *args):
     return result.stdout
 
 
-def python(args, log, *, cwd, env=None):
+def python(args, log, *, cwd, env=None, launch=subprocess.Popen):
     """Run one Python process and return its exit code and output."""
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("wb") as stream:
-        code = subprocess.run(
+        code = launch(
             [sys.executable, *map(str, args)],
             cwd=cwd,
             env={**os.environ, **(env or {})},
             stdout=stream,
             stderr=subprocess.STDOUT,
-        ).returncode
+        ).wait()
     return code, log.read_text(encoding="utf-8", errors="replace")
+
+
+class Background(ThreadPoolExecutor):
+    """The tests and the panel, which run beside quality.py and can be stopped."""
+
+    def __init__(self, jobs):
+        super().__init__(jobs)
+        self.lock, self.processes, self.stopped = Lock(), [], False
+
+    def __exit__(self, kind, *rest):
+        if kind:
+            self.stop()
+        return super().__exit__(kind, *rest)
+
+    def submit(self, function, *args, **options):
+        return super().submit(function, *args, launch=self.launch, **options)
+
+    def launch(self, *args, **options):
+        # With the lock, stop() cannot miss a process that is just starting.
+        with self.lock:
+            if self.stopped:
+                raise Failure("stopped before it started")
+            # On POSIX the new session is a group that holds its children too.
+            process = subprocess.Popen(*args, start_new_session=True, **options)
+            self.processes.append(process)
+        return process
+
+    def stop(self):
+        """End every process, with those that it started, and wait for them."""
+        with self.lock:
+            self.stopped = True
+        self.shutdown(wait=False, cancel_futures=True)
+        alive = [process for process in self.processes if process.poll() is None]
+        if os.name == "nt":
+            # In a virtual environment python.exe starts the real interpreter, so
+            # ending that one process is not enough.
+            ids = [word for process in alive for word in ("/PID", str(process.pid))]
+            if ids:
+                subprocess.run(["taskkill", "/T", "/F", *ids], capture_output=True)
+        else:
+            for process in alive:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGKILL)
+        for process in alive:
+            process.kill()  # does nothing when the process has already ended
+            process.wait()
 
 
 def identify(root, base, out):
@@ -157,13 +213,15 @@ def quality(root, out, collected, parts):
     spec = importlib.util.spec_from_file_location("quality", root / "scripts/quality.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    original, tests = module.run, {}
+    original, tests, kind = module.run, {}, EarlyFailure
 
     def run(name, *args, **options):
+        nonlocal kind
         if name != "pytest":
             return original(name, *args, **options)
         if (name, *args) != PYTEST_CALL:
-            raise Failure("scripts/quality.py calls pytest in a new way: update verify.py")
+            raise kind("scripts/quality.py calls pytest in a new way: update verify.py")
+        kind = Failure
         tests.update(finish_tests(collected, parts))
         join_coverage(root, out, len(parts))
         return f"{tests['passed']} passed in {len(parts)} parts"
@@ -179,14 +237,14 @@ def quality(root, out, collected, parts):
         raise
     except SystemExit as stop:
         if stop.code:
-            raise Failure(f"scripts/quality.py: {stop.code}") from None
+            raise kind(f"scripts/quality.py: {stop.code}") from None
     except Exception as error:
-        raise Failure(f"scripts/quality.py stopped: {error!r}") from error
+        raise kind(f"scripts/quality.py stopped: {error!r}") from error
     finally:
         sys.argv = arguments
         (out / "quality.log").write_text(printed.getvalue(), encoding="utf-8")
     if not tests:
-        raise Failure("scripts/quality.py did not run pytest: update verify.py")
+        raise kind("scripts/quality.py did not run pytest: update verify.py")
     ratchet = json.loads((root / "reports/quality/ratchet.json").read_text(encoding="utf-8"))
     return tests, ratchet["coverage"]
 
@@ -281,7 +339,7 @@ def verify(root, base, out, profiles, jobs, expect_change):
     logs.mkdir(parents=True)
     result = {"head": head, "base": base, "python": sys.version.split()[0]}
     failures = []
-    with ThreadPoolExecutor(jobs) as pool:
+    with Background(jobs) as pool:
         # The longest jobs start first. The checks of quality.py run beside them.
         collected, parts = start_tests(pool, root, logs)
         export(root, base, logs / "base")
@@ -295,6 +353,11 @@ def verify(root, base, out, profiles, jobs, expect_change):
                 pool, root, logs / f"head-{profile}", profile)
         try:
             result["tests"], result["coverage"] = quality(root, logs, collected, parts)
+        except EarlyFailure as failure:
+            pool.stop()
+            result["not_completed"] = ["tests", *(f"panel {profile}" for profile in panels)]
+            failures += [str(failure), "tests and panel not completed: stopped after that failure"]
+            panels = {}
         except Failure as failure:
             failures.append(str(failure))
         result["panel"] = {}
