@@ -419,6 +419,7 @@
   "story.dies": "{who} dies: {cause}.",
   "story.dies_unknown": "{who} dies.",
   "story.discards": "{player} discards {card}.",
+  "story.discards_for": "{player} discards {card} because of {source}.",
   "story.draws": "{player} draws {cards}.",
   "story.draws_too_few": "{player} gets only {n} of {wanted} cards: the {deck} deck is empty.",
   "story.draws_with": "{player} draws {cards} with {source}.",

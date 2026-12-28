@@ -173,6 +173,17 @@ class _Teller:
         if self.stack:
             self.stack[-1].told = True
 
+    def aside(self, key: str, **values) -> None:
+        """Tell something that does not say what the top of the stack does.
+
+        It is a new action, or what follows from an entry that has just left. The
+        one below has still to happen, and then says what it does or shows its rule.
+        """
+        told = self.stack[-1].told if self.stack else False
+        self.say(key, **values)
+        if self.stack:
+            self.stack[-1].told = told
+
     def as_in_the_terminal(self, event: ev.Event) -> None:
         said = render_event(event).strip().removeprefix("> ")
         self.write(f"{said}.")
@@ -215,7 +226,7 @@ class _Teller:
         if entry.label.startswith("PlayLoot:"):
             if not entry.discarded:
                 card, player = card_of(entry.label), entry.controller
-                self.say("story.becomes_item", card=card, player=player)
+                self.aside("story.becomes_item", card=card, player=player)
         elif rule := (
             activation_sentence(entry.item)
             or ability_sentence(_ability_id(entry.label))
@@ -226,12 +237,12 @@ class _Teller:
         """Tell the rule of a card, where "you" is the player who controls it."""
         card, owned = card_of(entry.label), not _of_a_monster(entry.label)
         key = "story.ability_owned" if owned else "story.ability"
-        self.say(key, player=entry.controller, card=card, rule=rule)
+        self.aside(key, player=entry.controller, card=card, rule=rule)
 
     def survives(self, event: MonsterSurvived) -> None:
         card = event.card_ref
         rule = survival_sentence(card.card_id)
-        self.say("story.ability", card=_name(card), rule=rule)
+        self.aside("story.ability", card=_name(card), rule=rule)
 
     def cancelled(self, event: ev.StackItemCancelled) -> None:
         self.leave(event.stack_id)
@@ -244,39 +255,40 @@ class _Teller:
     def fizzled(self, event: ev.EffectFizzled) -> None:
         self.leave(event.stack_id)
         if card := card_of(event.label):
-            self.say("story.no_effect", card=card)
+            self.aside("story.no_effect", card=card)
 
     # ── Cards ───────────────────────────────────────────────────────────────
 
     def plays(self, event: ev.LootPlayed) -> None:
-        self.responds("story.plays", event.player_id, pretty_name(event.card_id))
+        self.aside(
+            "story.plays", player=event.player_id, card=pretty_name(event.card_id)
+        )
 
     def uses(self, event: ev.ItemActivated) -> None:
         item = CardId(event.source.partition(":")[2])
-        self.responds("story.uses", event.player_id, pretty_name(item))
+        self.aside("story.uses", player=event.player_id, card=pretty_name(item))
         if self.stack:
             self.stack[-1].item = item
-
-    def responds(self, key: str, player: PlayerId, card: str) -> None:
-        """Tell a new action, which says nothing about the entry below it."""
-        told = self.stack[-1].told if self.stack else False
-        self.say(key, player=player, card=card)
-        if self.stack:
-            self.stack[-1].told = told
 
     def discards(self, event: ev.CardDiscarded) -> None:
         if event.zone == "treasure_discard":
             return  # an item that is destroyed says so
-        # What the card has just put on the stack is above it, and has no name.
-        top = next((e for e in reversed(self.stack) if card_of(e.label)), None)
-        played = f"PlayLoot:{event.card_id}"
-        if top is not None and top.label == played and not top.discarded:
-            top.discarded = True  # a played card always goes there
-            return
-        if any(e.label == played and not e.discarded for e in self.stack):
+        waiting = self.copies(event)
+        if waiting and (len(waiting) > 1 or waiting[0] is not self.named_top()):
             self.held = event
-            return
-        self.says_discard(event)
+        elif waiting:
+            waiting[0].discarded = True  # a played card always goes there
+        else:
+            self.says_discard(event)
+
+    def copies(self, event: ev.CardDiscarded) -> list[_Entry]:
+        """Return the plays on the stack that a discarded card can be of."""
+        played = f"PlayLoot:{event.card_id}"
+        return [e for e in self.stack if e.label == played and not e.discarded]
+
+    def named_top(self) -> _Entry | None:
+        # What a card has just put on the stack is above it, and has no name.
+        return next((e for e in reversed(self.stack) if card_of(e.label)), None)
 
     def tell_held(self, following: Happening | None = None) -> None:
         """Tell a discard, unless it is of the card that is cancelled next."""
@@ -286,11 +298,19 @@ class _Teller:
             and following.label == f"PlayLoot:{event.card_id}"
         ):
             return
-        self.says_discard(event)
+        top = self.named_top()
+        if top is not None and top in self.copies(event):
+            top.discarded = True
+        else:
+            self.says_discard(event)
 
     def says_discard(self, event: ev.CardDiscarded) -> None:
         card = pretty_name(event.card_id) if event.card_id else event.card_name
-        self.say("story.discards", player=event.player_id, card=card)
+        player, by = event.player_id, self.acting_card
+        if by:
+            self.say("story.discards_for", player=player, card=card, source=by)
+        else:
+            self.say("story.discards", player=player, card=card)
 
     def drawn(self, event: ev.CardDrawn | HiddenDraw) -> None:
         if self.draws and _draw_group(self.draws[-1]) != _draw_group(event):
@@ -309,7 +329,7 @@ class _Teller:
             cards = ", ".join(_name(draw.card_ref) for draw in seen)
         player, by = first.player_id, self.acting_card
         if _draw_group(first)[1]:
-            self.say("story.reward", player=player, reward=cards, monster=self.dead)
+            self.aside("story.reward", player=player, reward=cards, monster=self.dead)
         elif by:
             self.say("story.draws_with", player=player, cards=cards, source=by)
         else:
@@ -456,9 +476,11 @@ class _Teller:
             lost.append(text("reward.coins", n=event.cents_lost))
         player = event.player_id
         if lost:
-            self.say("story.penalty", kind="death", player=player, lost=", ".join(lost))
+            self.aside(
+                "story.penalty", kind="death", player=player, lost=", ".join(lost)
+            )
         else:
-            self.say("story.penalty_nothing", kind="death", player=player)
+            self.aside("story.penalty_nothing", kind="death", player=player)
 
     # ── Coins, shop and board ───────────────────────────────────────────────
 
@@ -467,7 +489,7 @@ class _Teller:
             return
         player, reward = event.player_id, text("reward.coins", n=event.cents)
         if event.reason == "monster_kill":
-            self.say("story.reward", player=player, reward=reward, monster=self.dead)
+            self.aside("story.reward", player=player, reward=reward, monster=self.dead)
         elif by := self.acting_card:
             self.say("story.gains_from", player=player, reward=reward, source=by)
         else:
@@ -501,7 +523,7 @@ class _Teller:
 
     def monster_enters(self, event: ev.MonsterEnteredActiveSlot) -> None:
         self.harm.pop(event.slot_index, None)
-        self.say(
+        self.aside(
             "story.monster_enters",
             monster=_name(event.card_ref),
             n=event.slot_index + 1,
@@ -526,7 +548,7 @@ class _Teller:
         )
 
     def draws_too_few(self, event: ev.RewardDrawShortfall) -> None:
-        self.say(
+        self.aside(
             "story.draws_too_few",
             player=event.player_id,
             n=event.drawn,
@@ -541,7 +563,7 @@ class _Teller:
         self.say("story.turn", kind="turn", n=event.turn_number, player=event.player_id)
 
     def answers(self, answer: Answer) -> None:
-        self.responds("story.chooses", answer.player, answer.text)
+        self.aside("story.chooses", player=answer.player, card=answer.text)
 
 
 def _draw_group(event: ev.CardDrawn | HiddenDraw) -> tuple[object, ...]:
@@ -582,11 +604,11 @@ _TOLD: dict[type, Callable[[_Teller, Any], None]] = {
     ev.DeathPenaltyPaid: _Teller.death_penalty,
     ev.DestructionCommitted: _Teller.destroyed,
     ev.EffectFizzled: _Teller.fizzled,
-    ev.EventEntered: lambda teller, event: teller.say(
+    ev.EventEntered: lambda teller, event: teller.aside(
         "story.event", card=_name(event.card_ref)
     ),
     ev.GameSetupCompleted: lambda teller, event: teller.say("story.begins"),
-    ev.GameWon: lambda teller, event: teller.say(
+    ev.GameWon: lambda teller, event: teller.aside(
         "story.wins", kind="death", player=event.player_id, n=event.soul_count
     ),
     ev.HandObserved: _Teller.sees_hand,
@@ -612,7 +634,7 @@ _TOLD: dict[type, Callable[[_Teller, Any], None]] = {
     ev.RollModified: _Teller.die_changed,
     ev.RollPlaced: _Teller.rolled,
     ev.ShopBought: _Teller.buys,
-    ev.SoulGranted: lambda teller, event: teller.say(
+    ev.SoulGranted: lambda teller, event: teller.aside(
         "story.soul", player=event.player_id, card=_name(event.card_ref)
     ),
     ev.StackItemCancelled: _Teller.cancelled,

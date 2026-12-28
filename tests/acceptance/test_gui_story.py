@@ -36,7 +36,7 @@ from foursouls.model.commands import (
 )
 from foursouls.model.refs import PlayerId
 from foursouls.model.rolls import RollCategory
-from foursouls.model.target import PlayerTarget
+from foursouls.model.target import PlayerTarget, StackItemTarget
 from foursouls.profiles import PLAYABLE
 from foursouls.saves import Setup
 from foursouls.text.cards import rolled_sentence
@@ -61,6 +61,7 @@ from tests.unit.test_texts import EVENTS
 
 ANN, BOB = PlayerId("Ann"), PlayerId("Bob")
 BLANK_RUNE, CLOTTY = "BLANK_RUNE", "CLOTTY"
+PASSES = (ev.PriorityPassed, ev.AllPlayersPassed)
 
 
 class Reader:
@@ -73,7 +74,9 @@ class Reader:
 
         def record(game, command, *, actor):
             result = step(game, command, actor=actor)
-            self.parts.append(game.observe(seat, events=result.events).events)
+            # Like the page, which never gets the passes.
+            events = [event for event in result.events if type(event) not in PASSES]
+            self.parts.append(game.observe(seat, events=events).events)
             self.scenes.append(draw(game.observe(seat), 1))
             return result
 
@@ -618,6 +621,53 @@ def test_a_player_reads_why_their_hand_changed(
     ]
 
 
+@pytest.mark.parametrize("card", ["SHOP_UPGRADE!", "XL_FLOOR!"])
+def test_two_abilities_in_a_row_are_both_explained(monkeypatch, card):
+    """The line of the first one says nothing about the one below it."""
+    reader = Reader(monkeypatch, refills=(card,))
+    declare_attack(reader.game)
+    reader.game.step(AttackMonsterDeck(), actor=A)
+    lines = reader.passes(12)
+    rules = [line for line in lines if line.startswith(f'{pretty_name(card)}: "When')]
+    assert len(rules) == len(set(rules)) == len(MONSTERS[card].abilities) == 2
+
+
+@pytest.mark.parametrize("response", ["CHAOS", "CAINS_EYE"])
+def test_a_response_does_not_hide_the_rule_of_an_item(monkeypatch, response):
+    chaos = [(A, response)] if response == "CHAOS" else []
+    loot = [(A, response)] if response != "CHAOS" else []
+    reader = Reader(
+        monkeypatch,
+        items=[(A, "INCUBUS"), *chaos],
+        hands=[(A, DIME), (B, BLANK_RUNE), *loot],
+    )
+    use(reader.game, "inspect_and_swap", PlayerTarget(B))
+    if chaos:
+        use(reader.game, "rotate")
+    else:
+        play(reader.game, response)
+    settle(reader)
+    rules = [line for line in reader.lines if line.startswith("A's Incubus: ")]
+    assert len(rules) == 1
+
+
+def test_a_forced_discard_names_its_source(monkeypatch):
+    reader = Reader(
+        monkeypatch,
+        refills=("CURSE_OF_AMNESIA",),
+        hands=[(A, GOLD_BOMB), (A, DIME), (A, DIME)],
+    )
+    game = reader.game
+    declare_attack(game)
+    game.step(AttackMonsterDeck(), actor=A)
+    reader.passes(1)
+    settle(reader)
+    game.step(EndTurn(), actor=A)
+    lines = reader.passes(8)
+    for card in ("Gold Bomb!!", "A Dime!!"):
+        assert f"A discards {card} because of Curse Of Amnesia." in lines
+
+
 def test_a_monster_that_does_not_die_says_why(monkeypatch):
     config = {"monsters": ("HEADLESS_HORSEMAN",), "hands": [(A, GOLD_BOMB)]}
     reader = Reader(monkeypatch, **config)
@@ -655,6 +705,21 @@ def test_a_cancelled_card_is_told_once(monkeypatch, card):
     lines = reader.passes(6)
     name = pretty_name(card)
     assert tidy(f"Butter Bean! cancels {name}.") in lines
+    assert not any("discards" in line for line in lines)
+
+
+def test_a_card_can_cancel_a_copy_of_itself(monkeypatch):
+    beans = [(A, "BUTTER_BEAN"), (A, "BUTTER_BEAN")]
+    reader = Reader(monkeypatch, hands=[(A, DIME), *beans])
+    game = reader.game
+    game.state.turn_flags.loot_plays_allowed = 3
+    play(game, DIME)
+    play(game, "BUTTER_BEAN")
+    first = game.observe(A).stack[-1].stack_id
+    play(game, "BUTTER_BEAN", StackItemTarget(first))
+    lines = reader.passes(10)
+    assert "Butter Bean! cancels Butter Bean!" in lines
+    assert "A gains 10¢ from A Dime!!" in lines
     assert not any("discards" in line for line in lines)
 
 
