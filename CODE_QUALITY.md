@@ -97,7 +97,7 @@ The `pytest` job of the Tests workflow runs the suite in series, as the referenc
 
 The runner compares the static results with the ratchet before pytest, format included. When one
 fails, it lists every static failure and stops, so that run measures no coverage. A file in
-`foursouls` or `agents` that does not parse stops it at once, with only that error. In CI the
+`foursouls`, `agents` or `tests` that does not parse stops it at once, with only that error. In CI the
 Tests workflow still runs the suite. The coverage is compared after pytest.
 
 Local Git hooks are optional. If you have configured

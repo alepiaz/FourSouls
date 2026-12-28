@@ -6,29 +6,31 @@ An action is named by its position in the offered list, never by an internal ID.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import asdict, dataclass, field
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass
 
 from foursouls.cli.render import (
     card_status,
-    combat_preview_rows,
     current_card_state,
-    render_events,
+    render_event,
     render_inspection,
     stack_entry_name,
     stack_target,
 )
-from foursouls.engine.events import Event, GameWon
+from foursouls.engine.events import GameWon
 from foursouls.engine.observation import (
     DAMAGE_KINDS,
     ActionView,
     CardView,
+    CombatPreviewView,
     MonsterView,
     Observation,
     PileView,
     PlayerView,
     StackView,
 )
+from foursouls.gui.choices import answer, question
+from foursouls.gui.story import Happening, Line, protection, tell
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
@@ -36,10 +38,12 @@ from foursouls.model.commands import (
     BuyTreasureDeck,
     ChooseTarget,
     Command,
+    DeclineDecision,
     PlayLoot,
 )
 from foursouls.model.refs import InstanceId, PlayerId
-from foursouls.model.rolls import RollView
+from foursouls.model.rolls import RollCategory, RollView
+from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import (
     ItemVoteTarget,
     MonsterTarget,
@@ -50,6 +54,7 @@ from foursouls.model.target import (
     StackItemTarget,
 )
 from foursouls.text import text, word
+from foursouls.text.cards import rolled_sentence
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,22 +107,23 @@ class Scene:
     piles: tuple[Spot, ...]
     others: tuple[Spot, ...]
     stack: tuple[Spot, ...]
-    notes: tuple[str, ...]  # dice, combat preview and votes in progress
+    dice: tuple[Line, ...]  # on the stack, with what each one would do
+    notes: tuple[str, ...]  # the attack and the votes in progress
     question: str
-    limit: str
     offers: tuple[Offer, ...]
-    happened: tuple[str, ...] = field(default=())
+    earlier: tuple[Line, ...]  # the last turns, before what happened
+    happened: tuple[Line, ...]  # since the last choice of this person
 
     def as_dict(self) -> dict:
         return asdict(self)
 
 
 def draw(
-    view: Observation, revision: int, *, pending: tuple[RollView, ...] = ()
+    view: Observation, revision: int, *, earlier: Iterable[Happening] = ()
 ) -> Scene:
-    """Draw a view. ``pending`` names dice that ended before it was taken."""
+    """Draw a view. ``earlier`` is what the same person has already read."""
     places = _card_places(view)
-    decision = view.decision
+    before, happened = tell(earlier, view.events)
     return Scene(
         revision=revision,
         you=view.viewer,
@@ -142,27 +148,20 @@ def draw(
         piles=tuple(map(_pile, view.piles)),
         others=_others(view),
         stack=tuple(
-            _entry(view, entry, index) for index, entry in enumerate(view.stack)
-        )[::-1],
-        notes=_notes(view),
-        question=decision.prompt if decision else "",
-        limit=(
-            text(
-                "scene.choose",
-                n=decision.max_choices,
-                options=decision.options,
-                decline=text(
-                    "scene.can_decline" if decision.optional else "scene.cannot_decline"
-                ),
+            _entry(view, entry, index)
+            for index, entry in sorted(
+                enumerate(view.stack), key=lambda e: e[1].stack_id, reverse=True
             )
-            if decision
-            else ""
         ),
+        dice=_dice(view),
+        notes=_notes(view),
+        question=question(view),
         offers=tuple(
             _offer(view, action, number, places)
             for number, action in enumerate(view.actions)
         ),
-        happened=_happened(view, pending),
+        earlier=before,
+        happened=happened,
     )
 
 
@@ -252,11 +251,10 @@ def _entry(view: Observation, entry: StackView, index: int) -> Spot:
     if not targets and entry.kind in DAMAGE_KINDS:
         targets = text("stack.no_target")
     state = "scene.entry_resolving" if entry.resolving else "scene.entry_waiting"
-    name = stack_entry_name(entry)
+    name = _entry_name(view, entry)
     return Spot(
         f"stack:{index}",
-        text("scene.entry", player=entry.controller, name=name)
-        + (f" → {targets}" if targets else ""),
+        name + (f" → {targets}" if targets else ""),
         text(state, kind=word("stack_kind", entry.kind.value)),
         "\n".join(
             (
@@ -267,30 +265,103 @@ def _entry(view: Observation, entry: StackView, index: int) -> Spot:
     )
 
 
+def _entry_name(view: Observation, entry: StackView) -> str:
+    source = entry.source.name if entry.source else ""
+    player = entry.controller
+    if entry.kind in DAMAGE_KINDS:
+        return text("scene.entry_damage", source=source or player)
+    if entry.kind is StackKind.DEATH:
+        return text("scene.entry_death", who=source or _dying_player(view))
+    if entry.kind is StackKind.DIE_ROLL:
+        if source:
+            return text("scene.entry_die", player=player, card=source)
+        return text("roll.owned.attack", player=player)
+    if entry.label == "Recharge":
+        return text("scene.entry_recharge", card=source)
+    return text("scene.entry", player=player, name=stack_entry_name(entry))
+
+
+def _dying_player(view: Observation) -> str:
+    """Name who the next death is of. The entry does not say it when two die."""
+    dying = [player.seat for player in view.players if player.hp <= 0]
+    return dying[0] if len(dying) == 1 else text("place.player")
+
+
+def _dice(view: Observation) -> tuple[Line, ...]:
+    """Say what each die on the stack would do, or what the final one does."""
+    fight = view.combat_forecast
+    dice = [
+        _die(view, die, counted)
+        for die, counted in zip(view.rolls, view.counted_rolls, strict=True)
+    ]
+    if fight is not None and fight.finalized and fight.roll is not None:
+        key = "scene.will_hit" if fight.is_hit else "scene.will_miss"
+        said = text(key, player=fight.attacker, n=fight.roll)
+        damage = _expected_damage(fight, "scene.will_take")
+        dice.append(Line(f"{said} {damage}", "die", (fight.roll,)))
+    return tuple(dice)
+
+
+def _die(view: Observation, die: RollView, counted: int) -> Line:
+    faces = (die.initial_value, die.value) if die.changes else (die.value,)
+    n, fight = _value(die, counted), view.combat_forecast
+    if die.category is RollCategory.ATTACK:
+        if fight is None or fight.is_hit is None:
+            said = text("scene.rolled", player=die.roller, n=n)
+            return Line(said, "die", faces)
+        key = "scene.would_hit" if fight.is_hit else "scene.would_miss"
+        said = text(key, player=die.roller, n=n)
+        damage = _expected_damage(fight, "scene.would_take")
+        return Line(f"{said} {damage}", "die", faces)
+    cards = (e.source for e in view.stack if e.stack_id == die.stack_id)
+    card = next(cards, None)
+    if card is None:
+        said = text("scene.rolled", player=die.roller, n=n)
+        return Line(said, "die", faces)
+    said = text("scene.rolled_for", card=card.name, player=die.roller, n=n)
+    if effect := rolled_sentence(card.ref.card_id, counted):
+        said = f"{said} {text('scene.if_it_stays', effect=effect)}"
+    return Line(said, "die", faces)
+
+
+def _value(die: RollView, counted: int) -> str:
+    if counted == die.value:
+        return str(die.value)
+    return text("scene.counts", n=die.value, counted=counted)
+
+
+def _expected_damage(fight: CombatPreviewView, key: str) -> str:
+    hurt = fight.recipient_player or fight.monster.name
+    said = [text(key, who=hurt, n=fight.damage)]
+    if not fight.damage:
+        said = [text("scene.no_damage")]
+    elif fight.shields:
+        for key, changing in (("scene.changes", True), ("scene.protections", False)):
+            what = ", ".join(
+                protection(s.kind, s.amount, s.source.name if s.source else "")
+                for s in fight.shields
+                if (s.kind == "modify") is changing
+            )
+            if what:
+                said.append(text(key, what=what))
+    return " ".join(said)
+
+
 def _notes(view: Observation) -> tuple[str, ...]:
-    rolls = tuple(
-        text(
-            "scene.roll_changed" if die.changes else "scene.roll",
-            roll=text(f"roll.owned.{die.category.value}", player=die.roller),
-            n=die.value,
-            before=die.initial_value,
+    fight, notes = view.combat_preview, []
+    if fight is not None:
+        notes.append(
+            text(
+                "scene.attack",
+                player=fight.attacker,
+                monster=fight.monster.name,
+                n=fight.required_roll,
+            )
         )
-        for die in view.rolls
-    )
-    preview = combat_preview_rows(view.combat_preview)
-    return (*rolls, *(row.strip() for row in preview[1:]), *_lines(view.item_ballots))
-
-
-def _happened(view: Observation, pending: tuple[RollView, ...]) -> tuple[str, ...]:
-    events = tuple(event for event in view.events if event not in view.item_ballots)
-    return _lines(events, (*pending, *view.rolls))
-
-
-def _lines(
-    events: Sequence[Event], pending: tuple[RollView, ...] = ()
-) -> tuple[str, ...]:
-    story = render_events(events, pending=pending)
-    return tuple(line.strip().removeprefix("> ") for line in story.splitlines() if line)
+        if fight.roll is None:
+            notes.append(text("scene.die_next"))
+    votes = (render_event(vote).strip(" >") for vote in view.item_ballots)
+    return (*notes, *(f"{vote}." for vote in votes))
 
 
 def _outcome(view: Observation) -> str:
@@ -324,8 +395,8 @@ def _offer(
     command = action.command
     target = _target_place(view, getattr(command, "target", None), places)
     kind = command.kind
-    if isinstance(command, ChooseTarget):
-        return Offer(number, kind, action.target_label or action.description, target)
+    if isinstance(command, (ChooseTarget, DeclineDecision)):
+        return Offer(number, kind, answer(view, action), target)
     source = places.get(action.source_id, "") if action.source_id else ""
     if isinstance(command, (PlayLoot, ActivateItem)):
         return Offer(number, kind, action.description, source, target)

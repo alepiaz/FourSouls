@@ -17,6 +17,7 @@ from foursouls.engine.observation import (
     HiddenDraw,
     HiddenLootTransfer,
     HiddenPileLook,
+    MonsterSurvived,
     MonsterView,
     Observation,
     PileView,
@@ -157,6 +158,10 @@ _PLAIN_EVENTS: dict[type[ev.Event], tuple[str, Callable[..., dict[str, object]]]
     ),
     ev.DestructionCommitted: (
         "event.destroyed",
+        lambda e: {"card": pretty_name(e.card_ref.card_id)},
+    ),
+    MonsterSurvived: (
+        "event.monster_survives",
         lambda e: {"card": pretty_name(e.card_ref.card_id)},
     ),
     ev.CoinsGained: (

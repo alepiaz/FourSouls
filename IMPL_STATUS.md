@@ -477,6 +477,8 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 |---|---|
 | [hosting.py](foursouls/hosting.py) | Bots, forced passes and unread events. The CLI uses the same code. |
 | [scene.py](foursouls/gui/scene.py) | Turns one `Observation` into texts and places on the table. |
+| [story.py](foursouls/gui/story.py) | Turns the events that a seat can see into [sentences](#r272-3-what-happened-in-the-page). |
+| [choices.py](foursouls/gui/choices.py) | Words the question and the buttons of a choice. |
 | [session.py](foursouls/gui/session.py) | `Session` holds one game, gives each seat its scene and plays the offered action it sends back. `Lobby` starts the games of one person. |
 | [web.py](foursouls/gui/web.py) and [page/](foursouls/gui/page/) | The local server and the page. The page holds no rules. |
 
@@ -485,12 +487,30 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 - **Grey buttons.** Pass and End turn stay visible when the game does not offer them. The page never explains why, because the engine gives no reason.
 - **Keyboard.** Tab, Enter, digits for the choices that are open now, P, E and Esc. A held key acts once. Every button has a readable name.
 - **Double click.** A mouse click in the half second after a new scene or after Go back is ignored, because it was aimed at the buttons before.
-- **What a person reads.** All the events since their own last choice, without the passes, also when two people play.
+- **What a person reads.** The last four turns, with the lines since their own last choice marked as new, also when two people play.
 - **Local only.** The server listens on `127.0.0.1` with a free port. It refuses another host name, another origin, and a POST without an origin. Each link holds a random secret that opens one seat. The secret never takes part in the game.
 
 **Limits.** Digits reach the first nine choices, and the others need Tab. Tried in Edge on Windows only, and no test in CI runs the script of the page.
 
 [Acceptance tests](tests/acceptance/test_gui_scene.py)
+
+### R27.2-3 what happened, in the page
+
+A player always reads what happened and why. The maintainer and the AI first played and read 17 games, and listed 18 defects. This part fixes eleven of them. The [roadmap](ROADMAP.md#r272--r273--look-of-the-table) has the others.
+
+- **One step at a time.** After a choice, the new lines appear one by one in a strip that stays at the top of the window. Each stays between 0.9 and 2.4 seconds. A long story goes faster, so it never takes more than 15 seconds. The old table stays until the end. A click, Enter or almost any other key shows everything at once, and never chooses a card by accident.
+- **The die.** Every die shows its face, and the one before if it changed. While it waits it says what it would do: "would miss", "would take 1 damage", or the effect of the card for that face. A bonus counts at once: with Meat!, "A's roll is 2, which counts as 3: would hit." What adds damage, such as Horf, is listed apart from what protects.
+- **One line for each effect.** "Blank Rune: rolled 3. Each player takes 3 damage." The effect comes from the data of the card. The same goes for the other cards with a die, for the rewards in cents and for The Duke of Flies.
+- **Why a death.** "P1 dies: 3 damage from Blank Rune." The cause is the last damage that the player took, the HP they paid, or the card that kills. It does not come from `PlayerDied`, which names the attacked monster also when a bomb kills.
+- **Abilities.** An ability whose effect has no event of its own shows its rule in quotes, for example `Mega Fatty: "Each time this deals combat damage, it heals 1 HP."` The rule of an item starts with the name of its player, because it says "you". The same goes for an exchange of hands with Chaos or Incubus, and for Headless Horseman when it does not die.
+- **Souls and discards.** A destroyed soul has a line of its own, "Clotty, a soul, is destroyed by Wizoob." A forced discard names its source, such as Curse Of Amnesia.
+- **Choices.** Each button says what it does. Cain's Eye asks where the card goes. Two abilities that trigger together are offered as "Cain's Eye first, then Golden Horseshoe", because the one put on the stack first happens last.
+- **Where the last turns are kept.** In the `Session` of the page, and nowhere else. It keeps for each person only events that an `Observation` had already filtered for their seat, and the answers of that person. The engine, the traces and the saves do not change.
+- **The engine side.** `DecisionView` has two more fields, `purpose` and `abilities`. They are computed from the pending decision and never stored. `Observation` has the attack and the dice with their bonuses, in `combat_forecast` and `counted_rolls`, and an event of its own for a monster that survives, `MonsterSurvived`. The preview that the CLI and the bots read is the same as before. The CLI has one new line, "Headless Horseman would die, but stays in play".
+
+**Limits.** The lines name players and say "you" only inside a quoted rule. After Incubus the page gives its rule, and not which cards changed hands. No test in CI runs the script of the page yet, so the steps in time were tried in Edge only. The CLI keeps its own lines.
+
+[Acceptance tests](tests/acceptance/test_gui_story.py)
 
 ### R27.3-5 whole game in the page
 

@@ -67,12 +67,15 @@ def test_scene_plays_the_four_actions_against_a_bot():
     assert attack.at == "monster:0"
     assert pick(session, ANN, "ATTACK_MONSTER")
     scene = session.scene(ANN)
-    assert [entry.name for entry in scene.stack] == ["Ann: attack roll"]
-    assert scene.notes[0] == "Ann's attack roll: 1"
+    assert [entry.name for entry in scene.stack] == ["Ann's attack roll"]
+    (die,) = scene.dice
+    assert (die.kind, die.die) == ("die", (1,))
+    assert die.text.startswith("Ann's roll is 1: would miss. Ann would take 2 damage.")
     assert pick(session, ANN, "PASS")
     scene = session.scene(ANN)
-    assert scene.question == "Death penalty: choose a loot card to discard"
-    assert scene.limit == "Choose 1 of 2. You cannot decline."
+    assert scene.question == (
+        "Death penalty: choose a loot card to discard. Choose 1 of 2."
+    )
     assert {o.at for o in scene.offers} == {"hand:0", "hand:1"}
     assert pick(session, ANN, "CHOOSE_TARGET")
     assert any(move["actor"] == BOB for move in played.moves)
@@ -193,7 +196,7 @@ def test_votes_in_progress_are_drawn_for_the_next_voter():
     events = game.step(vote, actor=B).events
     scene = draw(game.observe(game.acting_seat, events=events), 1)
     assert [note for note in scene.notes if note.startswith("B votes for ")]
-    assert not any("votes for" in line for line in scene.happened)
+    assert any("votes for" in line.text for line in scene.happened)
 
 
 @contextmanager

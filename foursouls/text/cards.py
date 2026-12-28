@@ -20,6 +20,7 @@ from foursouls.cards.monsters import _REGISTRY as MONSTERS
 from foursouls.cards.monsters import MonsterDef
 from foursouls.cards.treasures import TREASURE_REGISTRY, ItemActivation, TreasureDef
 from foursouls.engine.observation import CardView
+from foursouls.model.refs import CardId
 from foursouls.text import catalog, text
 
 _TAP_RULE = '{"window": "tap"'
@@ -47,6 +48,86 @@ def card_sentences(card: CardView) -> tuple[str, ...]:
     if card_id in TREASURE_REGISTRY:
         return _treasure(TREASURE_REGISTRY[card_id], card.instructions)
     return _loot(_LOOT_REGISTRY.get(card_id), card.instructions)
+
+
+def ability_sentence(ability_id: str) -> str:
+    """Return the sentence of an ability that triggers, or an empty text."""
+    cards = (*MONSTERS.values(), *_LOOT_REGISTRY.values(), *TREASURE_REGISTRY.values())
+    for card in cards:
+        for ability in card.abilities:
+            if ability.ability_id == ability_id:
+                rule = ability.model_dump_json(exclude_none=True, exclude_unset=True)
+                return _ability(json.loads(rule)) or ""
+    return ""
+
+
+def activation_sentence(card_id: CardId | None) -> str:
+    """Return the sentence of an item that was used and left no event.
+
+    The game does not say which ability was used. Of two, only an exchange of
+    hands leaves no event.
+    """
+    item = TREASURE_REGISTRY.get(card_id) if card_id else None
+    rules = [activation_rule(used) for used in item.activations] if item else []
+    if len(rules) > 1:
+        rules = [rule for rule in rules if _exchanges_hands(rule)]
+    return (_ability(rules[0]) or "") if rules else ""
+
+
+def _exchanges_hands(rule: dict) -> bool:
+    operations = {effect.get("operation") for effect in rule["effects"]}
+    return bool(operations & {"look_and_swap", "rotate_left"})
+
+
+def survival_sentence(card_id: CardId | None) -> str:
+    """Return the sentence of the ability that keeps a monster from dying."""
+    monster = MONSTERS.get(card_id) if card_id else None
+    for ability in monster.abilities if monster else ():
+        if getattr(ability.trigger, "event_type", "") == "MonsterDeathWouldOccur":
+            return ability_sentence(ability.ability_id)
+    return ""
+
+
+def rolled_sentence(card_id: CardId | None, face: int) -> str:
+    """Say what a die rolled for a card does, or return an empty text.
+
+    It covers a card that has something for each face, a reward in cents and a
+    monster that a face protects.
+    """
+    if card_id is None:
+        return ""
+    if card_id in _LOOT_REGISTRY:
+        return _face_effect(_LOOT_REGISTRY[card_id], face, event=False)
+    if card_id not in MONSTERS:
+        return ""
+    monster = MONSTERS[card_id]
+    if (safe := _protecting_face(monster)) is not None:
+        return text("rule.die_protects" if face == safe else "rule.die_fails")
+    if monster.reward_coin_roll:
+        return text("rule.die_reward", n=face)
+    return _face_effect(monster, face, event=True)
+
+
+def _face_effect(card: LootDef | MonsterDef, face: int, *, event: bool) -> str:
+    branches = json.loads(card.inspection_effect or "{}").get("branches")
+    if not branches:
+        return ""
+    if str(face) not in branches:
+        return text("rule.nothing")
+    return _effect(branches[str(face)], event=event) or ""
+
+
+def _protecting_face(monster: MonsterDef) -> int | None:
+    """Return the face that prevents damage to a monster, if a die decides it."""
+    return next(
+        (
+            effect.face
+            for ability in monster.abilities
+            for effect in ability.effects
+            if effect.type == "prevent_damage_on_roll"
+        ),
+        None,
+    )
 
 
 def coin_reward(coins: int, rolled: bool) -> str:

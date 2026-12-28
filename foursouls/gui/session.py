@@ -7,14 +7,21 @@ import secrets
 from threading import Lock
 
 from foursouls.cards.names import pretty_name
+from foursouls.engine.events import TurnStarted
+from foursouls.engine.observation import ActionView
+from foursouls.gui.choices import answer
 from foursouls.gui.scene import Scene, draw
+from foursouls.gui.story import Answer, Happening
 from foursouls.hosting import Story, advance, deal_characters, deck_name, new_table
+from foursouls.model.commands import ChooseTarget, DeclineDecision
 from foursouls.model.refs import CardId, PlayerId
+from foursouls.model.target import RollTarget
 from foursouls.profiles import CHOSEN_CHARACTERS, PLAYABLE, get_profile
 from foursouls.saves import Setup, Table
 from foursouls.text import text
 
 LONGEST_NAME = 20
+KEPT_TURNS = 4  # that a person can still read, with the one in progress
 SEED = re.compile(r"-?[0-9]{1,15}")
 RANDOM_SEEDS = 1_000_000  # few digits, so that a person can type one again
 
@@ -36,6 +43,9 @@ class Session:
         self._lock = Lock()  # a client may send two requests at once
         self._revision = revision
         self.people: tuple[PlayerId, ...] = tuple(self._story.unread)
+        # What each person has read: only events that their seat could see. It
+        # lives here, because the engine and the saves have no use for it.
+        self._read: dict[PlayerId, list[Happening]] = {p: [] for p in self.people}
         self._run_to_a_person()
 
     def scene(self, seat: PlayerId) -> Scene:
@@ -53,6 +63,7 @@ class Session:
             view = game.observe(seat)
             if game.game_over or not 0 <= number < len(view.actions):
                 return False
+            self._keep(seat, view.actions[number])
             events = self._table.play(seat, view.actions[number].command)
             self._story.mark_read(seat, view.rolls)
             self._story.add(events)
@@ -67,9 +78,24 @@ class Session:
                 return
             self._story.add(events)
 
+    def _keep(self, seat: PlayerId, action: ActionView) -> None:
+        """Move what a person has read to the last turns, with their answer."""
+        view = self._table.game.observe(seat, events=self._story.unread[seat])
+        read = self._read[seat]
+        read.extend(view.events)
+        command = action.command
+        if isinstance(command, DeclineDecision) or (
+            isinstance(command, ChooseTarget)
+            and not isinstance(command.target, RollTarget)  # the die says it
+        ):
+            read.append(Answer(seat, answer(view, action)))
+        turns = [n for n, event in enumerate(read) if isinstance(event, TurnStarted)]
+        if len(turns) > KEPT_TURNS:
+            del read[: turns[-KEPT_TURNS]]
+
     def _draw(self, seat: PlayerId) -> Scene:
         view = self._table.game.observe(seat, events=self._story.unread[seat])
-        return draw(view, self._revision, pending=self._story.rolls[seat])
+        return draw(view, self._revision, earlier=self._read[seat])
 
     def ending(self) -> str:
         """Say how to play a finished game again. A game in progress has no ending.

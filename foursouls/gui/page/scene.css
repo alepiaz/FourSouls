@@ -7,6 +7,7 @@
   --text: #f1f3f5;
   --quiet: #b9c1ca;
   --open: #ffd45e;
+  --harm: #ff9d94;
   --seat0: #5cb8ff;
   --seat1: #ff9a62;
   --seat2: #7ddc8b;
@@ -53,7 +54,20 @@ button:disabled { color: #8d96a0; background: transparent; border-style: dashed;
 #stack .spot { width: 100%; min-height: 0; margin-bottom: .4rem; }
 #choices button, #fixed button { display: block; width: 100%; margin-bottom: .4rem; }
 #details { white-space: pre-wrap; max-height: 14rem; overflow: auto; }
-#happened { max-height: 12rem; overflow: auto; padding-left: 1.6rem; margin: 0; }
+#stage { position: sticky; top: 0; z-index: 1; grid-column: 1 / -1; display: flex; gap: 1rem; align-items: center; min-height: 6rem; padding: .75rem 1rem; background: var(--panel); border: 2px solid var(--line); border-radius: 10px; }
+#stage[data-kind="harm"], #stage[data-kind="death"] { border-color: var(--harm); }
+#now { flex: 1; margin: 0; font-size: 1.35rem; font-weight: 600; }
+#dice { display: flex; gap: .5rem; align-items: center; }
+.face { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; width: 4.25rem; height: 4.25rem; padding: .5rem; color: #17191d; background: #f8f4e8; border-radius: 12px; font-size: 1.8rem; font-weight: 700; }
+.face.old { width: 2.75rem; height: 2.75rem; padding: .3rem; opacity: .55; }
+.pip { width: 75%; height: 75%; background: #17191d; border-radius: 50%; }
+#happened { height: 16rem; overflow: auto; padding: 0; margin: 0; list-style: none; color: var(--quiet); }
+#happened:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#happened li { padding: .1rem .5rem; border-left: 3px solid transparent; }
+#happened .new { color: var(--text); border-left-color: var(--open); }
+#happened .turn { margin-top: .4rem; font-weight: 700; border-bottom: 1px solid var(--line); }
+#happened .harm, #happened .death { color: var(--harm); }
+#happened .death { font-weight: 700; }
 #notes { padding-left: 1.2rem; margin: 0; }
 #pass-note { margin: 0; font-size: .85rem; color: var(--quiet); }
 @media (max-width: 800px) { main, .seat-box { grid-template-columns: 1fr; } }

@@ -14,9 +14,18 @@ let starting = false; // the start is on the screen, before a game or after one
 let picked = ""; // the place chosen first, while its target is still open
 let busy = false;
 let changedAt = 0;
+let endStory = null; // while the new lines come one at a time, what ends it
 
 // A second click this soon was aimed at the table before the last action.
 const DOUBLE_CLICK_MS = 500;
+
+// How long each kind of line stays alone, before the next one. A long story goes
+// faster, so that it never takes more than the last number.
+const PACE_MS = { turn: 900, plain: 1100, die: 1700, harm: 1700, death: 2400 };
+const LONGEST_STORY_MS = 15000;
+
+// The nine places of a face, by rows, and the ones that have a dot.
+const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
 function say(name, values = {}) {
   const found = TEXTS[name];
@@ -92,6 +101,8 @@ async function send(offer) {
     byId("message").textContent = answer.refused
       ? say("page.refused")
       : "";
+    // The table before the choice stays until its story is told.
+    if (!answer.refused) await tellStory(answer.scene.happened);
     show(answer.scene);
   } catch {
     byId("message").textContent = say("page.no_answer");
@@ -107,6 +118,7 @@ function offersAt(place) {
 
 function choose(place) {
   const offers = offersAt(place);
+  if (busy) return;
   if (picked && offers.length === 1) return send(offers[0]);
   if (!picked && offers.length) pick(place);
 }
@@ -148,12 +160,12 @@ function spotButton(spot, where, className = "") {
   return button;
 }
 
-function row(title, spots, where = title) {
+function row(title, spots, where = title, empty = say("page.no_cards")) {
   const box = make("div");
   box.append(make("h3", title));
   const cards = make("div", "", "row");
   cards.append(...spots.map((spot) => spotButton(spot, where)));
-  if (!spots.length) cards.append(make("span", say("page.no_cards")));
+  if (!spots.length) cards.append(make("span", empty));
   box.append(cards);
   return box;
 }
@@ -175,6 +187,58 @@ function choiceButton(offer) {
   button.dataset.offer = offer.number;
   button.addEventListener("click", () => send(offer));
   return button;
+}
+
+function dieFace(value, className) {
+  const die = make("div", PIPS[value] ? "" : value, `face ${className}`);
+  for (let place = 0; PIPS[value] && place < 9; place += 1) {
+    die.append(make("span", "", PIPS[value].includes(place) ? "pip" : ""));
+  }
+  return die;
+}
+
+// Shows sentences beside big dice. A die that changed has its old face before.
+function stage(lines) {
+  byId("now").textContent = lines.map((line) => line.text).join(" ");
+  byId("stage").dataset.kind = lines.length ? lines[lines.length - 1].kind : "";
+  byId("dice").replaceChildren(...lines.flatMap(({ die }) =>
+    die.map((value, index) => dieFace(value, index < die.length - 1 ? "old" : ""))));
+}
+
+function addLine(line, className) {
+  const list = byId("happened");
+  list.append(make("li", line.text, `${line.kind} ${className}`));
+  list.scrollTop = list.scrollHeight;
+}
+
+// Tells the new lines one at a time. A click, a key or Skip shows them all.
+async function tellStory(lines) {
+  for (const line of byId("happened").children) line.classList.remove("new");
+  const pace = lines.slice(0, -1).map((line) => PACE_MS[line.kind]); // the table follows the last
+  const hurry = Math.min(1, LONGEST_STORY_MS / pace.reduce((sum, ms) => sum + ms, 0));
+  let ended = false;
+  const skipped = new Promise((resolve) => { endStory = () => { ended = true; resolve(); }; });
+  byId("skip").hidden = lines.length < 2;
+  document.querySelector("main").setAttribute("aria-busy", "true");
+  for (const [index, line] of lines.entries()) {
+    addLine(line, "new");
+    stage([line]);
+    if (index === lines.length - 1) break;
+    if (!ended) {
+      await Promise.race([skipped, new Promise((resolve) => { setTimeout(resolve, pace[index] * hurry); })]);
+    }
+  }
+  endStory = null;
+  byId("skip").hidden = true;
+  document.querySelector("main").removeAttribute("aria-busy");
+}
+
+function paintStory() {
+  byId("happened").replaceChildren();
+  scene.earlier.forEach((line) => addLine(line, ""));
+  scene.happened.forEach((line) => addLine(line, "new"));
+  // At rest it has the dice that wait, or else the last thing that happened.
+  stage(scene.dice.length ? scene.dice : [...scene.earlier, ...scene.happened].slice(-1));
 }
 
 function paintChoices() {
@@ -227,14 +291,14 @@ function paint() {
     row(say("page.row_decks"), scene.piles, ""),
     ...(scene.others.length ? [row(say("page.row_other_cards"), scene.others)] : []),
   );
-  byId("own").replaceChildren(row(say("page.row_hand"), scene.hand, say("page.where_hand")), seatBox(own));
+  byId("own").replaceChildren(row(say("page.row_hand"), scene.hand, say("page.where_hand"), say("page.hand_empty")), seatBox(own));
   byId("stack").replaceChildren(
     ...(scene.stack.length
       ? scene.stack.map((entry) => spotButton(entry, say("page.where_stack")))
       : [make("p", say("page.stack_empty"))]),
   );
   byId("notes").replaceChildren(...scene.notes.map((line) => make("li", line)));
-  byId("happened").replaceChildren(...scene.happened.map((line) => make("li", line)));
+  paintStory();
   paintChoices();
   numbered().slice(0, 9).forEach((button, index) => {
     button.prepend(make("span", `${index + 1} `, "digit"));
@@ -284,7 +348,11 @@ function show(next) {
 
 // Only a mouse click has a detail. Keys choose as fast as the person likes.
 document.addEventListener("click", (event) => {
-  if (event.detail > 0 && performance.now() - changedAt < DOUBLE_CLICK_MS) {
+  if (endStory) {
+    event.stopPropagation();
+    event.preventDefault();
+    endStory();
+  } else if (event.detail > 0 && performance.now() - changedAt < DOUBLE_CLICK_MS) {
     event.stopPropagation();
     event.preventDefault(); // or the click would still send the start
   }
@@ -294,6 +362,12 @@ document.addEventListener("keydown", (event) => {
   // A held key acts once. Without this the browser clicks at every repeat.
   if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
   if (!scene || starting || event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
+  if (endStory) {
+    if (event.key === "Tab" || event.key === "Shift") return;
+    event.preventDefault(); // it must not choose on the table that comes after
+    endStory();
+    return;
+  }
   const letter = event.key.toUpperCase();
   const fixed = Object.entries(FIXED).find(([, [name]]) => name === letter);
   if (event.key === "Escape" && picked) goBack();
@@ -310,12 +384,21 @@ byId("again").addEventListener("click", () => {
 
 async function refresh() {
   if (busy || starting || (scene && (scene.your_turn || scene.outcome))) return;
+  let next;
   try {
-    const answer = await ask("scene");
-    if (!busy && !starting && answer.scene.revision !== scene?.revision) show(answer.scene);
+    next = (await ask("scene")).scene;
   } catch {
     byId("message").textContent = say("page.no_seat");
+    return;
   }
+  if (busy || starting || next.revision === scene?.revision) return;
+  // Someone else has acted: tell only what this page has not shown yet.
+  if (scene && !next.start) {
+    busy = true;
+    await tellStory(next.happened.slice(scene.happened.length));
+    busy = false;
+  }
+  show(next);
 }
 
 refresh();
