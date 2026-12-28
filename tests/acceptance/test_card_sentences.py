@@ -571,7 +571,7 @@ def test_a_monster_without_an_ability_offers_no_more_attacks(dice):
 
 
 def test_mega_fatty_heals_one_when_it_deals_damage(dice):
-    assert says(MEGA_FATTY) == "Each time this deals damage, it heals 1 HP."
+    assert says(MEGA_FATTY) == "Each time this deals combat damage, it heals 1 HP."
     game = table(monsters=[MEGA_FATTY])
     fight(game, MEGA_FATTY, dice, 6, 6)
     assert monster(game, MEGA_FATTY).current_hp == 1

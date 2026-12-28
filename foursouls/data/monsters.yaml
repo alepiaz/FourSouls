@@ -401,6 +401,7 @@ BONY:
           duration: end_of_turn
 
 # R13.7 — Base Game V2: https://foursouls.com/cards/b2-mega_fatty/
+# "Each time this deals combat damage, it heals 1 HP."
 MEGA_FATTY:
   base_hp: 3
   evade: 3
@@ -415,6 +416,7 @@ MEGA_FATTY:
       conditions:
         - {type: source_in_zone, zone: monster_slot}
         - {type: event_source_is_ability_source}
+        - {type: combat_damage}
         - {type: positive_damage}
       targets:
         - {type: source}
@@ -887,8 +889,6 @@ MULLIGAN:
 
 # Base Game V2: https://foursouls.com/cards/b2-scolex/
 # "Each time this deals combat damage to a player, they discard a loot card."
-# Scolex only ever sources combat damage, so any positive damage it deals to a
-# player is combat damage.
 SCOLEX:
   base_hp: 3
   evade: 5
@@ -903,6 +903,7 @@ SCOLEX:
       conditions:
         - {type: source_in_zone, zone: monster_slot}
         - {type: event_source_is_ability_source}
+        - {type: combat_damage}
         - {type: positive_damage}
       targets:
         - {type: trigger_target}
@@ -952,7 +953,7 @@ GREEDLING:
 
 # Base Game V2: https://foursouls.com/cards/b2-keeper_head/
 # "Each time this deals combat damage to a player, they lose 2¢." Reward:
-# "Roll- gain x ¢". Like Scolex, it only ever sources combat damage.
+# "Roll- gain x ¢".
 KEEPER_HEAD:
   base_hp: 2
   evade: 4
@@ -965,6 +966,7 @@ KEEPER_HEAD:
       conditions:
         - {type: source_in_zone, zone: monster_slot}
         - {type: event_source_is_ability_source}
+        - {type: combat_damage}
         - {type: positive_damage}
       targets:
         - {type: trigger_target}

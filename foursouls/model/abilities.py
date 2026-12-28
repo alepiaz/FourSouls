@@ -57,6 +57,12 @@ class PositiveDamageCondition(_StrictDefinition):
     type: Literal["positive_damage"] = "positive_damage"
 
 
+class CombatDamageCondition(_StrictDefinition):
+    """The damage results from an attack roll."""
+
+    type: Literal["combat_damage"] = "combat_damage"
+
+
 class SourceInZoneCondition(_StrictDefinition):
     type: Literal["source_in_zone"] = "source_in_zone"
     zone: Literal["monster_slot", "item", "character", "loot", "discard"]
@@ -107,6 +113,7 @@ ConditionDefinition = Annotated[
         RollEqualsCondition,
         RollInCondition,
         PositiveDamageCondition,
+        CombatDamageCondition,
         SourceInZoneCondition,
         EventSourceIsAbilitySourceCondition,
         EventSourceIsNotAbilitySourceCondition,

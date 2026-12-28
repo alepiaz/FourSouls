@@ -19,6 +19,7 @@ from foursouls.model.abilities import (
     AbilityContext,
     AbilityInstance,
     AlwaysCondition,
+    CombatDamageCondition,
     ConditionDefinition,
     EventSourceIsAbilitySourceCondition,
     EventSourceIsNotAbilitySourceCondition,
@@ -102,6 +103,12 @@ class ConditionEvaluator:
             return (
                 isinstance(event, (DamageDealt, DamageWouldBeDealt))
                 and event.amount > 0
+            )
+
+        if isinstance(condition, CombatDamageCondition):
+            return (
+                isinstance(event, (DamageDealt, DamageWouldBeDealt))
+                and event.damage_type == "combat"
             )
 
         if isinstance(condition, SourceInZoneCondition):
