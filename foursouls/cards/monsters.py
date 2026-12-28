@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Optional
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from foursouls.model.abilities import AbilityDefinition
+from foursouls.model.abilities import AbilityDefinition, PileOperationEffect
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.refs import CardId, CardRef
 
@@ -51,7 +51,7 @@ MONSTRO = CardId("MONSTRO")  # Base Game V2
 HEADLESS_HORSEMAN = CardId("HEADLESS_HORSEMAN")  # Four Souls+ V2
 
 # Event card IDs
-CURSED_CHEST = CardId("CURSED_CHEST")  # bad: roll d6 — 1-3: 1 dmg; 4-5: 2 dmg; 6: stub
+CURSED_CHEST = CardId("CURSED_CHEST")  # bad: 1-3: 1 dmg; 4-5: 2 dmg; 6: Guppy item
 WE_NEED_TO_GO_DEEPER = CardId("WE_NEED_TO_GO_DEEPER")  # good: reset attack_used
 
 # ── Blueprint ─────────────────────────────────────────────────────────────────
@@ -89,11 +89,13 @@ class _AbilityConfig(BaseModel):
     type: str
 
     @model_validator(mode="after")
-    def validate_inline_loot_counts(self) -> _AbilityConfig:
+    def validate_inline_branches(self) -> _AbilityConfig:
         if self.type != "roll_branches":
             return self
         branches = (self.model_extra or {}).get("branches", {})
         for face, branch in branches.items():
+            if branch.get("type") == "pile_operation":
+                PileOperationEffect.model_validate(branch)
             if branch.get("type") == "draw_loot":
                 count = branch.get("count", 1)
                 if type(count) is not int or count < 1:

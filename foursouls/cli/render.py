@@ -450,12 +450,22 @@ def _render_moved_top(event: ev.PileTopMoved) -> str:
     )
 
 
+def _render_found_item(event: ev.ItemFound) -> str:
+    return _line(
+        "event.item_found",
+        player=event.player_id,
+        deck=word("deck_name", event.deck),
+        card=pretty_name(event.card_ref.card_id),
+    )
+
+
 # Events whose sentence depends on what they hold.
 _TOLD_BY: dict[type[ev.Event], Callable[..., str]] = {
     HiddenDraw: _render_hidden_draw,
     ev.CombatRollResult: _render_roll_result,
     ev.DeathPenaltyPaid: _render_death_penalty,
     ev.HandObserved: _render_observed_cards,
+    ev.ItemFound: _render_found_item,
     ev.ItemVoteCast: _render_observed_cards,
     ev.PileObserved: _render_observed_cards,
     ev.PileTopMoved: _render_moved_top,

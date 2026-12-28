@@ -223,6 +223,7 @@ BASE_GAME_V2_TRIAL = GameProfile(
     monster=_one_each(
         # Monsters
         "BIG_SPIDER",
+        "BOOM_FLY",
         "CARRION_QUEEN",
         "CHUB",
         "CLOTTY",
@@ -235,6 +236,7 @@ BASE_GAME_V2_TRIAL = GameProfile(
         "DADDY_LONG_LEGS",
         "DANK_GLOBIN",
         "DEATH",
+        "DINGA",
         "DIP",
         "FAMINE",
         "FATTY",
@@ -270,6 +272,7 @@ BASE_GAME_V2_TRIAL = GameProfile(
         # Events
         "CHEST",
         "CHEST_2",
+        "CURSED_CHEST",
         "DARK_CHEST",
         "I_CAN_SEE_FOREVER!",
         "SHOP_UPGRADE!",

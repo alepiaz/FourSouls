@@ -8,6 +8,7 @@ from foursouls.model.abilities import (
     AbilityContext,
     AssignCurseDefinition,
     ChangeCentsDefinition,
+    DamageEachPlayerDefinition,
     DiscardCurseDefinition,
     DoubleMonsterRewardsEffect,
     DrawControllerLootDefinition,
@@ -67,6 +68,7 @@ from foursouls.model.target import (
 )
 from foursouls.rulesets.common.curses import CurseMovement
 from foursouls.rulesets.common.effects import (
+    AllPlayersTakeDamageEffect,
     DealDamageEffect,
     DestroyItemEffect,
     DestroyMonsterEffect,
@@ -110,6 +112,7 @@ class EffectRegistry:
         self.register(GrantDeckAttackDefinition, self._build_grant_deck_attack)
         self.register(GrantAttackDefinition, self._build_grant_attack)
         self.register(DealDamageDefinition, self._build_deal_damage)
+        self.register(DamageEachPlayerDefinition, self._build_damage_each_player)
         self.register(ForceEndTurnDefinition, self._build_force_end_turn)
         self.register(ScheduleTurnDefinition, self._build_schedule_turn)
         self.register(HealDefinition, self._build_heal)
@@ -251,6 +254,22 @@ class EffectRegistry:
                 zone_entry_id=source.zone_entry_id,
             ),
             damage,
+        )
+
+    @staticmethod
+    def _build_damage_each_player(definition, context, game) -> Effect:
+        source = context.source
+        return AllPlayersTakeDamageEffect(
+            definition.amount,
+            game,
+            context.controller_id,
+            StackMetadata(
+                StackKind.ABILITY_DAMAGE,
+                StackSourceKind.for_zone(source.zone),
+                source.card_ref,
+                zone_entry_id=source.zone_entry_id,
+            ),
+            dealer=source,
         )
 
     @staticmethod

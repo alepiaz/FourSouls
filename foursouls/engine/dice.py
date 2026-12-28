@@ -20,7 +20,11 @@ from foursouls.engine.events import (
     RollModified,
     RollPlaced,
 )
-from foursouls.engine.printed_sequence import PrintedSequence, apply_printed_instruction
+from foursouls.engine.printed_sequence import (
+    InteractiveInstruction,
+    PrintedSequence,
+    apply_printed_instruction,
+)
 from foursouls.model.combat_state import CombatState
 from foursouls.model.decisions import DecisionResult
 from foursouls.model.effects import Effect
@@ -35,6 +39,7 @@ from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSource
 from foursouls.model.target import RollTarget
 
 if TYPE_CHECKING:
+    from foursouls.engine.continuation import ExecutionFrame
     from foursouls.engine.game_loop import Game
     from foursouls.model.abilities import AbilityContext
     from foursouls.model.refs import PlayerId
@@ -192,11 +197,19 @@ def modify_roll(
 
 @dataclass(frozen=True, slots=True)
 class RollBranches(PrintedSequence):
-    branches: dict[int, Effect]
+    branches: dict[int, Effect | InteractiveInstruction]
 
     @property
     def instruction_keys(self):
         return ("roll_branch",)
+
+    def rolled(self, frame: ExecutionFrame) -> Effect | InteractiveInstruction | None:
+        """Return what the final face does, once the die of ``frame`` has resolved."""
+        for entry in frame.received:
+            result = entry.result
+            if isinstance(result, ChildResult) and isinstance(result.outcome, Complete):
+                return self.branches.get(result.outcome.value)
+        return None
 
     def advance(self, execution, stack_id, game):
         def run(frame, key, response):
@@ -213,7 +226,7 @@ class RollBranches(PrintedSequence):
                 response.outcome, Complete
             ):
                 return Complete(False)
-            branch = self.branches.get(response.outcome.value)
+            branch = self.rolled(frame)
             if branch is not None and branch.validate(game.state):
                 return apply_printed_instruction(branch, frame, game)
             return Complete(True)

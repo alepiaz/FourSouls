@@ -52,7 +52,7 @@ def test_same_batch_twice_gives_identical_files(tmp_path):
 
 
 def test_one_batch_equals_its_shards_joined_in_order(tmp_path):
-    # Game 10 is won on turn 18, in 585 commands. Its neighbours reach this cap.
+    # Game 10 is won on turn 16, in 563 commands. Its neighbours reach this cap.
     config = BatchConfig(master_seed=0, policies=("combat", "combat"), cap=600)
     whole = run_batch(config, 3, tmp_path / "whole", start=9)
     late = _shard(tmp_path, 10, 2, config)  # execution order must not matter
@@ -62,7 +62,7 @@ def test_one_batch_equals_its_shards_joined_in_order(tmp_path):
     assert (whole["totals"]["wins"], whole["totals"]["caps"]) == (1, 2)
     assert whole["totals"]["wins_by_seat"] == {"P1": 0, "P2": 1}
     won = _rows(tmp_path / "whole")[1]
-    assert (won["index"], won["turns"], won["commands"]) == (10, 18, 585)
+    assert (won["index"], won["turns"], won["commands"]) == (10, 16, 563)
 
 
 def test_seed_depends_on_master_seed_index_and_stream():

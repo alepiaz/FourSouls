@@ -688,9 +688,9 @@ def test_stack_inspection_lists_a_shared_source_once():
     from foursouls.cli.controller import _card_choices, _inspection_sections
     from foursouls.cli.menus import copy_numbers
 
-    # Seed 0 under the combat policy: two entries share one source at step 952.
+    # Seed 0 under the combat policy: two entries share one source at step 877.
     game = build_demo_game(seed=0, check_conservation=False)
-    for _ in range(952):
+    for _ in range(877):
         game.step(
             choose_command(game.observe(game.acting_seat)), actor=game.acting_seat
         )

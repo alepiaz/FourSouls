@@ -91,6 +91,28 @@
       ]
     }
   },
+  "boom_fly_death_damage": {
+    "sentence": "When this dies, it deals {amount} damage to each player.",
+    "rule": {
+      "ability_id": "boom_fly_death_damage",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "damage_each_player",
+          "amount": "{amount}"
+        }
+      ]
+    }
+  },
   "breakfast_max_hp": {
     "sentence": "You have {max_hp_delta} maximum HP.",
     "rule": {
@@ -582,6 +604,31 @@
       "effects": [
         {
           "type": "kill_player"
+        }
+      ]
+    }
+  },
+  "dinga_double_rewards": {
+    "sentence": "When this dies on an attack roll of {value}, its rewards are doubled.",
+    "rule": {
+      "ability_id": "dinga_double_rewards",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "MonsterDied"
+      },
+      "conditions": [
+        {
+          "type": "event_source_is_ability_source"
+        },
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "effects": [
+        {
+          "type": "double_monster_rewards"
         }
       ]
     }

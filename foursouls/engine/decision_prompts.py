@@ -13,7 +13,8 @@ from typing import TYPE_CHECKING
 from foursouls.cards.names import pretty_name
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine.controlled_effects import hand_limit
-from foursouls.engine.dice import RollControl
+from foursouls.engine.dice import RollBranches, RollControl
+from foursouls.engine.pile_operations import PileInstruction
 from foursouls.engine.printed_sequence import PreparedInstruction
 from foursouls.model.abilities import (
     AssignCurseDefinition,
@@ -125,6 +126,11 @@ def _target_text(game: Game, decision: PendingDecision) -> str:
     frame, sequence = waiting
     if isinstance(sequence, RollControl):
         return _roll_text(game, sequence)
+    if isinstance(sequence, RollBranches):
+        branch = sequence.rolled(frame)
+        if isinstance(branch, PileInstruction):
+            return _pile_text(branch.definition, frame, decision)
+        return _PLAIN.get(type(target), "choose one option")
     match sequence.definitions[frame.cursor]:
         case PileOperationEffect() as step:
             return _pile_text(step, frame, decision)
@@ -216,6 +222,9 @@ def _pile_text(
         text = f"put the cards back on {deck}, top card first{position}"
         declined = "leaves the order as it is"
     else:
-        text = f"choose a card from the {step.deck} {step.pile}"
+        wanted = "Guppy item" if step.guppy else "card"
+        text = f"choose a {wanted} from the {step.deck} {step.pile}"
+        if step.destination == "gain":
+            text += " to gain"
         declined = "takes no card"
     return f"{text}. Declining {declined}" if decision.optional else text
