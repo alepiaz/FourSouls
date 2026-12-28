@@ -344,7 +344,7 @@ A seat's `Observation` says who a waiting damage entry will hit, which ability o
 | Field | Content |
 |---|---|
 | `StackView.targets` | For ability and combat damage, the player or monster that the entry would damage now. It is empty when the damage no longer applies, for example because the monster has left its slot. The CLI then writes "no one, it no longer applies" and never names the monster that took the slot. |
-| `StackView.mode` | The printed description of the chosen ability, for an item that offers more than one. In the current cards these are Sack Head, whose description names the deck, and Incubus. It is empty for every other entry. |
+| `StackView.mode` | The printed description of the chosen ability, for an item that offers more than one. In the current cards these are Sack Head and Sleight of Hand, whose descriptions name the deck, and Incubus. It is empty for every other entry. |
 | `DecisionView.prompt` | One English sentence, for example "Wizoob: choose a soul to destroy". The only card it names is the source of the choice. The owner reads the offered cards in the actions. |
 | `DecisionView.options`, `min_choices`, `max_choices` | How many choices are offered, and how many one answer takes. `min_choices` is 0 when the choice can be declined. `max_choices` is always 1, because an effect that takes several asks once for each. For an item payment or a new deck order, the prompt gives the position, for example "(2 of 4)", only when it asks for more than one. The choice of who receives a given item never has a position. |
 

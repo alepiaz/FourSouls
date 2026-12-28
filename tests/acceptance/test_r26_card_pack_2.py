@@ -43,6 +43,7 @@ from foursouls.engine.events import (
     StackItemCancelled,
 )
 from foursouls.engine.rng import RNG
+from foursouls.gui.scene import draw
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
@@ -438,6 +439,27 @@ def test_an_item_recharges_at_the_start_of_the_turn_of_its_player(seat, tap):
         step(game, (offered(game, EndTurn) or game.legal_commands())[0])
     assert tapped == {1: True, 2: True}
     assert not item_of(game, A).is_tapped
+
+
+def test_each_pile_has_its_own_label_and_place():
+    game = table(discards={"loot": 1, "treasure": 1})
+    for pile in ("deck", "discard"):
+        view = game.observe(A)
+        moves = [n for n, a in enumerate(view.actions) if _names_a_pile(a.command)]
+        labels = [f"{deck} {pile}" for deck in ("loot", "treasure", "monster")]
+        assert [view.actions[n].target_label for n in moves] == labels
+        assert len({view.actions[n].key for n in moves}) == 3
+        offers = [draw(view, 1).offers[n] for n in moves]
+        assert [o.to or o.at for o in offers] == [
+            "pile:loot",
+            "pile:treasure",
+            "pile:monster",
+        ]
+        until_action(game)
+
+
+def _names_a_pile(command):
+    return isinstance(getattr(command, "target", None), PileTarget)
 
 
 def test_everyone_sees_the_chosen_pile_and_the_card_that_moves():
