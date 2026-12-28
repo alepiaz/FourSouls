@@ -304,8 +304,9 @@ def play_all(table, visit, steps=900):
         view = game.observe(seat)
         number = [a.command for a in view.actions].index(players[seat](view))
         scene = session.scene(seat)
+        offered = next(offer for offer in scene.offers if offer.number == number)
         assert session.submit(seat, scene.revision, number)
-        visit(session, seat, scene, scene.offers[number])
+        visit(session, seat, scene, offered)
     return session
 
 

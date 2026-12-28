@@ -4,19 +4,29 @@ from __future__ import annotations
 
 from collections import Counter
 
+from foursouls.engine.events import DamageUse
 from foursouls.engine.observation import ActionView, DecisionView, Observation
-from foursouls.gui.story import tidy
-from foursouls.model.commands import ChooseTarget, DeclineDecision
+from foursouls.gui.story import name_of, tidy
+from foursouls.model.commands import (
+    ChooseTarget,
+    DeclarePurchase,
+    DeclineDecision,
+    PlaceRevealedMonster,
+)
 from foursouls.model.decisions import DecisionKind
 from foursouls.model.target import PileCardTarget
+from foursouls.rulesets.common.choice_outcomes import DamageOrder, RollOutcome
 from foursouls.text import catalog, text, word
+from foursouls.text.cards import rolled_sentence
 
 
 def question(view: Observation) -> str:
     """Ask a decision in one or two sentences that never say "decline"."""
     decision = view.decision
     if decision is None:
-        return ""
+        return _ask_place(view)
+    if decision.outcomes and isinstance(order := decision.outcomes[0], DamageOrder):
+        return text("choice.ask_damage", who=_hurt(view, order))
     if decision.kind is DecisionKind.TRIGGER_ORDER:
         two = len(decision.abilities) == 2
         return text("choice.ask_first" if two else "choice.ask_last")
@@ -36,7 +46,7 @@ def answer(view: Observation, action: ActionView) -> str:
     """Name an answer to a decision, or any other offered action."""
     decision, command = view.decision, action.command
     if decision is None:
-        return action.description
+        return _open_action(view, action)
     if isinstance(command, DeclineDecision):
         key = f"decline.{decision.purpose}"
         return text(
@@ -47,9 +57,129 @@ def answer(view: Observation, action: ActionView) -> str:
         return action.description
     if decision.abilities:
         return _order(view, decision, action)
+    if decision.outcomes:
+        return _outcome(view, decision, action)
     if _looked_at(view, decision) is not None:
         return text("choice.bottom", card=_card_name(view, command.target))
     return action.target_label or action.description
+
+
+def _open_action(view: Observation, action: ActionView) -> str:
+    """Name an action that answers no decision."""
+    command = action.command
+    if isinstance(command, PlaceRevealedMonster):
+        return _place(view, command.slot_index)
+    if isinstance(command, DeclarePurchase) and action.cost is not None:
+        cents = next(p.cents for p in view.players if p.seat == view.viewer)
+        if cents < action.cost:
+            return text("choice.cannot_pay", cents=cents, n=action.cost)
+    return action.description
+
+
+# ─── A monster revealed from the deck ─────────────────────────────────────────
+
+
+def revealed_note(view: Observation) -> str:
+    """Give the numbers of the revealed card, as they will be on the table."""
+    stats = view.revealed_stats
+    if stats is None:
+        return text("scene.event")
+    evasions = sorted(set(stats.evasion))
+    return text(
+        "choice.revealed_stats",
+        hp=stats.hp,
+        attack=stats.attack,
+        evasion=text("rule.or", others=evasions[0], last=evasions[-1])
+        if len(evasions) > 1
+        else evasions[0],
+    )
+
+
+def _ask_place(view: Observation) -> str:
+    places = [a for a in view.actions if isinstance(a.command, PlaceRevealedMonster)]
+    if view.revealed_monster is None or not places:
+        return ""
+    is_event = view.revealed_stats is None
+    note = text("choice.revealed_event") if is_event else revealed_note(view)
+    card = view.revealed_monster.name
+    return text("choice.ask_place", card=card, note=note)
+
+
+def _place(view: Observation, slot: int) -> str:
+    covered = next((m.card.name for m in view.monsters if m.slot == slot), None)
+    if covered is None:
+        said = text("choice.place_empty", n=slot + 1)
+    else:
+        said = text("choice.cover", monster=covered, n=slot + 1)
+    stats = view.revealed_stats
+    if stats is None or len(set(stats.evasion)) == 1:
+        return said
+    return text("choice.place_evasion", place=said, evasion=stats.evasion[slot])
+
+
+# ─── What a change does ───────────────────────────────────────────────────────
+
+
+def _outcome(view: Observation, decision: DecisionView, action: ActionView) -> str:
+    offered = [a for a in view.actions if isinstance(a.command, ChooseTarget)]
+    outcome = decision.outcomes[offered.index(action)]
+    if isinstance(outcome, RollOutcome):
+        return _changed_die(view, outcome)
+    return _damage_order(view, outcome)
+
+
+def _changed_die(view: Observation, die: RollOutcome) -> str:
+    """Say what a die becomes, and what it would then do."""
+    n = str(die.value)
+    if die.counted != die.value:
+        n = text("scene.counts", n=die.value, counted=die.counted)
+    same = die.before == die.value
+    said = text("choice.die_kept" if same else "choice.die_set", before=die.before, n=n)
+    if die.is_hit is not None:
+        result = text("choice.would_hit" if die.is_hit else "choice.would_miss")
+        return f"{said}: {result}"
+    cards = (entry.source for entry in view.stack if entry.stack_id == die.stack_id)
+    card = next(cards, None)
+    effect = rolled_sentence(card.ref.card_id, die.counted) if card else ""
+    return f"{said}. {effect}" if effect else said
+
+
+def _hurt(view: Observation, order: DamageOrder) -> str:
+    if order.player is not None:
+        return str(order.player)
+    names = (m.card.name for m in view.monsters if m.slot == order.slot)
+    return next(names, text("story.a_monster"))
+
+
+def _damage_order(view: Observation, order: DamageOrder) -> str:
+    """Say what a player or a monster takes if one effect applies first."""
+    who, names = _hurt(view, order), [_effect_name(use) for use in order.uses]
+    key = "choice.order" if order.damage else "choice.order_none"
+    if order.asks_again:
+        key = "choice.order_again"
+    said = [text(key, uses=_in_order(names), who=who, n=order.damage)]
+    for index, use in enumerate(order.uses):
+        if use.kind == "prevent_on_roll":
+            after = names[index + 1 :]
+            key = "choice.order_die_before" if after else "choice.order_die"
+            rest = _in_order(after) if after else ""
+            said.append(text(key, face=use.amount, rest=rest))
+    if order.unused:
+        unused = ", ".join(map(_effect_name, order.unused))
+        said.append(text("choice.order_unused", uses=unused))
+    return " ".join(said)
+
+
+def _in_order(names: list[str]) -> str:
+    said = names[0]
+    for name in names[1:]:
+        said = text("choice.order_then", first=said, then=name)
+    return said
+
+
+def _effect_name(use: DamageUse) -> str:
+    amount = f"{use.amount:+d}" if use.kind == "modify" else use.amount
+    return text(f"order.{use.kind}", n=amount, source=name_of(use.source))
 
 
 def _looked_at(view: Observation, decision: DecisionView) -> PileCardTarget | None:

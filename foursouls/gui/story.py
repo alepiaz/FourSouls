@@ -120,7 +120,7 @@ def _of_a_monster(label: str) -> bool:
     return any(a.ability_id == wanted for m in MONSTERS.values() for a in m.abilities)
 
 
-def _name(ref: CardRef | None) -> str:
+def name_of(ref: CardRef | None) -> str:
     if ref is None or ref.card_id is None:
         return text("place.an_effect")
     return pretty_name(ref.card_id)
@@ -133,8 +133,8 @@ def _source(event: ev.DamageOutcome) -> str:
     if ref is None and owned:
         return str(player)
     if owned and event.source_monster_slot is None:
-        return text("place.owned", player=player, name=_name(ref))
-    return _name(ref)
+        return text("place.owned", player=player, name=name_of(ref))
+    return name_of(ref)
 
 
 @dataclass(slots=True)
@@ -186,7 +186,24 @@ class _Teller:
 
     def as_in_the_terminal(self, event: ev.Event) -> None:
         said = render_event(event).strip().removeprefix("> ")
-        self.write(f"{said}.")
+        self.explain(f"{said}.")
+
+    def explain(self, said: str) -> None:
+        """Tell what an ability does, with its card if no line has named it yet.
+
+        A person who uses a card reads its name before. One that acts by itself
+        has only this line.
+        """
+        entry = self.stack[-1] if self.stack else None
+        by_itself = (
+            entry is not None
+            and entry.item is None
+            and not entry.label.startswith("PlayLoot:")
+        )
+        card = self.acting_card if by_itself else ""
+        if card and card not in said:
+            said = text("story.by_itself", card=card, said=said)
+        self.write(said)
 
     @property
     def acting_card(self) -> str:
@@ -199,7 +216,7 @@ class _Teller:
         return self.killed[-1] if self.killed else text("story.a_monster")
 
     def rewarded(self, event: ev.MonsterRewardsGained) -> None:
-        if (monster := _name(event.card_ref)) in self.killed:
+        if (monster := name_of(event.card_ref)) in self.killed:
             self.killed.remove(monster)
 
     # ── Stack ───────────────────────────────────────────────────────────────
@@ -242,7 +259,7 @@ class _Teller:
     def survives(self, event: MonsterSurvived) -> None:
         card = event.card_ref
         rule = survival_sentence(card.card_id)
-        self.aside("story.ability", card=_name(card), rule=rule)
+        self.aside("story.ability", card=name_of(card), rule=rule)
 
     def cancelled(self, event: ev.StackItemCancelled) -> None:
         self.leave(event.stack_id)
@@ -326,7 +343,7 @@ class _Teller:
             cards = text("story.loot_cards", n=len(draws))
         else:
             seen = (draw for draw in draws if isinstance(draw, ev.CardDrawn))
-            cards = ", ".join(_name(draw.card_ref) for draw in seen)
+            cards = ", ".join(name_of(draw.card_ref) for draw in seen)
         player, by = first.player_id, self.acting_card
         if _draw_group(first)[1]:
             self.aside("story.reward", player=player, reward=cards, monster=self.dead)
@@ -375,7 +392,7 @@ class _Teller:
             )
         if event.category is RollCategory.ATTACK or event.source_ref is None:
             return  # the result of an attack has an event of its own
-        card, n = _name(event.source_ref), event.value
+        card, n = name_of(event.source_ref), event.value
         effect = rolled_sentence(event.source_ref.card_id, n)
         self.say(
             "story.die_result", kind="die", die=(n,), card=card, n=n, effect=effect
@@ -414,12 +431,12 @@ class _Teller:
 
     def damage(self, event: ev.DamageOutcome) -> None:
         player, source, n = event.target_player_id, _source(event), event.committed
-        hurt = str(player) if player is not None else _name(event.target_card_ref)
+        hurt = str(player) if player is not None else name_of(event.target_card_ref)
         if n:
             victim = event.target_monster_slot if player is None else player
             self.harm[victim] = text("story.cause", n=n, source=source)
         changed = [
-            protection(use.kind, use.amount, _name(use.source)) for use in event.used
+            protection(use.kind, use.amount, name_of(use.source)) for use in event.used
         ]
         values = {"player": hurt, "n": n, "source": source}
         if n == event.attempted and not changed:
@@ -445,12 +462,12 @@ class _Teller:
         self.dies(str(event.player_id), cause)
 
     def monster_dies(self, event: ev.MonsterDied) -> None:
-        self.killed.append(_name(event.card_ref))
+        self.killed.append(name_of(event.card_ref))
         wound = self.harm.pop(event.slot_index, "")
         self.dies(self.dead, self.doomed.pop(event.card_ref.instance_id, wound))
 
     def destroyed(self, event: ev.DestructionCommitted) -> None:
-        card, by = _name(event.card_ref), self.acting_card
+        card, by = name_of(event.card_ref), self.acting_card
         monster = MONSTERS.get(event.card_ref.card_id or CardId(""))
         if self.stack and _does(self.stack[-1].label, "destroy_soul"):
             self.say("story.soul_destroyed", card=card, source=by)
@@ -470,7 +487,7 @@ class _Teller:
 
     def death_penalty(self, event: ev.DeathPenaltyPaid) -> None:
         lost = [
-            _name(ref) for ref in (event.item_destroyed, event.loot_discarded) if ref
+            name_of(ref) for ref in (event.item_destroyed, event.loot_discarded) if ref
         ]
         if event.cents_lost:
             lost.append(text("reward.coins", n=event.cents_lost))
@@ -509,7 +526,7 @@ class _Teller:
             self.say("story.spends", player=event.player_id, n=event.amount)
 
     def buys(self, event: ev.ShopBought) -> None:
-        card, player, n = _name(event.card_ref), event.player_id, event.cost
+        card, player, n = name_of(event.card_ref), event.player_id, event.cost
         if event.slot_index is None:
             self.say("story.buys_from_deck", player=player, card=card, n=n)
         else:
@@ -525,7 +542,7 @@ class _Teller:
         self.harm.pop(event.slot_index, None)
         self.aside(
             "story.monster_enters",
-            monster=_name(event.card_ref),
+            monster=name_of(event.card_ref),
             n=event.slot_index + 1,
         )
 
@@ -533,19 +550,20 @@ class _Teller:
         if event.viewer is None:
             self.as_in_the_terminal(event)
             return
-        self.say(
-            "story.sees",
-            player=event.viewer,
-            deck=word("deck_name", event.deck),
-            pile=word("pile", event.pile),
-            cards=", ".join(map(_name, event.cards)) or text("cards.empty"),
+        self.explain(
+            text(
+                "story.sees",
+                player=event.viewer,
+                deck=word("deck_name", event.deck),
+                pile=word("pile", event.pile),
+                cards=", ".join(map(name_of, event.cards)) or text("cards.empty"),
+            )
         )
 
     def sees_hand(self, event: ev.HandObserved) -> None:
-        cards = ", ".join(map(_name, event.cards)) or text("cards.empty")
-        self.say(
-            "story.sees_hand", player=event.viewer, owner=event.player_id, cards=cards
-        )
+        cards = ", ".join(map(name_of, event.cards)) or text("cards.empty")
+        values = {"player": event.viewer, "owner": event.player_id, "cards": cards}
+        self.explain(text("story.sees_hand", **values))
 
     def draws_too_few(self, event: ev.RewardDrawShortfall) -> None:
         self.aside(
@@ -605,7 +623,7 @@ _TOLD: dict[type, Callable[[_Teller, Any], None]] = {
     ev.DestructionCommitted: _Teller.destroyed,
     ev.EffectFizzled: _Teller.fizzled,
     ev.EventEntered: lambda teller, event: teller.aside(
-        "story.event", card=_name(event.card_ref)
+        "story.event", card=name_of(event.card_ref)
     ),
     ev.GameSetupCompleted: lambda teller, event: teller.say("story.begins"),
     ev.GameWon: lambda teller, event: teller.aside(
@@ -635,7 +653,7 @@ _TOLD: dict[type, Callable[[_Teller, Any], None]] = {
     ev.RollPlaced: _Teller.rolled,
     ev.ShopBought: _Teller.buys,
     ev.SoulGranted: lambda teller, event: teller.aside(
-        "story.soul", player=event.player_id, card=_name(event.card_ref)
+        "story.soul", player=event.player_id, card=name_of(event.card_ref)
     ),
     ev.StackItemCancelled: _Teller.cancelled,
     ev.StackItemPushed: _Teller.pushed,

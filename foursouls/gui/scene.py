@@ -7,8 +7,10 @@ An action is named by its position in the offered list, never by an internal ID.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
+from foursouls.cards.loot import allows_roll_target, cancellation_scope
+from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.cli.render import (
     card_status,
     current_card_state,
@@ -17,6 +19,7 @@ from foursouls.cli.render import (
     stack_entry_name,
     stack_target,
 )
+from foursouls.engine.controlled_effects import TREASURE_COST
 from foursouls.engine.events import GameWon
 from foursouls.engine.observation import (
     DAMAGE_KINDS,
@@ -29,8 +32,9 @@ from foursouls.engine.observation import (
     PlayerView,
     StackView,
 )
-from foursouls.gui.choices import answer, question
-from foursouls.gui.story import Happening, Line, protection, tell
+from foursouls.gui.choices import answer, question, revealed_note
+from foursouls.gui.story import Happening, Line, protection, tell, tidy
+from foursouls.model.abilities import TapSourceCost
 from foursouls.model.commands import (
     ActivateCharacterAbility,
     ActivateItem,
@@ -39,8 +43,11 @@ from foursouls.model.commands import (
     ChooseTarget,
     Command,
     DeclineDecision,
+    EndTurn,
+    PassPriority,
     PlayLoot,
 )
+from foursouls.model.phase import NextStep, Phase
 from foursouls.model.refs import InstanceId, PlayerId
 from foursouls.model.rolls import RollCategory, RollView
 from foursouls.model.stack_metadata import StackKind
@@ -65,6 +72,7 @@ class Spot:
     name: str
     note: str = ""
     details: str = ""
+    why: str = ""  # it cannot be played or bought now
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +130,7 @@ def draw(
     view: Observation, revision: int, *, earlier: Iterable[Happening] = ()
 ) -> Scene:
     """Draw a view. ``earlier`` is what the same person has already read."""
+    view = _without_idle_charges(view)
     places = _card_places(view)
     before, happened = tell(earlier, view.events)
     return Scene(
@@ -142,10 +151,15 @@ def draw(
         players=tuple(
             _seat(view, player, index) for index, player in enumerate(view.players)
         ),
-        hand=_spots("hand", view, view.hand),
+        hand=tuple(
+            replace(spot, why=_why_not_played(view, card))
+            for spot, card in zip(
+                _spots("hand", view, view.hand), view.hand, strict=True
+            )
+        ),
         monsters=tuple(_monster(view, monster) for monster in view.monsters),
         shop=tuple(_card(view, f"shop:{slot}", card) for slot, card in view.shop),
-        piles=tuple(map(_pile, view.piles)),
+        piles=tuple(_pile(view, pile) for pile in view.piles),
         others=_others(view),
         stack=tuple(
             _entry(view, entry, index)
@@ -156,13 +170,85 @@ def draw(
         dice=_dice(view),
         notes=_notes(view),
         question=question(view),
-        offers=tuple(
-            _offer(view, action, number, places)
-            for number, action in enumerate(view.actions)
-        ),
+        offers=_offers(view, places),
         earlier=before,
         happened=happened,
     )
+
+
+def _without_idle_charges(view: Observation) -> Observation:
+    """Leave the charge only to what a player can tap: a passive item has none."""
+    players = tuple(
+        replace(
+            player,
+            items=tuple(
+                item if _can_tap(item) else replace(item, charged=None)
+                for item in player.items
+            ),
+        )
+        for player in view.players
+    )
+    return replace(view, players=players)
+
+
+def _can_tap(item: CardView) -> bool:
+    card_id = item.ref.card_id
+    treasure = TREASURE_REGISTRY.get(card_id) if card_id is not None else None
+    return treasure is not None and any(
+        isinstance(cost, TapSourceCost)
+        for activation in treasure.activation_options()
+        for cost in activation.costs
+    )
+
+
+def _pass_is_useless(view: Observation) -> bool:
+    """Say whether a pass changes nothing and the player can end the turn instead.
+
+    The engine still offers it. It only gives the others a chance to act.
+    """
+    ends = any(isinstance(action.command, EndTurn) for action in view.actions)
+    return ends and view.next_step is NextStep.NOTHING
+
+
+def _why_not_played(view: Observation, card: CardView) -> str:
+    """Say why a loot card in hand cannot be played, or return an empty text."""
+    commands = [action.command for action in view.actions]
+    plays = (c.card_ref for c in commands if isinstance(c, PlayLoot))
+    if not commands or view.decision is not None or card.ref in plays:
+        return ""
+    if not any(isinstance(command, PassPriority) for command in commands):
+        return text("why.other_choice")
+    return _why_no_target(card) if view.loot_plays else _why_no_play(view)
+
+
+def _why_no_play(view: Observation) -> str:
+    if view.viewer != view.active:
+        return text("why.other_turn")
+    return text("why.too_early" if view.phase is Phase.START else "why.no_play")
+
+
+def _why_no_target(card: CardView) -> str:
+    card_id = card.ref.card_id
+    if card_id is not None and allows_roll_target(card_id):
+        return text("why.no_die")
+    if card_id is not None and cancellation_scope(card_id):
+        return text("why.nothing_to_cancel")
+    return text("why.loot")
+
+
+def _why_not_bought(view: Observation, pile: PileView) -> str:
+    """Say why the top of the treasure deck is not for sale during a purchase."""
+    kinds = {action.command.kind for action in view.actions}
+    if (
+        pile.name != "Treasure"
+        or "BUY_SHOP" not in kinds
+        or "BUY_TREASURE_DECK" in kinds
+    ):
+        return ""
+    cents = next(p.cents for p in view.players if p.seat == view.viewer)
+    if not (pile.size or pile.discard) or cents >= TREASURE_COST:
+        return ""
+    return text("why.deck_price", n=TREASURE_COST, cents=cents)
 
 
 def _spots(zone: str, view: Observation, cards: tuple[CardView, ...]) -> tuple:
@@ -221,7 +307,7 @@ def _monster(view: Observation, monster: MonsterView) -> Spot:
     return Spot(place, monster.card.name, note, details)
 
 
-def _pile(pile: PileView) -> Spot:
+def _pile(view: Observation, pile: PileView) -> Spot:
     kind = pile.name.lower()
     deck = word("deck", kind)
     discard = ", ".join(card.name for card in pile.discard) or text("cards.empty")
@@ -233,13 +319,17 @@ def _pile(pile: PileView) -> Spot:
         text("scene.deck", deck=deck),
         text("scene.pile_note", n=pile.size, discarded=len(pile.discard)),
         "\n".join(details),
+        _why_not_bought(view, pile),
     )
 
 
 def _others(view: Observation) -> tuple[Spot, ...]:
     revealed = (view.revealed_monster,) if view.revealed_monster else ()
     return (
-        *_spots("revealed", view, revealed),
+        *(
+            replace(spot, note=revealed_note(view))
+            for spot in _spots("revealed", view, revealed)
+        ),
         *_spots("bonus", view, view.bonus_souls),
         *_spots("outside", view, view.retired),
     )
@@ -247,14 +337,11 @@ def _others(view: Observation) -> tuple[Spot, ...]:
 
 def _entry(view: Observation, entry: StackView, index: int) -> Spot:
     """Say in one sentence what an entry is, from its typed fields only."""
-    targets = ", ".join(stack_target(view, target) for target in entry.targets)
-    if not targets and entry.kind in DAMAGE_KINDS:
-        targets = text("stack.no_target")
     state = "scene.entry_resolving" if entry.resolving else "scene.entry_waiting"
     name = _entry_name(view, entry)
     return Spot(
         f"stack:{index}",
-        name + (f" → {targets}" if targets else ""),
+        _entry_title(view, entry),
         text(state, kind=word("stack_kind", entry.kind.value)),
         "\n".join(
             (
@@ -263,6 +350,14 @@ def _entry(view: Observation, entry: StackView, index: int) -> Spot:
             )
         ),
     )
+
+
+def _entry_title(view: Observation, entry: StackView) -> str:
+    name = _entry_name(view, entry)
+    targets = ", ".join(stack_target(view, target) for target in entry.targets)
+    if not targets and entry.kind in DAMAGE_KINDS:
+        targets = text("stack.no_target")
+    return f"{name} → {targets}" if targets else name
 
 
 def _entry_name(view: Observation, entry: StackView) -> str:
@@ -276,6 +371,8 @@ def _entry_name(view: Observation, entry: StackView) -> str:
         if source:
             return text("scene.entry_die", player=player, card=source)
         return text("roll.owned.attack", player=player)
+    if entry.ability == "curse_entry":
+        return text("scene.entry_curse", card=source)
     if entry.label == "Recharge":
         return text("scene.entry_recharge", card=source)
     return text("scene.entry", player=player, name=stack_entry_name(entry))
@@ -389,6 +486,47 @@ def _card_places(view: Observation) -> dict[InstanceId, str]:
     }
 
 
+def _pass(view: Observation) -> str:
+    """Name a pass by what happens next if nobody responds to it."""
+    step = view.next_step
+    if step is None or step is NextStep.NOTHING:
+        return text("pass.nothing")
+    if step is NextStep.STACK:
+        top = [entry for entry in view.stack if not entry.resolving][-1]
+        said = _next_on_the_stack(view, top)
+    else:
+        fight = view.combat_preview
+        said = text(
+            f"next.{step.value}",
+            player=view.next_turn or view.active,
+            monster=fight.monster.name if fight else "",
+        )
+    return tidy(text("pass.next", step=said))
+
+
+def _next_on_the_stack(view: Observation, top: StackView) -> str:
+    """Name the top entry of the stack. A die says the value that would count."""
+    dice = zip(view.rolls, view.counted_rolls, strict=True)
+    found = [(die, n) for die, n in dice if die.stack_id == top.stack_id]
+    if not found:
+        return _entry_title(view, top)
+    ((die, counted),) = found
+    fight, n = view.combat_forecast, _value(die, counted)
+    if die.category is RollCategory.ATTACK and fight and fight.is_hit is not None:
+        key = "next.roll_hits" if fight.is_hit else "next.roll_misses"
+        return text(key, player=die.roller, n=n, monster=fight.monster.name)
+    return text("next.roll", roll=_entry_name(view, top), n=n)
+
+
+def _offers(view: Observation, places: dict[InstanceId, str]) -> tuple[Offer, ...]:
+    useless = _pass_is_useless(view)
+    return tuple(
+        _offer(view, action, number, places)
+        for number, action in enumerate(view.actions)
+        if not (useless and isinstance(action.command, PassPriority))
+    )
+
+
 def _offer(
     view: Observation, action: ActionView, number: int, places: dict[InstanceId, str]
 ) -> Offer:
@@ -400,7 +538,8 @@ def _offer(
     source = places.get(action.source_id, "") if action.source_id else ""
     if isinstance(command, (PlayLoot, ActivateItem)):
         return Offer(number, kind, action.description, source, target)
-    return Offer(number, kind, action.description, _own_place(view, command))
+    said = _pass(view) if isinstance(command, PassPriority) else answer(view, action)
+    return Offer(number, kind, said, _own_place(view, command))
 
 
 def _own_place(view: Observation, command: Command) -> str:

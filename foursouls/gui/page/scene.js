@@ -6,7 +6,7 @@
 const key = location.hash.slice(1);
 const byId = (id) => document.getElementById(id);
 const TEXTS = JSON.parse(byId("texts").textContent);
-const FIXED = { PASS: ["P", "page.pass"], END_TURN: ["E", "page.end_turn"] };
+const FIXED = { END_TURN: "E", PASS: "P" }; // the key of each button
 
 let decks = []; // what the start offers, each with the characters to choose from
 let scene = null; // null until a game is on the screen
@@ -152,7 +152,8 @@ function spotButton(spot, where, className = "") {
     button.classList.add(isPicked ? "picked" : "open");
     button.append(make("span", state, "tag"));
   }
-  button.setAttribute("aria-label", [spot.name, where, spot.note, state].filter(Boolean).join(", "));
+  if (spot.why) button.append(make("span", spot.why, "why"));
+  button.setAttribute("aria-label", [spot.name, where, spot.note, state, spot.why].filter(Boolean).join(", "));
   const read = () => { byId("details").textContent = spot.details || `${spot.name}\n${spot.note}`; };
   button.addEventListener("focus", read);
   button.addEventListener("mouseenter", read);
@@ -186,6 +187,17 @@ function choiceButton(offer) {
   button.type = "button";
   button.dataset.offer = offer.number;
   button.addEventListener("click", () => send(offer));
+  return button;
+}
+
+function fixedButton(kind) {
+  const offer = scene.offers.find((o) => o.kind === kind);
+  const button = make("button", `${FIXED[kind]} · ${offer ? offer.text : say("page.end_turn")}`);
+  button.type = "button";
+  button.dataset.kind = kind;
+  button.disabled = !offer;
+  button.title = offer ? "" : say("page.not_offered");
+  if (offer) button.addEventListener("click", () => send(offer));
   return button;
 }
 
@@ -253,6 +265,12 @@ function paintChoices() {
   else if (picked) hint = say("page.hint_picked");
   else if (scene.your_turn) hint = say("page.hint_choose");
   byId("hint").textContent = hint;
+  // Nothing that was sent can be undone, so say it before.
+  let final = "";
+  if (picked) final = say("page.final_picked");
+  else if (scene.question) final = say("page.final_answer");
+  else if (scene.offers.length) final = say("page.final_button");
+  byId("final").textContent = final;
   byId("choices").replaceChildren(...listed.map(choiceButton));
   if (picked) {
     const back = make("button", say("page.go_back"));
@@ -260,16 +278,10 @@ function paintChoices() {
     back.addEventListener("click", goBack);
     byId("choices").append(back);
   }
-  byId("fixed").replaceChildren(...Object.entries(FIXED).map(([kind, [letter, text]]) => {
-    const offer = scene.offers.find((o) => o.kind === kind);
-    const button = make("button", `${letter} · ${say(text)}`);
-    button.type = "button";
-    button.dataset.kind = kind;
-    button.disabled = !offer;
-    button.title = offer ? "" : say("page.not_offered");
-    if (offer) button.addEventListener("click", () => send(offer));
-    return button;
-  }));
+  // End turn keeps its place, so that a click meant for a pass never ends a turn.
+  const pass = scene.offers.find((o) => o.kind === "PASS");
+  byId("fixed").replaceChildren(fixedButton("END_TURN"), ...(pass ? [fixedButton("PASS")] : []));
+  byId("pass-note").hidden = !pass;
 }
 
 // Digits go to the open choice, or to the cards that can be chosen now.
@@ -369,7 +381,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   const letter = event.key.toUpperCase();
-  const fixed = Object.entries(FIXED).find(([, [name]]) => name === letter);
+  const fixed = Object.entries(FIXED).find(([, name]) => name === letter);
   if (event.key === "Escape" && picked) goBack();
   else if (fixed) document.querySelector(`[data-kind="${fixed[0]}"]:enabled`)?.click();
   else if (/^[1-9]$/.test(event.key)) numbered()[Number(event.key) - 1]?.click();

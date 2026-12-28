@@ -16,7 +16,7 @@ from foursouls.engine.events import (
 from foursouls.engine.monster_stats import monster_max_hp
 from foursouls.engine.replacement import resolve_inline_amount
 from foursouls.model.decisions import DecisionKind
-from foursouls.model.phase import Phase
+from foursouls.model.phase import NextStep, Phase
 from foursouls.model.stack_metadata import (
     ActivationMode,
     StackKind,
@@ -126,26 +126,61 @@ def on_activate_character_ability(game: Game) -> None:
     game.activate_next_trigger()
 
 
+def next_step(game: Game) -> NextStep:
+    """Say what happens if every player passes in a row now.
+
+    ``on_all_passed_empty_stack`` acts on this answer, so the two cannot differ.
+    """
+    if not game.stack.empty():
+        return NextStep.STACK
+    if game.end_cleanup_pending:
+        active = game.state.get_player(game.state.active_player_id)
+        over = len(active.hand) > hand_limit(active)
+        return NextStep.HAND_LIMIT if over else NextStep.NEXT_TURN
+    if game.end_declared:
+        return NextStep.END_PHASE
+    if game.state.phase is Phase.START:
+        return NextStep.TURN_LOOT if game.start_loot_pending else NextStep.ACTION_PHASE
+    return _next_declared_step(game)
+
+
+def _next_declared_step(game: Game) -> NextStep:
+    """Say what a declared purchase or attack leads to."""
+    from foursouls.engine.dice import attack_roll_is_live
+    from foursouls.rulesets.common.legality import attack_targets, purchase_choices
+
+    if game.purchase_declared:
+        return NextStep.PURCHASE if purchase_choices(game) else NextStep.NO_PURCHASE
+    if game.attack_declared:
+        targets, _ = attack_targets(game)
+        return NextStep.ATTACK_TARGET if targets else NextStep.NO_ATTACK_TARGET
+    if game.combat is None:
+        return NextStep.NOTHING
+    live = attack_roll_is_live(game, game.combat)
+    return NextStep.ATTACK_ROLL if live else NextStep.ATTACK_ENDS
+
+
 def on_all_passed_empty_stack(game: Game) -> None:
     """Advance the rules window after every player has passed."""
-    if game.end_cleanup_pending:
-        finish_end_phase(game)
-    elif game.end_declared:
-        game.end_declared = False
-        force_end_turn(game)
-    elif game.start_loot_pending and game.state.phase is Phase.START:
-        game.start_loot_pending = False
-        draw_start_loot(game)
-    elif game.state.phase is Phase.START:
-        game.state.turn_flags.loot_plays_allowed += 1
-        game.log.append(PhaseChanged(old_phase=Phase.START, new_phase=Phase.ACTION))
-        game.state.phase = Phase.ACTION
-    elif game.purchase_declared:
-        open_purchase_choice(game)
-    else:
-        from foursouls.rulesets.common.combat import advance_combat
+    match next_step(game):
+        case NextStep.HAND_LIMIT | NextStep.NEXT_TURN:
+            finish_end_phase(game)
+        case NextStep.END_PHASE:
+            game.end_declared = False
+            force_end_turn(game)
+        case NextStep.TURN_LOOT:
+            game.start_loot_pending = False
+            draw_start_loot(game)
+        case NextStep.ACTION_PHASE:
+            game.state.turn_flags.loot_plays_allowed += 1
+            game.log.append(PhaseChanged(old_phase=Phase.START, new_phase=Phase.ACTION))
+            game.state.phase = Phase.ACTION
+        case NextStep.PURCHASE | NextStep.NO_PURCHASE:
+            open_purchase_choice(game)
+        case _:
+            from foursouls.rulesets.common.combat import advance_combat
 
-        advance_combat(game)
+            advance_combat(game)
 
 
 def declare_end_turn(game: Game) -> None:
