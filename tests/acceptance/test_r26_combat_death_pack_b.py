@@ -15,9 +15,7 @@ Declared interpretations: a dead seat stays a legal target of "a player" (the
 text does not say "living"); the forced player picks the loot cards they
 discard; the rulebook's Refilling Slots rule is followed literally, so an
 added slot, empty for no monster's death, refills at the next priority, before
-the rewards, while the dying monster's slot refills after them; Scolex only
-ever sources combat damage, so all damage it deals to a player is combat
-damage.
+the rewards, while the dying monster's slot refills after them.
 """
 
 from dataclasses import asdict

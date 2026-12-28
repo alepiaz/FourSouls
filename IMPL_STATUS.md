@@ -76,7 +76,7 @@ Five Base Game V2 monsters load from the monster registry with one printed trigg
 - Dank Globin (HP 2, DC 4, ATK 2; 2 loot) listens to its own `MonsterDied`. The active player chooses a player, who then picks and discards up to two loot cards in two printed steps. An empty hand skips the step.
 - Hanger (HP 2, DC 4, ATK 2; 7 cents) listens to its own `MonsterDied` and appends one shop slot. This is the first declarative use of `expand_slots`.
 - Mulligan (HP 1, DC 3, ATK 1; 3 cents) does the same for one monster slot.
-- Scolex (boss; HP 3, DC 5, ATK 1; 1 soul, 1 treasure) listens to `DamageDealt` while in a monster slot. When the damage source is Scolex and the amount is positive, the damaged player discards a loot card of their choice.
+- Scolex (boss; HP 3, DC 5, ATK 1; 1 soul, 1 treasure) listens to `DamageDealt` while in a monster slot. When the source is Scolex, the damage is combat damage and the amount is positive, the damaged player discards a loot card of their choice.
 
 Declared interpretations:
 - A dead seat stays a legal target of "a player". The text does not say "living", and the engine offers every seat. The maintainer confirmed this.
@@ -85,7 +85,7 @@ Declared interpretations:
 - Current limitation, unchanged by this pack: when the stack empties during a monster death, the engine moves on to the next death step without opening a further priority window, so the refill happens at that boundary and no player can act between a death trigger's resolution and the rewards.
 - Hanger's new shop slot likewise fills at the trigger's resolution boundary, before the rewards; a card entering the shop resolves no ability. It stays vacant only when the treasure deck and the treasure discard are both empty.
 - Current limitation: the engine refills a vacancy only when it is recorded. A new slot left vacant because its deck and discard are empty is not revisited when cards later reach that discard, although the rulebook says added slots must also be refilled when empty.
-- No condition names the damage type. Scolex only ever sources combat damage, so all damage it deals to a player is combat damage. Its own miss damage already carries the card as `source_card_ref`.
+- Scolex reacts only to combat damage, with the condition `combat_damage` since the [second card pack](#r26-card-pack-2). No registered card makes it deal other damage. Its own miss damage already carries the card as `source_card_ref`.
 
 When filled, the new shop slot is purchasable and the new monster slot attackable through public legal actions, and both show in observations and the CLI with 1-based positions. Like any vacant slot, a vacant added slot is not listed on the board. Public commands verify exact amounts, recipients and destinations, trigger order against rewards and refills, an event drawn into Mulligan's new slot resolving before the rewards, a Mulligan dying inside another monster's death completing before the outer death's damage and rewards, rejection of a wrong actor, a stale decision and an unoffered target with unchanged state and RNG, a single physical location, one listener registered on entry and absent after death, an off-turn kill by another player and a kill on a later turn that leave the choice, the damage source and the rewards with that turn's active player, no trigger on another monster's death, and replay with conservation. The CLI shows each public name and 1-based slot. Debug adds the attack command keys. This pack leaves the default demo profile unchanged. [Definitions](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_r26_combat_death_pack_b.py)
 
@@ -205,7 +205,7 @@ Declared interpretations (extended rulebook, https://foursouls.com/rules/extende
 - Shiny Rock's trigger goes on the stack above the activation, so its cent arrives before the activated ability resolves, and stays if that ability is cancelled.
 - Greedling's loss resolves before its 7-cent reward, so the active player who chooses themselves loses from the cents they had. The choice is made when the trigger is put on the stack and may be any player.
 - When The Midas Touch and Greedling trigger on the same death, the Midas Touch pays first: monster abilities go on the stack before players' abilities, by the existing trigger order.
-- Keeper Head only ever sources combat damage, so its trigger does not check the damage type. Fully prevented damage takes nothing.
+- Keeper Head reacts only to combat damage, with the condition `combat_damage` since the [second card pack](#r26-card-pack-2). Fully prevented damage takes nothing.
 
 Public commands verify each amount and recipient on and off turn, faces that must not trigger, another source's damage or death, replaced and reordered gains and losses, losses with too few or no cents, a Soul of Greed claim, a cancelled activation, two cards triggered by one death, Greedling's choice by the active player only, rejected commands with unchanged state and RNG, entry and exit with one location and one listener, log lines, and identical replays with conservation. No registered card transfers a curse, so the transfer test moves Curse of Greed directly. [Treasures](foursouls/data/treasures.yaml) · [Monsters and curse](foursouls/data/monsters.yaml) · [Acceptance](tests/acceptance/test_r26_cents_pack.py)
 
@@ -229,7 +229,9 @@ Each loot card and each starting item has a test of its cost, a response, a canc
 
 ### R26 card pack 2
 
-By maintainer decision the pack has two parts. The first one gives the starting items of Eve and Cain their printed effects, and completes three designs: Eve, The Curse and Sleight of Hand. The second part, with the corrections of six demo cards, is still [open](ROADMAP.md#r26--card-pack-2).
+By maintainer decision the pack has two parts. The first one gives the starting items of Eve and Cain their printed effects, and completes three designs: Eve, The Curse and Sleight of Hand. The second one corrects six demo cards, and completes Boom Fly, Dinga and Cursed Chest.
+
+**First part.**
 
 | Change | Where |
 |---|---|
@@ -254,9 +256,43 @@ By maintainer decision the pack has two parts. The first one gives the starting 
 
 [Acceptance](tests/acceptance/test_r26_card_pack_2.py)
 
+**Second part.**
+
+| Change | Where |
+|---|---|
+| Boom Fly has its official data (HP 1, DC 4, ATK 1, 4¢). When it dies it deals 1 damage to each player, with the new effect `damage_each_player`. | [monsters.yaml](foursouls/data/monsters.yaml), [effects.py](foursouls/rulesets/common/effects.py) |
+| Dinga has its official data (HP 3, DC 3, ATK 1, a rolled number of cents). It doubles its rewards when it dies on an attack roll of 6, with the ability of the V1 card. It needs no new code. | [monsters.yaml](foursouls/data/monsters.yaml) |
+| Cursed Chest runs a `search` of the treasure deck on a 6. The search has a new filter, `guppy`, and a new destination, `gain`. A face of `roll_branches` can now hold a pile operation, which can wait for a choice. | [pile_operations.py](foursouls/engine/pile_operations.py), [dice.py](foursouls/engine/dice.py) |
+| The new event `ItemFound` is public and names the gained card. | [events.py](foursouls/engine/events.py) |
+| Mega Fatty, Keeper Head and Scolex have the new condition `combat_damage`. | [condition_evaluator.py](foursouls/engine/condition_evaluator.py) |
+
+**Declared interpretations** ([extended rulebook](https://foursouls.com/rules/extended-rulebook/)):
+
+- **Boom Fly.** The active player controls the ability, so the damage starts with them and goes on in turn order, also when another player killed the monster. Each player's damage waits on the stack and can be prevented. All of it resolves before the rewards. The card is the source, because it "deals" the damage.
+- **Dinga.** The final attack roll counts, after rerolls and bonuses. So a 5 with Meat! doubles the rewards. A death by a bomb never does, even after a 6 in the same fight. The reward roll is not an attack roll.
+- **Cursed Chest.** The rulebook says nothing about a search. The active player alone sees the treasure deck. If it holds a Guppy item they must gain one, and choose which. The gained card is public. The deck is shuffled afterwards, also when there was nothing to find.
+- An effect that stops the gain leaves the card in the deck. One that raises it adds nothing, because the search finds one card. No registered card does either.
+
+**What changes in play.** The three monsters of the last row play every game as before, because they deal no other damage. That change alone left both panels, all the reference batches, the exposure pilot and the trial deck identical. The other three cards change most games on purpose:
+
+| | Before | Now | Games that differ |
+|---|---|---|---:|
+| Fixed panel | 20 wins, 49,775 commands | 18 wins and 2 caps, 50,170 commands | 18 of 20 |
+| Second panel | 10 wins, 13,306 commands | 10 wins, 12,689 commands | 9 of 10 |
+| [Combat bot, 0¢](#r1813-and-r186-batch-runs) | 85 wins and 15 caps, 262,937 commands | 77 wins and 23 caps, 283,271 commands | 90 of 100 |
+| [Scoring bot, 0¢](#r19-scoring-policy) | 100 wins, 121,406 commands | 100 wins, 132,314 commands | 94 of 100 |
+| [Scoring bot, 3¢](#r19-scoring-policy) | 100 wins, 116,425 commands | 100 wins, 126,679 commands | 95 of 100 |
+| [Trial deck](#r26-trial-deck) | 100 wins, 201,428 commands | 99 wins and 1 cap, 203,920 commands | 100 of 100 |
+
+Dinga has 3 HP and no longer 1. Boom Fly needs a 4 and no longer a 2, and hurts everyone when it dies. So the games of the batches are longer, and those of the combat bot, which never buys or plays loot, reach the cap more often. Every capped game ends in a win when it goes on. All the games of the trial deck change also because its monster deck has three more cards.
+
+**Limits.** No profile holds a Guppy item, because Guppy's Head and Guppy's Paw have no effect yet. So in these games a 6 of Cursed Chest only shuffles the treasure deck. The tests put the two cards in the deck. The [third pack](ROADMAP.md#r26--card-pack-3) gives them their effects.
+
+[Acceptance](tests/acceptance/test_r26_card_pack_2_corrections.py)
+
 ### R26 card coverage
 
-One number says how much of Base Game V2 is in the game, like code coverage. On 28 December 2026 it is **111 of 287 designs, 38.7%**. It was 108 when the command was added, with a test-only change.
+One number says how much of Base Game V2 is in the game, like code coverage. On 28 December 2026 it is **114 of 287 designs, 39.7%**. It was 108 when the command was added, with a test-only change.
 
 | Part | Where |
 |---|---|
@@ -265,31 +301,31 @@ One number says how much of Base Game V2 is in the game, like code coverage. On 
 | The tests of the command and of the list | [test_card_coverage.py](tests/unit/test_card_coverage.py) |
 
 - **Registered cards.** There are 130. The list links 122 of them to a design. The other 8 are cards of other sets, or have no official page.
-- **In the game, not complete.** 11 designs: three with other data or a missing effect (Cursed Chest, Boom Fly, Dinga), Guppy's Head and Guppy's Paw without an effect, Cain, two 3+ player cards (Razor Blade, Remote Detonator) and the three bonus souls. The list gives the reason for each.
-- **Maintainer decisions of 27 December 2026.** Conjoined Fatty counts. A 3+ player card counts when setup removes it from a game of two. A bonus soul counts when it is settled who claims it if two players qualify together. A character counts when its starting item does. Mega Fatty, Keeper Head and Scolex count: they react to any damage they deal, but they only ever deal combat damage.
-- **How the start was checked.** Titles, stats and rewards of the linked cards were compared with their official pages. Then trials outside the repository changed the loot, treasure and monster files, one value or one condition of a counted card at a time, and ran only the tests that the list names for it. They did not cover every event and target: for ten cards the list left out a test of a part of the ability, such as who pays when a roll is made on another player's turn. Those tests existed and are now in the list. On the ten cards 53 trials then changed the numbers, faces, events, targets and effects, and the named tests noticed 48. The other five change no game: the check that a roll monster is in its slot, on four cards, and Famine's target when it names the killer, because the engine records the active player as the killer. The first trials found missing tests, so there are [new ones](tests/acceptance/test_card_sentences.py): one for the printed stats and reward of all 45 counted monsters, and some for the limits of an ability, such as a monster that must react only to its own death.
+- **In the game, not complete.** 8 designs: Guppy's Head and Guppy's Paw without an effect, Cain, two 3+ player cards (Razor Blade, Remote Detonator) and the three bonus souls. The list gives the reason for each.
+- **Maintainer decisions of 27 December 2026.** Conjoined Fatty counts. A 3+ player card counts when setup removes it from a game of two. A bonus soul counts when it is settled who claims it if two players qualify together. A character counts when its starting item does. Mega Fatty, Keeper Head and Scolex counted although they reacted to any damage they dealt, because they only ever deal combat damage. Now they [name it](#r26-card-pack-2).
+- **How the start was checked.** Titles, stats and rewards of the linked cards were compared with their official pages. Then trials outside the repository changed the loot, treasure and monster files, one value or one condition of a counted card at a time, and ran only the tests that the list names for it. They did not cover every event and target: for ten cards the list left out a test of a part of the ability, such as who pays when a roll is made on another player's turn. Those tests existed and are now in the list. On the ten cards 53 trials then changed the numbers, faces, events, targets and effects, and the named tests noticed 48. The other five change no game: the check that a roll monster is in its slot, on four cards, and Famine's target when it names the killer, because the engine records the active player as the killer. The first trials found missing tests, so there are [new ones](tests/acceptance/test_card_sentences.py): one for the printed stats and reward of all counted monsters, 45 then and 47 now, and some for the limits of an ability, such as a monster that must react only to its own death.
 - **In CI.** The unit tests fail in the `pytest` and `static-and-coverage` jobs when a counted card or a whole test function disappears. They also fail when a counted monster leaves the test of the stats and rewards. The `pytest` job also prints the number, which takes about a second locally.
 
 **Limits.** The command knows that a test function exists. It does not know whether that test is good, is skipped, or lost the one case that uses the card, and it does not read the official texts. It checks the number written in the list, so lowering that number is possible, but only with a visible change that a reviewer sees. [How to change the list](CODE_QUALITY.md#card-coverage)
 
 ### R26 trial deck
 
-`base-game-v2-trial` is a [game profile](#r234-and-r18-game-profiles) with the complete Base Game V2 designs and no other card: 110 of the 287, so it is partial. Only Sleight of Hand waits for its character. A person chooses it at the start, in the CLI or in the page. The demo deck stays the default there, and diagnostics and batches keep their own.
+`base-game-v2-trial` is a [game profile](#r234-and-r18-game-profiles) with the complete Base Game V2 designs and no other card: 113 of the 287, so it is partial. Only Sleight of Hand waits for its character. A person chooses it at the start, in the CLI or in the page. The demo deck stays the default there, and diagnostics and batches keep their own.
 
 | Part | Cards |
 |---|---|
 | Loot | 42 cards of 18 designs. 24 are coins |
 | Treasures | 25, one of each |
-| Monster deck | 57, one of each: 45 monsters, 8 events and 4 curses |
+| Monster deck | 60, one of each: 47 monsters, 9 events and 4 curses |
 | Characters | Isaac, Maggy, Judas, Lilith and Eve, with their starting items |
 | Start | 3¢, three loot cards, two shop slots, two monster slots |
 
-- **Copies.** The maintainer chose them on 27 December 2026. They are not the official distribution, and the deck is not balanced.
+- **Copies.** The maintainer chose them on 27 December 2026, and one each for Boom Fly, Dinga and Cursed Chest on 28 December. They are not the official distribution, and the deck is not balanced.
 - **Only complete cards.** A test compares the profile with the [card coverage](#r26-card-coverage) in both directions. The only card that may be missing is a starting item whose character is not complete. So a card pack that completes a design [adds it here too](CODE_QUALITY.md#card-coverage).
 - **Characters.** Each person chooses one, and no two seats share it. The seed draws those of the bots among the others, with an RNG of its own, so the choice changes no shuffle. `build_game(..., characters=...)` does the same from code. A saved game keeps the characters.
 - **Texts.** Every card of the deck has [sentences](#r273-5-texts-of-the-cards-and-of-the-page), and none shows rule data.
 
-**Games.** Master seed 0, games 0–99, scoring bot on both seats, 4,000-command cap: 100 wins (P1 54, P2 46), no caps or errors, 201,428 commands, between 835 and 3,927 for each game. The SHA-256 of `games.jsonl` is `7b98f7669e5161a1e963ff44c892992afb93ee62bf6f11e73fe062d2d729d511`. With three seats, 25 games of 25 were won, with a median of 3,502 commands. With four seats, 15 of 15 were won, but three needed more than 8,000 commands and the longest 20,829. By seat these games deal Isaac, Maggy, Judas and Lilith, so Eve is in none of them. With Eve against Isaac, game seeds 0–19 were all won, in 820–3,622 commands. Nothing here measures the strength of a card.
+**Games.** Master seed 0, games 0–99, scoring bot on both seats, 4,000-command cap: 99 wins (P1 51, P2 48), one cap, no errors, 203,920 commands, at least 641 for each game. Game 14 reaches the cap, and ends in a win after 4,046 commands. The SHA-256 of `games.jsonl` is `6d3789106ae902043a3bc95f5dfa5916361342de8cbcf853e97727d42d14f74c`. Measured on 28 December 2026, after the [second card pack](#r26-card-pack-2). With three seats, 25 games of 25 were won, with a median of 3,546 commands. With four seats, 15 of 15 were won, with a median of 5,569. The longest needed 8,517. By seat these games deal Isaac, Maggy, Judas and Lilith, so Eve is in none of them. With Eve against Isaac, game seeds 0–19 were all won, in 618–3,121 commands. Nothing here measures the strength of a card.
 
 **Limits.**
 
@@ -359,7 +395,7 @@ At setup a person first chooses the cards: the demo deck, which is the default, 
 - **What a person reads.** All the events since their own last choice, through their own view, even if another person played in between. A bot's draw appears without the card.
 - **Presentation.** Bots can play hundreds of commands between two prompts. So at a table with bots the events come before the board, and passes are left out. A table of people keeps the old order and text.
 
-**Length of a game.** The demo decks hold nine souls, so with three or more seats all of them can be taken while nobody has four, and that game [never ends](#r19-scoring-policy). Quit with `q`. With the scoring bot on every seat, `mixed-edition-demo-3c` and game seeds 0–9, the ten games with three seats were won in 569–3,254 commands. With four seats, six were won in 2,126–3,243 commands, and those of seeds 0, 2, 7 and 8 were still open after 4,000. Measured on 28 December 2026 with the seeds that the CLI gives to its bots, after [The Curse](#r26-card-pack-2) got its effect. The four-seat acceptance game uses seed 50, which ends.
+**Length of a game.** The demo decks hold nine souls, so with three or more seats all of them can be taken while nobody has four, and that game [never ends](#r19-scoring-policy). Quit with `q`. With the scoring bot on every seat, `mixed-edition-demo-3c` and game seeds 0–9, nine games with three seats were won in 1,141–3,491 commands, and that of seed 8 was still open after 4,000. With four seats, six were won in 1,759–3,449 commands, and those of seeds 0, 2, 4 and 8 were still open after 4,000. Measured on 28 December 2026 with the seeds that the CLI gives to its bots, after the [second card pack](#r26-card-pack-2). The four-seat acceptance game uses seed 50, which ends.
 
 [Acceptance tests](tests/acceptance/test_cli_bot_seats.py)
 
@@ -452,7 +488,7 @@ A public acceptance scenario runs with two, three and four seats and a non-first
 
 ### R24.5 integrated combat and death scenarios
 
-Monster rewards can include a separate non-attack die. The staged death frame holds the monster and its slot through that roll, then grants cents from the final face through the shared amount transaction. Base Game V1 Dinga doubles the resulting reward if the lethal attack roll was six. The separate V1 definition preserves the demo's existing Dinga. Base Game V2 Holy Dinga heals the roller on a finalized six while in play.
+Monster rewards can include a separate non-attack die. The staged death frame holds the monster and its slot through that roll, then grants cents from the final face through the shared amount transaction. Base Game V1 Dinga doubles the resulting reward if the lethal attack roll was six. The V1 definition stays separate. Since the [second card pack](#r26-card-pack-2) the Base Game V2 Dinga of the demo deck has the same ability. Base Game V2 Holy Dinga heals the roller on a finalized six while in play.
 
 The Duke of Flies uses a respondable non-attack die as part of the damage replacement. Its final face controls the current damage after any response, and the same replacement instance cannot apply twice to the event. Base Game V2 Death sets the chosen player's HP to zero through the direct-kill effect. The shared death boundary opens the penalty stages without a damage event or a consumed shield. Public acceptance exercises these paths plus bounded rewards, simultaneous deaths, non-attacker death, and before- and after-penalty triggers. [Printed-card tests](tests/acceptance/test_v2_demo_pack.py) · [Zero-damage regression](tests/acceptance/test_sprint8_acceptance.py)
 
@@ -605,9 +641,9 @@ A profile assigns characters by seat, unless `build_game()` receives others of t
 | Profile | `mixed-edition-demo-3c` | New CLI games use it. The fixed panel already covers 0¢. |
 | Seeds | 1–10 | Together their games play every kind of loot in the deck, buy every kind of treasure in the deck, and use The D6, Yum Heart and Mama Mega. Seed 0 is left out, because one of its bots would share the referee's seed. |
 | Bot seeds | 1000 × seed for P1, 1000 × seed + 1 for P2 | Each bot draws from its own RNG. |
-| Cap | 4,000 commands | As in the fixed panel. The longest of the ten games has 2,435. |
+| Cap | 4,000 commands | As in the fixed panel. The longest of the ten games has 2,040. |
 
-**Games.** 13,306 commands and ten wins (P1 7, P2 3), with 86 purchases, 396 item activations and 329 loot plays. Of the purchases, 55 are shop items and 31 the top card of the treasure deck. Each game has all three. The expected file also keeps the number of commands of each kind, so the diff of an update shows whether a game buys, uses items or plays loot more or less than before.
+**Games.** 12,689 commands and ten wins (P1 8, P2 2), with 86 purchases, 368 item activations and 317 loot plays. Of the purchases, 57 are shop items and 29 the top card of the treasure deck. Each game has all three. The expected file also keeps the number of commands of each kind, so the diff of an update shows whether a game buys, uses items or plays loot more or less than before.
 
 **Deliberate defects.** Each one was put alone in a copy of the engine:
 
@@ -645,7 +681,7 @@ So it adds about half a minute of machine time, and nothing to the wait while an
 
 **Traces.** `--trace N` keeps the whole trace of game N, only until it is saved in the version 1 scenario format, so replay checks it without running the policies again. The trace of a game that failed stops before the failing command, and its replay can report a different final state. A game that fails on its first command has no command to replay, so replay refuses its trace. Traces are not part of the batch files. Any game can be played again alone with `--start N --games 1`.
 
-**Reference batch, 27 December 2026.** Games 0–99 of master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats: 85 wins (P1 39, P2 46), 15 caps, no ties or errors, 262,937 commands. The SHA-256 of `games.jsonl` is `1198ffb151e0fe3c3c09f1734bdb401d878a51716fb9823ba038dcf7d2a3904a`. Until the [first card pack](#r26-card-pack-1) it was `2233372ea6b2974a2be810dd56a3029f13c3d850118f9eff1ed4ed151454111f`, with the same commands and events in every game. Both replace the batch of 23 December (261,981 commands), played before the [end-of-turn discard](#r234-end-of-turn-discard). Every game has the same winner or cap as then. The 15 capped games are long, not stalled: with a higher cap each one ends in a win, after 4,158 to 6,640 commands. In all 15 the monster fought most is Carrion Queen, which takes combat damage only on a roll of 6, and the combat bot keeps attacking the first monster it is offered. In one game no monster dies in the last 2,985 commands before the cap. Seeds 0–19 of the fixed panel do not show this.
+**Reference batch, 28 December 2026.** Games 0–99 of master seed 0, `mixed-edition-demo` at 0¢, combat bot on both seats: 77 wins (P1 41, P2 36), 23 caps, no ties or errors, 283,271 commands. The SHA-256 of `games.jsonl` is `c1ce36c85a5ba0351141a12a65d5a460bb779526a5bc0ec0ab9d273d3d35b9b8`. It replaces the batch of 27 December, with 85 wins, 15 caps, 262,937 commands and digest `1198ffb151e0fe3c3c09f1734bdb401d878a51716fb9823ba038dcf7d2a3904a`, because the [second card pack](#r26-card-pack-2) corrected three cards of the demo deck. The 23 capped games are long, not stalled: with a higher cap each one ends in a win, after 4,011 to 7,879 commands. In all 23 the monster fought most is Carrion Queen, which takes combat damage only on a roll of 6, and the combat bot keeps attacking the first monster it is offered. In one game no monster dies in the last 2,536 commands before the cap. In the fixed panel seeds 1 and 14 reach the cap in the same way, and end in a win after 5,424 and 6,810 commands.
 
 **Memory and speed.** `run --measure` also writes `performance.json` with the games and commands per second, the peak memory of the process, the machine, the Python version and the log settings. It is not part of the batch files, because it differs in every run, and `merge` ignores it. `run --exposure` writes the [counts of each card](#r19-exposure-pilot), also beside the batch files. For a true peak, run one batch in each process. [performance.py](foursouls/performance.py)
 
@@ -691,21 +727,21 @@ This was checked by changing one field at a time in the states after 0, 137 and 
 | Cancelling | It cancels cards and abilities of rivals, whatever they do, and never its own. |
 | Decisions | It gives up its cheapest loot card. When it chooses an item, a soul or a loot card, it takes from rivals before itself. Every other choice is random. |
 
-**Reference batches, 25 December 2026.** Games 0–99 of master seed 0, scoring bot on both seats, 4,000-command cap, conservation on. No ties, caps or errors in either batch.
+**Reference batches, 28 December 2026.** Games 0–99 of master seed 0, scoring bot on both seats, 4,000-command cap, conservation on. No ties, caps or errors in either batch.
 
 | | `mixed-edition-demo` at 0¢ | `mixed-edition-demo-3c` |
 |---|---|---|
-| Wins | 100 (P1 46, P2 54) | 100 (P1 45, P2 55) |
-| Commands | 121,406 | 116,425 |
-| Commands per game, lowest, median and highest | 313, 1,145.5 and 2,552 | 435, 1,049 and 2,158 |
-| Purchases declared | 803 | 864 |
-| Shop items bought | 550 | 575 |
-| Top cards of the treasure deck bought | 253 | 288 |
-| Item activations | 3,482 | 3,363 |
-| Loot plays | 3,059 | 2,940 |
-| SHA-256 of `games.jsonl` | `f0411cc82abb722794f83b51bda1a65214d5ec33f342f02a1eefa01fe42fdcf7` | `9b8bea3b60bfd9b520ac09f7496bc43c21c4b3976c84cf87899c2e3376e2fae6` |
+| Wins | 100 (P1 53, P2 47) | 100 (P1 51, P2 49) |
+| Commands | 132,314 | 126,679 |
+| Commands per game, lowest, median and highest | 313, 1,274 and 2,938 | 377, 1,124 and 3,370 |
+| Purchases declared | 858 | 900 |
+| Shop items bought | 593 | 592 |
+| Top cards of the treasure deck bought | 263 | 308 |
+| Item activations | 3,849 | 3,708 |
+| Loot plays | 3,232 | 3,111 |
+| SHA-256 of `games.jsonl` | `b0a24197e5d0339b5f69e51128f16f5b571f61b9970a1a68d2c3007f8c93f79c` | `1aad7d3f0c75a7a770b8dd2de19183ea67c3d15d656f3e631e1e9bb41b559a47` |
 
-These batches replace those of 23 December, played before the [purchase declaration](#r234-purchase-declaration). One game at 0¢ has no purchase, and in one game at 3¢ a declared purchase buys nothing. In runs of 23 December made one after the other on the [machine above](#r1813-and-r186-batch-runs), the scoring bot played about as many commands per second as the combat bot: 904 and 1,091 against 922 and 887, on battery power. Its games need fewer commands, on average 1,214 at 0¢ against 2,629. Peak memory was 42 MiB.
+These batches replace those of 25 December, played before the [second card pack](#r26-card-pack-2) corrected three cards. Every game has at least one purchase. In runs of 23 December made one after the other on the [machine above](#r1813-and-r186-batch-runs), the scoring bot played about as many commands per second as the combat bot: 904 and 1,091 against 922 and 887, on battery power. Its games need fewer commands, on average 1,214 at 0¢ against 2,629. Peak memory was 42 MiB.
 
 **Limits.**
 
@@ -719,6 +755,7 @@ These batches replace those of 23 December, played before the [purchase declarat
 - The prices are estimates. Nothing here measures how strong the bot is, and a win rate from these batches says nothing about a card.
 
 The fixed panel still uses the combat bot and did not change. [Tests](tests/unit/test_scoring_bot.py)
+
 
 ### R19 exposure pilot
 
@@ -742,76 +779,76 @@ A treasure without an activated ability, such as Dry Baby or Meat!, has the type
 
 **Files.** `exposure.json` has the first game, the number of games, the SHA-256 of their `games.jsonl` and the counts. It is not part of the batch files, whose bytes are the same with and without it. `merge` adds up the files of the shards, and gives the file of one single batch. It refuses shards when only some have the file, or when a file belongs to other games.
 
-**Pilot, 27 December 2026.** Games 0–499 of master seed 0, `mixed-edition-demo-3c`, scoring bot on both seats, 4,000-command cap, in five shards of 100 games. 500 wins (P1 255, P2 245), 590,986 commands, no ties, caps or errors. Games 0–99 are the [reference batch at 3¢](#r19-scoring-policy), with the same digest. A second run gave the same files.
+**Pilot, 28 December 2026.** Games 0–499 of master seed 0, `mixed-edition-demo-3c`, scoring bot on both seats, 4,000-command cap, in 25 shards of 20 games. 500 wins (P1 243, P2 257), 633,653 commands, no ties, caps or errors. Games 0–99 are the [reference batch at 3¢](#r19-scoring-policy), with the same digest. It replaces the pilot of 27 December, played before the [second card pack](#r26-card-pack-2).
 
 | File | SHA-256 |
 |---|---|
-| `games.jsonl` | `d811de7153ce8e6182fed24a6fa33684b3e6adfae351a34bbd2a9c1d274c1fec` |
-| `exposure.json` | `96bc3fc3d299d34070c84cbcdad26c5eb8344eaa6d67ba517f706b43f105481d` |
+| `games.jsonl` | `0a1dd7993c7578d0947271a9c869132c0c3eceee9404ace879003c8781b7cad8` |
+| `exposure.json` | `38472e8b6ef5201141882d856bf41e0a86fd554067380d4e1fe5b6c6d067c0a0` |
 
-**Every card of the three decks was met, and every one with a use was used,** so the stop rule of the task does not apply. The two passive treasures were bought. The two starting items are not in the treasure deck, so nobody can buy them. The counts by card add up to the commands of each kind: 14,842 loot plays, 17,196 item activations, 2,788 purchases from the shop, 1,367 from the top of the deck and 8,539 attacks on a monster in its slot. Of the 2,372 attacks on the monster deck, 2,246 became a fight and the other 126 revealed an event.
+**Every card of the three decks was met, and every one with a use was used,** so the stop rule of the task does not apply. The two passive treasures were bought. The two starting items are not in the treasure deck, so nobody can buy them. The counts by card add up to the commands of each kind: 15,560 loot plays, 18,565 item activations, 2,943 purchases from the shop, 1,463 from the top of the deck and 8,881 attacks on a monster in its slot. Of the 2,501 attacks on the monster deck, 2,380 became a fight and the other 121 revealed an event.
 
-The three units answer different questions. Soul Heart was played 624 times: in 2% of the choices, 22% of the turns and 49% of the stays in which it was offered. An item that recharges can have more uses than stays, such as The D6 with about 15 uses for each copy.
+The three units answer different questions. Soul Heart was played 721 times: in 2% of the choices, 25% of the turns and 53% of the stays in which it was offered. An item that recharges can have more uses than stays, such as The D6 with about 16 uses for each copy.
 
 | Loot | Offered: choices | turns | stays | Obtained | of which starting | Played |
 |---|---:|---:|---:|---:|---:|---:|
-| Blank Rune | 1,443 | 1,092 | 836 | 848 | 150 | 784 |
-| Bomb! | 2,742 | 2,102 | 1,714 | 1,747 | 311 | 1,616 |
-| Butter Bean! | 1,399 | 1,093 | 1,034 | 1,319 | 201 | 911 |
-| A Dime!! | 465 | 455 | 454 | 455 | 84 | 454 |
-| 4 Cents! | 1,537 | 1,360 | 1,318 | 1,339 | 228 | 1,309 |
-| Gold Bomb!! | 466 | 448 | 440 | 454 | 83 | 439 |
-| A Penny! | 8,020 | 5,834 | 4,636 | 4,863 | 862 | 3,758 |
-| A Nickel! | 951 | 874 | 861 | 875 | 137 | 859 |
-| Soul Heart | 33,011 | 2,865 | 1,281 | 1,313 | 215 | 624 |
-| 3 Cents! | 2,229 | 1,860 | 1,721 | 1,752 | 290 | 1,695 |
-| 2 Cents! | 3,669 | 2,912 | 2,534 | 2,617 | 439 | 2,393 |
+| Blank Rune | 1,471 | 1,133 | 873 | 886 | 150 | 821 |
+| Bomb! | 2,865 | 2,205 | 1,809 | 1,843 | 311 | 1,697 |
+| Butter Bean! | 1,488 | 1,158 | 1,091 | 1,368 | 201 | 950 |
+| A Dime!! | 469 | 463 | 463 | 466 | 84 | 463 |
+| 4 Cents! | 1,594 | 1,406 | 1,360 | 1,381 | 228 | 1,355 |
+| Gold Bomb!! | 484 | 462 | 456 | 469 | 83 | 456 |
+| A Penny! | 8,174 | 5,998 | 4,843 | 5,061 | 862 | 3,903 |
+| A Nickel! | 965 | 904 | 894 | 909 | 137 | 892 |
+| Soul Heart | 31,729 | 2,895 | 1,350 | 1,381 | 215 | 721 |
+| 3 Cents! | 2,320 | 1,966 | 1,815 | 1,840 | 290 | 1,788 |
+| 2 Cents! | 3,855 | 3,065 | 2,656 | 2,740 | 439 | 2,514 |
 
 | Treasure | Purchase offered: choices | turns | stays | Bought from the shop | Bought unseen | Obtained | of which starting |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Dry Baby | 2,790 | 2,790 | 1,143 | 954 | 407 | 1,927 | 0 |
-| Mama Mega | 2,761 | 2,761 | 1,220 | 951 | 490 | 2,138 | 0 |
-| Meat! | 2,754 | 2,754 | 1,095 | 883 | 470 | 1,912 | 0 |
+| Dry Baby | 2,915 | 2,915 | 1,184 | 980 | 477 | 2,020 | 0 |
+| Mama Mega | 2,990 | 2,990 | 1,261 | 1,023 | 512 | 2,217 | 0 |
+| Meat! | 2,888 | 2,888 | 1,156 | 940 | 474 | 2,006 | 0 |
 | The D6 | 0 | 0 | 0 | 0 | 0 | 500 | 500 |
 | Yum Heart | 0 | 0 | 0 | 0 | 0 | 500 | 500 |
 
 | Treasure | Use offered: choices | turns | stays | Uses |
 |---|---:|---:|---:|---:|
-| Mama Mega | 63,746 | 4,771 | 1,988 | 1,692 |
-| The D6 | 20,177 | 10,305 | 500 | 7,465 |
-| Yum Heart | 155,620 | 11,045 | 500 | 8,039 |
+| Mama Mega | 65,633 | 4,831 | 2,078 | 1,770 |
+| The D6 | 21,469 | 10,927 | 500 | 8,211 |
+| Yum Heart | 164,920 | 11,643 | 500 | 8,584 |
 
 | Monster | Entered a slot | Attack offered: choices | turns | stays | Attacked in its slot | Attacked from the deck | Defeated |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Attack Fly | 660 | 492 | 488 | 384 | 340 | 149 | 609 |
-| Big Spider | 1,619 | 2,692 | 2,625 | 1,356 | 97 | 102 | 459 |
-| Bony | 349 | 525 | 517 | 249 | 196 | 76 | 290 |
-| Boom Fly | 668 | 500 | 497 | 395 | 363 | 136 | 627 |
-| Carrion Queen | 1,012 | 2,104 | 2,092 | 582 | 1,766 | 190 | 932 |
-| Clotty | 725 | 1,009 | 992 | 516 | 460 | 155 | 664 |
-| Cursed Gaper | 526 | 1,115 | 1,097 | 425 | 98 | 52 | 257 |
-| Dinga | 651 | 533 | 528 | 382 | 330 | 130 | 602 |
-| Dip | 499 | 1,166 | 1,149 | 366 | 31 | 66 | 295 |
-| Fly | 695 | 801 | 789 | 446 | 346 | 153 | 615 |
-| Gaper | 464 | 909 | 892 | 355 | 93 | 70 | 247 |
-| Headless Horseman | 964 | 2,145 | 2,138 | 794 | 1,777 | 214 | 891 |
-| Horf | 747 | 916 | 903 | 473 | 323 | 140 | 642 |
-| Mega Fatty | 323 | 200 | 199 | 141 | 188 | 78 | 303 |
-| Monstro | 955 | 2,120 | 2,085 | 835 | 1,042 | 131 | 569 |
-| Mulliboil | 836 | 1,650 | 1,626 | 630 | 341 | 139 | 629 |
-| Pale Fatty | 444 | 948 | 928 | 369 | 289 | 65 | 292 |
-| Red Host | 368 | 667 | 655 | 265 | 168 | 65 | 307 |
-| Spider | 706 | 796 | 781 | 437 | 291 | 135 | 629 |
+| Attack Fly | 661 | 488 | 486 | 386 | 346 | 163 | 623 |
+| Big Spider | 1,565 | 2,730 | 2,663 | 1,313 | 83 | 113 | 468 |
+| Bony | 350 | 558 | 553 | 248 | 208 | 72 | 294 |
+| Boom Fly | 685 | 623 | 615 | 380 | 319 | 159 | 626 |
+| Carrion Queen | 1,001 | 2,289 | 2,280 | 599 | 1,935 | 191 | 929 |
+| Clotty | 721 | 898 | 885 | 509 | 468 | 146 | 666 |
+| Cursed Gaper | 568 | 1,051 | 1,031 | 455 | 96 | 63 | 251 |
+| Dinga | 800 | 1,334 | 1,315 | 586 | 376 | 142 | 585 |
+| Dip | 491 | 1,238 | 1,220 | 370 | 31 | 76 | 287 |
+| Fly | 683 | 756 | 746 | 429 | 343 | 164 | 616 |
+| Gaper | 477 | 941 | 930 | 368 | 102 | 70 | 250 |
+| Headless Horseman | 988 | 2,300 | 2,293 | 811 | 1,941 | 231 | 908 |
+| Horf | 740 | 883 | 867 | 454 | 325 | 162 | 637 |
+| Mega Fatty | 328 | 207 | 207 | 150 | 191 | 69 | 304 |
+| Monstro | 938 | 1,982 | 1,960 | 820 | 946 | 130 | 559 |
+| Mulliboil | 828 | 1,533 | 1,515 | 631 | 364 | 130 | 632 |
+| Pale Fatty | 443 | 878 | 869 | 368 | 310 | 76 | 306 |
+| Red Host | 377 | 720 | 709 | 267 | 172 | 80 | 308 |
+| Spider | 717 | 879 | 866 | 463 | 325 | 143 | 633 |
 
 | Event | Entered a slot |
 |---|---:|
 | Cursed Chest | 271 |
-| We Need To Go Deeper! | 258 |
+| We Need To Go Deeper! | 262 |
 
 **Limits.**
 
 - The counts belong to this profile and this bot. The [prices of the bot](#r19-scoring-policy) decide what it uses, and another bot gives other counts.
-- Characters are not counted. Their abilities were used 10,988 times. With two seats the profile deals only Isaac and Maggy, so Cain and Eve never appear.
+- Characters are not counted. Their abilities were used 11,568 times. With two seats the profile deals only Isaac and Maggy, so Cain and Eve never appear.
 - Hands and items are compared after each command. A card that a player loses and gets back within one command is not counted as obtained again. In these 500 games the counts match every draw and purchase event.
 - No registered card prevents a purchase. If one did, a purchase from the deck without a card would have no line.
 - The recorder reads the whole game, hidden cards too. It is a research tool, not a view for a player.
@@ -854,7 +891,7 @@ Local regression, static analysis and coverage checks passed on Python 3.11.18 a
 
 The referee tracks deck origin by physical instance. A bound item, soul or non-event monster can move from play to the top or bottom of its original deck, to its discard, or outside the game. The move retires the old play registration and uses the same cover, uncover and refill machinery as combat. A defender moving out of play invalidates its unresolved attack roll through the existing cancellation path. Held cards and public retired cards are counted by the existing conservation checker. Shop and monster expansions append stable slot indices and refill at the resolution boundary.
 
-A resolving instruction can look at or publicly reveal a bounded window, reorder its exact copies, or search for an eligible card and move it to the instruction's destination. Search can explicitly request a seeded shuffle. The look event and choice are visible only to the decision owner. The referee checks the seat, decision ID and live pile position and commits the reorder after all required picks. The separate public reveal event exposes the specified cards to every viewer. Inspection and reorder work over a short pile without drawing or recycling it. Moving the final card out of a deck checks for immediate recycling. [Extended Rulebook](https://foursouls.com/rules/extended-rulebook/)
+A resolving instruction can look at or publicly reveal a bounded window, reorder its exact copies, or search for an eligible card and move it to the instruction's destination, or gain it when it is a treasure. Search can explicitly request a seeded shuffle. The look event and choice are visible only to the decision owner. The referee checks the seat, decision ID and live pile position and commits the reorder after all required picks. The separate public reveal event exposes the specified cards to every viewer. Inspection and reorder work over a short pile without drawing or recycling it. Moving the final card out of a deck checks for immediate recycling. [Extended Rulebook](https://foursouls.com/rules/extended-rulebook/)
 
 On Python 3.11 and 3.12, the fixed panel preserved every command count, winner, ordered trace digest and final-state digest from the drawing/recycling slice. The new acceptance cases exercise the providers independently of the demo policy, including wrong-seat and stale responses, declined prerequisite choices, returning monsters with fresh targets, and physical conservation through holding and retirement.
 

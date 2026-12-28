@@ -20,8 +20,7 @@ Printed card text (Base Game V2, official card pages):
 Declared interpretations: a player with fewer cents than a loss asks for loses
 what they have (extended rulebook, Lose), and a loss is neither a payment nor a
 theft; Shiny Rock's trigger goes on the stack above the activation, so it pays
-first; Greedling's loss comes before its reward; Keeper Head only ever sources
-combat damage, so all damage it deals to a player is combat damage.
+first; Greedling's loss comes before its reward.
 """
 
 from dataclasses import asdict, replace

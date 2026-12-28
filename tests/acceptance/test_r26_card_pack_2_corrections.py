@@ -72,6 +72,7 @@ from tests.acceptance.test_card_sentences import (
     plays,
     settle,
     slot_of,
+    sources_on_the_stack,
     step,
     table,
 )
@@ -344,6 +345,15 @@ def test_dinga_is_not_doubled_by_a_bomb_after_a_six(dice):
     assert cents_of(game) == 6
 
 
+def test_dinga_ignores_the_death_of_another_monster(dice):
+    game = table(monsters=[DINGA, FLY], deck=[PALE_FATTY])
+    dice[:] = [6]
+    choose_attack(game, AttackMonster(slot_of(game, FLY)))
+    pass_until(game, lambda: not dice)
+    assert DINGA not in sources_on_the_stack(game)
+    assert cents_of(game) == 1
+
+
 def test_the_ability_of_dinga_cannot_be_cancelled(dice):
     game = table(other=[BUTTER_BEAN], monsters=[DINGA], deck=[FLY])
     allow_loot(game, B)
@@ -398,9 +408,9 @@ def open_chest(dice, face, treasures=DECK, **hands):
     return game
 
 
-def search(dice, treasures=DECK):
+def search(dice, treasures=DECK, **cards):
     """Let a 6 resolve, and stop at the choice of the searcher."""
-    game = open_chest(dice, 6, treasures)
+    game = open_chest(dice, 6, treasures, **cards)
     pass_until(game, lambda: game.pending_decision is not None)
     return game
 
@@ -520,6 +530,51 @@ def test_the_search_accepts_only_a_guppy_item_from_the_searcher(dice):
     refused(game, good, B)
     step(game, good)
     refused(game, good, A)
+
+
+# No registered card changes the gain of a treasure, so the test adds one.
+GAIN_CHANGES = {
+    "stop": {"type": "prevent_event"},
+    "more": {"type": "modify_event_amount", "delta": 1},
+}
+
+
+@pytest.mark.parametrize("names", [["stop"], ["more"], ["stop", "more"]])
+def test_a_replaced_gain_moves_at_most_the_found_card(
+    monkeypatch, dice, shuffles, names
+):
+    added = [
+        AbilityDefinition.model_validate(
+            {
+                "ability_id": name,
+                "kind": "replacement",
+                "trigger": {"type": "event", "event_type": "TreasureWouldBeAcquired"},
+                "effects": [GAIN_CHANGES[name]],
+            }
+        )
+        for name in names
+    ]
+    changed = replace(MONSTERS[PALE_FATTY], abilities=tuple(added))
+    monkeypatch.setitem(MONSTERS, PALE_FATTY, changed)
+    game = search(dice, monsters=[FLY, PALE_FATTY])  # the chest covers Fly
+    seen = shuffles()
+
+    def stop_first(options):
+        targets = [
+            getattr(option.target, "ability_instance_id", "") for option in options
+        ]
+        return next(
+            (o for o, t in zip(options, targets, strict=True) if t.endswith(":stop")),
+            options[0],
+        )
+
+    settle(game, stop_first)
+    stopped = "stop" in names
+    assert items_of(game, A) == ([] if stopped else [GUPPYS_PAW])
+    left = [card for card in DECK if stopped or card != GUPPYS_PAW]
+    assert seen == [left]
+    assert treasure_ids(game) == left[::-1]
+    game.assert_card_conservation()
 
 
 def test_the_corrected_cards_replay_identically(dice):
