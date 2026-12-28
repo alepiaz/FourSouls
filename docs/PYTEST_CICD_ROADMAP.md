@@ -88,6 +88,7 @@ I valori sono mediane locali. Una prova 3.11 è stata scartata per l'interruzion
 | 5b. Parallelismo isolato | 1c | Provare `pytest-xdist` in un job separato, confrontando suite seriale e pochi worker a parità di runner. Includere il costo di avvio e installazione. | Stessi casi ed esiti. Directory temporanee e artefatti non collidono. Registrare tempi su più esecuzioni. |
 | 5c. Decisione sui job | 5a, 5b | Integrare solo ciò che ha dato un vantaggio misurabile o ha rivelato problemi riproducibili. Mantenere il percorso seriale come riferimento per il confronto e il debug. | Documentare risultati, modalità di riproduzione ed eventuale scelta di lasciare i job sperimentali. Conservare matrice, soglie e diagnostica esistenti. |
 | 5d. Controlli più rapidi su ogni PR | 5c | Misurare i job più lenti e cambiare solo ciò che le misure giustificano. | Il job più lento impiega meno, nella mediana di almeno cinque run prima e cinque dopo. Suite, pannelli e ratchet girano ancora su ogni PR. |
+| 5e. Stop anticipato su un errore statico | 5d | Confrontare i risultati statici prima di pytest. Se il confronto fallisce, fermare i test e il pannello avviati da `verify.py`. | Un errore statico respinge il candidato in circa un minuto e non lascia processi attivi. Un candidato che passa dà gli stessi risultati in un tempo simile. |
 
 ### Esito del passo 5c
 
@@ -191,6 +192,20 @@ Dal 27 dicembre 2026 il pannello fisso gira in un job suo, `fixed-panel`, accant
 Due worker toglievano il 49%, il 41% e il 48% nelle [misure del 25 dicembre](#esito-del-passaggio-di-copertura-in-parallelo). Il vantaggio in più è piccolo, e nelle cinque run complete con quattro worker ([52141118955](https://github.com/alepiaz/FourSouls/actions/runs/52141118955), [52141131891](https://github.com/alepiaz/FourSouls/actions/runs/52141131891), [52141123066](https://github.com/alepiaz/FourSouls/actions/runs/52141123066), [52141114167](https://github.com/alepiaz/FourSouls/actions/runs/52141114167), [52141127259](https://github.com/alepiaz/FourSouls/actions/runs/52141127259)) il job `static-and-coverage` aveva una mediana di 181 s, contro i 130 s delle cinque su `main`. Restano due worker.
 
 **Un pannello cambiato fallisce ancora.** Nella [PR di prova #135](https://github.com/alepiaz/FourSouls/pull/135), chiusa senza merge, la schivata di Clotty è passata da 3 a 4. Nella [run 52141207310](https://github.com/alepiaz/FourSouls/actions/runs/52141207310) `fixed-panel` fallisce dal seme 0, con 20 partite cambiate su 20, e `scoring-panel` dal seme 1, con 9 su 10. Falliscono anche `pytest`, `static-and-coverage` e `wheel`. Rimessa la carta com'era, tutti i job passano.
+
+### Esito del passo 5e
+
+[quality.py](../scripts/quality.py) confronta i risultati statici con il ratchet, formato compreso, prima di avviare pytest. La copertura si confronta ancora dopo. [verify.py](../.delivery/verify.py), che controlla un candidato in locale, avvia ancora tutto insieme. Se `quality.py` fallisce prima di pytest, ferma i test e il pannello e li elenca in `not_completed`.
+
+Misure del 28 dicembre 2026, in locale su Windows con Python 3.12.16, al massimo 10 processi alla volta tra test e pannello, due profili:
+
+| Candidato | Esito | Tempo |
+| --- | --- | ---: |
+| `main` a `14e796f`, con gli script di prima | Passa: 2.617 test | 254 s |
+| Codice del passo 5e, con i nuovi script | Passa: stessi test, stessa copertura, stesso digest del pannello | 252 s |
+| Con un errore di tipo, uno di Ruff e uno di formato messi apposta | Fallisce ed elenca i tre errori. Nessun processo resta attivo | 43 s |
+
+Un test fallito o un pannello cambiato non fermano nulla: il risultato li riporta per intero, come prima. In CI anche il job `static-and-coverage` si ferma prima di pytest, quindi per quel commit manca la copertura. Il workflow Tests esegue comunque la suite. I [test di verify.py](../.delivery/verify.test.py) coprono questi casi.
 
 ## 6. Packaging e layout src
 
