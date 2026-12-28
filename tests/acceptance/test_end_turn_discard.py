@@ -233,7 +233,7 @@ def test_menu_and_page_offer_every_card_of_the_hand():
     assert len(labels) == 11
     assert any("Nickel" in label for label in labels)
     scene = draw(view, 1)
-    assert scene.question == view.decision.prompt
+    assert scene.question == f"{view.decision.prompt}. Choose 1 of 11."
     assert [offer.at for offer in scene.offers] == [f"hand:{n}" for n in range(11)]
 
 
