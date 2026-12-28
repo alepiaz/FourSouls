@@ -572,11 +572,16 @@ def _order_context(
     proposal: DamageWouldBeDealt,
     game: Game,
 ) -> AbilityContext | None:
-    """Take the context of an ability, or the damage source for shields alone."""
+    """Take the context of an ability, or a card of the damage for shields alone.
+
+    An attack that hits has no source card, so its context names the monster hit.
+    """
     for candidate in candidates.values():
         if isinstance(candidate, tuple):
             return candidate[1]
-    source = item.metadata.source_ref or proposal.source_card_ref
+    source = (
+        item.metadata.source_ref or proposal.source_card_ref or proposal.target_card_ref
+    )
     if source is None or not _limited_damage_shields(proposal, game):
         return None
     return AbilityContext(

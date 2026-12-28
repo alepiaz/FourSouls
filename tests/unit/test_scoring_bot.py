@@ -7,6 +7,7 @@ import pytest
 from agents.scoring_bot import (
     NEVER,
     _blows,
+    _damage_value,
     _death_cost,
     _fight_value,
     _hit_faces,
@@ -308,6 +309,16 @@ def test_bot_taps_its_character_only_when_that_gives_a_loot_play():
 def test_blows_that_kill_a_player_with_3_hp(table, damage, blows):
     player = replace(setup(hp=3).observe(A).players[0], **table)
     assert _blows(player, damage) == blows
+
+
+@pytest.mark.parametrize("fighter", ["rival", "monster"])
+def test_damage_that_a_shield_stops_is_worth_nothing(fighter):
+    view = setup().observe(A)
+    target = view.players[1] if fighter == "rival" else view.monsters[0]
+    held = replace(target, capped_shields=(2,))
+    assert _damage_value(view, target, 2) > 0
+    assert _damage_value(view, held, 2) == 0
+    assert _damage_value(view, held, 3) > 0
 
 
 def test_bonuses_change_the_value_of_a_fight():

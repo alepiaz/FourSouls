@@ -170,7 +170,7 @@ Second part, with three more complete designs: Boom Fly (`b2-boom_fly`), Dinga (
 
 New shared pieces: damage dealt by a card to each player, a search for a Guppy item that is then gained, a pile operation on the face of a die, and a condition on the kind of damage.
 
-**Not covered by the tests.** The search uses Guppy's Head and Guppy's Paw, which are registered without their effects and are in no profile. The other damage of Mega Fatty, Keeper Head and Scolex comes from an ability that the test adds, because no registered card gives them one. The effects that stop or raise the gain of a treasure are added by a test too.
+**Not covered by the tests.** The search uses Guppy's Head and Guppy's Paw, which had no effects and were in no profile until card pack 3. The other damage of Mega Fatty, Keeper Head and Scolex comes from an ability that the test adds, because no registered card gives them one. The effects that stop or raise the gain of a treasure are added by a test too.
 
 [Public acceptance](tests/acceptance/test_r26_card_pack_2_corrections.py)
 

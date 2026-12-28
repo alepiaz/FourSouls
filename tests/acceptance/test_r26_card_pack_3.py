@@ -418,6 +418,16 @@ def test_the_card_played_in_response_to_boomerang_cannot_be_stolen():
     assert game.rng.get_state() == before  # nothing was drawn
 
 
+def test_boomerang_steals_from_the_active_player_on_their_turn():
+    game = table(hands=([DIME], []), items=[[], [BOOMERANG]], seats=(A, B, C))
+    step(game, PassPriority())
+    options = commands(game, ActivateItem)
+    assert [c.target for c in options] == [PlayerTarget(A), PlayerTarget(C)]
+    step(game, options[0])
+    settle(game)
+    assert (hand(game, A), hand(game, B)) == ([], [DIME])
+
+
 def test_wrong_uses_of_boomerang_change_nothing():
     game = table(hands=([DIME], [DIME]), items=[[BOOMERANG]])
     (ready,) = commands(game, ActivateItem)
@@ -554,6 +564,15 @@ def test_the_hierophant_stops_the_damage_of_a_fight(dice):
     assert [(e.attempted, e.committed) for e in hits] == [(1, 0), (1, 1)]
 
 
+def test_the_preview_of_a_fight_lists_each_shield(dice):
+    game = table(hands=([HIEROPHANT, HIEROPHANT], []))
+    shield(game, PlayerTarget(A))
+    shield(game, PlayerTarget(A))
+    attack(game, dice, 1)
+    shields = game.observe(A).combat_preview.shields
+    assert [(s.kind, s.amount) for s in shields] == [("capped_shield", 2)] * 2
+
+
 @pytest.mark.parametrize("kind", ["player", "monster"])
 def test_the_shield_ends_with_the_turn_and_all_players_see_it(kind):
     game = table(hands=([HIEROPHANT], []))
@@ -647,6 +666,19 @@ def test_who_takes_the_damage_orders_a_soul_heart_and_the_shield(first, pool, ca
     assert player.capped_shields == capped
 
 
+def test_two_soul_hearts_lose_only_what_they_stop():
+    game = table(hands=([SOUL_HEART, SOUL_HEART, HIEROPHANT, BOMB_BANG], []))
+    respond(game, A, SOUL_HEART, PlayerTarget(B))
+    respond(game, A, SOUL_HEART, PlayerTarget(B))
+    shield(game, PlayerTarget(B))
+    respond(game, A, BOMB_BANG, PlayerTarget(B))
+    asked(game)
+    choose(game, lambda t: t.ability_instance_id == "prevent the next 2 damage")
+    settle(game)
+    player = game.state.get_player(B)
+    assert (player.hp, player.prevent_damage, player.capped_shields) == (9, 1, [2])
+
+
 def test_a_soul_heart_takes_what_the_shield_leaves():
     game = table(hands=([SOUL_HEART, HIEROPHANT, GOLD_BOMB_BANG_BANG], []))
     respond(game, A, SOUL_HEART, PlayerTarget(B))
@@ -674,6 +706,32 @@ def test_yum_heart_and_the_shield_are_two_preventions(first, left):
     player = game.state.get_player(B)
     assert player.hp == 9
     assert (len(player.capped_shields), player.prevent_damage_instances) == left
+
+
+@pytest.mark.parametrize("by_attack", [True, False])
+@pytest.mark.parametrize(
+    ("first", "left"), [(SHIELD, (0, 1)), ("prevent next damage instance", (1, 0))]
+)
+def test_the_active_player_orders_the_shields_of_a_monster(
+    dice, first, left, by_attack
+):
+    game = table(hands=([HIEROPHANT], [BOMB_BANG]), items=[[YUM_HEART]])
+    monster = game.monster_target(0)
+    tap(game, monster)
+    settle(game)
+    shield(game, monster)
+    if by_attack:
+        attack(game, dice, 6)
+    else:
+        respond(game, B, BOMB_BANG, monster)
+    asked(game)
+    assert game.pending_decision.owner_id == A
+    assert set(orders(game)) == {SHIELD, "prevent next damage instance"}
+    choose(game, lambda t: t.ability_instance_id == first)
+    pass_until(game, game.stack.empty)
+    slot = game.zones.monster_slots.get(0)
+    assert (len(slot.capped_shields), slot.prevent_damage_instances) == left
+    assert slot.current_hp == slot.base_hp
 
 
 def test_two_equal_shields_both_apply_without_a_question():
@@ -723,6 +781,15 @@ def test_guppys_paw_pays_on_resolution_and_then_chooses_a_player():
     assert game.state.get_player(B).capped_shields == [2]
     assert game.state.get_player(A).capped_shields == []
     assert bomb(game, PlayerTarget(B)).committed == 1
+
+
+def test_the_owner_of_guppys_paw_pays_on_the_turn_of_another_player():
+    game = table(items=[[], [PAW]])
+    step(game, PassPriority())
+    step(game, commands(game, ActivateItem)[0])
+    asked(game)
+    assert (hp(game, A), hp(game, B)) == (9, 8)
+    assert game.pending_decision.owner_id == B
 
 
 def test_paying_hp_is_not_damage_that_a_shield_can_prevent():
