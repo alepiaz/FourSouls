@@ -231,6 +231,7 @@ _PUBLIC_EVENTS = (
     ev.EffectFizzled,
     ev.LootPlayed,
     ev.CardDiscarded,
+    ev.PileTopMoved,
     ev.ItemVoteCast,
     ev.RewardDrawShortfall,
     ev.ItemActivated,

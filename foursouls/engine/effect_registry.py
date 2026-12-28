@@ -15,6 +15,7 @@ from foursouls.model.abilities import (
     ForceEndTurnDefinition,
     GrantAttackDefinition,
     ModifyEventAmountEffect,
+    MovePileTopDefinition,
     PreventDamageOnRollEffect,
     PreventEventEffect,
     ScheduleTurnDefinition,
@@ -57,7 +58,13 @@ from foursouls.model.abilities import MoveCardEffect as MoveCardDefinition
 from foursouls.model.effects import Effect
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
-from foursouls.model.target import ItemTarget, MonsterTarget, PlayerTarget, SoulTarget
+from foursouls.model.target import (
+    ItemTarget,
+    MonsterTarget,
+    PileTarget,
+    PlayerTarget,
+    SoulTarget,
+)
 from foursouls.rulesets.common.curses import CurseMovement
 from foursouls.rulesets.common.effects import (
     DealDamageEffect,
@@ -78,7 +85,11 @@ from foursouls.rulesets.common.effects import (
     ResetAttackEffect,
     ScheduleTurnEffect,
 )
-from foursouls.rulesets.common.movement import MoveCardEffect, TransferItemEffect
+from foursouls.rulesets.common.movement import (
+    MoveCardEffect,
+    MovePileTopEffect,
+    TransferItemEffect,
+)
 from foursouls.rulesets.common.resources import Destruction
 from foursouls.rulesets.common.shop import ExpandSlotsEffect
 
@@ -122,6 +133,7 @@ class EffectRegistry:
         self.register(PreventEventEffect, self._replacement_only)
         self.register(PreventDamageOnRollEffect, self._replacement_only)
         self.register(MoveCardDefinition, self._build_move_card)
+        self.register(MovePileTopDefinition, self._build_move_pile_top)
         self.register(TransferItemDefinition, self._build_transfer_item)
         self.register(ExpandSlotsDefinition, self._build_expand_slots)
 
@@ -147,6 +159,10 @@ class EffectRegistry:
         except IndexError as exc:
             raise EffectBuildError("move_card requires a bound target") from exc
         return MoveCardEffect(game, target, definition.destination)
+
+    @staticmethod
+    def _build_move_pile_top(_definition, context, game) -> Effect:
+        return MovePileTopEffect(game, _single_target(context, PileTarget))
 
     @staticmethod
     def _build_transfer_item(definition, context, game) -> Effect:

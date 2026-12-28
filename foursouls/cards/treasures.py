@@ -70,7 +70,7 @@ class TreasureDef:
 
     recharge_on controls when tapped copies untap each turn:
       "start_of_turn"  — default
-      "end_of_turn"    — e.g. The D6, Yum Heart, Sleight Of Hand, The Curse
+      "end_of_turn"    — e.g. The D6, Yum Heart, Book of Belial
 
     is_one_use=True: the item is destroyed when its tap effect resolves.
 
@@ -156,7 +156,12 @@ class _ItemActivationEntry(BaseModel):
     costs: tuple[CostDefinition, ...] = Field(min_length=1)
     target_type: (
         Literal[
-            "player", "player_or_monster", "roll", "non_attack_roll", "opponent_item"
+            "player",
+            "player_or_monster",
+            "roll",
+            "non_attack_roll",
+            "opponent_item",
+            "discard",
         ]
         | None
     ) = None

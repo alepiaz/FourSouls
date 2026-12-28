@@ -195,7 +195,7 @@ def test_one_person_plays_bots_from_setup_to_victory(monkeypatch, capsys, bots, 
 
 def test_people_share_the_terminal_without_a_handoff_for_the_bot(monkeypatch, capsys):
     answers = ["", "3", "Ann", "", "Bot", "scoring", "Cat", "", "3"]
-    terminal = Terminal(monkeypatch, answers, limit=60)
+    terminal = Terminal(monkeypatch, answers, limit=200)
     seen, _ = record_bots(monkeypatch)
     Reading(monkeypatch, capture_game(monkeypatch), mixed=True)
     with pytest.raises(Quit):

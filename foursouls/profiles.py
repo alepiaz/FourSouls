@@ -283,7 +283,7 @@ BASE_GAME_V2_TRIAL = GameProfile(
         "CURSE_OF_PAIN",
     ),
     seats=("P1", "P2"),
-    characters=(ISAAC, MAGDALENE, JUDAS, LILITH),
+    characters=(ISAAC, MAGDALENE, JUDAS, LILITH, EVE),
     starting_seat=0,
     starting_hand_size=3,
     shop_size=2,

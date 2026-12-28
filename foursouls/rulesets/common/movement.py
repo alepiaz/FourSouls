@@ -4,13 +4,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
-from foursouls.engine.events import ItemGiven
+from foursouls.engine.events import ItemGiven, PileTopMoved
 from foursouls.engine.target_resolver import TargetResolver
 from foursouls.model.piles import PileDestination
 from foursouls.model.target import (
     AnyTarget,
     ItemTarget,
     MonsterTarget,
+    PileTarget,
     PlayerTarget,
     SoulTarget,
 )
@@ -106,6 +107,22 @@ class MoveCardEffect:
             game.pending_monster_refills.add(slot)
         else:
             activate_monster_in_slot(game, slot, uncovered)
+
+
+@dataclass(frozen=True, slots=True)
+class MovePileTopEffect:
+    game: Game
+    target: PileTarget
+
+    def validate(self, ctx: GameState) -> bool:
+        zones = self.game.zones
+        return zones is not None and zones.has_top(self.target, self.game.rng)
+
+    def apply(self, ctx: GameState) -> None:
+        zones = self.game.zones
+        card = zones.move_top(self.target, self.game.rng) if zones else None
+        if card is not None:
+            self.game.emit(PileTopMoved(self.target.deck, self.target.pile, card))
 
 
 @dataclass(frozen=True, slots=True)

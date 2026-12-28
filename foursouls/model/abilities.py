@@ -164,6 +164,10 @@ class ChosenSoulSelector(ChoiceSelector):
     player_target_index: int = Field(default=0, ge=0)
 
 
+class ChosenDeckSelector(ChoiceSelector):
+    type: Literal["chosen_deck"] = "chosen_deck"
+
+
 class AllMonstersSelector(_StrictDefinition):
     type: Literal["all_monsters"] = "all_monsters"
     stage: Literal[BindingStage.PRE_STACK, BindingStage.RESOLUTION] = (
@@ -183,6 +187,7 @@ TargetSelectorDefinition = Annotated[
         ChosenItemSelector,
         ChosenMonsterSelector,
         ChosenSoulSelector,
+        ChosenDeckSelector,
         AllMonstersSelector,
     ],
     Field(discriminator="type"),
@@ -391,6 +396,12 @@ class PileOperationEffect(_StrictDefinition):
         return self
 
 
+class MovePileTopDefinition(_StrictDefinition):
+    """Move the top card of the bound deck or discard on top of the other one."""
+
+    type: Literal["move_pile_top"] = "move_pile_top"
+
+
 class ExpandSlotsEffect(_StrictDefinition):
     type: Literal["expand_slots"] = "expand_slots"
     slots: Literal["shop", "monster"]
@@ -488,6 +499,7 @@ EffectDefinition = Annotated[
     | SwapSourceItemDefinition
     | DrawControllerLootDefinition
     | PileOperationEffect
+    | MovePileTopDefinition
     | ExpandSlotsEffect
     | MoveCardEffect
     | LookAtDeckTopPermission

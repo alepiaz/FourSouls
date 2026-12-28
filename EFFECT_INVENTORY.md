@@ -6,7 +6,7 @@ Use this index to choose engineering work. The [batch 055 audit](BASE_GAME_V2_AU
 
 The maintainer no longer certifies cards one by one, by decision of 27 December 2026. A card counts when it meets the [definition of a complete card](ROADMAP.md#definition-of-done). The certifications named in this document are the record of what was decided before then.
 
-**108 of the 287 designs are complete**, counted on 27 December 2026. The [card list](scripts/base-game-v2.yaml) is the only current source for the status of a design: it names the registered card and the public tests of each one, or what is missing. `python scripts/card_coverage.py` prints the number. [Evidence and limits](IMPL_STATUS.md#r26-card-coverage)
+**111 of the 287 designs are complete**, counted on 28 December 2026. The [card list](scripts/base-game-v2.yaml) is the only current source for the status of a design: it names the registered card and the public tests of each one, or what is missing. `python scripts/card_coverage.py` prints the number. [Evidence and limits](IMPL_STATUS.md#r26-card-coverage)
 
 R16.1 adds typed stack classification for future ability targeting. Cancellation eligibility and card verification continue to follow their existing criteria. See the [stack metadata producer mapping](IMPL_STATUS.md#r161-stack-metadata).
 
@@ -28,7 +28,7 @@ The following are matches to grouped V2 designs by intent or name, including kno
 
 | Entry point | Present in demo (including incomplete implementations) | Registered outside demo | Verification boundary |
 |---|---|---|---|
-| Characters and starting items | Isaac, Maggy (MAGDALENE), Cain, Eve. Setup assigns The D6, Yum Heart, Sleight of Hand and The Curse. | Judas with Book of Belial, Lilith with Incubus | [Card pack 1](#r26-card-pack-1) covers Isaac, Maggy, Judas and Lilith with their items. Sleight of Hand and The Curse have no effect. Cain's first-seat rule is missing. |
+| Characters and starting items | Isaac, Maggy (MAGDALENE), Cain, Eve. Setup assigns The D6, Yum Heart, Sleight of Hand and The Curse. | Judas with Book of Belial, Lilith with Incubus | [Card pack 1](#r26-card-pack-1) covers Isaac, Maggy, Judas and Lilith with their items, and [card pack 2](#r26-card-pack-2) Eve with The Curse and Sleight of Hand. Cain's first-seat rule is missing. |
 | Loot | A Penny!, 2/3/4 Cents!, A Nickel!, Bomb!, Gold Bomb!!, Blank Rune, Butter Bean!, Soul Heart | — | `test_phase0_cards.py` and Sprints 10/14 exercise legacy paths. [Card pack 1](#r26-card-pack-1) covers every design of this row, A Dime!! and Dice Shard. Soul Heart offers only players. R16.4 corrects Butter Bean target eligibility. Blank Rune's face 3 puts one damage instance per player on the stack, in turn order from its controller, with [public acceptance](tests/acceptance/test_group_damage.py). |
 | Other treasures | Dry Baby, Meat!, Mama Mega | Lucky Foot in the shop mix | Dry Baby and Meat! use lifecycle callbacks. Mama Mega is a Requiem card, outside the V2 designs. It puts one damage instance per monster, in its controller's order, then one per player on the stack, with [public acceptance](tests/acceptance/test_group_damage.py). Lucky Foot offers a response to pending non-attack rolls. No effective-characteristics layer. |
 | Monsters and events | Dinga, Boom Fly, Clotty, Fly, Spider, Horf, Big Spider, Carrion Queen, Monstro, Mega Fatty, Cursed Chest | Cursed Psy Horf, We Need to Go Deeper!, Stoney | Exact-definition tests can preserve old data. Cursed Chest lacks its search outcome. Cursed Psy Horf has a public test for off-turn item activation and for excluding character activation. The promo THE_BLOAT definition does not implement b2-the_bloat. Stoney has public acceptance for its printed abilities. |
@@ -156,6 +156,16 @@ Judas, Lilith and Book of Belial are new. Soul Heart could also protect a monste
 
 [Public acceptance](tests/acceptance/test_r26_card_pack_1.py) · [Implementation](IMPL_STATUS.md#r26-card-pack-1)
 
+## R26 card pack 2
+
+First part, with three [complete](ROADMAP.md#definition-of-done) Base Game V2 designs: Eve (`b2-eve`), The Curse (`b2-the_curse`) and Sleight of Hand (`b2-sleight_of_hand`). They were already registered, and the two items had no effect.
+
+New shared pieces: a deck or a discard as a target, chosen by a trigger or by a tap, and the move of the top card from one to the other. Sleight of Hand reuses the reorder of The Compass, The Map and The Blue Map.
+
+**Not covered by the tests.** A Curse that changes its controller, because both items are Eternal and no registered card can take one. The room deck, which is not in the game.
+
+[Public acceptance](tests/acceptance/test_r26_card_pack_2.py) · [Implementation](IMPL_STATUS.md#r26-card-pack-2)
+
 ## Base Game V2 delivery routing
 
 Each of the 287 audit design IDs appears here once: 241 with a delivery destination and 46 that the earlier routing left out. The destinations describe workload. They do not certify a card, set an order or mark work complete. The [roadmap](ROADMAP.md#r26--next-base-game-v2-increments) owns the order. Confirm official card text, edition, dependencies and acceptance criteria when selecting a package.
@@ -180,7 +190,7 @@ The routing review found only a Summer of Isaac entry for Conjoined Fatty. The [
 
 The official card page lists `b2-curse_of_the_tower` as a Passive Treasure card, not a curse, so it is routed with the passive treasures instead of R22.
 
-**Designs without a destination.** These 46 IDs match designs that mostly exist under legacy keys or were delivered with an engine milestone. They need the same identity, edition and acceptance check under R26 as any routed design. The [card coverage](IMPL_STATUS.md#r26-card-coverage) has done it for all of them: 39 are complete, and `b2-boom_fly`, `b2-cain`, `b2-cursed_chest`, `b2-dinga`, `b2-eve`, `b2-sleight_of_hand` and `b2-the_curse` are not. The full list: `b2-a_dime`, `b2-a_nickel`, `b2-a_penny`, `b2-big_spider`, `b2-blank_rune`, `b2-bomb`, `b2-boom_fly`, `b2-butter_bean`, `b2-cain`, `b2-carrion_queen`, `b2-clotty`, `b2-cursed_chest`, `b2-cursed_gaper`, `b2-cursed_psy_horf`, `b2-death`, `b2-dice_shard_2`, `b2-dinga`, `b2-dip`, `b2-dry_baby`, `b2-eve`, `b2-fly`, `b2-four_cents`, `b2-godhead`, `b2-gold_bomb`, `b2-holy_dinga`, `b2-horf`, `b2-isaac`, `b2-lucky_foot`, `b2-maggy`, `b2-meat`, `b2-mega_fatty`, `b2-monstro`, `b2-no`, `b2-pale_fatty`, `b2-red_host`, `b2-sleight_of_hand`, `b2-soul_heart_2`, `b2-spider`, `b2-the_curse`, `b2-the_d6`, `b2-the_duke_of_flies`, `b2-three_cents`, `b2-two_cents`, `b2-we_need_to_go_deeper`, `b2-wizoob`, `b2-yum_heart`.
+**Designs without a destination.** These 46 IDs match designs that mostly exist under legacy keys or were delivered with an engine milestone. They need the same identity, edition and acceptance check under R26 as any routed design. The [card coverage](IMPL_STATUS.md#r26-card-coverage) has done it for all of them: 42 are complete, and `b2-boom_fly`, `b2-cain`, `b2-cursed_chest` and `b2-dinga` are not. The full list: `b2-a_dime`, `b2-a_nickel`, `b2-a_penny`, `b2-big_spider`, `b2-blank_rune`, `b2-bomb`, `b2-boom_fly`, `b2-butter_bean`, `b2-cain`, `b2-carrion_queen`, `b2-clotty`, `b2-cursed_chest`, `b2-cursed_gaper`, `b2-cursed_psy_horf`, `b2-death`, `b2-dice_shard_2`, `b2-dinga`, `b2-dip`, `b2-dry_baby`, `b2-eve`, `b2-fly`, `b2-four_cents`, `b2-godhead`, `b2-gold_bomb`, `b2-holy_dinga`, `b2-horf`, `b2-isaac`, `b2-lucky_foot`, `b2-maggy`, `b2-meat`, `b2-mega_fatty`, `b2-monstro`, `b2-no`, `b2-pale_fatty`, `b2-red_host`, `b2-sleight_of_hand`, `b2-soul_heart_2`, `b2-spider`, `b2-the_curse`, `b2-the_d6`, `b2-the_duke_of_flies`, `b2-three_cents`, `b2-two_cents`, `b2-we_need_to_go_deeper`, `b2-wizoob`, `b2-yum_heart`.
 
 ## Remaining designs by missing capability
 

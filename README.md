@@ -70,8 +70,8 @@ python -m foursouls.cli
 
 You will be prompted for the cards, the number of players, the name of each one and who plays that seat, and an RNG seed. Type the name of a [bot](#available-bots) without `_bot`, or press Enter for a person. At least one seat is a person. At a table with bots, [the text on screen is a little different](IMPL_STATUS.md#r17-bot-seats-in-the-cli). The board is rendered in the terminal after each action and you pick moves from a numbered menu. Each player starts with three loot cards and 3¢. There are two decks:
 
-- **Demo deck** (`mixed-edition-demo-3c`), the default: a deliberately small, non-official card distribution with registered loot, monsters and functional non-eternal treasures. Two of its starting items have no effect.
-- **[Base Game V2 trial deck](IMPL_STATUS.md#r26-trial-deck)** (`base-game-v2-trial`): only complete cards, 108 of the 287 of the set. Each person chooses a character: Isaac, Maggy, Judas or Lilith.
+- **Demo deck** (`mixed-edition-demo-3c`), the default: a deliberately small, non-official card distribution with registered loot, monsters and functional non-eternal treasures.
+- **[Base Game V2 trial deck](IMPL_STATUS.md#r26-trial-deck)** (`base-game-v2-trial`): only complete cards, 110 of the 287 of the set. Each person chooses a character: Isaac, Maggy, Judas, Lilith or Eve.
 
 Several rules remain incomplete.
 
