@@ -15,6 +15,7 @@ from foursouls.engine.observation import (
     CombatPreviewView,
     DecisionView,
     HiddenDraw,
+    HiddenLootTransfer,
     MonsterView,
     Observation,
     PileView,
@@ -163,6 +164,10 @@ _PLAIN_EVENTS: dict[type[ev.Event], tuple[str, Callable[..., dict[str, object]]]
     ),
     ev.CoinsLost: (
         "event.loses_cents",
+        lambda e: {"player": e.player_id, "n": e.amount},
+    ),
+    ev.HpPaid: (
+        "event.pays_hp",
         lambda e: {"player": e.player_id, "n": e.amount},
     ),
     ev.CoinsSpent: (
@@ -324,13 +329,27 @@ def _render_shortfall(event: ev.RewardDrawShortfall) -> str:
     )
 
 
-def _render_prevention(event: ev.PreventionGranted) -> str:
+def _render_transfer(event: ev.LootTransferred | HiddenLootTransfer) -> str:
+    card = event.card_ref.card_id if isinstance(event, ev.LootTransferred) else None
+    return _line(
+        "event.loot_stolen" if event.stolen else "event.loot_given",
+        giver=event.giver_id,
+        recipient=event.recipient_id,
+        card=text("cards.a_loot_card") if card is None else pretty_name(card),
+    )
+
+
+def _render_prevention(
+    event: ev.PreventionGranted | ev.CappedPreventionGranted,
+) -> str:
     target = event.target
     if isinstance(target, PlayerTarget):
         name = str(target.player_id)
     else:
         card = pretty_name(_card_id(target.card_ref))
         name = _place(card, target.slot_index)
+    if isinstance(event, ev.CappedPreventionGranted):
+        return _line("event.prevention_capped", target=name, n=event.limit)
     if event.entire_instance:
         return _line("event.prevention_instance", target=name)
     return _line("event.prevention", target=name, n=event.amount)
@@ -462,6 +481,8 @@ def _render_found_item(event: ev.ItemFound) -> str:
 # Events whose sentence depends on what they hold.
 _TOLD_BY: dict[type[ev.Event], Callable[..., str]] = {
     HiddenDraw: _render_hidden_draw,
+    HiddenLootTransfer: _render_transfer,
+    ev.LootTransferred: _render_transfer,
     ev.CombatRollResult: _render_roll_result,
     ev.DeathPenaltyPaid: _render_death_penalty,
     ev.HandObserved: _render_observed_cards,
@@ -471,6 +492,7 @@ _TOLD_BY: dict[type[ev.Event], Callable[..., str]] = {
     ev.PileTopMoved: _render_moved_top,
     ev.PlayerDied: _render_player_death,
     ev.PreventionGranted: _render_prevention,
+    ev.CappedPreventionGranted: _render_prevention,
     ev.RewardDrawShortfall: _render_shortfall,
 }
 
@@ -540,6 +562,9 @@ def _player_row(view: Observation, player: PlayerView) -> str:
         ("player.damage_cap", player.damage_cap),
     )
     stats += "".join(f" | {text(key, n=n)}" for key, n in shields if n)
+    stats += "".join(
+        f" | {text('player.capped_shield', n=n)}" for n in player.capped_shields
+    )
     zones = [("player.items", player.items), ("player.souls", player.souls)]
     if player.curses:
         zones.append(("player.curses", player.curses))
@@ -574,6 +599,7 @@ def _monster_row(monster: MonsterView) -> str:
         *((text("monster.covered", cards=covered),) if covered else ()),
         *((text("monster.temporary", modifiers=modifiers),) if modifiers else ()),
         *(text(key, n=n) for key, n in shields if n),
+        *(text("monster.capped_shield", n=n) for n in monster.capped_shields),
     )
     stats = text(
         "monster.stats",

@@ -6,7 +6,7 @@ Use this index to choose engineering work. The [batch 055 audit](BASE_GAME_V2_AU
 
 The maintainer no longer certifies cards one by one, by decision of 27 December 2026. A card counts when it meets the [definition of a complete card](ROADMAP.md#definition-of-done). The certifications named in this document are the record of what was decided before then.
 
-**114 of the 287 designs are complete**, counted on 28 December 2026. The [card list](scripts/base-game-v2.yaml) is the only current source for the status of a design: it names the registered card and the public tests of each one, or what is missing. `python scripts/card_coverage.py` prints the number. [Evidence and limits](IMPL_STATUS.md#r26-card-coverage)
+**119 of the 287 designs are complete**, counted on 28 December 2026. The [card list](scripts/base-game-v2.yaml) is the only current source for the status of a design: it names the registered card and the public tests of each one, or what is missing. `python scripts/card_coverage.py` prints the number. [Evidence and limits](IMPL_STATUS.md#r26-card-coverage)
 
 R16.1 adds typed stack classification for future ability targeting. Cancellation eligibility and card verification continue to follow their existing criteria. See the [stack metadata producer mapping](IMPL_STATUS.md#r161-stack-metadata).
 
@@ -174,6 +174,16 @@ New shared pieces: damage dealt by a card to each player, a search for a Guppy i
 
 [Public acceptance](tests/acceptance/test_r26_card_pack_2_corrections.py)
 
+## R26 card pack 3
+
+First part, with five [complete](ROADMAP.md#definition-of-done) Base Game V2 designs: Guppy's Head (`b2-guppys_head`), Guppy's Paw (`b2-guppys_paw`), V. The Hierophant (`b2-v_the_hierophant`), Tarot Cloth (`b2-tarot_cloth`) and Boomerang (`b2-boomerang`). The two Guppy items were registered without an effect. The other three are new.
+
+New shared pieces: a loot card given by its owner or stolen at random, "another player" as the target of an item, HP paid on resolution, a player chosen after an instruction of an activated ability, and a shield that prevents up to a number of one damage instance.
+
+**Not covered by the tests.** An effect that changes how much a shield prevents, because no registered card has one.
+
+[Public acceptance](tests/acceptance/test_r26_card_pack_3.py) · [Implementation](IMPL_STATUS.md#r26-card-pack-3)
+
 ## Base Game V2 delivery routing
 
 Each of the 287 audit design IDs appears here once: 241 with a delivery destination and 46 that the earlier routing left out. The destinations describe workload. They do not certify a card, set an order or mark work complete. The [roadmap](ROADMAP.md#r26--next-base-game-v2-increments) owns the order. Confirm official card text, edition, dependencies and acceptance criteria when selecting a package.
@@ -206,7 +216,7 @@ Two planning maps, moved here from the roadmap with their dates. Update a row in
 
 At `d594306`, 72 of the 241 routed designs have a Base Game V2 definition and 169 do not. The 72 include Guppy's Head and Guppy's Paw, whose definitions carry only the Guppy classification. The Bloat counts as missing because the registered definition is the promo card.
 
-**Designs the maps leave out.** The move found eight designs that no row names: Bum Friend, Cursed Fatty, Mom's Box, The Relic, XXI. The World, Pills! blue/white (`b2-pills`), and the activated abilities of Guppy's Head and Guppy's Paw. Check their missing capability from the [audit](BASE_GAME_V2_AUDIT.md) before selecting a package. The [R23.5 table](#r235-audit-of-adjacent-roll-triggered-designs) covers the trigger side of Cursed Fatty and Mom's Box.
+**Designs the maps leave out.** The move found eight designs that no row names: Bum Friend, Cursed Fatty, Mom's Box, The Relic, XXI. The World, Pills! blue/white (`b2-pills`), and the activated abilities of Guppy's Head and Guppy's Paw, which [card pack 3](#r26-card-pack-3) added. Check the missing capability from the [audit](BASE_GAME_V2_AUDIT.md) before selecting a package. The [R23.5 table](#r235-audit-of-adjacent-roll-triggered-designs) covers the trigger side of Cursed Fatty and Mom's Box.
 
 ### Combat, death and rewards designs
 
@@ -267,7 +277,7 @@ The others wait for the capabilities below. A design appears under each capabili
 | Gain, lose and steal cents in abilities (one player's gain or loss in a triggered ability or a targeted item activation delivered by the R26 cents pack, with Eye of Greed, Shiny Rock and Curse of Greed; each design left needs at least one more part, such as a theft, a computed amount or a cost) | Eden's Blessing, Smelter, Sack of Pennies, Book of Sin, Mystery Sack, Portable Slot Machine, The D100, Pills! yellow/orange (losing cents), Greed! (event), Jawbone, Forever Alone, Donation Machine, VIII Justice (computed amounts), Bum-Bo! (a gain replacement), Swallowed Penny, Counterfeit Penny | 2 |
 | Pile and slot variants | IV The Emperor, IX The Hermit, XVIII The Moon (one card on top, the rest on the bottom), Potato Peeler (each deck top to its discard), Cheese Grater (reveal, then top or discard), Flush! and XII The Hanged Man (several cards to the bottom), The Shovel (discard to deck top), Spider Mod, The D10 and Ehwaz (replace or cover monsters), Restock (shop items to discard and refill), Peep (search by name into a slot), Devil Deal (search for a Guppy item), Delirium (back into the deck six cards from the top) | 0 |
 | Item recharge as an effect | Charged Baby, Battery Bum, The Battery, Lil Battery, Mega Battery, Holy Mom's Eye, Sack of Pennies, Glass Cannon, Forever Alone, Belly Button (the character) | 2 |
-| Transfers between players | Boomerang and Ring of Flies (a random loot card), Dead Bird (a chosen loot card after a look), Tarot Cloth (the roller gives a card), Finger! (swap two chosen items), Baby Haunt and Daddy Haunt (give this item on death), The Lamb and Mom's Shovel (a soul) | 0 |
+| Transfers between players | Ring of Flies (a random loot card, with the operation of Boomerang), Dead Bird (a chosen loot card after a look), Finger! (swap two chosen items), Baby Haunt and Daddy Haunt (give this item on death), The Lamb and Mom's Shovel (a soul) | 0 |
 | Characters with a starting item | Blue Baby, Eden (choice among the top three treasures, instance-level Eternal), Lazarus, Samson, The Forgotten. Each also needs its starting item: Forever Alone, Blood Lust, Lazarus' Rags, The Bone | 0 |
 | Temporary player stats until the end of the turn | Blood Lust (a player or a monster), VI The Lovers, VII The Chariot, XI Strength, III The Empress (with dice), Book of Sin, The D100 | 1 |
 | Damage-to-controller condition | Forever Alone, Belly Button, Curse of the Tower, The Poop, Guppy's Hairball, Swallowed Penny | 3 |
@@ -276,7 +286,7 @@ The others wait for the capabilities below. A design appears under each capabili
 | Loot replacements and turn restrictions | Two of Clubs (loot twice as many), Compost (next loot from the discard), Box! (unlimited loot plays), Mom's Purse and Mom's Coin Purse (an extra loot-step card), Trinity Shield (no loot plays or item activations by other players) | 0 |
 | Gaining counters, and effects that spend them (the cost and condition exist) | The Bone, Tech X, The Poop, The Dead Cat, Bum-Bo! | 1 |
 | Gain a treasure as an effect | Lazarus' Rags, XVII The Stars, Gold Chest (loot), Gold Chest (coins), The D20 | 1 |
-| A shield against the next damage this turn | V The Hierophant (whether `prevent_damage_to_target` already covers it), Dagaz, The Poop, Host Hat | 0 |
+| A shield against the next damage this turn | Dagaz, The Poop, Host Hat | 0 |
 | Copy an ability or an item | Blank Card, Diplopia, Modeling Clay, Placebo | 0 |
 | Cancel everything not yet resolved | 0 The Fool, Guppy's Collar, Broken Ankh | 2 |
 | Item becomes a soul | The Chest, The Bone, Lost Soul | 1 |
@@ -341,7 +351,7 @@ The pinned V2 audit supplies the candidate definitions and timing questions. Thi
 | Cursed Keeper Head, Cursed Fatty, face-up monsters | Any 1 or 5 respectively, mandatory, roller | Lose 2¢ and roll a death reward for the active seat, or choose and discard own loot at resolution. Cursed Keeper Head is registered through the [R26 cents pack](#r26-cents-pack). Cursed Fatty still needs R20 hand movement and choice. |
 | Cursed Horf, Mom's Razor | Any 2 or 6 respectively, captured roller | Mandatory monster damage or optional damage from a controlled item. Need R24 noncombat damage and death handling. |
 | Charged Baby, Holy Mom's Eye, Sack of Pennies | Any 2 for the first two, any 1 for Sack of Pennies. Optional. The item controller chooses for Charged Baby, the roller chooses for Holy Mom's Eye, and Sack of Pennies recharges its own active item incarnation. | Need shared recharge semantics. Charged Baby and Holy Mom's Eye need general item targets. Sack of Pennies also needs its tap-to-gain ability and resource semantics. |
-| Dead Bird, Finger!, Mom's Box, Tarot Cloth, controlled items | Any 3, 2, 4 and 4 respectively. The first three are optional, and Tarot Cloth is mandatory. | Dead Bird needs private hand choice and theft from the roller. Finger! needs chosen items of the controller and roller and a simultaneous exchange. Mom's Box needs the controller's loot-then-discard sequence. Tarot Cloth needs the roller to choose loot for the controller. |
+| Dead Bird, Finger!, Mom's Box, Tarot Cloth, controlled items | Any 3, 2, 4 and 4 respectively. The first three are optional, and Tarot Cloth is mandatory. | Dead Bird needs private hand choice and theft from the roller. Finger! needs chosen items of the controller and roller and a simultaneous exchange. Mom's Box needs the controller's loot-then-discard sequence. Tarot Cloth lets the roller choose loot for the controller, since [card pack 3](#r26-card-pack-3). |
 | Spider Mod, The D10, controlled items | Any 5 or 3 respectively, optional, item controller chooses | Need live eligibility for monsters or slots outside the current attack and safe discard/refill or covering movement. |
 | Chub, Daddy Long Legs, Swarm of Flies, face-up monsters | Any attack roll of 1, 1 and 5 respectively, mandatory | Chub heals its source incarnation. Daddy Long Legs grants the resolution group +1 DC for the turn and needs bounded effective DC. Swarm damages the attacker. Verify attack-only scope and healing or damage transactions before wiring. |
 | Mom's Hand, Cursed Mom's Hand, face-up monsters | Mandatory 6, attack rolls for Mom's Hand and the active player's rolls for Cursed Mom's Hand | Cancel unresolved stack objects and end the turn. Needs R23.4 force-end timing and cleanup. |

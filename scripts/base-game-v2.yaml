@@ -7,7 +7,7 @@
 #   b2-example: {card: KEY, tests: []} complete. The tests are in tests/acceptance
 
 # The number of complete designs. It must equal the count, so it changes with it.
-complete: 114
+complete: 119
 
 designs:
   b2-a_dime:
@@ -73,6 +73,15 @@ designs:
       - test_r26_card_pack_2_corrections.py::test_the_ability_of_boom_fly_cannot_be_cancelled
       - test_card_sentences.py::test_a_monster_gives_its_printed_reward_when_it_dies
   b2-boomerang:
+    card: BOOMERANG
+    tests:
+      - test_r26_card_pack_3.py::test_boomerang_steals_a_random_card_from_another_player
+      - test_r26_card_pack_3.py::test_the_seed_decides_the_card_that_boomerang_steals
+      - test_r26_card_pack_3.py::test_only_the_two_players_see_the_card_that_moves
+      - test_r26_card_pack_3.py::test_the_card_played_in_response_to_boomerang_cannot_be_stolen
+      - test_r26_card_pack_3.py::test_a_cancelled_item_moves_no_card_and_stays_tapped
+      - test_r26_card_pack_3.py::test_wrong_uses_of_boomerang_change_nothing
+      - test_r26_card_pack_3.py::test_a_bonus_soul_is_claimed_as_soon_as_the_card_arrives
   b2-box:
   b2-breakfast:
     card: BREAKFAST
@@ -368,10 +377,23 @@ designs:
   b2-guppys_hairball:
   b2-guppys_head:
     card: GUPPYS_HEAD
-    gap: The item is a Guppy item but has no effect.
+    tests:
+      - test_r26_card_pack_3.py::test_guppys_head_lets_the_chosen_player_choose_the_card_to_give
+      - test_r26_card_pack_3.py::test_only_the_two_players_see_the_card_that_moves
+      - test_r26_card_pack_3.py::test_guppys_head_asks_nothing_for_oneself_or_for_an_empty_hand
+      - test_r26_card_pack_3.py::test_the_card_played_in_response_to_guppys_head_cannot_be_given
+      - test_r26_card_pack_3.py::test_a_cancelled_item_moves_no_card_and_stays_tapped
+      - test_r26_card_pack_3.py::test_wrong_uses_of_guppys_head_change_nothing
+      - test_r26_card_pack_3.py::test_a_bonus_soul_is_claimed_as_soon_as_the_card_arrives
   b2-guppys_paw:
     card: GUPPYS_PAW
-    gap: The item is a Guppy item but has no effect.
+    tests:
+      - test_r26_card_pack_3.py::test_guppys_paw_pays_on_resolution_and_then_chooses_a_player
+      - test_r26_card_pack_3.py::test_paying_hp_is_not_damage_that_a_shield_can_prevent
+      - test_r26_card_pack_3.py::test_the_last_hp_pays_for_the_shield_and_then_the_player_dies
+      - test_r26_card_pack_3.py::test_a_player_who_died_in_response_cannot_pay_for_guppys_paw
+      - test_r26_card_pack_3.py::test_a_cancelled_guppys_paw_pays_no_hp
+      - test_r26_card_pack_3.py::test_wrong_uses_of_guppys_paw_change_nothing
   b2-gurdy:
     card: GURDY
     tests:
@@ -703,6 +725,14 @@ designs:
     tests:
       - test_r26_ready_designs_pack_a.py::test_synthoil_adds_one_to_each_attack_roll_of_its_controller
   b2-tarot_cloth:
+    card: TAROT_CLOTH
+    tests:
+      - test_r26_card_pack_3.py::test_who_rolls_a_four_gives_a_card_to_the_owner_of_tarot_cloth
+      - test_r26_card_pack_3.py::test_tarot_cloth_sees_a_roll_that_is_not_an_attack
+      - test_r26_card_pack_3.py::test_the_roller_gives_the_card_also_on_the_turn_of_another_player
+      - test_r26_card_pack_3.py::test_a_four_moves_nothing_for_oneself_or_from_an_empty_hand
+      - test_r26_card_pack_3.py::test_tarot_cloth_reads_only_the_final_result
+      - test_r26_card_pack_3.py::test_nobody_can_refuse_or_cancel_tarot_cloth
   b2-tech_x:
   b2-the_battery:
   b2-the_bloat:
@@ -791,6 +821,15 @@ designs:
       - test_r26_card_pack_1.py::test_loot_costs_one_play_and_works_only_when_it_resolves
   b2-two_of_clubs:
   b2-v_the_hierophant:
+    card: V_THE_HIEROPHANT
+    tests:
+      - test_r26_card_pack_3.py::test_the_hierophant_prevents_up_to_two_of_the_next_damage_only
+      - test_r26_card_pack_3.py::test_the_hierophant_stops_the_damage_of_a_fight
+      - test_r26_card_pack_3.py::test_the_shield_ends_with_the_turn_and_all_players_see_it
+      - test_r26_card_pack_3.py::test_a_monster_that_is_covered_loses_the_shield
+      - test_r26_card_pack_3.py::test_the_hierophant_can_answer_a_bomb_and_can_be_cancelled
+      - test_r26_card_pack_3.py::test_wrong_plays_of_the_hierophant_change_nothing
+      - test_r26_card_pack_3.py::test_who_takes_the_damage_orders_a_soul_heart_and_the_shield
   b2-vi_the_lovers:
   b2-vii_the_chariot:
   b2-viii_justice:

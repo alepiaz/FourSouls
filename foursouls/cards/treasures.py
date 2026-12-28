@@ -81,6 +81,7 @@ class TreasureDef:
     tap_target_type controls how legality emits ActivateItem commands:
       None              — no target; emit a single ActivateItem
       "player"          — emit one ActivateItem per player
+      "other_player"    — emit one per player except the one who activates it
       "player_or_monster" — emit one per player + one per occupied non-event slot
       "roll"            — emit one per pending die
       "non_attack_roll" — emit one per pending non-attack die
@@ -157,6 +158,7 @@ class _ItemActivationEntry(BaseModel):
     target_type: (
         Literal[
             "player",
+            "other_player",
             "player_or_monster",
             "roll",
             "non_attack_roll",

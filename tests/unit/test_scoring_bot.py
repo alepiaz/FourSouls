@@ -300,6 +300,9 @@ def test_bot_taps_its_character_only_when_that_gives_a_loot_play():
         ({"prevent_damage": 1}, 2, 2),
         ({"prevent_damage": 2}, 2, 3),
         ({"prevent_damage_instances": 1}, 2, 3),
+        ({"capped_shields": (2,)}, 1, 4),
+        ({"capped_shields": (2, 2)}, 2, 4),
+        ({"capped_shields": (2,)}, 6, 1),
     ],
 )
 def test_blows_that_kill_a_player_with_3_hp(table, damage, blows):

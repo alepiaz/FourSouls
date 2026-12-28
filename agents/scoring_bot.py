@@ -125,7 +125,8 @@ def _blows(target: Fighter, amount: int) -> int:
     dealt = min(amount, cap) if cap else amount
     if dealt <= 0:
         return NEVER
-    health = max(1, target.hp + target.prevent_damage)
+    capped = sum(min(limit, dealt) for limit in target.capped_shields)
+    health = max(1, target.hp + target.prevent_damage + capped)
     return target.prevent_damage_instances + -(-health // dealt)
 
 
@@ -191,7 +192,8 @@ def _slot_value(view: Observation, slot: int) -> float:
 
 def _damage_value(view: Observation, target: Fighter, amount: int) -> float:
     """Price ``amount`` damage: a loss for the seat itself, a gain for its rivals."""
-    shielded = target.prevent_damage_instances or amount <= target.prevent_damage
+    limited = target.prevent_damage + sum(target.capped_shields)
+    shielded = target.prevent_damage_instances or amount <= limited
     if shielded or target.hp <= 0:
         return 0
     lethal = _blows(target, amount) == 1

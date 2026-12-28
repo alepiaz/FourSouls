@@ -27,6 +27,7 @@ from foursouls.model.abilities import (
     KillPlayerEffect,
     MovePileTopDefinition,
     PileOperationEffect,
+    PreventDamageDefinition,
     VoteToDestroyItemDefinition,
 )
 from foursouls.model.decisions import DecisionKind, DecisionResult, PendingDecision
@@ -178,6 +179,8 @@ def _player_purpose(effect: object, effects: tuple[object, ...]) -> str:
             return "a player to kill"
         case DestroySoulEffect():
             return "the player who must destroy one of their souls"
+        case PreventDamageDefinition(amount=amount):
+            return f"the player to protect from up to {amount} damage, once"
         case DealDamageEffect(amount=amount):
             return f"the player who takes {amount} damage"
         case ChangeCentsDefinition(type=kind, amount=amount):
@@ -202,6 +205,8 @@ def _roll_text(game: Game, control: RollControl) -> str:
 
 def _hand_text(step: HandOperationDefinition, decision: PendingDecision) -> str:
     target = decision.candidates[0]
+    if step.operation == "give_to_controller":
+        return f"choose a loot card from your hand to give to {decision.context.controller_id}"
     if step.operation == "put_on_deck":
         return "choose a loot card from your hand to put on top of the loot deck"
     if isinstance(target, HandCardTarget) and target.player_id != decision.owner_id:

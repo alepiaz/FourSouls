@@ -160,6 +160,7 @@ def place_monster_card(
             previous.current_hp = monster_max_hp(previous)
             previous.prevent_damage = 0
             previous.prevent_damage_instances = 0
+            previous.capped_shields.clear()
             previous.evade_bonus = 0
             previous.attack_bonus = 0
         game.zones.monster_slots.cover(slot_index, monster)

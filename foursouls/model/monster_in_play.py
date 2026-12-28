@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .refs import CardRef
@@ -33,6 +33,8 @@ class MonsterInPlay:
     attack_bonus: int = 0
     prevent_damage_instances: int = 0
     reward_coin_roll: bool = False
+    # Each number is a shield that prevents up to that much of one damage instance.
+    capped_shields: list[int] = field(default_factory=list)
 
     def is_alive(self) -> bool:
         return self.current_hp > 0

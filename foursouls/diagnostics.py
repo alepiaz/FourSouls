@@ -136,6 +136,9 @@ def _monster(monster, *, arena_delta=0):
         "soul": monster.has_soul,
         "entry": monster.zone_entry_id,
         **({"reward_coin_roll": True} if monster.reward_coin_roll else {}),
+        **(
+            {"capped_shields": monster.capped_shields} if monster.capped_shields else {}
+        ),
     }
 
 
@@ -205,6 +208,8 @@ def _player_summary(player):
         del snapshot["applied_max_hp_delta"]
     if not snapshot["curses"]:
         del snapshot["curses"]
+    if not snapshot["capped_shields"]:
+        del snapshot["capped_shields"]
     return snapshot
 
 

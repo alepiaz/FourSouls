@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from foursouls.engine.deck_draw import DeckDraw, DrawResult
 from foursouls.engine.events import (
+    CappedPreventionGranted,
     CardDrawn,
     CardsWouldBeDrawn,
     CardWouldBeDestroyed,
@@ -101,11 +102,20 @@ def grant_prevention(
     game: Game | None,
     *,
     entire_instance: bool = False,
+    single_instance: bool = False,
     replace_amount: bool = True,
 ) -> None:
     if game is not None and replace_amount:
-        proposal = PreventionWouldBeGranted(target, amount, entire_instance)
+        proposal = PreventionWouldBeGranted(
+            target, amount, entire_instance, single_instance
+        )
         amount = game.replacements.apply_amount(proposal, game).amount
+    if single_instance:
+        if amount:
+            recipient.capped_shields.append(amount)
+            if game is not None:
+                game.emit(CappedPreventionGranted(target, amount))
+        return
     if entire_instance:
         recipient.prevent_damage_instances += amount
     else:

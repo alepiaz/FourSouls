@@ -244,6 +244,7 @@ def on_end_turn(game: Game) -> None:
         player.hp = player_max_hp(player)
         player.prevent_damage = 0
         player.prevent_damage_instances = 0
+        player.capped_shields.clear()
         player.death_resolved = False
 
     # Expire declarative modifiers before legacy per-turn fields are reset.
@@ -257,6 +258,7 @@ def on_end_turn(game: Game) -> None:
                 monster.current_hp = monster_max_hp(monster)
                 monster.prevent_damage = 0
                 monster.prevent_damage_instances = 0
+                monster.capped_shields.clear()
                 monster.evade_bonus = 0
                 monster.attack_bonus = 0
 

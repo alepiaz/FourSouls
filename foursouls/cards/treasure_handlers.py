@@ -77,11 +77,22 @@ def _make_control_roll(operation, options=(), category=None):
 def _make_printed_sequence(instructions):
     from pydantic import TypeAdapter
 
-    from foursouls.engine.printed_sequence import PrintedSequence
-    from foursouls.model.abilities import EffectDefinition
+    from foursouls.engine.printed_sequence import PrintedSequence, ResolutionChoice
+    from foursouls.model.abilities import ChosenPlayerSelector, EffectDefinition
+    from foursouls.model.decisions import BindingStage
 
-    definitions = TypeAdapter(tuple[EffectDefinition, ...]).validate_python(
-        instructions
+    parsed = TypeAdapter(
+        tuple[EffectDefinition | ChosenPlayerSelector, ...]
+    ).validate_python(instructions)
+    if any(
+        isinstance(step, ChosenPlayerSelector)
+        and step.stage is not BindingStage.RESOLUTION
+        for step in parsed
+    ):
+        raise ValueError("a choice among the instructions is made on resolution")
+    definitions = tuple(
+        ResolutionChoice(step) if isinstance(step, ChosenPlayerSelector) else step
+        for step in parsed
     )
     if not definitions:
         raise ValueError("an activation must have at least one instruction")

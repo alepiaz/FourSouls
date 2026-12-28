@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from foursouls.engine.continuation import Complete, Stop, StopReason, WaitForDecision
-from foursouls.engine.events import HandObserved
+from foursouls.engine.events import HandObserved, LootTransferred
 from foursouls.model.decisions import DecisionResult
 from foursouls.model.target import HandCardTarget, PlayerTarget
 from foursouls.rulesets.common.bonus_souls import claim_bonus_souls_for_seats
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from foursouls.engine.continuation import ExecutionFrame, InterruptionResult
     from foursouls.engine.game_loop import Game
     from foursouls.model.abilities import HandOperationDefinition
-    from foursouls.model.refs import PlayerId
+    from foursouls.model.refs import CardRef, PlayerId
     from foursouls.model.target import AnyTarget
 
 
@@ -38,6 +38,10 @@ def resolve_hand_operation(
     selected = targets[0] if targets else None
     if not isinstance(selected, PlayerTarget):
         return Stop(StopReason.INVALID)
+    if definition.operation == "give_to_controller":
+        return _give(frame, selected.player_id, controller, response, game)
+    if definition.operation == "steal_at_random":
+        return _steal_at_random(selected.player_id, controller, game)
     return _look_and_swap(frame, controller, selected.player_id, response, game)
 
 
@@ -61,6 +65,43 @@ def _hand_choice(
             optional=optional,
         )
     )
+
+
+def _give(
+    frame: ExecutionFrame,
+    giver: PlayerId,
+    recipient: PlayerId,
+    response: InterruptionResult | None,
+    game: Game,
+) -> Complete | WaitForDecision:
+    """``giver`` chooses one of their loot cards. A gift to oneself changes nothing."""
+    if giver == recipient:
+        return Complete(False)
+    if response is None:
+        return _hand_choice(frame, giver, giver, game)
+    if not isinstance(response, DecisionResult) or not isinstance(
+        response.target, HandCardTarget
+    ):
+        return Complete(False)
+    _transfer(giver, recipient, response.target.card_ref, game, stolen=False)
+    return Complete(True)
+
+
+def _steal_at_random(victim: PlayerId, thief: PlayerId, game: Game) -> Complete:
+    hand = game.state.get_player(victim).hand
+    if not hand or victim == thief:
+        return Complete(False)
+    _transfer(victim, thief, game.rng.choice(hand), game, stolen=True)
+    return Complete(True)
+
+
+def _transfer(
+    giver: PlayerId, recipient: PlayerId, card: CardRef, game: Game, *, stolen: bool
+) -> None:
+    game.state.get_player(giver).hand.remove(card)
+    game.state.get_player(recipient).hand.append(card)
+    game.log.append(LootTransferred(giver, recipient, card, stolen))
+    claim_bonus_souls_for_seats(game, (recipient, giver))
 
 
 def _put_on_deck(
