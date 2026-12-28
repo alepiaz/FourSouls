@@ -14,7 +14,7 @@ from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine import events as ev
 from foursouls.engine.actions import _target_label
 from foursouls.engine.controlled_effects import damage_cap, player_attack, player_max_hp
-from foursouls.engine.decision_prompts import decision_prompt
+from foursouls.engine.decision_prompts import decision_prompt, decision_purpose
 from foursouls.engine.monster_stats import (
     arena_evasion_delta,
     monster_attack,
@@ -28,7 +28,12 @@ from foursouls.model.phase import Phase
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.rolls import RollView
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
-from foursouls.model.target import AnyTarget, MonsterTarget, PlayerTarget
+from foursouls.model.target import (
+    AnyTarget,
+    MonsterTarget,
+    PlayerTarget,
+    TriggerOrderTarget,
+)
 
 if TYPE_CHECKING:
     from foursouls.cards.monsters import MonsterDef
@@ -129,6 +134,8 @@ class DecisionView:
     options: int = 0  # offered choices, without declining
     min_choices: int = 1  # 0 when it can be declined
     max_choices: int = 1  # an effect that takes several asks once for each
+    purpose: str = ""  # see decision_purpose
+    abilities: tuple[str, ...] = ()  # the ones to put in order, as offered
 
 
 @dataclass(frozen=True, slots=True)
@@ -699,6 +706,12 @@ def _decision(
         decision_prompt(game, decision),
         sum(isinstance(action.command, ChooseTarget) for action in actions),
         min_choices=0 if decision.optional else 1,
+        purpose=decision_purpose(game, decision),
+        abilities=tuple(
+            game.ability_engine.trigger_queue.get(target).context.ability_id or ""
+            for target in decision.candidates
+            if isinstance(target, TriggerOrderTarget)
+        ),
     )
 
 

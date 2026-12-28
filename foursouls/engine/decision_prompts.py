@@ -61,6 +61,12 @@ _PLAIN = {
     RollTarget: "choose a value for the roll",
 }
 
+_PAYMENTS = (
+    DecisionKind.DESTROY_PAYMENT_ITEM,
+    DecisionKind.GIVE_PAYMENT_ITEM,
+    DecisionKind.ITEM_PAYMENT_RECIPIENT,
+)
+
 
 def decision_prompt(game: Game, decision: PendingDecision) -> str:
     """Say what the owner of ``decision`` is asked to choose."""
@@ -91,6 +97,33 @@ def decision_prompt(game: Game, decision: PendingDecision) -> str:
         else _payment_text(game, decision.kind)
     )
     return f"{_card_name(decision.context.source.card_ref)}: {text}"
+
+
+def decision_purpose(game: Game, decision: PendingDecision) -> str:
+    """Name a choice whose buttons a client words itself, or return an empty text.
+
+    It is the operation on a pile, ``swap`` or ``payment``.
+    """
+    if decision.kind in _PAYMENTS:
+        return "payment"
+    waiting = game.waiting_sequence()
+    if (
+        decision.kind is not DecisionKind.TARGET
+        or waiting is None
+        or waiting[0].stack_id != decision.stack_id
+    ):
+        return ""
+    frame, sequence = waiting
+    if isinstance(sequence, RollControl):
+        return ""
+    if isinstance(sequence, RollBranches):
+        branch = sequence.rolled(frame)
+        step = branch.definition if isinstance(branch, PileInstruction) else None
+    else:
+        step = sequence.definitions[frame.cursor]
+    if isinstance(step, PileOperationEffect):
+        return step.operation
+    return "swap" if isinstance(step, HandOperationDefinition) else ""
 
 
 def _card_name(ref: CardRef) -> str:

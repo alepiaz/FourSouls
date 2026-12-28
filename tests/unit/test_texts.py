@@ -224,6 +224,23 @@ FAMILIES = {
         "shield",
         "whole_damage_shield",
     ],
+    "protection": [
+        "capped_shield",
+        "damage_cap",
+        "modify",
+        "prevent",
+        "prevent_on_roll",
+        "shield",
+        "whole_damage_shield",
+    ],
+    "decline": [
+        "look_and_bottom",
+        "payment",
+        "reorder",
+        "return_non_event_monsters",
+        "search",
+        "swap",
+    ],
     "preview": [
         f"{status}_{result}"
         for status in ("final", "provisional")

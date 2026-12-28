@@ -49,6 +49,52 @@ def card_sentences(card: CardView) -> tuple[str, ...]:
     return _loot(_LOOT_REGISTRY.get(card_id), card.instructions)
 
 
+def ability_sentence(ability_id: str) -> str:
+    """Return the sentence of an ability that triggers, or an empty text."""
+    cards = (*MONSTERS.values(), *_LOOT_REGISTRY.values(), *TREASURE_REGISTRY.values())
+    for card in cards:
+        for ability in card.abilities:
+            if ability.ability_id == ability_id:
+                rule = ability.model_dump_json(exclude_none=True, exclude_unset=True)
+                return _ability(json.loads(rule)) or ""
+    return ""
+
+
+def rolled_sentence(card_id: str | None, face: int) -> str:
+    """Say what a die rolled for a card does, or return an empty text.
+
+    It covers a card that has something for each face, a reward in cents and a
+    monster that a face protects.
+    """
+    monster = MONSTERS.get(card_id)
+    card = monster or _LOOT_REGISTRY.get(card_id)
+    if card is None:
+        return ""
+    if card.inspection_effect:
+        branches = json.loads(card.inspection_effect).get("branches", {})
+        if str(face) not in branches:
+            return text("rule.nothing") if branches else ""
+        return _effect(branches[str(face)], event=monster is not None) or ""
+    if monster is None:
+        return ""
+    if (safe := _protecting_face(monster)) is not None:
+        return text("rule.die_protects" if face == safe else "rule.die_fails")
+    return text("rule.die_reward", n=face) if monster.reward_coin_roll else ""
+
+
+def _protecting_face(monster: MonsterDef) -> int | None:
+    """Return the face that prevents damage to a monster, if a die decides it."""
+    return next(
+        (
+            effect.face
+            for ability in monster.abilities
+            for effect in ability.effects
+            if effect.type == "prevent_damage_on_roll"
+        ),
+        None,
+    )
+
+
 def coin_reward(coins: int, rolled: bool) -> str:
     if not rolled:
         return text("reward.coins", n=coins)

@@ -35,12 +35,21 @@
   <button id="again" type="button">{{page.new_game}}</button>
 </section>
 <main hidden>
+  <section id="stage" aria-label="{{page.stage}}">
+    <div id="dice" aria-hidden="true"></div>
+    <p id="now" aria-live="polite"></p>
+    <button id="skip" type="button" hidden>{{page.skip}}</button>
+  </section>
   <div id="table">
     <section id="opponents" aria-label="{{page.opponents}}"></section>
     <section id="shared" aria-label="{{page.shared}}"></section>
     <section id="own" aria-label="{{page.your_side}}"></section>
   </div>
   <aside>
+    <section aria-labelledby="happened-title">
+      <h2 id="happened-title">{{page.happened_title}}</h2>
+      <ul id="happened" tabindex="0" aria-labelledby="happened-title"></ul>
+    </section>
     <section aria-labelledby="choice-title">
       <h2 id="choice-title">{{page.choice_title}}</h2>
       <p id="hint"></p>
@@ -56,10 +65,6 @@
     <section aria-labelledby="details-title">
       <h2 id="details-title">{{page.details_title}}</h2>
       <p id="details">{{page.details_empty}}</p>
-    </section>
-    <section aria-labelledby="happened-title">
-      <h2 id="happened-title">{{page.happened_title}}</h2>
-      <ol id="happened"></ol>
     </section>
   </aside>
 </main>
