@@ -17,6 +17,8 @@ from foursouls.model.abilities import (
     GrantAttackDefinition,
     ModifyEventAmountEffect,
     MovePileTopDefinition,
+    PayHpDefinition,
+    PreventDamageDefinition,
     PreventDamageOnRollEffect,
     PreventEventEffect,
     ScheduleTurnDefinition,
@@ -83,6 +85,8 @@ from foursouls.rulesets.common.effects import (
     LoseCentsEffect,
     ModifyMonsterGroupStatsEffect,
     ModifyMonsterStatsEffect,
+    PayHpEffect,
+    PreventDamageEffect,
     QueueAbilityDamageEffect,
     ResetAttackEffect,
     ScheduleTurnEffect,
@@ -117,6 +121,8 @@ class EffectRegistry:
         self.register(ScheduleTurnDefinition, self._build_schedule_turn)
         self.register(HealDefinition, self._build_heal)
         self.register(ChangeCentsDefinition, self._build_change_cents)
+        self.register(PayHpDefinition, self._build_pay_hp)
+        self.register(PreventDamageDefinition, self._build_prevent_damage)
         self.register(KillPlayerDefinition, self._build_kill_player)
         self.register(DoubleMonsterRewardsEffect, self._build_double_monster_rewards)
         self.register(HealSourceDefinition, self._build_heal_source)
@@ -282,6 +288,17 @@ class EffectRegistry:
             raise TypeError("invalid heal definition")
         target = _single_target(context, PlayerTarget)
         return HealEffect(player_id=target.player_id, amount=definition.amount)
+
+    @staticmethod
+    def _build_pay_hp(definition, context, game) -> Effect:
+        return PayHpEffect(context.controller_id, definition.hp, game)
+
+    @staticmethod
+    def _build_prevent_damage(definition, context, game) -> Effect:
+        player = _single_target(context, PlayerTarget).player_id
+        return PreventDamageEffect(
+            player, definition.amount, game, single_instance=True
+        )
 
     @staticmethod
     def _build_change_cents(definition, context, game) -> Effect:

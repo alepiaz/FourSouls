@@ -26,6 +26,8 @@ class PlayerState:
     )  # treasures/trinkets/etc in play
     souls: List[CardRef] = field(default_factory=list)  # collected souls (bosses/bonus)
     prevent_damage_instances: int = 0
+    # Each number is a shield that prevents up to that much of one damage instance.
+    capped_shields: list[int] = field(default_factory=list)
     death_resolved: bool = False
     curses: list[CardRef] = field(default_factory=list)
     applied_max_hp_delta: int = 0

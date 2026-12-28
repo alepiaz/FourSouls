@@ -148,8 +148,9 @@ def _activation_targets(
 def _action_phase_targets(
     game: Game, target_type: str | None
 ) -> Iterator[AnyTarget | None]:
-    if target_type == "opponent_item":
-        yield from _opponent_items(game)
+    others = {"opponent_item": _opponent_items, "other_player": _other_players}
+    if target_type in others:
+        yield from others[target_type](game)
         return
     if target_type == "discard":
         yield from pile_targets(game, "discard")
@@ -163,6 +164,11 @@ def _action_phase_targets(
             monster = game.zones.monster_slots.get(idx)
             if monster is not None and not monster.is_event:
                 yield game.monster_target(idx)
+
+
+def _other_players(game: Game) -> Iterator[PlayerTarget]:
+    actor = game.priority.current()
+    return (PlayerTarget(seat) for seat in game.state.turn_order if seat != actor)
 
 
 def _opponent_items(game: Game) -> Iterator[ItemTarget]:

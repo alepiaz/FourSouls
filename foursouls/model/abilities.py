@@ -269,6 +269,20 @@ class DoubleMonsterRewardsEffect(_StrictDefinition):
     type: Literal["double_monster_rewards"] = "double_monster_rewards"
 
 
+class PreventDamageDefinition(_StrictDefinition):
+    """Prevent up to ``amount`` of the next damage instance to the chosen player."""
+
+    type: Literal["prevent_next_instance"] = "prevent_next_instance"
+    amount: int = Field(gt=0)
+
+
+class PayHpDefinition(_StrictDefinition):
+    """The controller pays HP on resolution. Without enough HP the ability stops."""
+
+    type: Literal["pay_hp"] = "pay_hp"
+    hp: int = Field(gt=0)
+
+
 class KillPlayerEffect(_StrictDefinition):
     type: Literal["kill_player"] = "kill_player"
 
@@ -348,7 +362,13 @@ class DiscardLootFromHandDefinition(_StrictDefinition):
 
 class HandOperationDefinition(_StrictDefinition):
     type: Literal["hand_operation"] = "hand_operation"
-    operation: Literal["rotate_left", "look_and_swap", "put_on_deck"]
+    operation: Literal[
+        "rotate_left",
+        "look_and_swap",
+        "put_on_deck",
+        "give_to_controller",
+        "steal_at_random",
+    ]
 
 
 class VoteToDestroyItemDefinition(_StrictDefinition):
@@ -506,6 +526,8 @@ EffectDefinition = Annotated[
     | ModifyEventAmountEffect
     | PreventEventEffect
     | PreventDamageOnRollEffect
+    | PreventDamageDefinition
+    | PayHpDefinition
     | HealEffect
     | KillPlayerEffect
     | DoubleMonsterRewardsEffect

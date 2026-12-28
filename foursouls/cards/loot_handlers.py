@@ -75,7 +75,7 @@ def _make_deal_damage_to_target(amount):
     return make_effect
 
 
-def _make_prevent_damage_to_target(amount):
+def _make_prevent_damage_to_target(amount, single_instance=False):
     def make_effect(
         controller_id, *, target, monster_slots=None, game=None, **_
     ) -> Effect:
@@ -87,7 +87,10 @@ def _make_prevent_damage_to_target(amount):
 
         if isinstance(target, PlayerTarget):
             return PreventDamageEffect(
-                player_id=target.player_id, amount=amount, game=game
+                player_id=target.player_id,
+                amount=amount,
+                game=game,
+                single_instance=single_instance,
             )
         return PreventDamageToMonsterEffect(
             slot_index=target.slot_index,
@@ -95,6 +98,7 @@ def _make_prevent_damage_to_target(amount):
             monster_slots=monster_slots,
             target=target,
             game=game,
+            single_instance=single_instance,
         )
 
     return make_effect

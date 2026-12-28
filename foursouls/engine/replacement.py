@@ -18,12 +18,14 @@ from foursouls.engine.continuation import (
     WaitForChild,
     WaitForDecision,
 )
+from foursouls.engine.controlled_effects import damage_cap
 from foursouls.engine.dice import place_roll
 from foursouls.engine.events import (
     CardsWouldBeDrawn,
     CardWouldBeDestroyed,
     CoinsWouldBeGained,
     CoinsWouldBeLost,
+    DamageUse,
     DamageWouldBeDealt,
     Event,
     MonsterDeathWouldOccur,
@@ -36,6 +38,7 @@ from foursouls.model.abilities import (
     AbilityContext,
     AbilityInstance,
     AbilityKind,
+    AbilitySource,
     ModifyEventAmountEffect,
     PreventDamageOnRollEffect,
     PreventEventEffect,
@@ -43,6 +46,7 @@ from foursouls.model.abilities import (
 from foursouls.model.decisions import DecisionResult, PendingDecision
 from foursouls.model.effects import Effect
 from foursouls.model.game_state import GameState
+from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import PlayerId
 from foursouls.model.rolls import RollCategory
 from foursouls.model.stack_metadata import StackKind
@@ -52,7 +56,6 @@ if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
     from foursouls.engine.stack import StackItem
     from foursouls.model.monster_in_play import MonsterInPlay
-    from foursouls.model.player_state import PlayerState
 
 
 _WHOLE_DAMAGE_SHIELD = "prevent next damage instance"
@@ -63,7 +66,18 @@ class WholeDamageShield:
     recipient: PlayerState | MonsterInPlay
 
 
-ReplacementCandidate = tuple[AbilityInstance, AbilityContext] | WholeDamageShield
+@dataclass(frozen=True, slots=True)
+class LimitedDamageShield:
+    """A shield that can leave some of the damage: for one instance, or the pool."""
+
+    recipient: PlayerState | MonsterInPlay
+    limit: int
+    pooled: bool = False
+
+
+ReplacementCandidate = (
+    tuple[AbilityInstance, AbilityContext] | WholeDamageShield | LimitedDamageShield
+)
 
 
 def _rolled_prevention(
@@ -76,25 +90,51 @@ def _rolled_prevention(
     return None
 
 
-def _whole_damage_shield(
+def _damage_recipient(
     event: DamageWouldBeDealt, game: Game
-) -> WholeDamageShield | None:
+) -> PlayerState | MonsterInPlay | None:
     if event.target_player_id is not None:
-        recipient = game.state.get_player(event.target_player_id)
-        return (
-            WholeDamageShield(recipient) if recipient.prevent_damage_instances else None
-        )
+        return game.state.get_player(event.target_player_id)
     zones = game.zones
     if zones is None or event.target_monster_slot is None:
         return None
     monster = zones.monster_slots.get(event.target_monster_slot)
-    if (
-        monster is None
-        or monster.card_ref != event.target_card_ref
-        or not monster.prevent_damage_instances
-    ):
+    if monster is None or monster.card_ref != event.target_card_ref:
         return None
-    return WholeDamageShield(monster)
+    return monster
+
+
+def _whole_damage_shield(
+    event: DamageWouldBeDealt, game: Game
+) -> WholeDamageShield | None:
+    recipient = _damage_recipient(event, game)
+    if recipient is None or not recipient.prevent_damage_instances:
+        return None
+    return WholeDamageShield(recipient)
+
+
+def _limited_damage_shields(
+    event: DamageWouldBeDealt, game: Game
+) -> dict[str, LimitedDamageShield]:
+    """List the capped shields and, only beside them, the pool.
+
+    A capped shield applies once and loses what it does not use, so its place
+    before or after the pool matters. Equal shields are one choice.
+    """
+    recipient = _damage_recipient(event, game)
+    if recipient is None or not recipient.capped_shields:
+        return {}
+    shields = {
+        f"prevent up to {limit} of the next damage instance": LimitedDamageShield(
+            recipient, limit
+        )
+        for limit in recipient.capped_shields
+    }
+    if pool := recipient.prevent_damage:
+        shields[f"prevent the next {pool} damage"] = LimitedDamageShield(
+            recipient, pool, pooled=True
+        )
+    return shields
 
 
 class ReplacementPipelineError(ValueError):
@@ -108,6 +148,8 @@ class DamageReplacementResult:
     prevented: bool
     applied_ability_ids: tuple[str, ...]
     applied_abilities: tuple[AbilityInstance, ...] = ()
+    # One for each applied ID that is not an ability, in the same order.
+    shield_uses: tuple[DamageUse, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,6 +196,7 @@ class AmountReplacementProgress(Generic[ProposalT]):
     prevented: bool = False
     pending_prevention: tuple[AbilityInstance, int] | None = None
     applied_abilities: list[AbilityInstance] = field(default_factory=list)
+    shield_uses: list[DamageUse] = field(default_factory=list)
     original_amount: int = field(init=False)
 
     def __post_init__(self) -> None:
@@ -166,24 +209,27 @@ class AmountReplacementProgress(Generic[ProposalT]):
             prevented=self.prevented,
             applied_ability_ids=tuple(self.applied),
             applied_abilities=tuple(self.applied_abilities),
+            shield_uses=tuple(self.shield_uses),
         )
 
     def candidates(self, game: Game) -> dict[str, ReplacementCandidate]:
-        if self.current.amount <= 0 or self.prevented or not self.remaining:
+        if self.current.amount <= 0 or self.prevented:
             return {}
-        candidates: dict[str, ReplacementCandidate] = {
-            ability.instance_id: (ability, context)
-            for ability, context in self.pipeline._matching(
-                _proposal_event(self.current), game
+        candidates: dict[str, ReplacementCandidate] = {}
+        if self.remaining:
+            candidates.update(
+                (ability.instance_id, (ability, context))
+                for ability, context in self.pipeline._matching(
+                    _proposal_event(self.current), game
+                )
+                if ability.instance_id in self.remaining
             )
-            if ability.instance_id in self.remaining
-        }
-        if isinstance(self.current, DamageWouldBeDealt) and (
-            _WHOLE_DAMAGE_SHIELD in self.remaining
-        ):
-            shield = _whole_damage_shield(self.current, game)
-            if shield is not None:
-                candidates[_WHOLE_DAMAGE_SHIELD] = shield
+        if isinstance(self.current, DamageWouldBeDealt):
+            if _WHOLE_DAMAGE_SHIELD in self.remaining:
+                shield = _whole_damage_shield(self.current, game)
+                if shield is not None:
+                    candidates[_WHOLE_DAMAGE_SHIELD] = shield
+            candidates.update(_limited_damage_shields(self.current, game))
         return candidates
 
     def advance_order(
@@ -253,9 +299,14 @@ class AmountReplacementProgress(Generic[ProposalT]):
         if isinstance(candidate, WholeDamageShield):
             candidate.recipient.prevent_damage_instances -= 1
             self.remaining.remove(_WHOLE_DAMAGE_SHIELD)
-            self.applied.append(_WHOLE_DAMAGE_SHIELD)
+            self._record_shield(
+                DamageUse("whole_damage_shield", 1), _WHOLE_DAMAGE_SHIELD
+            )
             self.current = replace(self.current, amount=0)
             self.prevented = True
+            return None
+        if isinstance(candidate, LimitedDamageShield):
+            self._apply_limited_shield(candidate)
             return None
         ability, context = candidate
         self.remaining.remove(ability.instance_id)
@@ -283,6 +334,26 @@ class AmountReplacementProgress(Generic[ProposalT]):
             self.applied.append(ability.instance_id)
             self.applied_abilities.append(ability)
         return None
+
+    def _record_shield(self, use: DamageUse, key: str | None = None) -> None:
+        self.applied.append(key or use.kind)
+        self.shield_uses.append(use)
+
+    def _apply_limited_shield(self, shield: LimitedDamageShield) -> None:
+        recipient, amount = shield.recipient, self.current.amount
+        # A cap on each instance counts first, as it does when damage is committed.
+        cap = damage_cap(recipient) if isinstance(recipient, PlayerState) else 0
+        if 0 < cap < amount:
+            self._record_shield(DamageUse("damage_cap", cap))
+            amount = cap
+        prevented = min(amount, shield.limit)
+        if shield.pooled:
+            recipient.prevent_damage -= prevented
+            self._record_shield(DamageUse("shield", prevented))
+        else:
+            recipient.capped_shields.remove(shield.limit)
+            self._record_shield(DamageUse("capped_shield", shield.limit))
+        self.current = replace(self.current, amount=amount - prevented)
 
     def apply_default_order(self, game: Game) -> None:
         while candidates := self.candidates(game):
@@ -495,27 +566,49 @@ def _needs_damage_sequence(
     )
 
 
+def _order_context(
+    candidates: dict[str, ReplacementCandidate],
+    item: StackItem,
+    proposal: DamageWouldBeDealt,
+    game: Game,
+) -> AbilityContext | None:
+    """Take the context of an ability, or a card of the damage for shields alone.
+
+    An attack that hits has no source card, so its context names the monster hit.
+    """
+    for candidate in candidates.values():
+        if isinstance(candidate, tuple):
+            return candidate[1]
+    source = (
+        item.metadata.source_ref or proposal.source_card_ref or proposal.target_card_ref
+    )
+    if source is None or not _limited_damage_shields(proposal, game):
+        return None
+    return AbilityContext(
+        "damage_shields",
+        AbilitySource(source, "damage", "damage_shields"),
+        item.controller_id,
+        ability_id="damage_shields",
+        active_player_id=game.state.active_player_id,
+    )
+
+
 def prepare_damage_resolution(item: StackItem, game: Game) -> StackItem:
     if item.metadata.kind not in (StackKind.COMBAT_DAMAGE, StackKind.ABILITY_DAMAGE):
         return item
     damage = item.effect
     if not isinstance(damage, ReplaceableDamage) or not damage.validate(game.state):
         return item
-    if not game.event_dispatcher.subscriptions_for(DamageWouldBeDealt):
-        return item
     proposal = damage.damage_proposal()
+    shields = _limited_damage_shields(proposal, game)
+    if not shields and not game.event_dispatcher.subscriptions_for(DamageWouldBeDealt):
+        return item
     progress = game.replacements.begin_damage(proposal, game)
     candidates = progress.candidates(game)
-    if not _needs_damage_sequence(candidates, len(progress.remaining)):
+    possible = len(progress.remaining) + len(shields)
+    if not _needs_damage_sequence(candidates, possible):
         return item
-    first = next(
-        (
-            candidate[1]
-            for candidate in candidates.values()
-            if isinstance(candidate, tuple)
-        ),
-        None,
-    )
+    first = _order_context(candidates, item, proposal, game)
     if first is None:
         return item
     game.log.append(proposal)

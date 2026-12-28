@@ -82,16 +82,71 @@ GODHEAD:
 
 # ── Stub items (effects implemented in future sprints) ───────────────────────
 
-# Base Game V2. Only the Guppy classification is implemented here.
-# https://foursouls.com/cards/b2-guppys_head/
+# Base Game V2: https://foursouls.com/cards/b2-guppys_head/
+# "[Tap] Choose a player. That player gives you a loot card." The giver chooses
+# the card. Choosing yourself is legal and does nothing.
 GUPPYS_HEAD:
   name: Guppy's Head
   is_guppy: true
+  activations:
+    - ability_id: guppys_head_give
+      description: Choose a player. That player gives you a loot card.
+      costs: [{type: tap_source}]
+      target_type: player
+      effect:
+        type: printed_sequence
+        instructions:
+          - {type: hand_operation, operation: give_to_controller}
 
-# https://foursouls.com/cards/b2-guppys_paw/
+# Base Game V2: https://foursouls.com/cards/b2-guppys_paw/
+# "[Tap] Pay 1 [HP]. If you do, choose a player. Prevent the next instance of up
+# to 2 damage they would take this turn." The HP is paid on resolution, so it is
+# not a cost of the activation, and the player is chosen after it.
 GUPPYS_PAW:
   name: Guppy's Paw
   is_guppy: true
+  activations:
+    - ability_id: guppys_paw_prevent
+      description: >-
+        Pay 1 HP. If you do, choose a player. Prevent the next instance of up to
+        2 damage they would take this turn.
+      costs: [{type: tap_source}]
+      effect:
+        type: printed_sequence
+        instructions:
+          - {type: pay_hp, hp: 1}
+          - {type: chosen_player, stage: resolution}
+          - {type: prevent_next_instance, amount: 2}
+
+# Base Game V2: https://foursouls.com/cards/b2-boomerang/
+# "[Tap] Choose another player. Steal a loot card from them at random."
+BOOMERANG:
+  name: Boomerang
+  activations:
+    - ability_id: boomerang_steal
+      description: Choose another player. Steal a loot card from them at random.
+      costs: [{type: tap_source}]
+      target_type: other_player
+      effect:
+        type: printed_sequence
+        instructions:
+          - {type: hand_operation, operation: steal_at_random}
+
+# Base Game V2: https://foursouls.com/cards/b2-tarot_cloth/
+# "Each time a player rolls a 4, they must give you a loot card." Any final roll
+# of 4, attack or not. The roller chooses the card.
+TAROT_CLOTH:
+  name: Tarot Cloth
+  abilities:
+    - ability_id: tarot_cloth_give
+      kind: triggered
+      trigger: {type: event, event_type: RollFinalized}
+      conditions:
+        - {type: roll_equals, value: 4}
+      targets:
+        - {type: triggering_player}
+      effects:
+        - {type: hand_operation, operation: give_to_controller}
 
 # Base Game V2: https://foursouls.com/cards/b2-sleight_of_hand/
 # "[Tap] Look at the top 5 cards of a deck. Put them back in any order." The deck

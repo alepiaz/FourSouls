@@ -20,7 +20,12 @@ from foursouls.cards.treasures import DRY_BABY, TREASURE_REGISTRY
 from foursouls.cli.render import render_event, render_inspection
 from foursouls.engine import events as ev
 from foursouls.engine.continuation import StopReason
-from foursouls.engine.observation import _PUBLIC_EVENTS, HiddenDraw, _card
+from foursouls.engine.observation import (
+    _PUBLIC_EVENTS,
+    HiddenDraw,
+    HiddenLootTransfer,
+    _card,
+)
 from foursouls.engine.rng import RNG
 from foursouls.gui import web
 from foursouls.gui.scene import Scene, draw
@@ -210,6 +215,7 @@ FAMILIES = {
         "combat_ended",
     ],
     "shield": [
+        "capped_shield",
         "damage_cap",
         "modify",
         "prevent",
@@ -379,6 +385,13 @@ EVENTS = [
         ),
         "Fly (position 1) is protected from the next instance of damage this turn",
     ),
+    (
+        ev.CappedPreventionGranted(PlayerTarget(A), 2),
+        "Ann is protected from up to 2 of the next instance of damage this turn",
+    ),
+    (ev.HpPaid(A, 1), "Ann pays 1 HP"),
+    (ev.LootTransferred(A, B, COIN, False), "Ann gives A Penny! to Bob"),
+    (HiddenLootTransfer(A, B, True), "Bob steals a loot card from Ann"),
     (ev.MonsterEnteredActiveSlot(1, FLY_CARD), "Fly (position 2) enters play"),
     (
         ev.EventEntered(0, CardRef(InstanceId("e"), CardId("CURSED_CHEST")), "x"),
@@ -450,7 +463,13 @@ def test_no_public_event_shows_its_internal_name():
         if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "isinstance":
             places = ast.walk(node.args[1])
         told |= {place.attr for place in places if isinstance(place, ast.Attribute)}
-    private = (ev.CardDrawn, ev.DecisionCompleted, ev.PileObserved, ev.HandObserved)
+    private = (
+        ev.CardDrawn,
+        ev.DecisionCompleted,
+        ev.HandObserved,
+        ev.LootTransferred,
+        ev.PileObserved,
+    )
     assert {kind.__name__ for kind in (*_PUBLIC_EVENTS, *private)} <= told
 
 

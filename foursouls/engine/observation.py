@@ -72,6 +72,7 @@ class PlayerView:
     soul_total: int
     prevent_damage_instances: int = 0
     curses: tuple[CardView, ...] = ()
+    capped_shields: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +101,7 @@ class MonsterView:
     modifiers: tuple[ModifierView, ...]
     prevent_damage_instances: int = 0
     reward_coin_roll: bool = False
+    capped_shields: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -216,6 +218,13 @@ class HiddenDraw(ev.Event):
     loot_reward: bool
 
 
+@dataclass(frozen=True, slots=True)
+class HiddenLootTransfer(ev.Event):
+    giver_id: PlayerId
+    recipient_id: PlayerId
+    stolen: bool
+
+
 # Deliberately enumerate public producers. New event types start private.
 _PUBLIC_EVENTS = (
     ev.GameSetupCompleted,
@@ -245,6 +254,8 @@ _PUBLIC_EVENTS = (
     ev.CoinsLost,
     ev.DestructionCommitted,
     ev.PreventionGranted,
+    ev.CappedPreventionGranted,
+    ev.HpPaid,
     ev.CoinsSpent,
     ev.AttackDeclared,
     ev.CombatEntered,
@@ -281,6 +292,13 @@ def _visible_events(
                 event
                 if visible
                 else HiddenDraw(event.player_id, event.source == "monster_kill_loot")
+            )
+        elif isinstance(event, ev.LootTransferred):
+            giver, recipient = event.giver_id, event.recipient_id
+            events.append(
+                event
+                if viewer in (giver, recipient)
+                else HiddenLootTransfer(giver, recipient, event.stolen)
             )
         elif _visible_private_event(event, viewer):
             events.append(event)
@@ -445,6 +463,7 @@ def _player(game: Game, player: PlayerState) -> PlayerView:
         ),
         soul_total=game.soul_total(player.player_id),
         prevent_damage_instances=player.prevent_damage_instances,
+        capped_shields=tuple(player.capped_shields),
     )
 
 
@@ -486,6 +505,7 @@ def _monster(
         ),
         prevent_damage_instances=monster.prevent_damage_instances,
         reward_coin_roll=monster.reward_coin_roll,
+        capped_shields=tuple(monster.capped_shields),
     )
 
 

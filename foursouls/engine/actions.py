@@ -211,7 +211,7 @@ def _trigger_name(game: Game, target: TriggerOrderTarget) -> str:
 def _replacement_name(game: Game, target: ReplacementOrderTarget) -> str:
     ability = game.event_dispatcher.ability_instance(target.ability_instance_id)
     if ability is None:
-        # The built-in whole-instance shield is keyed by its readable rule text.
+        # The built-in shields are keyed by their readable rule text.
         return target.ability_instance_id
     words = ability.definition.ability_id.replace("_", " ")
     return f"{pretty_name(ability.source.card_ref.card_id)}: {words}"

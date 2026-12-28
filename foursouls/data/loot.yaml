@@ -55,6 +55,17 @@ DIME:
     type: deal_damage_to_target
     amount: 3
 
+# Base Game V2: https://foursouls.com/cards/b2-v_the_hierophant/
+# "Choose a player or monster. Prevent the next instance of up to 2 damage they
+# would take this turn."
+V_THE_HIEROPHANT:
+  requires_target: true
+  allows_monster_target: true
+  effect:
+    type: prevent_damage_to_target
+    amount: 2
+    single_instance: true
+
 # ── Runes ─────────────────────────────────────────────────────────────────────
 
 # Base Game V2: https://foursouls.com/cards/b2-blank_rune/

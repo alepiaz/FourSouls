@@ -286,13 +286,40 @@ By maintainer decision the pack has two parts. The first one gives the starting 
 
 Dinga has 3 HP and no longer 1. Boom Fly needs a 4 and no longer a 2, and hurts everyone when it dies. So the games of the batches are longer, and those of the combat bot, which never buys or plays loot, reach the cap more often. Every capped game ends in a win when it goes on. All the games of the trial deck change also because its monster deck has three more cards.
 
-**Limits.** No profile holds a Guppy item, because Guppy's Head and Guppy's Paw have no effect yet. So in these games a 6 of Cursed Chest only shuffles the treasure deck. The tests put the two cards in the deck. The [third pack](ROADMAP.md#r26--card-pack-3) gives them their effects.
+**Limits.** No demo deck holds a Guppy item, so there a 6 of Cursed Chest only shuffles the treasure deck. The trial deck holds two since the [third pack](#r26-card-pack-3).
 
 [Acceptance](tests/acceptance/test_r26_card_pack_2_corrections.py)
 
+### R26 card pack 3
+
+By maintainer decision the pack has two parts. The first one completes five designs: Guppy's Head, Guppy's Paw, V. The Hierophant, Tarot Cloth and Boomerang.
+
+| Change | Where |
+|---|---|
+| Two new hand operations. With `give_to_controller` the giver chooses one of their loot cards. With `steal_at_random` the seeded RNG of the game does. | [hand_operations.py](foursouls/engine/hand_operations.py) |
+| The event `LootTransferred` names the card for its two players only. The others see `HiddenLootTransfer`, with the two players and no card. | [events.py](foursouls/engine/events.py), [observation.py](foursouls/engine/observation.py) |
+| An item can target `other_player`, everyone but the player who activates it. | [items.py](foursouls/rulesets/common/items.py) |
+| The instruction `pay_hp` takes HP on resolution. A printed sequence can ask for a player after it. Without enough HP the ability stops there, which is the "if you do". | [effects.py](foursouls/rulesets/common/effects.py), [treasure_handlers.py](foursouls/cards/treasure_handlers.py) |
+| `capped_shields` is a list of shields on a player or a monster. Each one prevents up to its number of one damage instance and is then gone. They end with the turn, and everyone sees them. | [replacement.py](foursouls/engine/replacement.py), [resources.py](foursouls/rulesets/common/resources.py) |
+
+**Declared interpretations** ([extended rulebook](https://foursouls.com/rules/extended-rulebook/)):
+
+- **Who chooses the card.** A player who gives a card chooses it, so the player of Guppy's Head never sees the hand. Nobody can refuse, for Tarot Cloth too.
+- **Oneself and empty hands.** Guppy's Head can name its own player, and Tarot Cloth sees the 4 of its owner. A gift to oneself changes nothing, so nothing is asked. A player without loot cards gives nothing.
+- **Tarot Cloth** reads the final result of every roll, attack or not.
+- **Guppy's Paw.** The payment is not a cost of the activation, so a cancelled ability pays nothing. It is not damage either: no shield stops it and nothing that listens to damage sees it. A player can pay their last HP. They still choose who is protected, and then they die. A player who has died in response has no HP to pay, so nothing is prevented.
+- **"The next instance of up to 2 damage"** is any next instance. The shield prevents at most 2 of it and the rest is dealt. A hit of 1 uses the whole shield.
+- **Several preventions.** Each one applies once to the same damage, and who would take it chooses the order. For a monster the active player does, also when an attack hits it. So with a shield for up to 2 and a Soul Heart, a player can save the one they prefer. Equal shields apply one after the other without a question. The cap of Dry Baby counts first, which is always the best order for its player.
+
+**What changes in play.** Nothing in the demo decks: both panels, the reference batches and the exposure pilot are identical. The [trial deck](#r26-trial-deck) has the five cards, so all its games change: 99 wins and 1 cap as before, with 208,607 commands instead of 203,920. In the 100 games the bots play V. The Hierophant 76 times, Tarot Cloth moves 50 loot cards, and a 6 of Cursed Chest finds a Guppy item 9 times. A test plays one of these games to the end.
+
+**Limits.** The scoring bot never taps the three items, because their abilities have an ID of their own. It plays V. The Hierophant when attack damage waits on the stack, and counts these shields when it prices a fight. It gives the card that is worth the least cents. Without a shield of this kind, the game still applies a shield for a whole instance before a Soul Heart, without a question.
+
+[Acceptance](tests/acceptance/test_r26_card_pack_3.py)
+
 ### R26 card coverage
 
-One number says how much of Base Game V2 is in the game, like code coverage. On 28 December 2026 it is **114 of 287 designs, 39.7%**. It was 108 when the command was added, with a test-only change.
+One number says how much of Base Game V2 is in the game, like code coverage. On 28 December 2026 it is **119 of 287 designs, 41.5%**. It was 108 when the command was added, with a test-only change.
 
 | Part | Where |
 |---|---|
@@ -300,8 +327,8 @@ One number says how much of Base Game V2 is in the game, like code coverage. On 
 | The command that prints the number and the missing designs, and checks the list | [card_coverage.py](scripts/card_coverage.py) |
 | The tests of the command and of the list | [test_card_coverage.py](tests/unit/test_card_coverage.py) |
 
-- **Registered cards.** There are 130. The list links 122 of them to a design. The other 8 are cards of other sets, or have no official page.
-- **In the game, not complete.** 8 designs: Guppy's Head and Guppy's Paw without an effect, Cain, two 3+ player cards (Razor Blade, Remote Detonator) and the three bonus souls. The list gives the reason for each.
+- **Registered cards.** There are 133. The list links 125 of them to a design. The other 8 are cards of other sets, or have no official page.
+- **In the game, not complete.** 6 designs: Cain, two 3+ player cards (Razor Blade, Remote Detonator) and the three bonus souls. The list gives the reason for each.
 - **Maintainer decisions of 27 December 2026.** Conjoined Fatty counts. A 3+ player card counts when setup removes it from a game of two. A bonus soul counts when it is settled who claims it if two players qualify together. A character counts when its starting item does. Mega Fatty, Keeper Head and Scolex counted although they reacted to any damage they dealt, because they only ever deal combat damage. Now they [name it](#r26-card-pack-2).
 - **How the start was checked.** Titles, stats and rewards of the linked cards were compared with their official pages. Then trials outside the repository changed the loot, treasure and monster files, one value or one condition of a counted card at a time, and ran only the tests that the list names for it. They did not cover every event and target: for ten cards the list left out a test of a part of the ability, such as who pays when a roll is made on another player's turn. Those tests existed and are now in the list. On the ten cards 53 trials then changed the numbers, faces, events, targets and effects, and the named tests noticed 48. The other five change no game: the check that a roll monster is in its slot, on four cards, and Famine's target when it names the killer, because the engine records the active player as the killer. The first trials found missing tests, so there are [new ones](tests/acceptance/test_card_sentences.py): one for the printed stats and reward of all counted monsters, 45 then and 47 now, and some for the limits of an ability, such as a monster that must react only to its own death.
 - **In CI.** The unit tests fail in the `pytest` and `static-and-coverage` jobs when a counted card or a whole test function disappears. They also fail when a counted monster leaves the test of the stats and rewards. The `pytest` job also prints the number, which takes about a second locally.
@@ -310,26 +337,26 @@ One number says how much of Base Game V2 is in the game, like code coverage. On 
 
 ### R26 trial deck
 
-`base-game-v2-trial` is a [game profile](#r234-and-r18-game-profiles) with the complete Base Game V2 designs and no other card: 113 of the 287, so it is partial. Only Sleight of Hand waits for its character. A person chooses it at the start, in the CLI or in the page. The demo deck stays the default there, and diagnostics and batches keep their own.
+`base-game-v2-trial` is a [game profile](#r234-and-r18-game-profiles) with the complete Base Game V2 designs and no other card: 118 of the 287, so it is partial. Only Sleight of Hand waits for its character. A person chooses it at the start, in the CLI or in the page. The demo deck stays the default there, and diagnostics and batches keep their own.
 
 | Part | Cards |
 |---|---|
-| Loot | 42 cards of 18 designs. 24 are coins |
-| Treasures | 25, one of each |
+| Loot | 43 cards of 19 designs. 24 are coins |
+| Treasures | 29, one of each |
 | Monster deck | 60, one of each: 47 monsters, 9 events and 4 curses |
 | Characters | Isaac, Maggy, Judas, Lilith and Eve, with their starting items |
 | Start | 3¢, three loot cards, two shop slots, two monster slots |
 
-- **Copies.** The maintainer chose them on 27 December 2026, and one each for Boom Fly, Dinga and Cursed Chest on 28 December. They are not the official distribution, and the deck is not balanced.
+- **Copies.** The maintainer chose them on 27 December 2026, and one each for the new cards of the second and third pack on 28 December. They are not the official distribution, and the deck is not balanced.
 - **Only complete cards.** A test compares the profile with the [card coverage](#r26-card-coverage) in both directions. The only card that may be missing is a starting item whose character is not complete. So a card pack that completes a design [adds it here too](CODE_QUALITY.md#card-coverage).
 - **Characters.** Each person chooses one, and no two seats share it. The seed draws those of the bots among the others, with an RNG of its own, so the choice changes no shuffle. `build_game(..., characters=...)` does the same from code. A saved game keeps the characters.
 - **Texts.** Every card of the deck has [sentences](#r273-5-texts-of-the-cards-and-of-the-page), and none shows rule data.
 
-**Games.** Master seed 0, games 0–99, scoring bot on both seats, 4,000-command cap: 99 wins (P1 51, P2 48), one cap, no errors, 203,920 commands, at least 641 for each game. Game 14 reaches the cap, and ends in a win after 4,046 commands. The SHA-256 of `games.jsonl` is `6d3789106ae902043a3bc95f5dfa5916361342de8cbcf853e97727d42d14f74c`. Measured on 28 December 2026, after the [second card pack](#r26-card-pack-2). With three seats, 25 games of 25 were won, with a median of 3,546 commands. With four seats, 15 of 15 were won, with a median of 5,569. The longest needed 8,517. By seat these games deal Isaac, Maggy, Judas and Lilith, so Eve is in none of them. With Eve against Isaac, game seeds 0–19 were all won, in 618–3,121 commands. Nothing here measures the strength of a card.
+**Games.** Master seed 0, games 0–99, scoring bot on both seats, 4,000-command cap: 99 wins (P1 55, P2 44), one cap, no errors, 208,607 commands, at least 632 for each game. Game 75 reaches the cap, and ends in a win after 6,994 commands. The SHA-256 of `games.jsonl` is `038c5b5da74f1dd8ac2c20a1f983e6a88c17f2650a37bae7d7a90d8818bf617d`. Measured on 28 December 2026, after the first part of the [third card pack](#r26-card-pack-3). With three seats, 25 games of 25 were won, with a median of 3,768 commands. With four seats, 15 of 15 were won, with a median of 5,202. The longest needed 14,059. By seat these games deal Isaac, Maggy, Judas and Lilith, so Eve is in none of them. With Eve against Isaac, game seeds 0–19 were all won, in 945–3,628 commands. Nothing here measures the strength of a card.
 
 **Limits.**
 
-- The scoring bot does not read many of these cards. In the 100 games it never played I. The Magician, and never activated Chaos, Decoy, Godhead, Lucky Foot, Mini Mush, No!, Sack Head or Spoon Bender, although it had them.
+- The scoring bot does not read many of these cards. In the 100 games it never played I. The Magician, and never activated Boomerang, Chaos, Decoy, Godhead, Guppy's Head, Guppy's Paw, Lucky Foot, Mini Mush, No!, Sack Head or Spoon Bender, although it had them.
 - The deck has twelve souls. With four seats all of them can be taken while nobody has four. The game then goes on until a card makes a player destroy a soul, such as Wizoob or Curse of Loss.
 - A change to the profile makes older saves unusable, like any change to the package.
 - `--two-people` in the page still plays the demo deck.
@@ -1626,7 +1653,7 @@ The rules that depend on this zone:
 - ❌ Not implemented. No `is_ambush` flag, no "place in monster slot and force additional attack" logic. [Hard] — requires covered-in-slot support (see Game Zones section) plus a mechanism to grant an additional forced attack against the newly placed monster.
 
 **Guppy**
-- R22.3 candidate: the threshold evaluator counts controlled treasures and registered trinkets tagged `is_guppy`. Item acquisition and atomic transfer call the evaluator. R22.4 registers the printed Guppy classification for Guppy’s Head and Guppy’s Paw in production YAML. Public-command acceptance covers acquisition and Decoy exchange with those two card IDs, including immediate victory at four souls. Their activated abilities remain in R26.
+- R22.3 candidate: the threshold evaluator counts controlled treasures and registered trinkets tagged `is_guppy`. Item acquisition and atomic transfer call the evaluator. R22.4 registers the printed Guppy classification for Guppy’s Head and Guppy’s Paw in production YAML. Public-command acceptance covers acquisition and Decoy exchange with those two card IDs, including immediate victory at four souls. Their activated abilities came with the [third card pack](#r26-card-pack-3).
 
 - R22.6 exit coverage checks that Curse of Loss destroys a soul before the death penalty and leaves play once for either trigger order. After the cursed player loses Soul of Greed, the other player resolves a coin loot at 24¢ and reaches 25¢ without receiving the retired soul. [Curse lifecycle](tests/acceptance/test_curse_lifecycle.py) and [bonus soul acceptance](tests/acceptance/test_bonus_soul_claims.py).
 

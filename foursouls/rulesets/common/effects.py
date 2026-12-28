@@ -22,6 +22,7 @@ from foursouls.engine.events import (
     DamageOutcome,
     DamageUse,
     DamageWouldBeDealt,
+    HpPaid,
     PreventionWouldBeGranted,
 )
 from foursouls.engine.monster_stats import monster_max_hp
@@ -117,10 +118,11 @@ def replacement_use(ability: AbilityInstance) -> DamageUse | None:
 
 def _replacement_uses(replaced: DamageReplacementResult) -> Iterator[DamageUse]:
     abilities = {ability.instance_id: ability for ability in replaced.applied_abilities}
+    shields = iter(replaced.shield_uses)
     for key in replaced.applied_ability_ids:
         ability = abilities.get(key)
-        if ability is None:  # the whole-damage shield has no ability
-            yield DamageUse("whole_damage_shield", 1)
+        if ability is None:  # a shield or a cap has no ability of its own
+            yield next(shields)
         elif (use := replacement_use(ability)) is not None:
             yield use
 
@@ -336,6 +338,22 @@ class HealEffect:
 
 
 @dataclass(frozen=True, slots=True)
+class PayHpEffect:
+    """Pay HP while an ability resolves. It is not damage, so nothing prevents it."""
+
+    player_id: PlayerId
+    amount: int
+    game: Game
+
+    def validate(self, ctx: GameState) -> bool:
+        return ctx.get_player(self.player_id).hp >= self.amount
+
+    def apply(self, ctx: GameState) -> None:
+        ctx.get_player(self.player_id).hp -= self.amount
+        self.game.log.append(HpPaid(self.player_id, self.amount))
+
+
+@dataclass(frozen=True, slots=True)
 class KillPlayerEffect:
     player_id: PlayerId
 
@@ -492,6 +510,7 @@ class PreventDamageEffect:
 
     game: Game | None = None
     entire_instance: bool = False
+    single_instance: bool = False
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return True
@@ -504,7 +523,10 @@ class PreventDamageEffect:
             return None
         return (
             PreventionWouldBeGranted(
-                PlayerTarget(self.player_id), self.amount, self.entire_instance
+                PlayerTarget(self.player_id),
+                self.amount,
+                self.entire_instance,
+                self.single_instance,
             ),
             self.player_id,
         )
@@ -519,6 +541,7 @@ class PreventDamageEffect:
             amount,
             self.game,
             entire_instance=self.entire_instance,
+            single_instance=self.single_instance,
             replace_amount=replace_amount,
         )
 
@@ -867,6 +890,7 @@ class PreventDamageToMonsterEffect:
 
     game: Game | None = None
     entire_instance: bool = False
+    single_instance: bool = False
 
     def validate(self, ctx: GameState) -> bool:  # noqa: ARG002
         return (self.target or MonsterTarget(self.slot_index)).matches(
@@ -884,6 +908,7 @@ class PreventDamageToMonsterEffect:
                 self.target or MonsterTarget(self.slot_index),
                 self.amount,
                 self.entire_instance,
+                self.single_instance,
             ),
             self.game.state.active_player_id,
         )
@@ -900,6 +925,7 @@ class PreventDamageToMonsterEffect:
                 amount,
                 self.game,
                 entire_instance=self.entire_instance,
+                single_instance=self.single_instance,
                 replace_amount=replace_amount,
             )
 

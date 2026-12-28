@@ -321,6 +321,24 @@ class CoinsWouldBeLost(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class HpPaid(Event):
+    """A player paid HP, which is not damage."""
+
+    player_id: PlayerId
+    amount: int
+
+
+@dataclass(frozen=True, slots=True)
+class LootTransferred(Event):
+    """A loot card went from a hand to another. Only its two players see it."""
+
+    giver_id: PlayerId
+    recipient_id: PlayerId
+    card_ref: CardRef
+    stolen: bool
+
+
+@dataclass(frozen=True, slots=True)
 class CoinsLost(Event):
     player_id: PlayerId
     amount: int
@@ -332,6 +350,7 @@ class PreventionWouldBeGranted(Event):
     target: PlayerTarget | MonsterTarget
     amount: int
     entire_instance: bool = False
+    single_instance: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -339,6 +358,14 @@ class PreventionGranted(Event):
     target: PlayerTarget | MonsterTarget
     amount: int
     entire_instance: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class CappedPreventionGranted(Event):
+    """A shield for one damage instance, which prevents up to ``limit`` of it."""
+
+    target: PlayerTarget | MonsterTarget
+    limit: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -468,8 +495,9 @@ class DamageUse:
 
     ``kind`` uses the combat preview's shield kinds. ``amount`` is the
     instances consumed (``whole_damage_shield``), the die face
-    (``prevent_on_roll``), the delta (``modify``), the cap (``damage_cap``) or
-    the prevention absorbed from the pool (``shield``).
+    (``prevent_on_roll``), the delta (``modify``), the cap (``damage_cap``), the
+    most that a shield for one instance prevents (``capped_shield``) or the
+    prevention absorbed from the pool (``shield``).
     """
 
     kind: str

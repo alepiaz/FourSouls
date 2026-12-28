@@ -113,6 +113,26 @@
       ]
     }
   },
+  "boomerang_steal": {
+    "sentence": "Choose another player. Steal a random loot card from them.",
+    "rule": {
+      "ability_id": "boomerang_steal",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "hand_operation",
+          "operation": "steal_at_random"
+        }
+      ],
+      "target_type": "other_player",
+      "conditions": []
+    }
+  },
   "breakfast_max_hp": {
     "sentence": "You have {max_hp_delta} maximum HP.",
     "rule": {
@@ -883,6 +903,53 @@
           "amount": "{amount}"
         }
       ]
+    }
+  },
+  "guppys_head_give": {
+    "sentence": "Choose a player. That player chooses a loot card from their hand and gives it to you.",
+    "rule": {
+      "ability_id": "guppys_head_give",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "hand_operation",
+          "operation": "give_to_controller"
+        }
+      ],
+      "target_type": "player",
+      "conditions": []
+    }
+  },
+  "guppys_paw_prevent": {
+    "sentence": "Pay {hp} HP. If you do, choose a player. Prevent the next instance of up to {amount} damage they would take this turn.",
+    "rule": {
+      "ability_id": "guppys_paw_prevent",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pay_hp",
+          "hp": "{hp}"
+        },
+        {
+          "type": "chosen_player",
+          "stage": "resolution"
+        },
+        {
+          "type": "prevent_next_instance",
+          "amount": "{amount}"
+        }
+      ],
+      "conditions": []
     }
   },
   "hanger_death_expand_shop": {
@@ -1843,6 +1910,34 @@
         }
       ],
       "conditions": []
+    }
+  },
+  "tarot_cloth_give": {
+    "sentence": "Each time a player rolls a {value}, they choose a loot card from their hand and give it to you.",
+    "rule": {
+      "ability_id": "tarot_cloth_give",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "RollFinalized"
+      },
+      "conditions": [
+        {
+          "type": "roll_equals",
+          "value": "{value}"
+        }
+      ],
+      "targets": [
+        {
+          "type": "triggering_player"
+        }
+      ],
+      "effects": [
+        {
+          "type": "hand_operation",
+          "operation": "give_to_controller"
+        }
+      ]
     }
   },
   "the_blue_map_end": {

@@ -32,7 +32,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 | Area | Evidence |
 |---|---|
-| Tests | 2,489 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R26, card pack 2, second part). There were 2,449 in [#140](https://github.com/alepiaz/FourSouls/pull/140). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
+| Tests | 2,560 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R26, card pack 3, first part). There were 2,489 in [#141](https://github.com/alepiaz/FourSouls/pull/141). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 18 wins (P1 8, P2 10), 2 caps, 50,170 commands, zero ties, errors and replay divergences, conservation on. The two capped games, seeds 1 and 14, are long and not stalled: with a higher cap they end in a win after 5,424 and 6,810 commands. |
 | Panel digest | `c39135a91ce0f77bec5ee4e6216f8e6fc2934b9490f08d8dac7bfe13b1d78618`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. It runs in a job of its own. |
@@ -42,7 +42,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 | Replay | [`foursouls/scenario.py`](foursouls/scenario.py) captures and replays a profile chosen by ID. It rejects an unknown profile and reports the first mismatching boundary. The suite replays [demo-v1.json](tests/unit/fixtures/demo-v1.json), 60 commands of seed 0 captured at `c4abc65`, with `final_state` `a52d13175f217390b35eed59511344a5972600f532146ce54a8d3432c9606e0f`. A mismatch needs an explanation from the commits in between before anyone captures again. The fixture names hidden cards, so do not present it as player-visible data. |
 | Playable game | Two or more seats play the seeded CLI demo to four souls through seat-specific views. Each seat is a person or a [bot](IMPL_STATUS.md#r17-bot-seats-in-the-cli), with at least one person. A game [saves itself at the end of every turn](IMPL_STATUS.md#r17-and-r186-save-and-resume) and can be continued. One person can also play a [whole game against the scoring bot in the browser](IMPL_STATUS.md#r273-5-whole-game-in-the-page), without saves. New games start at 3¢, with `mixed-edition-demo-3c` or, by choice, with the [trial deck](IMPL_STATUS.md#r26-trial-deck) of complete Base Game V2 cards, where a person also chooses their character. The four CPU policies receive an `Observation`, not the mutable `Game`. Demo decks are hand-built and mix editions. |
 | Catalog scope | 370 audit rows and 287 distinct designs. 241 have a delivery destination and 46 do not. 20 representative IDs are provisional, and 53 more copies are needed to reach 340 physical entries. |
-| Cards in the game | **114 of the 287 designs are [complete](#definition-of-done) (39.7%).** 8 more are in the game but not complete, and 165 are not in the game. `python scripts/card_coverage.py` prints the number, the missing designs and the reason for each of the 8, and CI fails when a counted card is lost. [What it counts](IMPL_STATUS.md#r26-card-coverage) |
+| Cards in the game | **119 of the 287 designs are [complete](#definition-of-done) (41.5%).** 6 more are in the game but not complete, and 162 are not in the game. `python scripts/card_coverage.py` prints the number, the missing designs and the reason for each of the 6, and CI fails when a counted card is lost. [What it counts](IMPL_STATUS.md#r26-card-coverage) |
 
 **Changing the panel.** A candidate that changes the panel on purpose updates the expected values in the same PR and explains the change. Never update them only to pass. [How to update them](IMPL_STATUS.md#expected-values-of-the-fixed-panel)
 
@@ -66,20 +66,21 @@ This section holds open work only, in order. Finished tasks move to the [roadmap
 
 **Status:** ready · **Track:** B · **Complexity:** L
 
-In NOW since 28 December 2026, after the second pack. In the review of that day the maintainer put it before the [look of the table](#r272--r273--look-of-the-table).
+In NOW since 28 December 2026, after the second pack. In the review of that day the maintainer put it before the [look of the table](#r272--r273--look-of-the-table). **The first of its two PRs is done**: Guppy's Head, Guppy's Paw, V. The Hierophant, Tarot Cloth and Boomerang are complete ([evidence](IMPL_STATUS.md#r26-card-pack-3)). The second one is next.
 
 | Field | Content |
 |---|---|
-| Outcome | About eight more [complete](#definition-of-done) designs, from 114, each closed end to end. |
+| Outcome | 122 [complete](#definition-of-done) designs, from 114 (119 after the first PR), each closed end to end. |
 | Priority | The goal is 144 designs before the [first comparison](#r1913--r196--first-controlled-comparison). The [rules corrections](#rules-corrections-before-the-first-comparison) bring 6, so packs 3 to 5 need about 8 each. |
 | Prerequisites | Met: the [card coverage](IMPL_STATUS.md#r26-card-coverage) and the [trial deck](IMPL_STATUS.md#r26-trial-deck). |
-| Scope: first cards | By maintainer decision, Guppy's Head and Guppy's Paw get their effects. They are registered without one. With them in a deck, a 6 of Cursed Chest has something to find. Guppy's Head needs a loot card given by the player it names. Guppy's Paw needs a payment in HP, an "if you do" and a shield for one instance of damage. |
-| Scope: other cards | Propose the rest at the start, with the selection rule of the [R26 increments](#r26--next-base-game-v2-increments), and wait for the maintainer's choice before coding. |
+| Scope: first PR (done) | Guppy's Head, Guppy's Paw, V. The Hierophant, Tarot Cloth and Boomerang. They share a loot card that goes from a hand to another and a shield for one instance of damage. With the two Guppy items in the trial deck, a 6 of Cursed Chest has something to find. |
+| Scope: second PR | IV. The Emperor, IX. The Hermit and XVIII. The Moon: look at the top five cards of the monster, treasure or loot deck, put one on top and the rest on the bottom. |
+| Maintainer decisions of 28 December 2026 | These eight cards, in two PRs, with one copy of each in the trial deck. |
 | Non-goals | Those of the [R26 increments](#r26--next-base-game-v2-increments). |
-| Acceptance | Every design is complete, with the four tests of the R26 increments, and joins the [card list](CODE_QUALITY.md#card-coverage) and the trial deck. The maintainer chooses the copies. |
+| Acceptance | Every design is complete, with the four tests of the R26 increments, and joins the [card list](CODE_QUALITY.md#card-coverage) and the trial deck. |
 | Verify | The public tests of each card, both panels, the reference batches and the games of the trial deck. |
-| Risks | The games of the trial deck change. The panels and the other batches use the demo decks, so they should not. |
-| Complexity and evidence | L. One or two PRs, decided with the choice of the cards. |
+| Risks | The games of the trial deck change. The panels and the other batches use the demo decks, so they should not. The first PR did not change them. |
+| Complexity and evidence | L. Two PRs. |
 
 ## NEXT
 
@@ -262,7 +263,7 @@ One package of complete cards, under the fields and rules of the [R26 increments
 | Prerequisites | All other requirements of the chosen design are proven in code. The identity check used for the two [Chest printings](EFFECT_INVENTORY.md#r26-chest-variants) applies to every card, including the [46 designs without a destination](EFFECT_INVENTORY.md#base-game-v2-delivery-routing). |
 | Selection rule | Count only designs whose other conditions are all met. On a tie, prefer the higher correctness risk, then a second user of the same capability, then the smaller surface. Propose the smallest coherent set and wait for the maintainer's choice before coding. |
 | Non-goals | Default demo changes, a language that can express every card, and designs whose other needs are missing. |
-| Goals | Set by the maintainer: 144 designs, half of the 287, before the [first comparison](#r1913--r196--first-controlled-comparison), and all 287 before the [graphical release](#r27610--graphical-beta-and-release). There are 114 now, and the [rules corrections](#rules-corrections-before-the-first-comparison) bring 6. So packs 3 to 5 need about 8 each for the first goal. |
+| Goals | Set by the maintainer: 144 designs, half of the 287, before the [first comparison](#r1913--r196--first-controlled-comparison), and all 287 before the [graphical release](#r27610--graphical-beta-and-release). There are 119 now, and the [rules corrections](#rules-corrections-before-the-first-comparison) bring 6. So packs 3 to 5 need about 8 each for the first goal. |
 | Deliverables | YAML definitions, the smallest shared primitive, public acceptance, updated inventory rows, and the design in the [card list](CODE_QUALITY.md#card-coverage). |
 | Acceptance | One card end to end per capability, with costs, response, cancellation and an invalid case. In a card pack, every chosen design is [complete](#definition-of-done) and has these four tests. Test a second consumer before claiming reuse. |
 | Complexity | XL as a line. Each package is S to L. |
@@ -623,7 +624,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R24 | **Rules change.** No player can act between a death trigger resolving and the rewards. An added slot left empty by an empty supply is not refilled later. |
 | R24 and R26 | Wizoob lacks a test for a changed soul area and for a cancelled trigger. Holy Dinga lacks healing tests during pending, prevented and committed death. |
 | R26 | Attack Fly and Mulliboil have no official page. They stay in the demo decks for now. |
-| R26 | Guppy's Head and Guppy's Paw are Guppy items without an effect, and no profile holds a Guppy item. So a 6 of Cursed Chest only shuffles the treasure deck there. [Card pack 3](#r26--card-pack-3) starts from them. |
+| R26 | **Rules change.** Who would take damage chooses the order of the effects that prevent it. With a shield for up to 2 damage the game asks. Without one, a shield for a whole instance, such as Yum Heart's, still applies before a Soul Heart without a question. |
 | R26 | **Rules change.** Bony (Four Souls+ V2) triggers on attacks against any monster. By the same rule it should react only to attacks against itself. Check also a roll of 1 against the rulebook: the damage of that same miss stays 1, although Bony's bonus resolves before it. |
 | R26 | **Rules change.** Setup has no player-count filter, so a two-player layout keeps 3+ player cards. Razor Blade and Remote Detonator are the two in the game. |
 | R26 | A monster definition whose `roll_branches` holds an empty branch is rejected with a bare `AttributeError` that does not name the face ([monsters.py](foursouls/cards/monsters.py)). |

@@ -35,7 +35,8 @@ class DamageShield:
     """A public shield, cap or replacement applicable to the expected damage.
 
     ``kind`` is one of ``whole_damage_shield`` (``amount`` instances),
-    ``prevent`` (the whole amount), ``prevent_on_roll`` (``amount`` is the
+    ``capped_shield`` (up to ``amount`` of one instance), ``prevent`` (the whole
+    amount), ``prevent_on_roll`` (``amount`` is the
     die face), ``modify`` (``amount`` is the delta), ``damage_cap`` and
     ``shield`` (``amount`` is the prevention pool).
     """
@@ -177,6 +178,9 @@ def damage_shields(
         shields.append(
             DamageShield("whole_damage_shield", recipient.prevent_damage_instances)
         )
+    shields.extend(
+        DamageShield("capped_shield", limit) for limit in recipient.capped_shields
+    )
     shields.extend(
         shield
         for ability in game.replacements.applicable_damage_replacements(proposal, game)
