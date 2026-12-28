@@ -51,8 +51,8 @@ MUTATIONS = {
     ),
     "expose_private_pile": (
         "foursouls/engine/observation.py",
-        "return event.viewer in (None, viewer)",
-        "return True",
+        "if event.viewer is None or event.viewer == viewer:",
+        "if True:",
     ),
     "collapse_physical_copies": (
         "foursouls/cli/menus.py",

@@ -206,6 +206,18 @@ def _make_roll_control(operation: RollOperation, *, options: tuple[int, ...] = (
     return make_effect
 
 
+def _make_pile_operation(**config):
+    from foursouls.engine.printed_sequence import PrintedSequence
+    from foursouls.model.abilities import PileOperationEffect
+
+    sequence = PrintedSequence((PileOperationEffect.model_validate(config),))
+
+    def make_effect(controller_id, **_) -> PrintedSequence:
+        return sequence
+
+    return make_effect
+
+
 def _make_reroll():
     from foursouls.model.rolls import RollOperation
 
@@ -230,6 +242,7 @@ LOOT_EFFECT_REGISTRY = {
     "prevent_damage_to_target": _make_prevent_damage_to_target,
     "cancel_stack_item": _make_cancel_stack_item,
     "roll_branches": _make_roll_branches,
+    "pile_operation": _make_pile_operation,
     "reroll": _make_reroll,
     "set_roll": _make_set_roll,
 }

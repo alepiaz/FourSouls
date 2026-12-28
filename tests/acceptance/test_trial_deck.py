@@ -38,7 +38,7 @@ def test_the_decks_have_the_copies_that_the_maintainer_chose():
         "DICE_SHARD": 2,
     }
     sizes = [len(BASE_GAME_V2_TRIAL.deck(k)) for k in ("loot", "treasure", "monster")]
-    assert sizes == [43, 29, 60]
+    assert sizes == [46, 29, 60]
     single = (*BASE_GAME_V2_TRIAL.treasure, *BASE_GAME_V2_TRIAL.monster)
     assert {copies for _, copies in single} == {1}
     assert BASE_GAME_V2_TRIAL.starting_cents == 3
@@ -104,7 +104,7 @@ def test_a_person_plays_the_trial_deck_in_the_cli_to_the_end(monkeypatch, capsys
     games = capture_game(monkeypatch)
     app.run()
     output = capsys.readouterr().out
-    assert "2. Base Game V2 trial deck, partial: 118 of the 287 cards" in output
+    assert "2. Base Game V2 trial deck, partial: 121 of the 287 cards" in output
     assert output.count("Please enter a number between 1 and 2.") == 1
     assert output.count("Please enter a number between 1 and 5.") == 2
     assert "4. Lilith (Incubus)" in output

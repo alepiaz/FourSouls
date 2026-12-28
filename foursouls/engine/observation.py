@@ -37,7 +37,7 @@ if TYPE_CHECKING:
     from foursouls.engine.stack import StackItem
     from foursouls.model.item_in_play import ItemInPlay
     from foursouls.model.monster_in_play import MonsterInPlay
-    from foursouls.model.piles import DeckKind
+    from foursouls.model.piles import DeckKind, PileKind
     from foursouls.model.player_state import PlayerState
 
 
@@ -225,6 +225,14 @@ class HiddenLootTransfer(ev.Event):
     stolen: bool
 
 
+@dataclass(frozen=True, slots=True)
+class HiddenPileLook(ev.Event):
+    player_id: PlayerId
+    deck: DeckKind
+    pile: PileKind
+    count: int
+
+
 # Deliberately enumerate public producers. New event types start private.
 _PUBLIC_EVENTS = (
     ev.GameSetupCompleted,
@@ -300,16 +308,25 @@ def _visible_events(
                 if viewer in (giver, recipient)
                 else HiddenLootTransfer(giver, recipient, event.stolen)
             )
+        elif isinstance(event, ev.PileObserved):
+            events.append(_visible_look(event, viewer))
         elif _visible_private_event(event, viewer):
             events.append(event)
     return tuple(events)
 
 
+def _visible_look(
+    event: ev.PileObserved, viewer: PlayerId
+) -> ev.PileObserved | HiddenPileLook:
+    """Tell the others who looked and at how many cards, but not at which ones."""
+    if event.viewer is None or event.viewer == viewer:
+        return event
+    return HiddenPileLook(event.viewer, event.deck, event.pile, len(event.cards))
+
+
 def _visible_private_event(event: ev.Event, viewer: PlayerId) -> bool:
     if isinstance(event, ev.DecisionCompleted):
         return event.result.owner_id == viewer
-    if isinstance(event, ev.PileObserved):
-        return event.viewer in (None, viewer)
     return isinstance(event, ev.HandObserved) and event.viewer == viewer
 
 

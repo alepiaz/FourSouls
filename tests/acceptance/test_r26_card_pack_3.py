@@ -916,7 +916,7 @@ class Found(Watcher):
 def test_a_whole_trial_game_finds_a_guppy_item_in_a_cursed_chest(real_games):
     config = BatchConfig(0, ("scoring", "scoring"), BASE_GAME_V2_TRIAL.profile_id)
     found = Found()
-    run = play_seeded(config, 54, watcher=found)
+    run = play_seeded(config, 20, watcher=found)
     assert (run.summary["outcome"], run.summary["error"]) == ("win", None)
     ((card, owned),) = found.items
     assert card.card_id == HEAD and owned

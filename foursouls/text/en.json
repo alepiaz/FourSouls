@@ -164,6 +164,9 @@
   },
   "effect.event.gain_cents": "The active player gains {n}¢.",
   "effect.gain_cents": "Gain {n}¢.",
+  "effect.pile_operation.one_on_top.loot": "Look at the top {n} cards of the loot deck. Put 1 on top and the rest on the bottom.",
+  "effect.pile_operation.one_on_top.monster": "Look at the top {n} cards of the monster deck. Put 1 on top and the rest on the bottom.",
+  "effect.pile_operation.one_on_top.treasure": "Look at the top {n} cards of the treasure deck. Put 1 on top and the rest on the bottom.",
   "effect.pile_operation.search.treasure.guppy.gain.shuffle_after": "The active player searches the treasure deck for a Guppy item, gains it, then shuffles the deck.",
   "effect.prevent_damage_to_target": "Choose a player. Prevent the next {n} damage they would take this turn.",
   "effect.prevent_damage_to_target.entire_instance": "Choose a player or monster. Prevent the next instance of damage they would take this turn.",
@@ -308,6 +311,10 @@
   "event.phase": "Phase: {before} -> {after}",
   "event.pile_revealed": "Revealed {deck} {pile}: {cards}",
   "event.pile_seen": "Looked at {deck} {pile}: {cards}",
+  "event.pile_seen_hidden": {
+    "one": "{player} looks at {n} card of the {deck} {pile}",
+    "other": "{player} looks at {n} cards of the {deck} {pile}"
+  },
   "event.killed_by": "{player} is killed by {monster}!",
   "event.player_dies": "{player} dies!",
   "event.plays": "{player} plays {card}",

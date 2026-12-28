@@ -7,7 +7,7 @@
 #   b2-example: {card: KEY, tests: []} complete. The tests are in tests/acceptance
 
 # The number of complete designs. It must equal the count, so it changes with it.
-complete: 119
+complete: 122
 
 designs:
   b2-a_dime:
@@ -466,7 +466,27 @@ designs:
       - test_r26_card_pack_1.py::test_a_character_has_its_printed_stats_and_starting_item
       - test_r26_card_pack_1.py::test_a_character_taps_for_one_more_loot_card_this_turn
   b2-iv_the_emperor:
+    card: IV_THE_EMPEROR
+    tests:
+      - test_r26_card_pack_3_decks.py::test_a_card_puts_one_of_the_top_five_on_top_and_the_rest_on_the_bottom
+      - test_r26_card_pack_3_decks.py::test_the_chosen_card_is_the_next_one_of_its_deck
+      - test_r26_card_pack_3_decks.py::test_a_short_deck_shows_the_cards_that_it_has
+      - test_r26_card_pack_3_decks.py::test_a_response_changes_the_five_cards
+      - test_r26_card_pack_3_decks.py::test_the_player_of_the_card_chooses_on_the_turn_of_another_player
+      - test_r26_card_pack_3_decks.py::test_a_cancelled_card_shows_nothing_and_moves_nothing
+      - test_r26_card_pack_3_decks.py::test_wrong_plays_and_choices_change_nothing
+      - test_r26_card_pack_3_decks.py::test_nobody_else_learns_the_cards_or_the_choice
   b2-ix_the_hermit:
+    card: IX_THE_HERMIT
+    tests:
+      - test_r26_card_pack_3_decks.py::test_a_card_puts_one_of_the_top_five_on_top_and_the_rest_on_the_bottom
+      - test_r26_card_pack_3_decks.py::test_the_chosen_card_is_the_next_one_of_its_deck
+      - test_r26_card_pack_3_decks.py::test_a_short_deck_shows_the_cards_that_it_has
+      - test_r26_card_pack_3_decks.py::test_a_response_changes_the_five_cards
+      - test_r26_card_pack_3_decks.py::test_the_player_of_the_card_chooses_on_the_turn_of_another_player
+      - test_r26_card_pack_3_decks.py::test_a_cancelled_card_shows_nothing_and_moves_nothing
+      - test_r26_card_pack_3_decks.py::test_wrong_plays_and_choices_change_nothing
+      - test_r26_card_pack_3_decks.py::test_nobody_else_learns_the_cards_or_the_choice
   b2-jawbone:
   b2-judas:
     card: JUDAS
@@ -861,6 +881,16 @@ designs:
   b2-xvi_the_tower:
   b2-xvii_the_stars:
   b2-xviii_the_moon:
+    card: XVIII_THE_MOON
+    tests:
+      - test_r26_card_pack_3_decks.py::test_a_card_puts_one_of_the_top_five_on_top_and_the_rest_on_the_bottom
+      - test_r26_card_pack_3_decks.py::test_the_chosen_card_is_the_next_one_of_its_deck
+      - test_r26_card_pack_3_decks.py::test_a_short_deck_shows_the_cards_that_it_has
+      - test_r26_card_pack_3_decks.py::test_a_response_changes_the_five_cards
+      - test_r26_card_pack_3_decks.py::test_the_player_of_the_card_chooses_on_the_turn_of_another_player
+      - test_r26_card_pack_3_decks.py::test_a_cancelled_card_shows_nothing_and_moves_nothing
+      - test_r26_card_pack_3_decks.py::test_wrong_plays_and_choices_change_nothing
+      - test_r26_card_pack_3_decks.py::test_nobody_else_learns_the_cards_or_the_choice
   b2-xx_judgement:
   b2-xxi_the_world:
   b2-yum_heart:

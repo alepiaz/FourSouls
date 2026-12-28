@@ -72,13 +72,21 @@ each_deck = pytest.mark.parametrize("deck", DECKS)
 
 
 def table(
-    seats=(EVE, ISAAC), *, size=8, sizes=None, discards=None, other=(), secret=None
+    seats=(EVE, ISAAC),
+    *,
+    size=8,
+    sizes=None,
+    discards=None,
+    own=(),
+    other=(),
+    secret=None,
 ):
     """Start A's first turn, before anything is chosen, with unshuffled decks.
 
     A deck has ``size`` cards, or its own number in ``sizes``: "loot-0" is on top.
     ``discards`` gives the number of cards of a discard, with "loot-x0" on top.
-    ``other`` is B's hand. ``secret`` replaces the cards of the loot deck.
+    ``own`` and ``other`` are the hands of A and B. ``secret`` replaces the cards of
+    the loot deck.
     """
     sizes = {**dict.fromkeys(DECKS, size), **(sizes or {})}
     discards = {**dict.fromkeys(DECKS, 0), **(discards or {})}
@@ -97,9 +105,10 @@ def table(
             CardRef(InstanceId(f"seat-{player_id}"), seat), eternal=True
         )
         players.append(player)
-    players[1].hand.extend(
-        CardRef(InstanceId(f"hand-{n}"), card) for n, card in enumerate(other)
-    )
+    for player, name, held in zip(players, ("own", "hand"), (own, other), strict=True):
+        player.hand.extend(
+            CardRef(InstanceId(f"{name}-{n}"), card) for n, card in enumerate(held)
+        )
     slots = {
         "loot": [],
         "treasure": [CardRef(InstanceId("shop"), DRY_BABY)],
@@ -513,8 +522,11 @@ def test_sleight_of_hand_puts_the_top_five_of_one_deck_in_any_order(deck):
 
 
 def settle_to_choice(game):
-    while game.pending_decision is None:
+    for _ in range(40):
+        if game.pending_decision is not None:
+            return
         step(game, PassPriority())
+    raise AssertionError("nothing was asked")
 
 
 @pytest.mark.parametrize("size", [0, 1, 3])

@@ -389,6 +389,7 @@ class PileOperationEffect(_StrictDefinition):
         "look",
         "reveal",
         "reorder",
+        "one_on_top",
         "search",
         "look_and_bottom",
         "return_non_event_monsters",
@@ -419,9 +420,18 @@ class PileOperationEffect(_StrictDefinition):
         return self
 
     @model_validator(mode="after")
+    def validate_one_on_top(self) -> PileOperationEffect:
+        if self.operation == "one_on_top" and (self.pile != "deck" or self.optional):
+            raise ValueError(
+                "putting one card on top is a mandatory choice from a deck"
+            )
+        return self
+
+    @model_validator(mode="after")
     def validate_scope(self) -> PileOperationEffect:
-        if self.count is None and self.operation in ("look", "reveal", "reorder"):
-            raise ValueError("look, reveal and reorder require a finite count")
+        windows = ("look", "reveal", "reorder", "one_on_top")
+        if self.count is None and self.operation in windows:
+            raise ValueError(f"{self.operation} requires a finite count")
         if self.operation != "search" and (
             self.card_ids
             or self.guppy

@@ -227,6 +227,11 @@ def _pile_text(
     elif step.operation == "return_non_event_monsters":
         text = f"choose a monster from the discard to put on {deck}. The first one chosen ends on top"
         declined = "ends the choice"
+    elif step.operation == "one_on_top":
+        return (
+            f"choose the card to put on top of {deck}. "
+            "The others go on the bottom, in the order they are in now"
+        )
     elif step.operation == "reorder":
         done = sum(
             entry.cursor == frame.cursor and isinstance(entry.result, DecisionResult)
