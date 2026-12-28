@@ -115,6 +115,8 @@ def _resolve_choice(
         )
         return _choose(frame, eligible, definition.optional, game)
 
+    if definition.operation == "one_on_top":
+        return _one_on_top(cards, targets, frame, response, game)
     return _reorder(cards, targets, frame, response, definition.optional, game)
 
 
@@ -181,6 +183,28 @@ def _reorder(
         cards[-len(targets) :] = [
             target.card_ref for target in reversed(selected + remaining)
         ]
+    return Complete(True)
+
+
+def _one_on_top(
+    cards: list[CardRef],
+    targets: tuple[PileCardTarget, ...],
+    frame: ExecutionFrame,
+    response: InterruptionResult | None,
+    game: Game,
+) -> Complete | Stop | WaitForDecision:
+    """Keep one of the cards on top and move the others to the bottom.
+
+    No text gives these cards a new order, so they keep the one that they had.
+    """
+    if len(targets) > 1 and response is None:
+        return _choose(frame, targets, False, game)
+    if len(targets) > 1:
+        chosen = response.target if isinstance(response, DecisionResult) else None
+        if chosen not in targets:
+            return Stop(StopReason.INVALID)
+        rest = [target.card_ref for target in reversed(targets) if target != chosen]
+        cards[:] = [*rest, *cards[: -len(targets)], chosen.card_ref]
     return Complete(True)
 
 

@@ -24,6 +24,7 @@ from foursouls.engine.observation import (
     _PUBLIC_EVENTS,
     HiddenDraw,
     HiddenLootTransfer,
+    HiddenPileLook,
     _card,
 )
 from foursouls.engine.rng import RNG
@@ -429,6 +430,11 @@ EVENTS = [
     (ev.PlayerDied(A, 0, "FLY"), "Ann is killed by Fly!"),
     (ev.PlayerDied(A, None, "unknown"), "Ann dies!"),
     (HiddenDraw(B, False), "Bob draws a card"),
+    (HiddenPileLook(B, "loot", "deck", 5), "Bob looks at 5 cards of the loot deck"),
+    (
+        HiddenPileLook(B, "monster", "discard", 1),
+        "Bob looks at 1 card of the monster discard",
+    ),
     (HiddenDraw(B, True), "Bob gains 1 loot as a reward"),
     (ev.CoinsLost(A, 2, "x"), "Ann loses 2c"),
     (ev.CoinsSpent(A, 2, "x"), "Ann spends 2c"),

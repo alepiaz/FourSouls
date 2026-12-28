@@ -6,7 +6,7 @@ Use this index to choose engineering work. The [batch 055 audit](BASE_GAME_V2_AU
 
 The maintainer no longer certifies cards one by one, by decision of 27 December 2026. A card counts when it meets the [definition of a complete card](ROADMAP.md#definition-of-done). The certifications named in this document are the record of what was decided before then.
 
-**119 of the 287 designs are complete**, counted on 28 December 2026. The [card list](scripts/base-game-v2.yaml) is the only current source for the status of a design: it names the registered card and the public tests of each one, or what is missing. `python scripts/card_coverage.py` prints the number. [Evidence and limits](IMPL_STATUS.md#r26-card-coverage)
+**122 of the 287 designs are complete**, counted on 28 December 2026. The [card list](scripts/base-game-v2.yaml) is the only current source for the status of a design: it names the registered card and the public tests of each one, or what is missing. `python scripts/card_coverage.py` prints the number. [Evidence and limits](IMPL_STATUS.md#r26-card-coverage)
 
 R16.1 adds typed stack classification for future ability targeting. Cancellation eligibility and card verification continue to follow their existing criteria. See the [stack metadata producer mapping](IMPL_STATUS.md#r161-stack-metadata).
 
@@ -182,7 +182,9 @@ New shared pieces: a loot card given by its owner or stolen at random, "another 
 
 **Not covered by the tests.** An effect that changes how much a shield prevents, because no registered card has one.
 
-[Public acceptance](tests/acceptance/test_r26_card_pack_3.py) · [Implementation](IMPL_STATUS.md#r26-card-pack-3)
+Second part, with three more: IV. The Emperor (`b2-iv_the_emperor`), IX. The Hermit (`b2-ix_the_hermit`) and XVIII. The Moon (`b2-xviii_the_moon`). They share one operation, `one_on_top`, with the deck as its parameter. It asks the private question of Sleight of Hand once.
+
+Public acceptance: [first part](tests/acceptance/test_r26_card_pack_3.py), [second part](tests/acceptance/test_r26_card_pack_3_decks.py) · [Implementation](IMPL_STATUS.md#r26-card-pack-3)
 
 ## Base Game V2 delivery routing
 
@@ -275,7 +277,7 @@ The others wait for the capabilities below. A design appears under each capabili
 | Missing capability | Designs | Combat |
 |---|---|---:|
 | Gain, lose and steal cents in abilities (one player's gain or loss in a triggered ability or a targeted item activation delivered by the R26 cents pack, with Eye of Greed, Shiny Rock and Curse of Greed; each design left needs at least one more part, such as a theft, a computed amount or a cost) | Eden's Blessing, Smelter, Sack of Pennies, Book of Sin, Mystery Sack, Portable Slot Machine, The D100, Pills! yellow/orange (losing cents), Greed! (event), Jawbone, Forever Alone, Donation Machine, VIII Justice (computed amounts), Bum-Bo! (a gain replacement), Swallowed Penny, Counterfeit Penny | 2 |
-| Pile and slot variants | IV The Emperor, IX The Hermit, XVIII The Moon (one card on top, the rest on the bottom), Potato Peeler (each deck top to its discard), Cheese Grater (reveal, then top or discard), Flush! and XII The Hanged Man (several cards to the bottom), The Shovel (discard to deck top), Spider Mod, The D10 and Ehwaz (replace or cover monsters), Restock (shop items to discard and refill), Peep (search by name into a slot), Devil Deal (search for a Guppy item), Delirium (back into the deck six cards from the top) | 0 |
+| Pile and slot variants | Potato Peeler (each deck top to its discard), Cheese Grater (reveal, then top or discard), Flush! and XII The Hanged Man (several cards to the bottom), The Shovel (discard to deck top), Spider Mod, The D10 and Ehwaz (replace or cover monsters), Restock (shop items to discard and refill), Peep (search by name into a slot), Devil Deal (search for a Guppy item), Delirium (back into the deck six cards from the top) | 0 |
 | Item recharge as an effect | Charged Baby, Battery Bum, The Battery, Lil Battery, Mega Battery, Holy Mom's Eye, Sack of Pennies, Glass Cannon, Forever Alone, Belly Button (the character) | 2 |
 | Transfers between players | Ring of Flies (a random loot card, with the operation of Boomerang), Dead Bird (a chosen loot card after a look), Finger! (swap two chosen items), Baby Haunt and Daddy Haunt (give this item on death), The Lamb and Mom's Shovel (a soul) | 0 |
 | Characters with a starting item | Blue Baby, Eden (choice among the top three treasures, instance-level Eternal), Lazarus, Samson, The Forgotten. Each also needs its starting item: Forever Alone, Blood Lust, Lazarus' Rags, The Bone | 0 |

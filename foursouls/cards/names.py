@@ -23,7 +23,10 @@ _CARD_NAMES: dict[str, str] = {
     "CURVED_HORN": "Curved Horn",
     "BLOODY_PENNY": "Bloody Penny",
     "I_THE_MAGICIAN": "I. The Magician",
+    "IV_THE_EMPEROR": "IV. The Emperor",
     "V_THE_HIEROPHANT": "V. The Hierophant",
+    "IX_THE_HERMIT": "IX. The Hermit",
+    "XVIII_THE_MOON": "XVIII. The Moon",
     # Event cards
     "CHEST_2": "Chest",
     "CURSED_CHEST": "Cursed Chest",

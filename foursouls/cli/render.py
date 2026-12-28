@@ -16,6 +16,7 @@ from foursouls.engine.observation import (
     DecisionView,
     HiddenDraw,
     HiddenLootTransfer,
+    HiddenPileLook,
     MonsterView,
     Observation,
     PileView,
@@ -307,6 +308,16 @@ def _render_hidden_draw(event: HiddenDraw) -> str:
     return _line(key, player=event.player_id)
 
 
+def _render_hidden_look(event: HiddenPileLook) -> str:
+    return _line(
+        "event.pile_seen_hidden",
+        player=event.player_id,
+        n=event.count,
+        deck=word("deck_name", event.deck),
+        pile=word("pile", event.pile),
+    )
+
+
 def _render_roll_result(event: ev.CombatRollResult) -> str:
     key = "event.roll_result_hit" if event.is_hit else "event.roll_result_miss"
     return _line(key, n=event.roll, evasion=event.evade)
@@ -482,6 +493,7 @@ def _render_found_item(event: ev.ItemFound) -> str:
 _TOLD_BY: dict[type[ev.Event], Callable[..., str]] = {
     HiddenDraw: _render_hidden_draw,
     HiddenLootTransfer: _render_transfer,
+    HiddenPileLook: _render_hidden_look,
     ev.LootTransferred: _render_transfer,
     ev.CombatRollResult: _render_roll_result,
     ev.DeathPenaltyPaid: _render_death_penalty,

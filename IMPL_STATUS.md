@@ -292,7 +292,7 @@ Dinga has 3 HP and no longer 1. Boom Fly needs a 4 and no longer a 2, and hurts 
 
 ### R26 card pack 3
 
-By maintainer decision the pack has two parts. The first one completes five designs: Guppy's Head, Guppy's Paw, V. The Hierophant, Tarot Cloth and Boomerang.
+By maintainer decision the pack has two parts. The first one completes five designs: Guppy's Head, Guppy's Paw, V. The Hierophant, Tarot Cloth and Boomerang. The [second one](#r26-card-pack-3-second-part) completes three.
 
 | Change | Where |
 |---|---|
@@ -311,15 +311,38 @@ By maintainer decision the pack has two parts. The first one completes five desi
 - **"The next instance of up to 2 damage"** is any next instance. The shield prevents at most 2 of it and the rest is dealt. A hit of 1 uses the whole shield.
 - **Several preventions.** Each one applies once to the same damage, and who would take it chooses the order. For a monster the active player does, also when an attack hits it. So with a shield for up to 2 and a Soul Heart, a player can save the one they prefer. Equal shields apply one after the other without a question. The cap of Dry Baby counts first, which is always the best order for its player.
 
-**What changes in play.** Nothing in the demo decks: both panels, the reference batches and the exposure pilot are identical. The [trial deck](#r26-trial-deck) has the five cards, so all its games change: 99 wins and 1 cap as before, with 208,607 commands instead of 203,920. In the 100 games the bots play V. The Hierophant 76 times, Tarot Cloth moves 50 loot cards, and a 6 of Cursed Chest finds a Guppy item 9 times. A test plays one of these games to the end.
+**What changes in play.** Nothing in the demo decks: both panels, the reference batches and the exposure pilot are identical. The [trial deck](#r26-trial-deck) got the five cards, so all its games changed: 99 wins and 1 cap as before, with 208,607 commands instead of 203,920. In those 100 games the bots played V. The Hierophant 76 times, Tarot Cloth moved 50 loot cards, and a 6 of Cursed Chest found a Guppy item 9 times. A test plays one of these games to the end.
 
-**Limits.** The scoring bot never taps the three items, because their abilities have an ID of their own. It plays V. The Hierophant when attack damage waits on the stack, and counts these shields when it prices a fight. It gives the card that is worth the least cents. Without a shield of this kind, the game still applies a shield for a whole instance before a Soul Heart, without a question.
+**Limits.** The scoring bot never taps the three items, because their abilities have an ID of their own. It plays V. The Hierophant when attack damage waits on the stack, and counts these shields when it prices a fight. It gives the card that is worth the least cents. Once a shield for up to 2 is used up, the rest of the same damage follows the old order without a question. Without a shield of this kind, the game still applies a shield for a whole instance before a Soul Heart, without a question.
 
 [Acceptance](tests/acceptance/test_r26_card_pack_3.py)
 
+### R26 card pack 3, second part
+
+IV. The Emperor, IX. The Hermit and XVIII. The Moon are complete. Each one looks at the top five cards of a deck (monster, treasure, loot), puts one on top and the rest on the bottom.
+
+| Change | Where |
+|---|---|
+| The pile operation `one_on_top`, with the deck and the number of cards as parameters. It uses the private choice of Sleight of Hand and asks once. | [pile_operations.py](foursouls/engine/pile_operations.py), [abilities.py](foursouls/model/abilities.py) |
+| A loot card can run a pile operation, with the type `pile_operation`. | [loot_handlers.py](foursouls/cards/loot_handlers.py), [loot.yaml](foursouls/data/loot.yaml) |
+| Who does not see a private look now sees `HiddenPileLook`: who looked, at which pile and at how many cards. This also holds for the older cards that look at a pile, such as Sleight of Hand and the maps. | [observation.py](foursouls/engine/observation.py), [render.py](foursouls/cli/render.py) |
+
+**Declared interpretations** ([extended rulebook](https://foursouls.com/rules/extended-rulebook/)):
+
+- **The order on the bottom.** The rulebook says that the order of a deck changes only when an ability says so. These texts do not say "in any order", so the other cards keep the order they had. The player only chooses which card goes on top (maintainer decision, 28 December 2026).
+- **Fewer than five cards.** The player sees the cards that the deck has. With one card or none, nothing is asked.
+- **To look is not to draw, reveal or play.** No ability that listens to those sees it, and an empty deck stays empty.
+- **When.** The five cards are those on top when the card resolves, so a response can change them. Who played the card chooses, also on the turn of another player.
+
+**What changes in play.** Nothing in the demo decks: both panels, the reference batches and the exposure pilot are identical. The [trial deck](#r26-trial-deck) has the three cards, so all its games change. In the 100 reference games the bots play each of the three cards between 124 and 134 times. There are 96 wins and 4 caps, instead of 99 and 1. The four capped games are a little longer than the cap, and end in a win after 4,189–4,792 commands.
+
+**Limits.** The scoring bot plays these cards but does not value the cards it sees, so it chooses at random among them.
+
+[Acceptance](tests/acceptance/test_r26_card_pack_3_decks.py)
+
 ### R26 card coverage
 
-One number says how much of Base Game V2 is in the game, like code coverage. On 28 December 2026 it is **119 of 287 designs, 41.5%**. It was 108 when the command was added, with a test-only change.
+One number says how much of Base Game V2 is in the game, like code coverage. On 28 December 2026 it is **122 of 287 designs, 42.5%**. It was 108 when the command was added, with a test-only change.
 
 | Part | Where |
 |---|---|
@@ -327,7 +350,7 @@ One number says how much of Base Game V2 is in the game, like code coverage. On 
 | The command that prints the number and the missing designs, and checks the list | [card_coverage.py](scripts/card_coverage.py) |
 | The tests of the command and of the list | [test_card_coverage.py](tests/unit/test_card_coverage.py) |
 
-- **Registered cards.** There are 133. The list links 125 of them to a design. The other 8 are cards of other sets, or have no official page.
+- **Registered cards.** There are 136. The list links 128 of them to a design. The other 8 are cards of other sets, or have no official page.
 - **In the game, not complete.** 6 designs: Cain, two 3+ player cards (Razor Blade, Remote Detonator) and the three bonus souls. The list gives the reason for each.
 - **Maintainer decisions of 27 December 2026.** Conjoined Fatty counts. A 3+ player card counts when setup removes it from a game of two. A bonus soul counts when it is settled who claims it if two players qualify together. A character counts when its starting item does. Mega Fatty, Keeper Head and Scolex counted although they reacted to any damage they dealt, because they only ever deal combat damage. Now they [name it](#r26-card-pack-2).
 - **How the start was checked.** Titles, stats and rewards of the linked cards were compared with their official pages. Then trials outside the repository changed the loot, treasure and monster files, one value or one condition of a counted card at a time, and ran only the tests that the list names for it. They did not cover every event and target: for ten cards the list left out a test of a part of the ability, such as who pays when a roll is made on another player's turn. Those tests existed and are now in the list. On the ten cards 53 trials then changed the numbers, faces, events, targets and effects, and the named tests noticed 48. The other five change no game: the check that a roll monster is in its slot, on four cards, and Famine's target when it names the killer, because the engine records the active player as the killer. The first trials found missing tests, so there are [new ones](tests/acceptance/test_card_sentences.py): one for the printed stats and reward of all counted monsters, 45 then and 47 now, and some for the limits of an ability, such as a monster that must react only to its own death.
@@ -337,11 +360,11 @@ One number says how much of Base Game V2 is in the game, like code coverage. On 
 
 ### R26 trial deck
 
-`base-game-v2-trial` is a [game profile](#r234-and-r18-game-profiles) with the complete Base Game V2 designs and no other card: 118 of the 287, so it is partial. Only Sleight of Hand waits for its character. A person chooses it at the start, in the CLI or in the page. The demo deck stays the default there, and diagnostics and batches keep their own.
+`base-game-v2-trial` is a [game profile](#r234-and-r18-game-profiles) with the complete Base Game V2 designs and no other card: 121 of the 287, so it is partial. Only Sleight of Hand waits for its character. A person chooses it at the start, in the CLI or in the page. The demo deck stays the default there, and diagnostics and batches keep their own.
 
 | Part | Cards |
 |---|---|
-| Loot | 43 cards of 19 designs. 24 are coins |
+| Loot | 46 cards of 22 designs. 24 are coins |
 | Treasures | 29, one of each |
 | Monster deck | 60, one of each: 47 monsters, 9 events and 4 curses |
 | Characters | Isaac, Maggy, Judas, Lilith and Eve, with their starting items |
@@ -352,7 +375,7 @@ One number says how much of Base Game V2 is in the game, like code coverage. On 
 - **Characters.** Each person chooses one, and no two seats share it. The seed draws those of the bots among the others, with an RNG of its own, so the choice changes no shuffle. `build_game(..., characters=...)` does the same from code. A saved game keeps the characters.
 - **Texts.** Every card of the deck has [sentences](#r273-5-texts-of-the-cards-and-of-the-page), and none shows rule data.
 
-**Games.** Master seed 0, games 0–99, scoring bot on both seats, 4,000-command cap: 99 wins (P1 55, P2 44), one cap, no errors, 208,607 commands, at least 632 for each game. Game 75 reaches the cap, and ends in a win after 6,994 commands. The SHA-256 of `games.jsonl` is `038c5b5da74f1dd8ac2c20a1f983e6a88c17f2650a37bae7d7a90d8818bf617d`. Measured on 28 December 2026, after the first part of the [third card pack](#r26-card-pack-3). With three seats, 25 games of 25 were won, with a median of 3,768 commands. With four seats, 15 of 15 were won, with a median of 5,202. The longest needed 14,059. By seat these games deal Isaac, Maggy, Judas and Lilith, so Eve is in none of them. With Eve against Isaac, game seeds 0–19 were all won, in 945–3,628 commands. Nothing here measures the strength of a card.
+**Games.** Master seed 0, games 0–99, scoring bot on both seats, 4,000-command cap: 96 wins (P1 41, P2 55), 4 caps, no errors, 216,061 commands, at least 612 for each game. Games 48, 52, 76 and 97 reach the cap, and end in a win after 4,189–4,792 commands. The SHA-256 of `games.jsonl` is `711d5a8877da84bb8168f8e303cd116e33ee58c9b937e0dd3432ab278bf562c7`. Measured on 28 December 2026, after the second part of the [third card pack](#r26-card-pack-3-second-part). With three seats, 25 games of 25 were won, with a median of 3,750 commands. With four seats, 15 of 15 were won, with a median of 5,653. The longest needed 9,658. By seat these games deal Isaac, Maggy, Judas and Lilith, so Eve is in none of them. With Eve against Isaac, game seeds 0–19 were all won, in 967–3,498 commands. Nothing here measures the strength of a card.
 
 **Limits.**
 

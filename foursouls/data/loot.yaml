@@ -103,6 +103,24 @@ DICE_SHARD:
   effect:
     type: reroll
 
+# Base Game V2: https://foursouls.com/cards/b2-iv_the_emperor/
+# "Look at the top 5 cards of the monster deck. Put 1 on top and the rest on the
+# bottom."
+IV_THE_EMPEROR:
+  effect: {type: pile_operation, operation: one_on_top, deck: monster, count: 5}
+
+# Base Game V2: https://foursouls.com/cards/b2-ix_the_hermit/
+# "Look at the top 5 cards of the treasure deck. Put 1 on top and the rest on the
+# bottom."
+IX_THE_HERMIT:
+  effect: {type: pile_operation, operation: one_on_top, deck: treasure, count: 5}
+
+# Base Game V2: https://foursouls.com/cards/b2-xviii_the_moon/
+# "Look at the top 5 cards of the loot deck. Put 1 on top and the rest on the
+# bottom."
+XVIII_THE_MOON:
+  effect: {type: pile_operation, operation: one_on_top, deck: loot, count: 5}
+
 # Base Game V2: https://foursouls.com/cards/b2-i_the_magician/
 I_THE_MAGICIAN:
   requires_target: true

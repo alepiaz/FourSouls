@@ -365,7 +365,7 @@ def test_the_page_starts_one_game_at_a_time():
         demo, trial = first["start"]["decks"]
         assert (demo["id"], demo["characters"]) == ("mixed-edition-demo-3c", [])
         assert trial["name"].startswith(
-            "Base Game V2 trial deck, partial: 118 of the 287"
+            "Base Game V2 trial deck, partial: 121 of the 287"
         )
         names = [character["name"] for character in trial["characters"]]
         assert names == ["Isaac", "Maggy", "Judas", "Lilith", "Eve"]
