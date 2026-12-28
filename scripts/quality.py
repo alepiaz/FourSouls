@@ -93,7 +93,7 @@ def measurements():
     for path in python_files(PRODUCTION):
         name = relative(path)
         source = path.read_text(encoding="utf-8")
-        tree = ast.parse(source)
+        tree = ast.parse(source, name)
         violations.extend(architecture(name, tree))
         complexity = [
             {
@@ -165,7 +165,16 @@ def lint_fingerprints(lint):
     ]
 
 
-def checks():
+def unformatted():
+    """Name the files that Ruff would reformat, without changing them."""
+    try:
+        listed = run("ruff", "format", "--check", *PYTHON_DIRS, allowed=(0, 1))
+    except SystemExit as stop:  # for example, a file that does not parse
+        return [str(stop)]
+    return [line for line in listed.splitlines() if line.startswith("Would reformat")]
+
+
+def static_checks():
     REPORT.mkdir(parents=True, exist_ok=True)
     lint = lint_report()
     typing = json.loads(
@@ -203,15 +212,6 @@ def checks():
         write_json(REPORT / f"{name}.json", data)
     candidates = run("vulture", *PRODUCTION, allowed=(0, 3))
     (REPORT / "vulture.txt").write_text(candidates, encoding="utf-8")
-
-    print(run("pytest", "--cov", "--cov-report=json:reports/quality/coverage.json"))
-    coverage = json.loads((REPORT / "coverage.json").read_text(encoding="utf-8"))[
-        "totals"
-    ]
-    bands = {
-        "line": [coverage["covered_lines"], coverage["num_statements"]],
-        "branch": [coverage["covered_branches"], coverage["num_branches"]],
-    }
     diagnostics = (
         lint_fingerprints(lint)
         + [
@@ -244,7 +244,31 @@ def checks():
         "findings": dict(Counter(diagnostics)),
         "complexity": complexity,
         "duplicate_windows": len(metrics["duplicate_windows"]),
-        "coverage": bands,
+    }
+
+
+def static_failures(result, baseline):
+    failures = list(
+        (Counter(result["findings"]) - Counter(baseline["findings"])).elements()
+    )
+    for name, score in result["complexity"].items():
+        if score > baseline["complexity"].get(name, 10):
+            failures.append(f"Complexity increased for {name} to {score}")
+    if result["duplicate_windows"] > baseline["duplicate_windows"]:
+        failures.append(
+            f"Duplicate statement windows increased to {result['duplicate_windows']}"
+        )
+    return failures + unformatted()
+
+
+def coverage_bands():
+    print(run("pytest", "--cov", "--cov-report=json:reports/quality/coverage.json"))
+    coverage = json.loads((REPORT / "coverage.json").read_text(encoding="utf-8"))[
+        "totals"
+    ]
+    return {
+        "line": [coverage["covered_lines"], coverage["num_statements"]],
+        "branch": [coverage["covered_branches"], coverage["num_branches"]],
     }
 
 
@@ -257,29 +281,25 @@ def main():
         failures = Counter(lint_fingerprints(lint_report())) - Counter(
             baseline["findings"]
         )
-        run("ruff", "format", "--check", *PYTHON_DIRS)
+        failures = [*failures.elements(), *unformatted()]
         if failures:
-            raise SystemExit("\n".join(failures.elements()))
+            raise SystemExit("\n".join(failures))
         print("Ruff checks passed.")
         return
 
-    result = checks()
+    result = static_checks()
     write_json(REPORT / "ratchet.json", result)
-    failures = list(
-        (Counter(result["findings"]) - Counter(baseline["findings"])).elements()
-    )
-    for name, score in result["complexity"].items():
-        if score > baseline["complexity"].get(name, 10):
-            failures.append(f"Complexity increased for {name} to {score}")
-    if result["duplicate_windows"] > baseline["duplicate_windows"]:
-        failures.append(
-            f"Duplicate statement windows increased to {result['duplicate_windows']}"
-        )
+    failures = static_failures(result, baseline)
+    if failures:
+        failures.append("Coverage not measured, because a static check failed.")
+        raise SystemExit("\n".join(failures))
+
+    result["coverage"] = coverage_bands()
+    write_json(REPORT / "ratchet.json", result)
     for name, (covered, total) in result["coverage"].items():
         old_covered, old_total = baseline["coverage"][name]
         if covered * old_total < old_covered * total:
             failures.append(f"{name} coverage fell to {covered}/{total}")
-    run("ruff", "format", "--check", *PYTHON_DIRS)
     if failures:
         raise SystemExit("\n".join(failures))
     print(f"Quality checks passed. Evidence written to {REPORT}")

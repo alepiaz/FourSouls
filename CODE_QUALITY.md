@@ -95,6 +95,11 @@ you set the same variable. The covered lines and branches are the same in both m
 ([measurements](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo)).
 The `pytest` job of the Tests workflow runs the suite in series, as the reference.
 
+The runner compares the static results with the ratchet before pytest, format included. When one
+fails, it lists every static failure and stops, so that run measures no coverage. A file in
+`foursouls` or `agents` that does not parse stops it at once, with only that error. In CI the
+Tests workflow still runs the suite. The coverage is compared after pytest.
+
 Local Git hooks are optional. If you have configured
 `git config --local core.hooksPath .githooks`, set
 `FOURSOULS_GIT_CHECKS=1` in the environment to enable them. The pre-commit
@@ -235,7 +240,7 @@ The quality runner compares against [the reviewed ratchet](scripts/quality-basel
 
 The fixed 20-seed panel used two combat-policy seats, the default demo, conservation, and a 4,000-command cap. Local 3.11.18 and 3.12.14 runs each had 20 wins, 23,993 commands and zero caps, errors or replay divergences. Per-seed command counts, ordered command/event trace hashes and final-state digests matched the actual pre-checkpoint report. SHA-256 over the compact JSON list of `(seed, commands, trace_sha256, final_sha256)` rows was `42766b9e8f86ac2bbb5fd8d55fd5a0d2e471057c1bf135fbe4a46790c6f72c36`. The R15/R23 focused suite passed 43 tests after the engineering checkpoint. No production gameplay correction changed traces.
 
-For comparable historical measurements, archive the baseline revision into a separate directory and copy the quality configuration and analysis scripts into it. Run the same tool versions and call `checks()` from that copy to obtain historical evidence without enforcing post-checkpoint thresholds. Run gameplay diagnostics from the baseline tree with the same interpreter and dependency versions, then compare the per-seed fields above. No generated diagnostics belong in Git, except the expected values of the [fixed panel](IMPL_STATUS.md#expected-values-of-the-fixed-panel) and of the [scoring panel](IMPL_STATUS.md#second-panel-with-the-scoring-bot).
+For comparable historical measurements, archive the baseline revision into a separate directory and copy the quality configuration and analysis scripts into it. Run the same tool versions and call `static_checks()` and `coverage_bands()` from that copy to obtain historical evidence without enforcing post-checkpoint thresholds. Run gameplay diagnostics from the baseline tree with the same interpreter and dependency versions, then compare the per-seed fields above. No generated diagnostics belong in Git, except the expected values of the [fixed panel](IMPL_STATUS.md#expected-values-of-the-fixed-panel) and of the [scoring panel](IMPL_STATUS.md#second-panel-with-the-scoring-bot).
 
 ## R16.3–7 verification
 
