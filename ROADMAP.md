@@ -551,7 +551,7 @@ Python 3.12 is the only supported and tested interpreter since [PR #84](https://
 - The dependency audit and the Git history secret scan.
 - Smoke as a local shortcut only. It never replaces the suite.
 - Random order and xdist as manual experiments. The one exception is the coverage pass of the quality job, which uses [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo).
-- [Mutation review](CODE_QUALITY.md#mutation-review) as a separate check, started by hand. The suite only checks that its targets still match the code.
+- [Mutation review](CODE_QUALITY.md#mutation-review) and the other [night checks](CODE_QUALITY.md#night-checks) as separate checks, which run on `main` and never hold back a PR. The suite only checks that the mutation targets still match the code.
 
 ## Open decisions and risks
 
