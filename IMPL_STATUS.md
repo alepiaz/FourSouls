@@ -269,7 +269,7 @@ By maintainer decision the pack has two parts. The first one gives the starting 
 **Declared interpretations** ([extended rulebook](https://foursouls.com/rules/extended-rulebook/)):
 
 - **Boom Fly.** The active player controls the ability, so the damage starts with them and goes on in turn order, also when another player killed the monster. Each player's damage waits on the stack and can be prevented. All of it resolves before the rewards. The card is the source, because it "deals" the damage.
-- **Dinga.** The final attack roll counts, after rerolls and bonuses. So a 5 with Meat! doubles the rewards. A death by a bomb never does, even after a 6 in the same fight. The reward roll is not an attack roll.
+- **Dinga.** The final attack roll counts, after rerolls and bonuses. So a 5 with Meat! doubles the rewards. A death by a bomb never does, even after a 6 in the same fight. The reward roll is not an attack roll. It is made once, and a doubled reward pays twice its face in one gain.
 - **Cursed Chest.** The rulebook says nothing about a search. The active player alone sees the treasure deck. If it holds a Guppy item they must gain one, and choose which. The gained card is public. The deck is shuffled afterwards, also when there was nothing to find.
 - An effect that stops the gain leaves the card in the deck. One that raises it adds nothing, because the search finds one card. No registered card does either.
 
@@ -751,7 +751,7 @@ These batches replace those of 25 December, played before the [second card pack]
 - Loot with an effect that the bot cannot price is played only when it needs no target. The same holds for the plain tap of an item. It never uses an item ability that has its own ID, because the view does not give its cost as a number.
 - It does not work out what the choice of a player or a vote will do, so it chooses at random and can choose itself. Mulliboom, Greedling and Death ask for such a choice. No card of the two demo profiles does.
 - It does not answer damage from outside combat, and it ignores roll bonuses that have a condition.
-- The reference batches have two seats. With three or four, some games pass 4,000 commands, and some can never end: the demo decks hold nine souls, so all of them can be taken while nobody has four. One example has three seats, 0¢, referee seed 4 and policy seeds 4000, 4001 and 4002. After 30,000 commands it was still running, with three souls for each seat.
+- The reference batches have two seats. With three or four, some games pass 4,000 commands, and some can never end: the demo decks hold nine souls, so all of them can be taken while nobody has four. One example has three seats, 0¢ and game seed 11, with the seeds that the CLI gives to its bots. After 30,000 commands it was still running, with three souls for each seat. Measured on 28 December 2026.
 - The prices are estimates. Nothing here measures how strong the bot is, and a win rate from these batches says nothing about a card.
 
 The fixed panel still uses the combat bot and did not change. [Tests](tests/unit/test_scoring_bot.py)

@@ -22,7 +22,9 @@ is only shuffled.
 from dataclasses import replace
 
 import pytest
+from pydantic import ValidationError
 
+from foursouls.cards import monsters
 from foursouls.cards.loot import (
     BOMB_BANG,
     BUTTER_BEAN,
@@ -50,7 +52,10 @@ from foursouls.engine.events import (
     PlayerDied,
 )
 from foursouls.engine.rng import RNG
-from foursouls.model.abilities import AbilityDefinition
+from foursouls.model.abilities import (
+    AbilityDefinition,
+    DamageEachPlayerDefinition,
+)
 from foursouls.model.commands import (
     AttackMonster,
     ChooseTarget,
@@ -211,6 +216,16 @@ def test_boom_fly_deals_one_damage_to_each_player_and_then_gives_four_cents(dice
     assert last_hit < paid
     assert [p.cents for p in game.state.players.values()] == [4, 0]
     game.assert_card_conservation()
+
+
+def test_the_log_names_boom_fly_as_the_source_of_its_damage():
+    game = table(own=[BOMB_BANG], monsters=[BOOM_FLY], deck=[FLY])
+    play(game, BOMB_BANG, game.monster_target(0))
+    events = settle(game)
+    told = render_events(events)
+    assert "Damage from Boom Fly to A" in told and "Damage from Boom Fly to B" in told
+    hurt = [e for e in of_type(events, DamageDealt) if e.target_player_id]
+    assert [e.source_player_id for e in hurt] == [A, A]
 
 
 def test_boom_fly_starts_with_the_active_player_when_another_player_kills_it():
@@ -575,6 +590,41 @@ def test_a_replaced_gain_moves_at_most_the_found_card(
     assert seen == [left]
     assert treasure_ids(game) == left[::-1]
     game.assert_card_conservation()
+
+
+@pytest.mark.parametrize(
+    ("effect", "reason"),
+    [
+        (
+            "{type: pile_operation, operation: search, deck: loot, destination: gain}",
+            "only a treasure can be gained as an item",
+        ),
+        (
+            "{type: pile_operation, operation: look, count: 1, deck: loot, guppy: true}",
+            "search options require a search operation",
+        ),
+    ],
+)
+def test_a_wrong_search_on_a_die_face_is_refused_when_loading(tmp_path, effect, reason):
+    fixture = tmp_path / "chest.yaml"
+    fixture.write_text(
+        "CURSED_CHEST:\n"
+        "  is_event: true\n"
+        "  event_effect:\n"
+        "    type: roll_branches\n"
+        "    branches:\n"
+        f"      6: {effect}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValidationError, match=reason):
+        monsters._load_registry(fixture)
+
+
+def test_damage_to_each_player_must_be_positive():
+    effect = {"type": "damage_each_player", "amount": 1}
+    assert DamageEachPlayerDefinition.model_validate(effect).amount == 1
+    with pytest.raises(ValidationError, match="greater than 0"):
+        DamageEachPlayerDefinition.model_validate({**effect, "amount": 0})
 
 
 def test_the_corrected_cards_replay_identically(dice):
