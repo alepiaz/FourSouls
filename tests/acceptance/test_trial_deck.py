@@ -3,7 +3,7 @@
 import pytest
 
 from foursouls.batch import BatchConfig, play
-from foursouls.cards.characters import CAIN, ISAAC, JUDAS, LILITH, MAGDALENE
+from foursouls.cards.characters import CAIN, EVE, ISAAC, JUDAS, LILITH, MAGDALENE
 from foursouls.cards.names import pretty_name
 from foursouls.cli import app
 from foursouls.hosting import deal_characters
@@ -92,8 +92,8 @@ def test_the_seed_draws_the_character_of_a_bot_among_the_others():
         assert dealt[0] == JUDAS
         return dealt[1]
 
-    assert {bot(seed) for seed in range(30)} == {ISAAC, MAGDALENE, LILITH}
-    full = deal_characters(TRIAL, ("A", "B", "C", "D"), {"C": ISAAC}, 1)
+    assert {bot(seed) for seed in range(30)} == {ISAAC, MAGDALENE, LILITH, EVE}
+    full = deal_characters(TRIAL, tuple("ABCDE"), {"C": ISAAC}, 1)
     assert full[2] == ISAAC and set(full) == set(BASE_GAME_V2_TRIAL.characters)
 
 
@@ -104,10 +104,11 @@ def test_a_person_plays_the_trial_deck_in_the_cli_to_the_end(monkeypatch, capsys
     games = capture_game(monkeypatch)
     app.run()
     output = capsys.readouterr().out
-    assert "2. Base Game V2 trial deck, partial: 108 of the 287 cards" in output
+    assert "2. Base Game V2 trial deck, partial: 110 of the 287 cards" in output
     assert output.count("Please enter a number between 1 and 2.") == 1
-    assert output.count("Please enter a number between 1 and 4.") == 2
+    assert output.count("Please enter a number between 1 and 5.") == 2
     assert "4. Lilith (Incubus)" in output
+    assert "5. Eve (The Curse)" in output
     (game,) = games
     assert game.game_over and "wins!" in output
     mine, bot = characters(game)
@@ -126,4 +127,4 @@ def test_people_choose_among_the_characters_that_are_left(monkeypatch, capsys):
     asked = capsys.readouterr().out.split("Character of Ben:")[1]
     assert "1. Maggy (Yum Heart)" in asked and "Isaac (" not in asked.split("Ben")[0]
     ann, bot, ben = characters(games[0])
-    assert (ann, ben) == (ISAAC, MAGDALENE) and bot in (JUDAS, LILITH)
+    assert (ann, ben) == (ISAAC, MAGDALENE) and bot in (JUDAS, LILITH, EVE)

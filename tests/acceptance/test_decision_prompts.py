@@ -40,6 +40,7 @@ from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.target import (
     ItemTarget,
     MonsterTarget,
+    PileTarget,
     PlayerTarget,
     SoulTarget,
 )
@@ -724,6 +725,7 @@ def test_every_production_target_choice_states_its_purpose():
         "chosen_item": ItemTarget(A, card),
         "chosen_monster": MonsterTarget(0),
         "chosen_soul": SoulTarget(A, card),
+        "chosen_deck": PileTarget("loot", "deck"),
     }
     checked = 0
     for card_id, ability in _production_choices():

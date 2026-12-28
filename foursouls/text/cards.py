@@ -92,8 +92,6 @@ def _loot(loot: LootDef | None, instructions: tuple[str, ...]) -> tuple[str, ...
 
 def _treasure(treasure: TreasureDef, instructions: tuple[str, ...]) -> tuple[str, ...]:
     tap = treasure.tap_effect_description or ""
-    if tap and not treasure.activation_options():
-        return (text("rule.no_effect"),)
     said = {line: _sentence(line) for line in filter(None, instructions)}
     for activation in treasure.activations:
         _say_tap(activation, said)

@@ -227,9 +227,36 @@ The [twenty designs](EFFECT_INVENTORY.md#r26-card-pack-1) needed no new effect, 
 
 Each loot card and each starting item has a test of its cost, a response, a cancellation and a rejected command that leaves state, log and RNG unchanged. Each character has a test of its cost, of its use on another player's turn and of rejected commands. Nothing can cancel its ability, so a test checks that Butter Bean! is not offered for it. Random games with four seats, each with a play of all twelve loot cards, replay exactly with conservation. [Acceptance](tests/acceptance/test_r26_card_pack_1.py)
 
+### R26 card pack 2
+
+By maintainer decision the pack has two parts. The first one gives the starting items of Eve and Cain their printed effects, and completes three designs: Eve, The Curse and Sleight of Hand. The second part, with the corrections of six demo cards, is still [open](ROADMAP.md#r26--card-pack-2).
+
+| Change | Where |
+|---|---|
+| Sleight of Hand has three activations, one for each deck, like [Sack Head](#r26-ready-designs-pack-c). Each is a mandatory `reorder` of 5. It needs no new code. | [treasures.yaml](foursouls/data/treasures.yaml) |
+| The Curse triggers on `TurnStarted` and asks for a deck with the new selector `chosen_deck`. Its tap uses the new activation target `discard`. | [treasures.yaml](foursouls/data/treasures.yaml), [target_resolver.py](foursouls/engine/target_resolver.py) |
+| Both abilities bind a `PileTarget`, a deck or a discard, and run one new effect, `move_pile_top`. It moves the top card to the other pile of the same deck. | [target.py](foursouls/model/target.py), [movement.py](foursouls/rulesets/common/movement.py), [game_zones.py](foursouls/engine/game_zones.py) |
+| The new event `PileTopMoved` is public and names the card, because both moves show it in the discard. | [events.py](foursouls/engine/events.py) |
+| Eve is a character of the [trial deck](#r26-trial-deck). Sleight of Hand is not in it, because Cain is not complete. | [profiles.py](foursouls/profiles.py) |
+
+**Declared interpretations** ([extended rulebook](https://foursouls.com/rules/extended-rulebook/)):
+
+- The deck or the discard is a target named before the first period. So it is chosen, publicly, when the ability is put on the stack.
+- The card is the one on top when the ability resolves. If a loot card goes to the discard in response, The Curse returns that one. If the order of the deck changes in response, the new top card is discarded.
+- An empty discard cannot be chosen, and neither can a deck when its discard is empty too. If the chosen pile has no card left on resolution, the ability fizzles.
+- A deck that gives its last card is made again at once from its discard, which already holds that card.
+- The Curse acts before the loot step, so its player can discard the card they would draw.
+- Neither item says that it recharges at the end of the turn, so both recharge at the start of their player's turn.
+
+**What changes in play.** With two seats the demo decks deal Isaac and Maggy, so both panels and the reference batches stay as they were. With three seats Cain is at the table, and his player is now asked before they pass while the item is charged. The scoring bot does not use the item, so ten games with three bots have the same length as before. With four seats Eve changes the [games](#r17-bot-seats-in-the-cli).
+
+**Limits.** The scoring bot never taps the two items, because their abilities have an ID of their own. It chooses the deck of The Curse at random. The stack panel of the CLI names the deck of Sleight of Hand in the line of the chosen ability, and the pile of The Curse as its target.
+
+[Acceptance](tests/acceptance/test_r26_card_pack_2.py)
+
 ### R26 card coverage
 
-One number says how much of Base Game V2 is in the game, like code coverage. On 27 December 2026 it is **108 of 287 designs, 37.6%**. A test-only change: no card, command, event or digest differs.
+One number says how much of Base Game V2 is in the game, like code coverage. On 28 December 2026 it is **111 of 287 designs, 38.7%**. It was 108 when the command was added, with a test-only change.
 
 | Part | Where |
 |---|---|
@@ -238,7 +265,7 @@ One number says how much of Base Game V2 is in the game, like code coverage. On 
 | The tests of the command and of the list | [test_card_coverage.py](tests/unit/test_card_coverage.py) |
 
 - **Registered cards.** There are 130. The list links 122 of them to a design. The other 8 are cards of other sets, or have no official page.
-- **In the game, not complete.** 14 designs: five with other data or a missing effect (Cursed Chest, Boom Fly, Dinga, Sleight of Hand, The Curse), Guppy's Head and Guppy's Paw without an effect, Cain and Eve, two 3+ player cards (Razor Blade, Remote Detonator) and the three bonus souls. The list gives the reason for each.
+- **In the game, not complete.** 11 designs: three with other data or a missing effect (Cursed Chest, Boom Fly, Dinga), Guppy's Head and Guppy's Paw without an effect, Cain, two 3+ player cards (Razor Blade, Remote Detonator) and the three bonus souls. The list gives the reason for each.
 - **Maintainer decisions of 27 December 2026.** Conjoined Fatty counts. A 3+ player card counts when setup removes it from a game of two. A bonus soul counts when it is settled who claims it if two players qualify together. A character counts when its starting item does. Mega Fatty, Keeper Head and Scolex count: they react to any damage they deal, but they only ever deal combat damage.
 - **How the start was checked.** Titles, stats and rewards of the linked cards were compared with their official pages. Then trials outside the repository changed the loot, treasure and monster files, one value or one condition of a counted card at a time, and ran only the tests that the list names for it. They did not cover every event and target: for ten cards the list left out a test of a part of the ability, such as who pays when a roll is made on another player's turn. Those tests existed and are now in the list. On the ten cards 53 trials then changed the numbers, faces, events, targets and effects, and the named tests noticed 48. The other five change no game: the check that a roll monster is in its slot, on four cards, and Famine's target when it names the killer, because the engine records the active player as the killer. The first trials found missing tests, so there are [new ones](tests/acceptance/test_card_sentences.py): one for the printed stats and reward of all 45 counted monsters, and some for the limits of an ability, such as a monster that must react only to its own death.
 - **In CI.** The unit tests fail in the `pytest` and `static-and-coverage` jobs when a counted card or a whole test function disappears. They also fail when a counted monster leaves the test of the stats and rewards. The `pytest` job also prints the number, which takes about a second locally.
@@ -247,14 +274,14 @@ One number says how much of Base Game V2 is in the game, like code coverage. On 
 
 ### R26 trial deck
 
-`base-game-v2-trial` is a [game profile](#r234-and-r18-game-profiles) with every complete Base Game V2 design and no other card: 108 of the 287, so it is partial. A person chooses it at the start, in the CLI or in the page. The demo deck stays the default there, and diagnostics and batches keep their own.
+`base-game-v2-trial` is a [game profile](#r234-and-r18-game-profiles) with the complete Base Game V2 designs and no other card: 110 of the 287, so it is partial. Only Sleight of Hand waits for its character. A person chooses it at the start, in the CLI or in the page. The demo deck stays the default there, and diagnostics and batches keep their own.
 
 | Part | Cards |
 |---|---|
 | Loot | 42 cards of 18 designs. 24 are coins |
 | Treasures | 25, one of each |
 | Monster deck | 57, one of each: 45 monsters, 8 events and 4 curses |
-| Characters | Isaac, Maggy, Judas and Lilith, with their starting items |
+| Characters | Isaac, Maggy, Judas, Lilith and Eve, with their starting items |
 | Start | 3¢, three loot cards, two shop slots, two monster slots |
 
 - **Copies.** The maintainer chose them on 27 December 2026. They are not the official distribution, and the deck is not balanced.
@@ -262,7 +289,7 @@ One number says how much of Base Game V2 is in the game, like code coverage. On 
 - **Characters.** Each person chooses one, and no two seats share it. The seed draws those of the bots among the others, with an RNG of its own, so the choice changes no shuffle. `build_game(..., characters=...)` does the same from code. A saved game keeps the characters.
 - **Texts.** Every card of the deck has [sentences](#r273-5-texts-of-the-cards-and-of-the-page), and none shows rule data.
 
-**Games.** Master seed 0, games 0–99, scoring bot on both seats, 4,000-command cap: 100 wins (P1 54, P2 46), no caps or errors, 201,428 commands, between 835 and 3,927 for each game. The SHA-256 of `games.jsonl` is `7b98f7669e5161a1e963ff44c892992afb93ee62bf6f11e73fe062d2d729d511`. With three seats, 25 games of 25 were won, with a median of 3,502 commands. With four seats, 15 of 15 were won, but three needed more than 8,000 commands and the longest 20,829. Nothing here measures the strength of a card.
+**Games.** Master seed 0, games 0–99, scoring bot on both seats, 4,000-command cap: 100 wins (P1 54, P2 46), no caps or errors, 201,428 commands, between 835 and 3,927 for each game. The SHA-256 of `games.jsonl` is `7b98f7669e5161a1e963ff44c892992afb93ee62bf6f11e73fe062d2d729d511`. With three seats, 25 games of 25 were won, with a median of 3,502 commands. With four seats, 15 of 15 were won, but three needed more than 8,000 commands and the longest 20,829. By seat these games deal Isaac, Maggy, Judas and Lilith, so Eve is in none of them. With Eve against Isaac, game seeds 0–19 were all won, in 820–3,622 commands. Nothing here measures the strength of a card.
 
 **Limits.**
 
@@ -332,7 +359,7 @@ At setup a person first chooses the cards: the demo deck, which is the default, 
 - **What a person reads.** All the events since their own last choice, through their own view, even if another person played in between. A bot's draw appears without the card.
 - **Presentation.** Bots can play hundreds of commands between two prompts. So at a table with bots the events come before the board, and passes are left out. A table of people keeps the old order and text.
 
-**Length of a game.** The demo decks hold nine souls, so with three or more seats all of them can be taken while nobody has four, and that game [never ends](#r19-scoring-policy). Quit with `q`. With the scoring bot on every seat, `mixed-edition-demo-3c` and game seeds 0–9, the ten games with three seats were won in 1,049–3,402 commands. With four seats, nine were won in 1,853–3,988 commands, and the one of seed 8 was still open after 4,000. The four-seat acceptance game uses seed 50, which ends.
+**Length of a game.** The demo decks hold nine souls, so with three or more seats all of them can be taken while nobody has four, and that game [never ends](#r19-scoring-policy). Quit with `q`. With the scoring bot on every seat, `mixed-edition-demo-3c` and game seeds 0–9, the ten games with three seats were won in 569–3,254 commands. With four seats, six were won in 2,126–3,243 commands, and those of seeds 0, 2, 7 and 8 were still open after 4,000. Measured on 28 December 2026 with the seeds that the CLI gives to its bots, after [The Curse](#r26-card-pack-2) got its effect. The four-seat acceptance game uses seed 50, which ends.
 
 [Acceptance tests](tests/acceptance/test_cli_bot_seats.py)
 
@@ -417,7 +444,7 @@ Every card of the named profiles reads as a sentence, in the page and in the CLI
 
 **Limits.** English only. The texts of the offered actions, the decision prompts, and the menus, board and setup of the CLI are still written in the code. They belong to the [languages](ROADMAP.md#r173-and-r27--languages). An older save cannot be continued, as after any change to the package.
 
-[Text and key tests](tests/unit/test_texts.py) · [The sentences of the demo cards against the engine](tests/acceptance/test_card_sentences.py). The sentences of the other trial cards were read against their rule data, and the [reviewed rules](tests/unit/fixtures/ability_sentences.json) hold them
+[Text and key tests](tests/unit/test_texts.py) · [The sentences of the demo cards against the engine](tests/acceptance/test_card_sentences.py). The sentences of the other trial cards were read against their rule data. The [reviewed rules](tests/unit/fixtures/ability_sentences.json) hold those with an `ability_id`. Twelve cards have a sentence without one: Book of Belial, Chest, Chest 2, Dark Chest, Dice Shard, Godhead, I. The Magician, Judas, Lilith, Lucky Foot, Mini Mush and Spoon Bender. For nine of them `test_texts.py` checks the exact words, or the first and last line of a table of faces
 
 ### R23.6 cross-window timing
 

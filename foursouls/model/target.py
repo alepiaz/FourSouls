@@ -95,6 +95,14 @@ class PileCardTarget:
 
 
 @dataclass(frozen=True, slots=True)
+class PileTarget:
+    """A deck or a discard. Its top card is known only when the ability resolves."""
+
+    deck: DeckKind
+    pile: PileKind
+
+
+@dataclass(frozen=True, slots=True)
 class HandCardTarget:
     player_id: PlayerId
     card_ref: CardRef
@@ -130,6 +138,7 @@ AnyTarget = Union[
     CharacterTarget,
     StackItemTarget,
     RollTarget,
+    PileTarget,
 ]
 
 DecisionTarget = (

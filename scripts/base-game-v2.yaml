@@ -7,7 +7,7 @@
 #   b2-example: {card: KEY, tests: []} complete. The tests are in tests/acceptance
 
 # The number of complete designs. It must equal the count, so it changes with it.
-complete: 108
+complete: 111
 
 designs:
   b2-a_dime:
@@ -81,7 +81,7 @@ designs:
       - test_card_sentences.py::test_butter_bean_cancels_loot_and_activations_but_not_triggers_or_dice
   b2-cain:
     card: CAIN
-    gap: Its player does not go first, and Sleight of Hand is not complete.
+    gap: Its player does not go first.
   b2-cains_eye:
     card: CAINS_EYE
     tests:
@@ -267,7 +267,9 @@ designs:
   b2-envy:
   b2-eve:
     card: EVE
-    gap: Its starting item, The Curse, is not complete.
+    tests:
+      - test_r26_card_pack_2.py::test_eve_has_her_printed_stats_and_starts_with_the_curse
+      - test_r26_card_pack_2.py::test_eve_taps_for_one_more_loot_card_on_any_turn
   b2-evil_twin:
   b2-eye_of_greed:
     card: EYE_OF_GREED
@@ -605,7 +607,13 @@ designs:
       - test_r26_ready_designs_pack_b.py::test_shop_upgrade_attack_is_optional_and_additive
   b2-sleight_of_hand:
     card: SLEIGHT_OF_HAND
-    gap: The item has no effect.
+    tests:
+      - test_r26_card_pack_2.py::test_the_items_are_eternal_and_have_their_official_title
+      - test_r26_card_pack_2.py::test_sleight_of_hand_puts_the_top_five_of_one_deck_in_any_order
+      - test_r26_card_pack_2.py::test_sleight_of_hand_must_finish_the_order_and_only_its_player_can
+      - test_r26_card_pack_2.py::test_a_cancelled_sleight_of_hand_shows_nothing_and_stays_tapped
+      - test_r26_card_pack_2.py::test_a_response_changes_the_five_cards
+      - test_r26_card_pack_2.py::test_an_item_recharges_at_the_start_of_the_turn_of_its_player
   b2-sloth:
   b2-smelter:
   b2-soul_heart_2:
@@ -686,7 +694,19 @@ designs:
       - test_r26_ready_designs_pack_c.py::test_a_map_triggers_once_at_the_end_of_only_its_controllers_turn
   b2-the_curse:
     card: THE_CURSE
-    gap: The item has no effect.
+    tests:
+      - test_r26_card_pack_2.py::test_the_items_are_eternal_and_have_their_official_title
+      - test_r26_card_pack_2.py::test_the_curse_discards_the_top_card_of_the_chosen_deck_before_the_draw
+      - test_r26_card_pack_2.py::test_the_curse_works_once_on_each_turn_of_its_player_only
+      - test_r26_card_pack_2.py::test_the_curse_must_choose_a_deck_and_only_its_player_can
+      - test_r26_card_pack_2.py::test_the_curse_returns_the_top_card_of_the_chosen_discard
+      - test_r26_card_pack_2.py::test_the_curse_cannot_choose_an_empty_discard_and_only_its_player_can_use_it
+      - test_r26_card_pack_2.py::test_a_loot_card_played_in_response_is_the_one_that_returns
+      - test_r26_card_pack_2.py::test_a_cancelled_curse_stays_tapped_and_moves_nothing
+      - test_r26_card_pack_2.py::test_the_curse_can_choose_an_empty_deck_that_has_a_discard
+      - test_r26_card_pack_2.py::test_a_deck_that_gives_its_last_card_is_made_again_with_it
+      - test_r26_card_pack_2.py::test_an_item_recharges_at_the_start_of_the_turn_of_its_player
+      - test_r26_card_pack_2.py::test_everyone_sees_the_chosen_pile_and_the_card_that_moves
   b2-the_d10:
   b2-the_d100:
   b2-the_d20:

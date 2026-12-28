@@ -9,7 +9,7 @@ from foursouls.engine.zones import DeckZone, DiscardZone, SlotsZone
 from foursouls.model.monster_in_play import MonsterInPlay
 from foursouls.model.piles import DeckKind, PileDestination, PileKind
 from foursouls.model.refs import CardRef, InstanceId
-from foursouls.model.target import PileCardTarget
+from foursouls.model.target import PileCardTarget, PileTarget
 
 
 @dataclass(slots=True)
@@ -77,6 +77,29 @@ class GameZones:
         if target.pile == "deck":
             self.draw_source(target.deck, rng).recycle_if_empty()
         return True
+
+    def has_top(self, target: PileTarget, rng: RNG) -> bool:
+        """Say whether a pile can give a card. A deck can also use its discard."""
+        source = self.draw_source(target.deck, rng)
+        if target.pile == "deck":
+            return source.available()
+        return not source.discard.empty()
+
+    def move_top(self, target: PileTarget, rng: RNG) -> CardRef | None:
+        """Move the top card of a deck into its discard, or the other way round."""
+        if not self.has_top(target, rng):
+            return None
+        source = self.draw_source(target.deck, rng)
+        if target.pile == "discard":
+            card = source.discard.cards.pop()
+            source.deck.put_on_top(card)
+            return card
+        source.recycle_if_empty()
+        card = source.deck.cards.pop()
+        source.discard.add(card)
+        # The moved card is part of the discard that becomes the new deck.
+        source.recycle_if_empty()
+        return card
 
     def return_discard_to_top(
         self, kind: DeckKind, targets: tuple[PileCardTarget, ...]

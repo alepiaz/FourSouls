@@ -1560,6 +1560,69 @@
       ]
     }
   },
+  "sleight_of_hand_loot": {
+    "sentence": "Look at the top {count} cards of the loot deck. Put them back in any order.",
+    "rule": {
+      "ability_id": "sleight_of_hand_loot",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "reorder",
+          "deck": "loot",
+          "count": "{count}"
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "sleight_of_hand_monster": {
+    "sentence": "Look at the top {count} cards of the monster deck. Put them back in any order.",
+    "rule": {
+      "ability_id": "sleight_of_hand_monster",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "reorder",
+          "deck": "monster",
+          "count": "{count}"
+        }
+      ],
+      "conditions": []
+    }
+  },
+  "sleight_of_hand_treasure": {
+    "sentence": "Look at the top {count} cards of the treasure deck. Put them back in any order.",
+    "rule": {
+      "ability_id": "sleight_of_hand_treasure",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "pile_operation",
+          "operation": "reorder",
+          "deck": "treasure",
+          "count": "{count}"
+        }
+      ],
+      "conditions": []
+    }
+  },
   "steamy_sale_shop_cost": {
     "sentence": "The items that you buy from the shop cost 5¢ less.",
     "rule": {
@@ -1771,6 +1834,51 @@
           "operation": "reorder",
           "deck": "loot",
           "count": "{count}"
+        }
+      ]
+    }
+  },
+  "the_curse_return": {
+    "sentence": "Put the top card of any discard on top of its deck.",
+    "rule": {
+      "ability_id": "the_curse_return",
+      "kind": "tap",
+      "costs": [
+        {
+          "type": "tap_source"
+        }
+      ],
+      "effects": [
+        {
+          "type": "move_pile_top"
+        }
+      ],
+      "target_type": "discard",
+      "conditions": []
+    }
+  },
+  "the_curse_start": {
+    "sentence": "At the start of your turn, put the top card of a deck into discard.",
+    "rule": {
+      "ability_id": "the_curse_start",
+      "kind": "triggered",
+      "trigger": {
+        "type": "event",
+        "event_type": "TurnStarted"
+      },
+      "conditions": [
+        {
+          "type": "triggering_player_is_controller"
+        }
+      ],
+      "targets": [
+        {
+          "type": "chosen_deck"
+        }
+      ],
+      "effects": [
+        {
+          "type": "move_pile_top"
         }
       ]
     }

@@ -9,6 +9,7 @@ from foursouls.cards.validation import validate_item_ref
 from foursouls.engine.cost_engine import CostEngine
 from foursouls.engine.events import ItemActivated
 from foursouls.engine.printed_sequence import PreparedInstruction, PrintedSequence
+from foursouls.engine.target_resolver import pile_targets
 from foursouls.model.abilities import AbilityContext, ItemCost
 from foursouls.model.commands import ActivateItem
 from foursouls.model.item_in_play import ItemInPlay
@@ -149,6 +150,9 @@ def _action_phase_targets(
 ) -> Iterator[AnyTarget | None]:
     if target_type == "opponent_item":
         yield from _opponent_items(game)
+        return
+    if target_type == "discard":
+        yield from pile_targets(game, "discard")
         return
     if target_type not in ("player", "player_or_monster"):
         yield None

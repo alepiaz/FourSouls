@@ -24,6 +24,7 @@ from foursouls.model.abilities import (
     DiscardLootFromHandDefinition,
     HandOperationDefinition,
     KillPlayerEffect,
+    MovePileTopDefinition,
     PileOperationEffect,
     VoteToDestroyItemDefinition,
 )
@@ -34,6 +35,7 @@ from foursouls.model.target import (
     ItemTarget,
     MonsterTarget,
     PileCardTarget,
+    PileTarget,
     PlayerTarget,
     RollTarget,
     SoulTarget,
@@ -53,6 +55,7 @@ _PLAIN = {
     SoulTarget: "choose a soul",
     HandCardTarget: "choose a loot card",
     PileCardTarget: "choose a card",
+    PileTarget: "choose a deck",
     RollTarget: "choose a value for the roll",
 }
 
@@ -142,6 +145,10 @@ def _selector_text(target: DecisionTarget, effects: tuple[object, ...]) -> str:
             purpose = _player_purpose(effect, effects)
             if purpose:
                 return f"choose {purpose}"
+    if isinstance(target, PileTarget) and any(
+        isinstance(effect, MovePileTopDefinition) for effect in effects
+    ):
+        return "choose a deck to put its top card into discard"
     destroyed = {SoulTarget: DestroySoulEffect, ItemTarget: DestroyItemEffect}
     effect_type = destroyed.get(type(target))
     plain = _PLAIN.get(type(target), "choose one option")

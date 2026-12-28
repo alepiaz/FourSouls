@@ -53,7 +53,7 @@ def enter_start_phase(game: Game) -> None:
         )
     )
 
-    # Fire on_start_of_turn hooks (e.g. The Curse auto-discard)
+    # Fire on_start_of_turn hooks
     fire_on_start_of_turn(game)
 
     game.activate_next_trigger()

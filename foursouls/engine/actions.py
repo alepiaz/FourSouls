@@ -53,6 +53,7 @@ from foursouls.model.target import (
     ItemVoteTarget,
     MonsterTarget,
     PileCardTarget,
+    PileTarget,
     PlayerTarget,
     ReplacementOrderTarget,
     RollTarget,
@@ -151,6 +152,8 @@ def _target_label(game: Game, target: DecisionTarget | None) -> str:
         return (
             f" → {pretty_name(target.card_ref.card_id)} (position {target.offset + 1})"
         )
+    if isinstance(target, PileTarget):
+        return f" → {target.deck} {target.pile}"
     if isinstance(target, StackItemTarget):
         return _stack_target_label(game, target)
     if isinstance(target, RollTarget):
@@ -258,6 +261,8 @@ def _target_key_suffix(target: Optional[AnyTarget]) -> str:
         return ""
     if isinstance(target, PlayerTarget):
         return f":p:{target.player_id}"
+    if isinstance(target, PileTarget):
+        return f":pile:{target.deck}:{target.pile}"
     if isinstance(target, StackItemTarget):
         return f":stack:{target.stack_id}"
     if isinstance(target, RollTarget):

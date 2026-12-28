@@ -24,6 +24,7 @@ from foursouls.engine.observation import (
 )
 from foursouls.model.target import (
     MonsterTarget,
+    PileTarget,
     PlayerTarget,
     RollTarget,
     ShopItemTarget,
@@ -441,6 +442,14 @@ def _render_observed_cards(
     )
 
 
+def _render_moved_top(event: ev.PileTopMoved) -> str:
+    return _line(
+        "event.top_discarded" if event.pile == "deck" else "event.top_returned",
+        deck=word("deck_name", event.deck),
+        card=pretty_name(event.card_ref.card_id),
+    )
+
+
 # Events whose sentence depends on what they hold.
 _TOLD_BY: dict[type[ev.Event], Callable[..., str]] = {
     HiddenDraw: _render_hidden_draw,
@@ -449,6 +458,7 @@ _TOLD_BY: dict[type[ev.Event], Callable[..., str]] = {
     ev.HandObserved: _render_observed_cards,
     ev.ItemVoteCast: _render_observed_cards,
     ev.PileObserved: _render_observed_cards,
+    ev.PileTopMoved: _render_moved_top,
     ev.PlayerDied: _render_player_death,
     ev.PreventionGranted: _render_prevention,
     ev.RewardDrawShortfall: _render_shortfall,
@@ -722,6 +732,8 @@ def stack_target(view: Observation, target: AnyTarget, debug: bool = False) -> s
         return _place(name, target.slot_index, slot)
     if isinstance(target, (RollTarget, StackItemTarget)):
         return _pending_target(view, target, debug)
+    if isinstance(target, PileTarget):
+        return f"{word('deck_name', target.deck)} {word('pile', target.pile)}"
     return f"{pretty_name(target.card_ref.card_id)} ({target.player_id})"
 
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import get_args
 
 from foursouls.engine.events import (
     CombatRollResult,
@@ -19,6 +20,7 @@ from foursouls.model.abilities import (
     ActivePlayerSelector,
     AllMonstersSelector,
     ChoiceSelector,
+    ChosenDeckSelector,
     ChosenItemSelector,
     ChosenMonsterSelector,
     ChosenPlayerSelector,
@@ -31,11 +33,13 @@ from foursouls.model.abilities import (
     TriggerTargetSelector,
 )
 from foursouls.model.decisions import BindingStage
+from foursouls.model.piles import DeckKind, PileKind
 from foursouls.model.refs import PlayerId
 from foursouls.model.target import (
     AnyTarget,
     ItemTarget,
     MonsterTarget,
+    PileTarget,
     PlayerTarget,
     RollTarget,
     SoulTarget,
@@ -88,6 +92,8 @@ class TargetResolver:
             from foursouls.engine.dice import pending_roll
 
             return pending_roll(game, target.stack_id) is not None
+        if isinstance(target, PileTarget):
+            return game.zones is not None and game.zones.has_top(target, game.rng)
         if isinstance(target, MonsterTarget):
             monster = (
                 game.zones.monster_slots.get(target.slot_index)
@@ -239,6 +245,11 @@ class TargetResolver:
                 chooser_id=player_target.player_id,
             )
 
+        if isinstance(selector, ChosenDeckSelector):
+            return TargetResolution(
+                candidates=pile_targets(game, "deck"), chooser_id=context.controller_id
+            )
+
         if isinstance(selector, AllMonstersSelector):
             return TargetResolution(selected=self._all_monsters(game))
 
@@ -255,6 +266,14 @@ class TargetResolver:
             if monster is not None and not monster.is_event and monster.is_alive():
                 targets.append(game.monster_target(index))
         return tuple(targets)
+
+
+def pile_targets(game, pile: PileKind) -> tuple[PileTarget, ...]:
+    """List the decks, or the discards, that have a top card."""
+    if game.zones is None:
+        return ()
+    targets = (PileTarget(deck, pile) for deck in get_args(DeckKind))
+    return tuple(target for target in targets if game.zones.has_top(target, game.rng))
 
 
 def _triggering_player(context: AbilityContext) -> PlayerId:

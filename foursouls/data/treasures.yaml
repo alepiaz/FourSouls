@@ -93,19 +93,60 @@ GUPPYS_PAW:
   name: Guppy's Paw
   is_guppy: true
 
+# Base Game V2: https://foursouls.com/cards/b2-sleight_of_hand/
+# "[Tap] Look at the top 5 cards of a deck. Put them back in any order." The deck
+# is chosen on activation, with one activation for each deck like Sack Head.
 SLEIGHT_OF_HAND:
   name: "Sleight Of Hand"
   eternal: true
-  tap_effect_description: >
-    Look at the top 5 cards of a deck. Put them back in any order.
-    (Stub — auto-shuffle Sprint 11; full reorder Sprint 16)
+  activations:
+    - ability_id: sleight_of_hand_loot
+      description: Look at the top 5 cards of the loot deck. Put them back in any order.
+      costs: [{type: tap_source}]
+      effect:
+        type: printed_sequence
+        instructions:
+          - {type: pile_operation, operation: reorder, deck: loot, count: 5}
+    - ability_id: sleight_of_hand_monster
+      description: Look at the top 5 cards of the monster deck. Put them back in any order.
+      costs: [{type: tap_source}]
+      effect:
+        type: printed_sequence
+        instructions:
+          - {type: pile_operation, operation: reorder, deck: monster, count: 5}
+    - ability_id: sleight_of_hand_treasure
+      description: Look at the top 5 cards of the treasure deck. Put them back in any order.
+      costs: [{type: tap_source}]
+      effect:
+        type: printed_sequence
+        instructions:
+          - {type: pile_operation, operation: reorder, deck: treasure, count: 5}
 
+# Base Game V2: https://foursouls.com/cards/b2-the_curse/
+# "At the start of your turn, put the top card of a deck into discard. [Tap] Put
+# the top card of any discard on top of its deck." The deck or discard is chosen
+# when the ability is put on the stack, and its top card is read on resolution.
 THE_CURSE:
   name: "The Curse"
   eternal: true
-  tap_effect_description: >
-    Put the top card of any discard on top of its deck.
-    (Stub — DeckTarget system in R11.4)
+  abilities:
+    - ability_id: the_curse_start
+      kind: triggered
+      trigger: {type: event, event_type: TurnStarted}
+      conditions:
+        - {type: triggering_player_is_controller}
+      targets:
+        - {type: chosen_deck}
+      effects:
+        - {type: move_pile_top}
+  activations:
+    - ability_id: the_curse_return
+      description: Put the top card of any discard on top of its deck.
+      costs: [{type: tap_source}]
+      target_type: discard
+      effect:
+        type: printed_sequence
+        instructions: [{type: move_pile_top}]
 
 DECOY:
   name: Decoy

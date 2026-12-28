@@ -44,6 +44,15 @@ class PileObserved(Event):
     viewer: PlayerId | None
 
 
+@dataclass(frozen=True, slots=True)
+class PileTopMoved(Event):
+    """The top card of a deck went into its discard, or the other way round."""
+
+    deck: DeckKind
+    pile: PileKind  # where the card was
+    card_ref: CardRef
+
+
 # ---------------------------------------------------------------------------
 # Dice
 # ---------------------------------------------------------------------------

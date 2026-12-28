@@ -320,8 +320,9 @@ def play_on(server, commands=2_000, player=choose_command):
         (3, {}, "", []),
         (12, {"deck": "mixed-edition-demo-3c", "character": ""}, "1", []),
         (5, {"deck": "base-game-v2-trial", "character": "LILITH"}, "2", ["4"]),
+        (8, {"deck": "base-game-v2-trial", "character": "EVE"}, "2", ["5"]),
     ],
-    ids=["default", "demo", "trial"],
+    ids=["default", "demo", "trial", "eve"],
 )
 def test_a_game_of_the_page_is_the_same_game_in_the_cli(
     seed, choices, deck, character, monkeypatch, tmp_path
@@ -364,10 +365,10 @@ def test_the_page_starts_one_game_at_a_time():
         demo, trial = first["start"]["decks"]
         assert (demo["id"], demo["characters"]) == ("mixed-edition-demo-3c", [])
         assert trial["name"].startswith(
-            "Base Game V2 trial deck, partial: 108 of the 287"
+            "Base Game V2 trial deck, partial: 110 of the 287"
         )
         names = [character["name"] for character in trial["characters"]]
-        assert names == ["Isaac", "Maggy", "Judas", "Lilith"]
+        assert names == ["Isaac", "Maggy", "Judas", "Lilith", "Eve"]
         act_early = json.dumps({"revision": 0, "number": 0})
         headers = {"X_Seat_Key": key, "Origin": server.origin}
         assert ask(server, "POST", "/act", body=act_early, **headers)[0].status == 409
@@ -420,7 +421,7 @@ def test_only_usable_names_and_seeds_start_a_game():
             assert begin(server, name, seed)[0].status == 400
         for choices in (
             {"deck": "mixed-edition-demo"},  # registered, but not offered
-            {"deck": "base-game-v2-trial", "character": "EVE"},
+            {"deck": "base-game-v2-trial", "character": "CAIN"},
             {"deck": "base-game-v2-trial", "character": ["ISAAC"]},
             {"character": "ISAAC"},  # the demo deals its characters by seat
             {"deck": None},

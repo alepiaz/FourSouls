@@ -43,6 +43,7 @@ from foursouls.model.rolls import RollView
 from foursouls.model.target import (
     ItemVoteTarget,
     MonsterTarget,
+    PileTarget,
     PlayerTarget,
     RollTarget,
     ShopItemTarget,
@@ -363,6 +364,8 @@ def _target_place(
         return f"monster:{target.slot_index}"
     if isinstance(target, ShopItemTarget):
         return f"shop:{target.slot_index}"
+    if isinstance(target, PileTarget):
+        return f"pile:{target.deck}"  # a deck and its discard are one place
     if isinstance(target, (StackItemTarget, RollTarget)):
         ids = [entry.stack_id for entry in view.stack]
         return f"stack:{ids.index(target.stack_id)}" if target.stack_id in ids else ""

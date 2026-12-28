@@ -27,9 +27,11 @@ from foursouls.cards.monsters import (
     BIG_SPIDER,
     BONY,
     CARRION_QUEEN,
+    CLOTTY,
     CURSED_CHEST,
     CURSED_GAPER,
     DEATH,
+    DIP,
     FLY,
     GAPER,
     HEADLESS_HORSEMAN,
@@ -38,6 +40,7 @@ from foursouls.cards.monsters import (
     MEGA_FATTY,
     MONSTRO,
     PALE_FATTY,
+    SPIDER,
     WE_NEED_TO_GO_DEEPER,
     WIZOOB,
 )
@@ -130,6 +133,8 @@ def table(
     pile = game.zones.monster_deck.cards
     game.zones.monster_discard.cards.extend(pile[: len(discard)])
     del pile[: len(discard)]
+    if game.pending_decision is not None:  # The Curse asks at the start of the turn
+        step(game, game.legal_commands()[0])
     reach_action(game)
     return game
 
@@ -402,19 +407,30 @@ def test_yum_heart_prevents_a_whole_instance_of_damage():
     assert not game.state.get_player(A).items[0].is_tapped
 
 
-@pytest.mark.parametrize(("seat", "card"), [(CAIN, SLEIGHT_OF_HAND), (EVE, THE_CURSE)])
-def test_items_without_an_effect_say_so_and_are_never_offered(seat, card):
-    assert says(card) == "This item has no effect in this version of the game."
-    game = table(seat=seat, deck=[FLY], discard=[FLY])
-    assert [item.card_ref.card_id for item in game.state.get_player(A).items] == [card]
-    turns = set()
-    for _ in range(60):
-        assert not commands(game, ActivateItem)
-        turns.add((game.state.turn_number, game.acting_seat))
-        end = commands(game, EndTurn)
-        step(game, end[0] if end else game.legal_commands()[0])
-    assert len({turn for turn, seat in turns if seat == A}) >= 3
-    assert len(game.zones.monster_discard.cards) == 1
+def test_the_curse_moves_a_card_between_a_deck_and_its_discard():
+    assert says(THE_CURSE) == (
+        "Tap: Put the top card of any discard on top of its deck. "
+        "At the start of your turn, put the top card of a deck into discard."
+    )
+    game = table(items=[THE_CURSE], deck=[FLY], discard=[DIP])
+    (tap,) = (c for c in commands(game, ActivateItem) if c.target.deck == "monster")
+    step(game, tap)
+    settle(game)
+    assert game.zones.monster_deck.peek().card_id == DIP
+    assert game.zones.monster_discard.empty()
+
+
+def test_sleight_of_hand_orders_five_cards_of_one_deck():
+    assert says(SLEIGHT_OF_HAND) == " ".join(
+        f"Tap: Look at the top 5 cards of the {deck} deck. Put them back in any order."
+        for deck in ("loot", "monster", "treasure")
+    )
+    game = table(items=[SLEIGHT_OF_HAND], deck=[FLY, DIP, HORF, CLOTTY, SPIDER, FLY])
+    tap = next(c for c in commands(game, ActivateItem) if "monster" in c.ability_id)
+    step(game, tap)
+    settle(game, lambda options: options[-1])
+    order = [card.card_id for card in reversed(game.zones.monster_deck.cards)]
+    assert order == [SPIDER, CLOTTY, HORF, DIP, FLY, FLY]
 
 
 @pytest.mark.parametrize("seat", [ISAAC, MAGDALENE, CAIN, EVE])

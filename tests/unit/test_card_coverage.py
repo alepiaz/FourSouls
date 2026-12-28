@@ -75,7 +75,7 @@ def test_the_command_prints_the_number_and_the_missing_designs(cards, capsys):
     assert printed.startswith(
         f"Base Game V2: {cards.complete} of 287 designs are complete ({share}).\n"
     )
-    assert "  b2-the_curse: The item has no effect.\n" in printed
+    assert "  b2-cain: Its player does not go first.\n" in printed
     assert "  b2-ambush\n" in printed
     assert "b2-bomb\n" not in printed
 
