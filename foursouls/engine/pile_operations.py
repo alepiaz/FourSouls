@@ -33,7 +33,10 @@ class PileInstruction:
         return ctx is self.game.state and self.game.zones is not None
 
     def run_instruction(
-        self, frame: ExecutionFrame, _key: str, response: InterruptionResult | None
+        self,
+        frame: ExecutionFrame,
+        key: str,
+        response: InterruptionResult | None,
     ) -> InstructionOutcome:
         outcome = resolve_pile_operation(self.definition, frame, response, self.game)
         if isinstance(outcome, WaitForDecision):

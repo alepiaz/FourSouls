@@ -124,13 +124,8 @@ def _target_text(game: Game, decision: PendingDecision) -> str:
         effects = pending.ability.definition.effects if pending is not None else ()
         return _selector_text(target, effects)
     frame, sequence = waiting
-    if isinstance(sequence, RollControl):
-        return _roll_text(game, sequence)
-    if isinstance(sequence, RollBranches):
-        branch = sequence.rolled(frame)
-        if isinstance(branch, PileInstruction):
-            return _pile_text(branch.definition, frame, decision)
-        return _PLAIN.get(type(target), "choose one option")
+    if isinstance(sequence, (RollControl, RollBranches)):
+        return _die_text(game, sequence, frame, decision)
     match sequence.definitions[frame.cursor]:
         case PileOperationEffect() as step:
             return _pile_text(step, frame, decision)
@@ -143,6 +138,20 @@ def _target_text(game: Game, decision: PendingDecision) -> str:
         case PreparedInstruction(effect=AoDamageEffect()):
             return "choose the next monster to take damage, before the players"
     return _selector_text(target, sequence.definitions)
+
+
+def _die_text(
+    game: Game,
+    sequence: RollControl | RollBranches,
+    frame: ExecutionFrame,
+    decision: PendingDecision,
+) -> str:
+    if isinstance(sequence, RollControl):
+        return _roll_text(game, sequence)
+    branch = sequence.rolled(frame)
+    if isinstance(branch, PileInstruction):
+        return _pile_text(branch.definition, frame, decision)
+    return _PLAIN.get(type(decision.candidates[0]), "choose one option")
 
 
 def _selector_text(target: DecisionTarget, effects: tuple[object, ...]) -> str:

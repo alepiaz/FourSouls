@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -197,7 +198,7 @@ def modify_roll(
 
 @dataclass(frozen=True, slots=True)
 class RollBranches(PrintedSequence):
-    branches: dict[int, Effect | InteractiveInstruction]
+    branches: Mapping[int, Effect | InteractiveInstruction]
 
     @property
     def instruction_keys(self):
@@ -206,9 +207,9 @@ class RollBranches(PrintedSequence):
     def rolled(self, frame: ExecutionFrame) -> Effect | InteractiveInstruction | None:
         """Return what the final face does, once the die of ``frame`` has resolved."""
         for entry in frame.received:
-            result = entry.result
-            if isinstance(result, ChildResult) and isinstance(result.outcome, Complete):
-                return self.branches.get(result.outcome.value)
+            match entry.result:
+                case ChildResult(outcome=Complete(value=int(face))):
+                    return self.branches.get(face)
         return None
 
     def advance(self, execution, stack_id, game):

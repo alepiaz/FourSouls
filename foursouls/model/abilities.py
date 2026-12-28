@@ -409,10 +409,14 @@ class PileOperationEffect(_StrictDefinition):
             or self.shuffle_after
         ):
             raise ValueError("search options require a search operation")
-        if self.destination == "gain" and self.deck != "treasure":
-            raise ValueError("only a treasure can be gained as an item")
         if self.pile != "deck" and self.shuffle_after:
             raise ValueError("only a deck can be shuffled after searching")
+        return self
+
+    @model_validator(mode="after")
+    def validate_gain(self) -> PileOperationEffect:
+        if self.destination == "gain" and self.deck != "treasure":
+            raise ValueError("only a treasure can be gained as an item")
         return self
 
 
