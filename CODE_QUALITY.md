@@ -177,12 +177,34 @@ REPOSITORY=$PWD
 
 On Windows the folder is `clean/Scripts` instead of `clean/bin`.
 
+### Night checks
+
+[night.yml](.github/workflows/night.yml) runs the long checks on `main` every night, so a
+delivery does not wait for them (maintainer directive, 2026-12-28). It can also be started
+by hand from the Actions page. In a PR it runs only when the workflow itself changes, and it
+is not a required check.
+
+| Job | What it does | What fails |
+|---|---|---|
+| `mutations` | The [mutation review](#mutation-review) | A defect that no test notices |
+| `games` | 1,000 new games for each of four pairs of profile and bots, with card conservation | A game that ends in an error |
+| `games`, second step | The first 50 games again in a new process | A different result |
+
+The master seed is the date in UTC, such as `20261229`, so every night plays other games.
+Games that reach the cap do not fail the job: their number is in the summary of the run. To
+study a failure, take the index of the game from `games.jsonl` in the artifact, and play it
+again with `python -m foursouls.batch run OUT --games 1 --start INDEX --master-seed SEED
+--trace INDEX` and the same profile and policies.
+
+The night checks do not insert defects in the code that changed that day: the mutation review
+knows only its own list.
+
 ### Mutation review
 
 `python scripts/mutation_review.py` inserts 26 known defects, one at a time, and
 checks that a focused group of tests fails for each. Every defect gets its own copy
-of the code, so the checkout is never edited. It is not part of CI. Start it by hand
-after a change to one of the mutated paths or to the tests in its `TESTS` list.
+of the code, so the checkout is never edited. It runs every
+night, not on a PR. See [Night checks](#night-checks).
 
 | Outcome | Meaning |
 |---|---|

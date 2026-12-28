@@ -30,6 +30,12 @@ Include CLI smoke when affected and real YAML coverage through setup_game(), Gam
 
 When you check what the documents say about new behavior, the public path is setup_game(), Game.get_legal_actions() and Game.step(), or the real command. A card with an exception is a good case for breaking a statement.
 
+## Night checks
+
+The long checks run every night on `main`, in the workflow `night.yml` (maintainer directive, 2026-12-28). A delivery does not wait for them. Read the last result with `gh run list --repo alepiaz/FourSouls --workflow night.yml --branch main --limit 2`, and a failure with `gh run view RUN --log-failed`. "Night checks" in CODE_QUALITY.md says what each job does and how to repeat a game. The fixed panels and the suite stay part of the verification above and of CI.
+
+Do not add batches, pilots or series of mutations to a delivery, unless the acceptance criteria of the task ask for them.
+
 ## Explain and ask
 
 The PR description says what changes in play. Ask the comprehension question about what the candidate does in play: rule order, who gets what, and the edge cases it pins. Never ask about diagnostics hashes. The prompt for the next task names the expected diagnostics base.

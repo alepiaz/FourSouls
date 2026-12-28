@@ -1,0 +1,93 @@
+name: Night checks
+
+# The long checks that a delivery does not wait for. They run on main every night,
+# and in a PR only when this file changes. CODE_QUALITY.md says how to read them.
+on:
+  schedule:
+    - cron: '17 1 * * *'  # 02:17 in Italy, 03:17 in summer
+  workflow_dispatch:
+    inputs:
+      master_seed:
+        description: Master seed of the games, to repeat a night (default is today's date)
+        required: false
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/night.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  mutations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e ".[dev]"
+      - name: Insert the known defects
+        run: python scripts/mutation_review.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: night-mutations
+          path: reports/mutations/
+          if-no-files-found: ignore
+
+  games:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {profile: base-game-v2-trial, policies: scoring scoring}
+          - {profile: base-game-v2-trial, policies: combat combat}
+          - {profile: mixed-edition-demo-3c, policies: scoring scoring}
+          - {profile: mixed-edition-demo-3c, policies: combat scoring}
+    env:
+      PROFILE: ${{ matrix.profile }}
+      POLICIES: ${{ matrix.policies }}
+      MASTER_SEED: ${{ inputs.master_seed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e .
+      - name: Play 1,000 new games
+        run: |
+          seed="${MASTER_SEED:-$(date -u +%Y%m%d)}"
+          echo "seed=$seed" >> "$GITHUB_ENV"
+          out="$RUNNER_TEMP/night"
+          pids=()
+          for shard in 0 1 2 3; do
+            python -m foursouls.batch run "$out/shard-$shard" --games 250 \
+              --start $((shard * 250)) --master-seed "$seed" \
+              --profile "$PROFILE" --policies $POLICIES > "$out-$shard.log" 2>&1 &
+            pids+=($!)
+          done
+          failed=0
+          for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+          cat "$out"-*.log
+          python -m foursouls.batch merge "$out/all" "$out"/shard-{0,1,2,3} | tee "$out/summary.json"
+          { echo "Master seed $seed, $PROFILE, $POLICIES"; cat "$out/summary.json"; } >> "$GITHUB_STEP_SUMMARY"
+          exit $failed
+      - name: Play the first 50 again and compare
+        run: |
+          out="$RUNNER_TEMP/night"
+          python -m foursouls.batch run "$out/again" --games 50 --master-seed "$seed" \
+            --profile "$PROFILE" --policies $POLICIES
+          head -n 50 "$out/shard-0/games.jsonl" | cmp - "$out/again/games.jsonl"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: night-games-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/night/
+          if-no-files-found: ignore
