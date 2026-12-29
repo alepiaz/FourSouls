@@ -180,7 +180,9 @@ function readBeside(button) {
   if (moving.length) {
     stopReading();
     Promise.allSettled(moving.map((animation) => animation.finished)).then(() => {
-      if (button.matches(":focus-visible, :hover")) readBeside(button);
+      if (!button.matches(":focus-visible, :hover")) return;
+      button.read(); // a still mouse may have written the text of another card
+      readBeside(button);
     });
     return;
   }
