@@ -417,14 +417,14 @@ class Watchdog:
     def __init__(self, stop) -> None:
         self.beat()
         self.stop = stop
+        self.done = threading.Event()  # set when the page is closed on purpose
         threading.Thread(target=self._watch, daemon=True).start()
 
     def beat(self) -> None:
         self.last = time.monotonic()
 
     def _watch(self) -> None:
-        idle = threading.Event()
-        while not idle.wait(1):
+        while not self.done.wait(1):
             if time.monotonic() - self.last > STUCK_S:
                 self.stop()
 
@@ -747,6 +747,7 @@ def run(args: argparse.Namespace, numbers: list[int], images: Path | None) -> No
                     args.out, page, error, repeat(), server.communicate()[0]
                 )
                 raise SystemExit(1) from error
+            page.watchdog.done.set()
             browser.close()
     finally:
         server.terminate()
