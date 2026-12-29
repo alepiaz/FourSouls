@@ -196,6 +196,12 @@ def get_soul_value(card_id: CardId | None) -> int:
     return definition.soul_value if definition is not None else 1
 
 
+def prints_one_soul(card_id: CardId | None) -> bool:
+    """Say whether a monster card shows the symbol of one soul."""
+    definition = _REGISTRY.get(card_id) if card_id is not None else None
+    return bool(definition and definition.has_soul and definition.soul_value == 1)
+
+
 def get_monster_def(
     card_id: Optional[CardId],
     *,

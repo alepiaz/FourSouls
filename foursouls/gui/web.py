@@ -28,11 +28,17 @@ FILES = {
     "/scene.css": ("scene.css", "text/css"),
     "/scene.js": ("scene.js", "text/javascript"),
 }
+# Empty without a font, so that the page asks for no file that is not there.
+FONT_STYLE = (
+    '@font-face { font-family: "card-numbers"; src: url("font/numbers.ttf"); '
+    "font-weight: 100 900; font-display: block; }\n"
+)
 HEADERS = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": (
         "default-src 'none'; script-src 'self'; style-src 'self'; "
-        "img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+        "img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; "
+        "form-action 'none'; "
         "frame-ancestors 'none'"
     ),
     "Referrer-Policy": "no-referrer",
@@ -92,6 +98,11 @@ class _Handler(BaseHTTPRequestHandler):
                 else (PAGE / name).read_bytes()
             )
             self._send(HTTPStatus.OK, content, kind)
+        elif self.path == "/font.css":
+            style = FONT_STYLE if self.server.images.has_font else ""
+            self._send(HTTPStatus.OK, style.encode(), "text/css")
+        elif self.path == "/font/numbers.ttf":
+            self._send_font()
         elif self.path == "/scene":
             self._answer(None)
         elif self.path.startswith("/image/"):
@@ -121,6 +132,14 @@ class _Handler(BaseHTTPRequestHandler):
             self._refuse(HTTPStatus.NOT_FOUND)
         else:
             self._send(HTTPStatus.OK, *image)
+
+    def _send_font(self) -> None:
+        """Send the one font of the folder of images, on the same terms."""
+        font = self.server.images.read_font()
+        if font is None:
+            self._refuse(HTTPStatus.NOT_FOUND)
+        else:
+            self._send(HTTPStatus.OK, font, "font/ttf")
 
     def _from_our_page(self) -> bool:
         """Refuse other sites, and other names that lead to this address."""
@@ -171,7 +190,7 @@ class _Handler(BaseHTTPRequestHandler):
     def _send(self, status: HTTPStatus, content: bytes, kind: str) -> None:
         self.send_response(status)
         headers = dict(HEADERS)
-        if kind.startswith("image/"):
+        if kind.startswith(("image/", "font/")):
             # The page draws its cards again at every choice, with the same images.
             headers["Cache-Control"] = "private, max-age=86400"
         else:

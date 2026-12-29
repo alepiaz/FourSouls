@@ -2,6 +2,7 @@
 
 import json
 import re
+import sys
 
 import pytest
 import yaml
@@ -249,3 +250,60 @@ def test_the_program_names_the_cards_without_an_image(tmp_path, monkeypatch, cap
         r"Without an image, so drawn on a blank card: .*Monstro.*\n", said
     )
     assert "Mama Mega" in said and "Isaac" not in said
+
+
+FONT = b"\x00\x01\x00\x00" + b"a fake font"
+
+
+def with_font(folder, content=FONT):
+    folder_with(folder, "b2-fly")
+    (folder / "font").mkdir()
+    (folder / "font/numbers.ttf").write_bytes(content)
+    return folder
+
+
+def test_the_font_of_the_folder_is_the_only_one_served(tmp_path):
+    folder = with_font(tmp_path / "images")
+    (folder / "font/other.ttf").write_bytes(FONT + b"private")
+    with serving(shown_game(), images=find_images(folder)) as server:
+        answer, content = ask(server, "GET", "/font/numbers.ttf")
+        assert (answer.status, content) == (200, FONT)
+        assert answer.getheader("Content-Type") == "font/ttf"
+        assert "font-src 'self';" in answer.getheader("Content-Security-Policy")
+        assert b'url("font/numbers.ttf")' in ask(server, "GET", "/font.css")[1]
+        for path in (
+            *("/font/other.ttf", "/font/", "/font", "/font/numbers.ttf?x"),
+            *("/font/../manifest.csv", "/font/numbers.ttf/..", "/numbers.ttf"),
+        ):
+            answer, content = ask(server, "GET", path)
+            assert answer.status == 404 and b"private" not in content
+        elsewhere = ask(server, "GET", "/font/numbers.ttf", Sec_Fetch_Site="cross-site")
+        assert elsewhere[0].status == 403
+        (folder / "font/numbers.ttf").unlink()
+        assert ask(server, "GET", "/font/numbers.ttf")[0].status == 404
+
+
+def test_without_a_font_the_page_asks_for_none(tmp_path):
+    for images in (None, find_images(folder_with(tmp_path / "images", "b2-fly"))):
+        with serving(shown_game(), images=images) as server:
+            answer, style = ask(server, "GET", "/font.css")
+            assert (answer.status, style) == (200, b"")
+            assert answer.getheader("Content-Type").startswith("text/css")
+            assert ask(server, "GET", "/font/numbers.ttf")[0].status == 404
+            assert b'href="font.css"' in ask(server, "GET", "/")[1]
+
+
+def test_a_font_that_cannot_be_used_is_refused(tmp_path):
+    assert "not a TrueType" in refused(with_font(tmp_path / "text", b"hello"))
+    folder = folder_with(tmp_path / "images", "b2-fly")
+    (tmp_path / "secret").mkdir()
+    (tmp_path / "secret/numbers.ttf").write_bytes(FONT)
+    try:
+        (folder / "font").symlink_to(tmp_path / "secret", target_is_directory=True)
+    except OSError:
+        if sys.platform != "win32":
+            raise
+        import _winapi  # a junction needs no permission
+
+        _winapi.CreateJunction(str(tmp_path / "secret"), str(folder / "font"))
+    assert refused(folder) == "font/numbers.ttf is outside the folder"
