@@ -10,6 +10,7 @@ from foursouls.cards.loot import BOMB_BANG, BUTTER_BEAN, DIME, LOOT_COIN, SOUL_H
 from foursouls.cards.monsters import FLY
 from foursouls.cli.menus import build_menu
 from foursouls.engine import events as ev
+from foursouls.engine.ability_engine import AbilityEngine
 from foursouls.engine.rng import RNG
 from foursouls.gui import web
 from foursouls.gui.scene import draw
@@ -565,6 +566,158 @@ def test_a_change_to_a_die_names_what_the_monster_does_on_that_face(
         outcome = next(e for e in events if isinstance(e, ev.DamageOutcome))
         dealt[said] = outcome.committed
     assert dealt == expected
+
+
+HORF_RULE = 'Cursed Horf: "Each time a player rolls a 2, they take 2 damage."'
+FACE_RULES = [
+    ("CURSED_HORF", [], 3, 2, f"First comes {HORF_RULE}"),
+    (
+        "SWARM_OF_FLIES",
+        [],
+        4,
+        5,
+        'First comes Swarm Of Flies: "Each time the attacking player rolls a 5 on '
+        'an attack against this, they take 1 damage."',
+    ),
+    (
+        "CHUB",
+        [],
+        2,
+        1,
+        'First comes Chub: "Each time the attacking player rolls a 1 on an attack '
+        'against this, this heals 2 HP."',
+    ),
+    (
+        "BONY",
+        [],
+        2,
+        1,
+        'First comes Bony: "Each time an attack roll is 1, this gets +2 attack '
+        'until the end of the turn."',
+    ),
+    (
+        "GAPER",
+        [],
+        5,
+        6,
+        'Also, Gaper: "When this dies on an attack roll of 6, the active player must '
+        'attack the monster deck an additional time."',
+    ),
+    (
+        "GURDY",
+        [(B, "EYE_OF_GREED")],
+        4,
+        5,
+        'First comes B\'s Eye Of Greed: "Each time a player rolls a 5, you gain 3¢."',
+    ),
+    (
+        "GURDY",
+        [(B, "TAROT_CLOTH")],
+        5,
+        4,
+        "First comes B's Tarot Cloth: \"Each time a player rolls a 4, they choose a "
+        'loot card from their hand and give it to you."',
+    ),
+]
+
+
+@pytest.mark.parametrize(("monster", "items", "face", "wanted", "rule"), FACE_RULES)
+def test_a_change_to_an_attack_die_names_what_triggers_on_that_face(
+    monkeypatch, monster, items, face, wanted, rule
+):
+    items = [(A, "BOOK_OF_BELIAL"), (A, "MINI_MUSH"), *items]
+    game = make(monkeypatch, items=items, face=face, monsters=(monster,))
+    choose_attack(game, AttackMonster(0))
+    pass_cycle(game)
+    assert rule not in scene(game).dice[0].text
+    use(game)
+    decision = reach_decision(game)
+    said = dict(zip((o.value for o in decision.outcomes), choices(game), strict=True))
+    assert said.pop(wanted).endswith(rule)
+    assert not any(rule in other for other in said.values())
+    pick(game, [o.value for o in decision.outcomes].index(wanted))
+    # The line of the waiting die names it too, once the die has that face.
+    while game.observe(A).rolls[0].value != wanted:
+        game.step(PassPriority(), actor=game.acting_seat)
+    assert scene(game).dice[0].text.endswith(rule)
+
+
+def test_the_damage_of_a_face_comes_before_the_damage_of_the_attack(monkeypatch):
+    """Three buttons say 1 damage, and one of them leads to 3."""
+    game = make(
+        monkeypatch, items=[(A, "MINI_MUSH")], face=3, monsters=("CURSED_HORF",)
+    )
+    player = game.state.get_player(A)
+    player.max_hp = player.hp = 3
+    choose_attack(game, AttackMonster(0))
+    pass_cycle(game)
+    use(game)
+    reach_decision(game)
+    said = choices(game)
+    assert [HORF_RULE in button for button in said].count(True) == 1
+    index = next(i for i, button in enumerate(said) if HORF_RULE in button)
+    events = list(pick(game, index))
+    for _ in range(20):
+        if player.hp == 0:
+            break
+        events += game.step(PassPriority(), actor=game.acting_seat).events
+    assert [e.committed for e in events if isinstance(e, ev.DamageOutcome)] == [2, 1]
+    assert player.hp == 0
+
+
+@pytest.mark.parametrize("deck", PLAYABLE)
+@pytest.mark.parametrize("seed", [1, 4])
+def test_the_named_triggers_are_those_of_the_final_die(monkeypatch, deck, seed):
+    """In whole games, the last view of a die names exactly what then triggers."""
+    game = played(seed, {}, deck).game
+    policy = {seat: scoring_policy(RNG(1)) for seat in game.state.turn_order}
+    observe, came = AbilityEngine.observe, []
+
+    def record(engine, events, game):
+        found = observe(engine, events, game)
+        if isinstance(events[0], (ev.RollFinalized, ev.CombatRollResult)):
+            came.extend(context.ability_id for context in found)
+        return found
+
+    monkeypatch.setattr(AbilityEngine, "observe", record)
+    checked = 0
+    for _ in range(700):
+        if game.game_over:
+            break
+        view = game.observe(game.acting_seat)
+        came.clear()
+        command = policy[game.acting_seat](view)
+        events = game.step(command, actor=game.acting_seat).events
+        named = dict(zip((d.stack_id for d in view.rolls), view.roll_triggers))
+        final = [e.stack_id for e in events if isinstance(e, ev.RollFinalized)]
+        if len(final) == 1 and final[0] in named:
+            triggers = named[final[0]]
+            assert [t.ability_id for t in triggers if not t.on_death] == came
+            checked += 1
+    assert checked > 20
+
+
+def test_two_cards_that_act_on_the_same_face_are_both_named(monkeypatch):
+    items = [(B, "TAROT_CLOTH"), (A, "TAROT_CLOTH")]
+    game = make(monkeypatch, items=items, face=4, monsters=("HOLY_KEEPER_HEAD",))
+    choose_attack(game, AttackMonster(0))
+    pass_cycle(game)
+    said = scene(game).dice[0].text
+    assert said.count("First comes ") == 1
+    for owner in ("Holy Keeper Head", "A's Tarot Cloth", "B's Tarot Cloth"):
+        assert f'{owner}: "' in said
+    assert said.count('" And ') == 2
+
+
+def test_a_change_to_the_die_of_a_card_names_what_triggers_on_that_face(monkeypatch):
+    config = {"items": [(A, "MINI_MUSH")], "hands": [(A, "BLANK_RUNE")]}
+    game = make(monkeypatch, face=3, monsters=("CURSED_HORF",), **config)
+    play(game, "BLANK_RUNE")
+    pass_cycle(game)
+    use(game)
+    reach_decision(game)
+    named = [said for said in choices(game) if said.endswith(f"Also, {HORF_RULE}")]
+    assert len(named) == 1 and named[0].startswith("Change 3 to 2. ")
 
 
 def test_two_changes_that_give_the_same_face_have_different_buttons(monkeypatch):

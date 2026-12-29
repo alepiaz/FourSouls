@@ -31,7 +31,13 @@ from foursouls.engine.observation import (
     PlayerView,
     StackView,
 )
-from foursouls.gui.choices import answer, expected_damage, question, revealed_note
+from foursouls.gui.choices import (
+    answer,
+    expected_damage,
+    question,
+    revealed_note,
+    triggered,
+)
 from foursouls.gui.story import Happening, Line, tell, tidy
 from foursouls.model.abilities import TapSourceCost
 from foursouls.model.commands import (
@@ -59,6 +65,7 @@ from foursouls.model.target import (
     ShopItemTarget,
     StackItemTarget,
 )
+from foursouls.rulesets.common.choice_outcomes import FaceTrigger
 from foursouls.text import text, word
 from foursouls.text.cards import rolled_sentence
 
@@ -387,8 +394,10 @@ def _dice(view: Observation) -> tuple[Line, ...]:
     """Say what each die on the stack would do, or what the final one does."""
     fight = view.combat_forecast
     dice = [
-        _die(view, die, counted)
-        for die, counted in zip(view.rolls, view.counted_rolls, strict=True)
+        _with_triggers(_die(view, die, counted), die, triggers)
+        for die, counted, triggers in zip(
+            view.rolls, view.counted_rolls, view.roll_triggers, strict=True
+        )
     ]
     if fight is not None and fight.finalized and fight.roll is not None:
         key = "scene.will_hit" if fight.is_hit else "scene.will_miss"
@@ -396,6 +405,11 @@ def _dice(view: Observation) -> tuple[Line, ...]:
         damage = expected_damage(fight, "scene.will_take")
         dice.append(Line(f"{said} {damage}", "die", (fight.roll,)))
     return tuple(dice)
+
+
+def _with_triggers(line: Line, die: RollView, found: tuple[FaceTrigger, ...]) -> Line:
+    also = triggered(found, attack=die.category is RollCategory.ATTACK)
+    return replace(line, text=f"{line.text}{also}")
 
 
 def _die(view: Observation, die: RollView, counted: int) -> Line:

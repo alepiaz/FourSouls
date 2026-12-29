@@ -53,6 +53,7 @@ if TYPE_CHECKING:
     from foursouls.model.player_state import PlayerState
     from foursouls.rulesets.common.choice_outcomes import (
         ChoiceOutcome,
+        FaceTrigger,
         RevealedStats,
     )
 
@@ -235,6 +236,8 @@ class Observation:
     # die gets when it is final. ``combat_preview`` has the die as it was rolled.
     combat_forecast: CombatPreviewView | None = None
     counted_rolls: tuple[int, ...] = ()
+    # What triggers if each of ``rolls`` becomes final as it is.
+    roll_triggers: tuple[tuple[FaceTrigger, ...], ...] = ()
     # What follows if every player passes in a row, while the viewer can pass, and
     # whose turn is next when that is the end of a turn.
     next_step: NextStep | None = None
@@ -864,7 +867,10 @@ def observe(
     game: Game, viewer: PlayerId, *, events: Sequence[ev.Event] | None = None
 ) -> Observation:
     from foursouls.engine.item_voting import pending_ballots
-    from foursouls.rulesets.common.choice_outcomes import revealed_stats
+    from foursouls.rulesets.common.choice_outcomes import (
+        revealed_stats,
+        triggers_of_rolls,
+    )
     from foursouls.rulesets.common.loot import loot_plays_left
 
     own = game.state.get_player(viewer)
@@ -920,6 +926,7 @@ def observe(
         combat_preview=preview,
         combat_forecast=forecast,
         counted_rolls=counted,
+        roll_triggers=triggers_of_rolls(game, rolls),
         next_step=step,
         next_turn=next_turn,
         loot_plays=loot_plays_left(game, viewer),

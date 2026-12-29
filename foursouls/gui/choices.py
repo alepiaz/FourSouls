@@ -11,7 +11,7 @@ from foursouls.engine.observation import (
     DecisionView,
     Observation,
 )
-from foursouls.gui.story import name_of, protection, tidy
+from foursouls.gui.story import name_of, protection, quoted_rule, tidy
 from foursouls.model.commands import (
     ChooseTarget,
     DeclarePurchase,
@@ -20,7 +20,11 @@ from foursouls.model.commands import (
 )
 from foursouls.model.decisions import DecisionKind
 from foursouls.model.target import PileCardTarget
-from foursouls.rulesets.common.choice_outcomes import DamageOrder, RollOutcome
+from foursouls.rulesets.common.choice_outcomes import (
+    DamageOrder,
+    FaceTrigger,
+    RollOutcome,
+)
 from foursouls.text import catalog, text, word
 from foursouls.text.cards import rolled_sentence
 
@@ -134,12 +138,43 @@ def _outcome(view: Observation, decision: DecisionView, action: ActionView) -> s
     said = _changed_die(decision, outcome)
     if decision.forecasts:
         fight = decision.forecasts[index]
-        result = text("choice.would_hit" if fight.is_hit else "choice.would_miss")
-        return f"{said}: {result}. {expected_damage(fight, 'scene.would_take')}"
+        return f"{said}: {_attack_result(fight, outcome)}"
     cards = (entry.source for entry in view.stack if entry.stack_id == outcome.stack_id)
     card = next(cards, None)
     effect = rolled_sentence(card.ref.card_id, outcome.counted) if card else ""
-    return f"{said}. {effect}" if effect else said
+    more = f"{effect}{triggered(outcome.triggers, attack=False)}".strip()
+    return f"{said}. {more}" if more else said
+
+
+def _attack_result(fight: CombatPreviewView, outcome: RollOutcome) -> str:
+    result = text("choice.would_hit" if fight.is_hit else "choice.would_miss")
+    damage = expected_damage(fight, "scene.would_take")
+    return f"{result}. {damage}{triggered(outcome.triggers, attack=True)}"
+
+
+def triggered(triggers: tuple[FaceTrigger, ...], *, attack: bool) -> str:
+    """Give the rules of the cards that act on the face of a die.
+
+    In an attack they are above the damage on the stack, so they come before it.
+    Only those of a death come after it.
+    """
+    said = ""
+    for key, on_death in (("choice.comes_first", False), ("choice.also", True)):
+        rules = [
+            quoted_rule(trigger.source, trigger.controller, trigger.ability_id)
+            for trigger in triggers
+            if (trigger.on_death or not attack) is on_death
+        ]
+        if rules:
+            said += " " + text(key, rule=_and(rules))
+    return said
+
+
+def _and(rules: list[str]) -> str:
+    said = rules[0]
+    for rule in rules[1:]:
+        said = text("choice.and", first=said, then=rule)
+    return said
 
 
 def _changed_die(decision: DecisionView, die: RollOutcome) -> str:

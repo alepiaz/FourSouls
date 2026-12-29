@@ -126,6 +126,13 @@ def name_of(ref: CardRef | None) -> str:
     return pretty_name(ref.card_id)
 
 
+def quoted_rule(card: CardRef, owner: PlayerId | None, ability_id: str) -> str:
+    """Quote the rule of a card, where "you" is its owner."""
+    key = "story.ability" if owner is None else "story.ability_owned"
+    rule = ability_sentence(ability_id)
+    return text(key, player=owner or "", card=name_of(card), rule=rule)
+
+
 def _source(event: ev.DamageOutcome) -> str:
     """Name where damage comes from: a card, a player, or a player's own card."""
     ref, player = event.source_card_ref, event.source_player_id

@@ -12,7 +12,13 @@ from typing import TYPE_CHECKING
 from foursouls.cards.monsters import make_monster_in_play
 from foursouls.engine.controlled_effects import damage_cap
 from foursouls.engine.dice import RollControl, changed_value, counted_value
-from foursouls.engine.events import DamageUse
+from foursouls.engine.events import (
+    CombatRollResult,
+    DamageUse,
+    Event,
+    MonsterDied,
+    RollFinalized,
+)
 from foursouls.engine.monster_stats import (
     arena_evasion_delta,
     monster_attack,
@@ -25,16 +31,29 @@ from foursouls.engine.replacement import (
     damage_recipient,
     shield_candidates,
 )
+from foursouls.model.abilities import RollEqualsCondition, RollInCondition
 from foursouls.model.decisions import DecisionKind, PendingDecision
 from foursouls.model.player_state import PlayerState
-from foursouls.model.refs import PlayerId
-from foursouls.model.rolls import RollOperation
+from foursouls.model.refs import CardRef, PlayerId
+from foursouls.model.rolls import RollOperation, RollView
 from foursouls.model.target import ReplacementOrderTarget, RollTarget
+from foursouls.rulesets.common.combat_preview import combat_preview
 from foursouls.rulesets.common.effects import replacement_use
 
 if TYPE_CHECKING:
     from foursouls.engine.game_loop import Game
+    from foursouls.model.abilities import AbilityInstance
     from foursouls.model.monster_in_play import MonsterInPlay
+
+
+@dataclass(frozen=True, slots=True)
+class FaceTrigger:
+    """A public ability that triggers if a die is final with some face."""
+
+    ability_id: str
+    source: CardRef
+    controller: PlayerId | None  # None: the ability of a monster
+    on_death: bool = False  # it also needs the attacked monster to die
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +65,7 @@ class RollOutcome:
     value: int
     counted: int  # with the bonuses that it gets when it is final
     added: int | None = None  # what the change adds, if it adds something
+    triggers: tuple[FaceTrigger, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,10 +115,72 @@ def _roll_outcomes(
         if not isinstance(target, RollTarget) or target.value is None:
             return ()
         value = changed_value(die.value, control.operation, target.value)
-        counted = counted_value(game, replace(die, value=value))
+        changed = replace(die, value=value)
+        counted = counted_value(game, changed)
         added = target.value if control.operation is RollOperation.ADD else None
-        outcomes.append(RollOutcome(die.stack_id, die.value, value, counted, added))
+        triggers = face_triggers(game, changed)
+        outcomes.append(
+            RollOutcome(die.stack_id, die.value, value, counted, added, triggers)
+        )
     return tuple(outcomes)
+
+
+def triggers_of_rolls(
+    game: Game, dice: tuple[RollView, ...]
+) -> tuple[tuple[FaceTrigger, ...], ...]:
+    return tuple(face_triggers(game, die) for die in dice)
+
+
+def face_triggers(game: Game, die: RollView) -> tuple[FaceTrigger, ...]:
+    """Return the abilities that trigger if ``die`` becomes final as it is.
+
+    A death needs more than the face, so for one only the abilities that name a
+    roll count, such as "When this dies on an attack roll of 6".
+    """
+    found = game.ability_engine.triggered_by(_events_of_a_final_die(game, die), game)
+    return tuple(
+        FaceTrigger(
+            ability.definition.ability_id,
+            context.source.card_ref,
+            None if context.source.zone == "monster_slot" else context.controller_id,
+            isinstance(context.triggering_event, MonsterDied),
+        )
+        for ability, context in found
+        if not isinstance(context.triggering_event, MonsterDied)
+        or _names_a_roll(ability)
+    )
+
+
+def _names_a_roll(ability: AbilityInstance) -> bool:
+    return any(
+        isinstance(condition, (RollEqualsCondition, RollInCondition))
+        for condition in ability.definition.conditions
+    )
+
+
+def _events_of_a_final_die(game: Game, die: RollView) -> tuple[Event, ...]:
+    """Build the events that the engine emits for a final die, without emitting."""
+    face = counted_value(game, die)
+    final = RollFinalized(
+        die.stack_id,
+        die.roller,
+        die.controller,
+        die.category,
+        face,
+        cause_stack_id=die.cause_stack_id,
+    )
+    fight = combat_preview(game, counted=True, face=die.value)
+    if fight is None or fight.finalized or fight.roll_stack_id != die.stack_id:
+        return (final,)
+    attacker, slot, is_hit = fight.attacker_id, fight.defender_slot, bool(fight.is_hit)
+    result = CombatRollResult(
+        attacker, slot, face, fight.required_roll, is_hit, fight.damage
+    )
+    if not is_hit or not fight.damage:
+        return final, result
+    card = fight.monster_ref
+    death = MonsterDied(attacker, slot, card, str(card.card_id), False, kill_roll=face)
+    return final, result, death
 
 
 # ── The order of the effects on some damage ─────────────────────────────────
