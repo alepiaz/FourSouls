@@ -21,8 +21,14 @@
   --seat1: #ff9a62;
   --seat2: #7ddc8b;
   --seat3: #d6a2ff;
+  --parchment: #f1ead8; /* the box of numbers of a printed card */
+  --coin: #f2b632;
+  --lamp: #8ff5a8;
+  --over: #ff7a70;
+  --edge-0: #d9cfb8;
+  --edge-1: #6e6552;
   /* As wide as seven cards in a row and three rows of cards allow. */
-  --card-w: clamp(6.4rem, min((100vw - 35.5rem) / 7, (100dvh - 22.5rem) / 3.85), 9.5rem);
+  --card-w: clamp(6.4rem, min((100vw - 35.5rem) / 7, (100dvh - 24rem) / 4.1), 9.5rem);
   --card-w-small: calc(var(--card-w) * .8);
   --card-ratio: 962 / 1312; /* the official card images */
   --stage-h: 5.5rem;
@@ -90,32 +96,69 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap:
 .bonus-area { --card-w: 5.4rem; }
 .board { display: grid; gap: .9rem; }
 .rest-area { width: 100%; }
-.seat-box { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
-.seat-box > .seat { margin-top: 1.65rem; } /* level with the cards, below their title */
 .row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .65rem; }
 
+/* A player: who they are, their character with the souls under it, their items.
+   An opponent has the cards they hold at the end, where your own hand is. */
+.seat-box { display: grid; grid-template-columns: 6rem auto minmax(0, 1fr) auto; gap: .9rem; align-items: start; }
+.who { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; min-width: 0; }
+.who h3 { margin: 0; font-size: 1.05rem; line-height: 1.2; overflow-wrap: anywhere; }
+[data-seat="player:0"] h3 { color: var(--seat0); }
+[data-seat="player:1"] h3 { color: var(--seat1); }
+[data-seat="player:2"] h3 { color: var(--seat2); }
+[data-seat="player:3"] h3 { color: var(--seat3); }
+.signs { display: flex; align-items: center; gap: .6rem; min-height: 1.1rem; }
+.lamp { width: .9rem; height: .9rem; border-radius: 50%; background: var(--lamp); box-shadow: 0 2px 10px 2px rgb(143 245 168 / .7); }
+.turn-token { width: 1.1rem; height: 1.1rem; fill: var(--text); }
+[data-seat="player:0"] .turn-token { fill: var(--seat0); }
+[data-seat="player:1"] .turn-token { fill: var(--seat1); }
+[data-seat="player:2"] .turn-token { fill: var(--seat2); }
+[data-seat="player:3"] .turn-token { fill: var(--seat3); }
+.coins { display: flex; align-items: flex-end; gap: .4rem; min-height: 2.6rem; font-size: 1.1rem; }
+.coins b, .held b, .total b { font-weight: 800; }
+.coin-pile { display: flex; flex-direction: column-reverse; width: 1.5rem; padding-top: .2rem; }
+.coin-pile:empty { height: .4rem; border-bottom: 2px dashed var(--line); }
+.coin-pile i { display: block; height: .4rem; margin-top: -.24rem; background: var(--coin); border: 1px solid #6b4a08; border-radius: 50%; box-sizing: content-box; }
+.held { display: inline-flex; align-items: center; gap: .3rem; font-size: 1.05rem; color: var(--text); }
+.held svg { width: 1rem; height: 1rem; fill: var(--loot); fill-rule: evenodd; }
+.held.over { color: var(--over); }
+h3 .held { margin-left: .6rem; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Souls stick out from under the lower right corner of the character. */
+.champion > .spot { z-index: 1; }
+.won { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: .5rem; }
+.won:has(.spot) { margin: calc(var(--card-w) * -.16) calc(var(--card-w) * -.18) 0 0; }
+.champion:has(> .exhausted) .won:has(.spot) { margin: calc(var(--card-w) * -.3) calc(var(--card-w) * -.04) 0 0; }
+.won:has(.open, .picked) { margin-top: .6rem !important; }
+.won .spot { width: calc(var(--card-w) * .54); padding: .2rem; gap: 0; justify-content: flex-end; align-items: center; border-radius: 6px; }
+.won .spot + .spot { margin-left: calc(var(--card-w) * -.24); }
+.won .spot:not(.pictured) strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.won .spot:not(.pictured) .facts { display: block; margin: 0; padding: 0; font-size: .6rem; line-height: 1.1; text-align: center; color: inherit; background: none; }
+/* A drawn soul has its words in sight: its symbol first, a bonus name below. */
+.won .spot:not(.pictured) + .spot { margin-left: calc(var(--card-w) * -.06); }
+.won .spot:not(.pictured) .facts { order: 1; }
+.won .symbol { width: 1.6rem; height: 1.6rem; flex: none; fill: #eafffb; fill-rule: evenodd; }
+.won .worth { font-size: .85rem; font-weight: 800; line-height: 1; }
+.total { display: flex; align-items: center; gap: .25rem; margin-right: auto; padding: 0 .2rem; font-size: 1.05rem; }
+.total svg { width: 1.2rem; height: 1.2rem; fill: #bff3ee; fill-rule: evenodd; }
+
 /* Cards: the face colour says which family a card belongs to */
-.spot { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; width: var(--card-w); aspect-ratio: var(--card-ratio); padding: .6rem .6rem .9rem; border: 1px solid rgb(0 0 0 / .35); border-radius: 10px; color: var(--ink); background: var(--item); box-shadow: 0 4px 10px rgb(0 0 0 / .35); overflow-wrap: anywhere; }
+.spot { position: relative; container-type: inline-size; flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; width: var(--card-w); aspect-ratio: var(--card-ratio); padding: .6rem .6rem .9rem; border: 1px solid rgb(0 0 0 / .35); border-radius: 10px; color: var(--ink); background: var(--item); box-shadow: var(--edges, 0 4px 10px rgb(0 0 0 / .35)); overflow-wrap: anywhere; }
 .spot strong { display: block; font-size: clamp(.84rem, var(--card-w) * .125, .98rem); line-height: 1.2; }
-.spot:has(.digit) strong { padding-right: 1.5rem; }
+.spot:has(.digit) strong { padding-right: .8rem; }
 .spot .facts { display: block; margin-top: auto; font-size: .8rem; line-height: 1.35; color: var(--ink-quiet); }
 .facts span { display: block; }
-.spot .digit { position: absolute; top: .4rem; right: .4rem; color: var(--open); background: var(--ink); border-color: var(--ink); }
-.spot .tag { position: absolute; bottom: -.65rem; left: 50%; translate: -50%; padding: 0 .3rem; font-size: .7rem; font-weight: 700; line-height: 1.2rem; white-space: nowrap; color: var(--open); background: var(--ink); border: 1px solid var(--open); border-radius: 4px; }
-.spot .why { font-size: .75rem; font-style: italic; line-height: 1.3; }
-/* Souls won, counted on the character */
-.souls { display: flex; align-items: center; gap: 2px; font-size: .85rem; font-weight: 700; line-height: 1; --ghost: var(--soul); }
-.souls svg { width: 1rem; height: 1rem; fill: none; fill-rule: evenodd; stroke: currentColor; stroke-width: .8; opacity: .45; }
-.souls .full { fill: var(--ghost); stroke: none; opacity: 1; }
-.souls span { margin-left: .25rem; }
-.exhausted .souls, .seat .souls { --ghost: #8fdcd6; color: var(--text); }
+/* The key of a card is a dot on its corner, off the art. */
+.spot .digit { position: absolute; z-index: 2; top: -.55rem; right: -.55rem; width: 1.4rem; height: 1.4rem; padding: 0; line-height: 1.3rem; color: var(--open); background: var(--ink); border: 1px solid var(--open); border-radius: 50%; }
+.spot .counter { position: absolute; z-index: 2; bottom: -.45rem; left: -.45rem; min-width: 1.35rem; padding: 0 .25rem; font-size: .8rem; font-weight: 800; line-height: 1.3rem; text-align: center; color: var(--ink); background: var(--parchment); border: 1px solid var(--ink); border-radius: 4px; }
 [data-place^="hand:"] { background: var(--loot); }
 [data-place^="shop:"] { background: var(--treasure); }
 [data-place^="monster:"] { color: var(--text); background: var(--monster); border-color: #8a4a48; }
 [data-place^="monster:"] .facts { color: #efd5cf; font-size: .85rem; }
-[data-place^="pile:"] { color: var(--text); background: var(--raised); border: 2px solid var(--line); outline: 1px solid var(--line); outline-offset: -6px; padding: .75rem; box-shadow: 3px 4px 8px rgb(0 0 0 / .5); }
+[data-place^="pile:"] { color: var(--text); background: var(--raised); border: 2px solid var(--line); outline: 1px solid var(--line); outline-offset: -6px; padding: .75rem; box-shadow: var(--edges, none); }
 [data-place^="pile:"] .facts { color: var(--quiet); }
-[data-place^="discard:"] { color: var(--text); background: transparent; border: 2px dashed var(--line); box-shadow: none; }
+[data-place^="discard:"] { color: var(--text); background: transparent; border: 2px dashed var(--line); box-shadow: var(--edges, none); }
 [data-place^="discard:"] .facts { color: var(--quiet); }
 [data-place="discard:loot"] { border-color: var(--loot); }
 [data-place="discard:treasure"] { border-color: var(--treasure); }
@@ -125,18 +168,37 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap:
 [data-place="pile:monster"] { border-color: #a65a57; }
 .spot.soul { color: var(--text); background: var(--soul); border-color: #8fdcd6; }
 .spot.soul .facts { color: #c5efeb; }
+/* A deck gets lower and a discard grows: the edges under the card are its cards. */
+.spot[data-depth] { margin: 0 calc(var(--depth) * 1px) calc(var(--depth) * 1px) 0; }
+[data-place^="pile:loot"], [data-place="discard:loot"] { --edge-0: var(--loot); }
+[data-place="pile:treasure"], [data-place="discard:treasure"] { --edge-0: var(--treasure); }
+[data-place="pile:monster"], [data-place="discard:monster"] { --edge-0: #a65a57; }
 /* Exhausted: turned as on a real table, and darker. The margins make room for its
    longer side. What must be read at a glance is turned back. */
 .spot.exhausted { color: var(--quiet); background: var(--spent); border-color: var(--line); box-shadow: none; rotate: 90deg; margin-inline: calc(var(--card-w) * .182); }
-.spot.exhausted:has(.souls) { padding-right: 1.9rem; }
-.spot.exhausted .souls { position: absolute; top: 50%; left: calc(100% - 1.2rem); translate: -50% -50%; rotate: -90deg; }
-.spot.exhausted .facts { white-space: nowrap; }
-.spot.exhausted .digit { rotate: -90deg; }
-.spot.exhausted .tag { top: 50%; bottom: auto; left: 100%; translate: -50% -50%; rotate: -90deg; }
-.spot.exhausted .facts { color: var(--quiet); }
-.spot.open { box-shadow: 0 0 0 3px var(--open), 0 8px 18px rgb(0 0 0 / .5); translate: 0 -3px; }
-.spot.picked { box-shadow: 0 0 0 4px var(--open), 0 14px 26px rgb(0 0 0 / .55); translate: 0 -5px; }
+.spot.exhausted .digit, .spot.exhausted .counter { rotate: -90deg; }
+.spot.exhausted .numbers > span { rotate: -90deg; }
+.spot.exhausted:not(.blank) .facts:not(.numbers) { color: var(--quiet); }
+/* A card that can be chosen is lit: a ring of light, and it lifts. */
+.spot.open { box-shadow: 0 0 0 3px var(--open), 0 0 18px 4px rgb(255 212 94 / .55), var(--edges, 0 8px 18px rgb(0 0 0 / .5)); translate: 0 -4px; }
+.spot.picked { box-shadow: 0 0 0 3px var(--ink), 0 0 0 7px var(--open), 0 14px 26px 6px rgb(0 0 0 / .55); translate: 0 -8px; }
 [data-place^="pile:"]:focus-visible, .spot:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
+
+/* The current numbers, in a box like the printed one. */
+.spot .facts.numbers, #large .facts.numbers { display: flex; justify-content: center; align-items: center; align-self: stretch; gap: 7cqw; margin-top: auto; padding: 1px 3px; font-size: max(.7rem, 10.5cqw); line-height: 1.15; white-space: nowrap; color: var(--ink); background: var(--parchment); border: 1px solid var(--ink); border-radius: 3px; }
+.numbers > span { display: inline-flex; align-items: center; gap: 1.5cqw; }
+.numbers b { font-weight: 800; }
+.numbers .low b { padding: 0 .2em; color: #fff; background: #a81d14; border-radius: 3px; }
+.numbers svg { flex: none; width: 1em; height: 1em; fill: var(--mark); fill-rule: evenodd; }
+.numbers .hp { --mark: #c4161c; }
+.numbers .dice { --mark: #35322c; }
+.numbers .attack { --mark: #47525c; }
+/* The printed box of the official images: centred 62% down, narrower on a character. */
+.spot.pictured .facts.numbers, #large .facts.numbers { position: absolute; top: 61.8%; left: 27%; right: 27%; height: max(1.1rem, 12cqw); margin: 0; translate: 0 -50%; }
+.spot.pictured .facts.numbers.fight, #large .facts.numbers.fight { left: 11%; right: 11%; }
+.spot.exhausted .facts.numbers { gap: 9cqw; height: auto; min-height: 17cqw; }
+/* A mark that the print has and the number alone would lose. */
+[data-card="b2-mulliboom"] .numbers .attack b::after { content: "!"; }
 
 /* With an image, the card shows it whole. What changes during the game lies on it,
    and the name stays for a screen reader. A blank card shows its name instead. */
@@ -146,40 +208,14 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap:
 .spot:is(.pictured, .blank):not(:focus-visible) { outline: 0; }
 .spot.pictured strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .spot.blank strong { padding: .3rem; color: var(--ink); }
-.spot:is(.pictured, .blank) :is(.facts, .facts.numbers, .why) { padding: .1rem .35rem; color: var(--text); background: rgb(18 20 23 / .86); border-radius: 5px; }
-.spot:is(.pictured, .blank) .facts { margin-top: auto; }
-.spot:is(.pictured, .blank) .why { margin-top: auto; font-size: .68rem; line-height: 1.2; }
-.spot:is(.pictured, .blank) .facts + .why { margin-top: 0; }
-.spot:is(.pictured, .blank) .facts:not(.numbers) { font-size: .72rem; line-height: 1.25; }
-.spot:is(.pictured, .blank) .facts.numbers { gap: .1rem .45rem; font-size: .95rem; }
-.spot:is(.pictured, .blank) .numbers svg { width: .9rem; height: .9rem; }
-.spot:is(.pictured, .blank) > .souls { padding: .15rem .3rem; color: var(--text); background: rgb(18 20 23 / .86); border-radius: 5px; --ghost: #8fdcd6; }
-.spot.pictured:not(.exhausted) > .souls { margin-top: 1.4rem; } /* below the digit */
+.spot.blank .facts:not(.numbers) { padding: .1rem .35rem; color: var(--text); background: rgb(18 20 23 / .86); border-radius: 5px; }
 .spot.exhausted > img { filter: brightness(.6); }
-#enlarged { height: min(24rem, 52dvh); max-width: 100%; margin: 0 auto .7rem; aspect-ratio: var(--card-ratio); border-radius: 10px; }
-
-/* Players */
-.spot.seat { width: 100%; aspect-ratio: auto; color: var(--text); background: var(--panel); border: 1px solid var(--line); }
-.spot.seat strong { font-size: 1.1rem; }
-[data-place="player:0"].seat strong { color: var(--seat0); }
-[data-place="player:1"].seat strong { color: var(--seat1); }
-[data-place="player:2"].seat strong { color: var(--seat2); }
-[data-place="player:3"].seat strong { color: var(--seat3); }
-.seat .roles { display: block; font-size: .8rem; color: var(--text); }
-.spot.seat .facts { color: var(--quiet); font-size: .85rem; }
-.seat .facts { display: flex; flex-wrap: wrap; gap: .3rem; }
-.seat .facts span { padding: 0 .4rem; background: var(--raised); border-radius: 4px; }
-
-/* Numbers with the icons of the printed cards. The number is what you read first. */
-.spot .facts.numbers { display: flex; flex-wrap: wrap; gap: .3rem .6rem; font-size: 1.1rem; line-height: 1.2; color: inherit; }
-.spot .facts.numbers > span { display: inline-flex; align-items: center; gap: .25rem; padding: 0; background: none; }
-.numbers b { font-weight: 800; }
-.numbers svg { flex: none; width: 1.05rem; height: 1.05rem; fill: var(--mark); fill-rule: evenodd; }
-.numbers .hp { --mark: #ff5a5f; }
-.numbers .dice { --mark: #fffaf0; }
-.numbers .attack { --mark: #b9d3e6; }
-.numbers .cents { --mark: #f2b632; }
-.numbers .loot { --mark: var(--loot); }
+/* The enlarged card keeps its shape, so that the numbers stay on the printed box. */
+#large { position: relative; container-type: size; height: min(24rem, 52dvh); max-width: 100%; margin: 0 auto .7rem; aspect-ratio: var(--card-ratio); }
+#enlarged { display: block; width: 100%; height: 100%; border-radius: 10px; }
+#large .facts.numbers { font-size: 8cqw; height: 9cqw; }
+#why { margin: 0 0 .4rem; font-weight: 700; color: var(--open); }
+#why:empty { display: none; }
 
 /* Opponents' cards are smaller than yours: you read them less often */
 #opponents { --card-w: max(6rem, var(--card-w-small)); }
@@ -187,14 +223,14 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap:
 /* Side column */
 aside { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }
 aside section + section { padding-top: 1.1rem; border-top: 1px solid var(--raised); }
-#hint { margin: 0 0 .75rem; }
+#hint { margin: .9rem 0 .4rem; }
 #choices button, #fixed button { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 2.75rem; margin-bottom: .5rem; }
 #choices button { border-color: var(--open); }
 #fixed kbd { flex: none; }
 #fixed button[data-kind="PASS"]:enabled { font-weight: 700; color: var(--ink); background: var(--open); border-color: var(--open); }
 #pass-note, #final { margin: 0; font-size: .8rem; color: var(--quiet); }
 #final:not(:empty) { margin-bottom: .6rem; }
-#stack .spot { width: 100%; aspect-ratio: auto; gap: .25rem; margin-bottom: .5rem; color: var(--text); background: var(--raised); }
+#stack .spot { container-type: normal; width: 100%; aspect-ratio: auto; gap: .25rem; margin-bottom: .5rem; color: var(--text); background: var(--raised); }
 #stack .facts { color: var(--quiet); }
 /* An entry is a sentence, so its card stays small beside it. */
 #stack .spot:is(.pictured, .blank) { min-height: 5.3rem; padding: .5rem .6rem .5rem 4.1rem; border: 1px solid var(--line); background: var(--raised); }
@@ -222,31 +258,28 @@ aside section + section { padding-top: 1.1rem; border-top: 1px solid var(--raise
   #reading h2 { display: none; }
   /* In a low window the image gives way to the text. */
   aside #reading { display: flex; flex-direction: column; max-height: calc(100dvh - 1rem); }
-  #reading #enlarged { flex: 0 1 auto; min-height: 6rem; align-self: center; }
+  #reading #large { flex: 0 1 auto; min-height: 6rem; align-self: center; }
   #reading #details { flex: none; }
   #reading #details { max-height: none; overflow: visible; }
 }
 
 /* A number that has just changed. Colour only, so it also stays with less motion. */
-.facts .changed { border-radius: 4px; animation: changed 1.6s ease-out; }
+.facts .changed, [data-count].changed b { border-radius: 4px; animation: changed 1.6s ease-out; }
 @keyframes changed { 0%, 35% { color: var(--ink); background: var(--open); } }
 
 @media (prefers-reduced-motion: no-preference) {
-  .souls .new { animation: arrive .7s cubic-bezier(.16, 1, .3, 1); }
-  @keyframes arrive { from { transform: translateY(-1.5rem) scale(2.2); opacity: 0; } }
   .spot { transition: translate .18s cubic-bezier(.16, 1, .3, 1), box-shadow .18s cubic-bezier(.16, 1, .3, 1); }
 }
 @media (max-width: 1100px) {
   :root { --card-w: 6.5rem; }
-  .spot:not(.seat) strong { font-size: .86rem; }
-  .spot:has(.digit) strong { padding-right: 1.2rem; }
+  .spot strong { font-size: .86rem; }
   #own { display: grid; grid-template-columns: minmax(0, 1fr); }
   main { grid-template-columns: minmax(0, 1fr) 17rem; }
-  .seat-box { grid-template-columns: 1fr; }
-  .seat-box > .seat { margin-top: 0; }
+  .seat-box { grid-template-columns: 5rem auto minmax(0, 1fr); }
+  .seat-box > .held { grid-column: 1; }
 }
 @media (max-width: 800px) {
-  :root { --card-w: calc((100% - 1.3rem) / 3); --stage-h: 5rem; }
+  :root { --card-w: min((100vw - 4rem) / 3, 9.5rem); --stage-h: 5rem; }
   body { padding-bottom: 4.5rem; }
   header { font-size: .85rem; }
   main { grid-template-columns: minmax(0, 1fr); padding: .6rem .6rem 0; }
@@ -255,9 +288,12 @@ aside section + section { padding-top: 1.1rem; border-top: 1px solid var(--raise
   .face { width: 3rem; height: 3rem; padding: .35rem; border-radius: 9px; font-size: 1.3rem; }
   .face.old { width: 2.1rem; height: 2.1rem; padding: .25rem; }
   #table { min-height: 0; padding: .75rem; }
-  #opponents { --card-w: calc((100% - 1.3rem) / 3); }
+  #opponents { --card-w: min((100vw - 4rem) / 3, 9.5rem); }
   .spot { padding: .5rem .5rem .85rem; }
   .spot strong { font-size: .88rem; }
+  .seat-box { display: flex; flex-wrap: wrap; column-gap: 1.5rem; }
+  .seat-box > .who { width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; gap: .75rem; }
+  .seat-box > .gear:not(:empty) { flex: 1 1 var(--card-w); min-width: var(--card-w); }
   .row { row-gap: .9rem; }
   #shared > div { width: 100%; }
   #fixed { position: fixed; z-index: 2; inset: auto 0 0 0; display: flex; gap: .5rem; padding: .6rem .6rem calc(.6rem + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }

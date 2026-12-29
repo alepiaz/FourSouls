@@ -53,11 +53,11 @@
     </section>
     <section aria-labelledby="choice-title">
       <h2 id="choice-title">{{page.choice_title}}</h2>
+      <div id="fixed"></div>
+      <p id="pass-note">{{page.pass_note}}</p>
       <p id="hint"></p>
       <p id="final"></p>
       <div id="choices"></div>
-      <div id="fixed"></div>
-      <p id="pass-note">{{page.pass_note}}</p>
     </section>
     <section aria-labelledby="stack-title">
       <h2 id="stack-title">{{page.stack_title}}</h2>
@@ -66,7 +66,8 @@
     </section>
     <section id="reading" aria-labelledby="details-title">
       <h2 id="details-title">{{page.details_title}}</h2>
-      <img id="enlarged" aria-hidden="true" hidden>
+      <div id="large" aria-hidden="true" hidden><img id="enlarged"><div id="large-numbers"></div></div>
+      <p id="why"></p>
       <p id="details">{{page.details_empty}}</p>
     </section>
   </aside>

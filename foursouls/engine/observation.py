@@ -13,7 +13,12 @@ from foursouls.cards.names import pretty_name
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.engine import events as ev
 from foursouls.engine.actions import _target_label
-from foursouls.engine.controlled_effects import damage_cap, player_attack, player_max_hp
+from foursouls.engine.controlled_effects import (
+    damage_cap,
+    hand_limit,
+    player_attack,
+    player_max_hp,
+)
 from foursouls.engine.decision_prompts import decision_prompt, decision_purpose
 from foursouls.engine.dice import counted_value
 from foursouls.engine.monster_stats import (
@@ -83,6 +88,7 @@ class PlayerView:
     prevent_damage: int
     damage_cap: int
     hand_size: int
+    hand_limit: int  # the most loot cards they keep at the end of their turn
     character: CardView | None
     items: tuple[CardView, ...]
     souls: tuple[CardView, ...]
@@ -523,6 +529,7 @@ def _player(game: Game, player: PlayerState) -> PlayerView:
         player.prevent_damage,
         damage_cap(player),
         len(player.hand),
+        hand_limit(player),
         _controlled(game, player.character, "character") if player.character else None,
         tuple(_controlled(game, item, "item") for item in player.items),
         tuple(

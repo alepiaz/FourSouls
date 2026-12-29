@@ -16,6 +16,7 @@ let picked = ""; // the place chosen first, while its target is still open
 let busy = false;
 let changedAt = 0;
 let endStory = null; // while the new lines come one at a time, what ends it
+let silent = null; // the card that the page focused itself: its details stay closed
 
 // A second click this soon was aimed at the table before the last action.
 const DOUBLE_CLICK_MS = 500;
@@ -37,9 +38,9 @@ const ICONS = {
   hp: "M8,14.5L1.8,8.2A3.7,3.7,0,0,1,8,3.6A3.7,3.7,0,0,1,14.2,8.2z",
   dice: "M4,1.5h8a2.5,2.5,0,0,1,2.5,2.5v8a2.5,2.5,0,0,1-2.5,2.5H4a2.5,2.5,0,0,1-2.5-2.5V4a2.5,2.5,0,0,1,2.5-2.5zM5,3.7a1.3,1.3,0,1,0,.01,0zM8,6.7a1.3,1.3,0,1,0,.01,0zM11,9.7a1.3,1.3,0,1,0,.01,0z",
   attack: "M14.5,1.5L13.9,5L7.6,11.3L4.7,8.4L11,2.1zM3.3,8.2L7.8,12.7L6.7,13.8L5.2,12.3L2.9,14.6L1.4,13.1L3.7,10.8L2.2,9.3z",
-  cents: "M8,1.5a6.5,6.5,0,1,0,.01,0zM8,3.6a4.4,4.4,0,1,1-.01,0zM8,5.2a2.8,2.8,0,1,0,.01,0z",
   loot: "M4.5,1h7a1.5,1.5,0,0,1,1.5,1.5v11a1.5,1.5,0,0,1-1.5,1.5h-7a1.5,1.5,0,0,1-1.5-1.5v-11a1.5,1.5,0,0,1,1.5-1.5zM8,4.5L5.7,8L8,11.5L10.3,8z",
-  soul: "M2.5,15V7a5.5,5.5,0,0,1,11,0v8l-2.2-1.8L9.6,15L8,13.2L6.4,15L4.7,13.2zM6,6a1.1,1.1,0,1,0,.01,0zM10,6a1.1,1.1,0,1,0,.01,0z",
+  soul: "M8,.8C9.5,3.4,13.8,5.8,13.8,10A5.8,5.5,0,0,1,2.2,10C2.2,5.8,6.5,3.4,8,.8zM5.6,7.6a1.3,1.8,0,1,0,.01,0zM10.4,7.6a1.3,1.8,0,1,0,.01,0zM8,12a1.6,1,0,1,0,.01,0z",
+  turn: "M3,1h1.8v14H3zM5.8,2l8.2,3.5L5.8,9z",
 };
 
 // The nine places of a face, by rows, and the ones that have a dot.
@@ -157,12 +158,19 @@ function pick(place) {
   (byId("choices").querySelector("button") || document.body).focus();
 }
 
+// A focus that the page moves itself opens no box: nobody asked to read.
+function focusQuietly(node) {
+  silent = node;
+  node.focus();
+}
+
 function goBack() {
   const place = picked;
   picked = "";
   changedAt = performance.now(); // another button moves under the pointer
   paint();
-  document.querySelector(`[data-place="${place}"]`)?.focus();
+  const card = document.querySelector(`[data-place="${place}"]`);
+  if (card) focusQuietly(card);
 }
 
 // The scene sends facts as one sentence; one line or chip for each reads faster.
@@ -211,20 +219,14 @@ function icon(shape, className) {
   return drawing;
 }
 
-// One ghost for each soul that wins the game, full for each soul the player has.
-function soulCounter(souls, goal) {
-  const box = make("span", "", "souls");
-  for (let n = 0; n < goal; n += 1) box.append(icon(ICONS.soul, n < souls ? "full" : ""));
-  box.append(make("span", souls));
-  return box;
-}
-
-// The numbers of a monster or a player, each with the icon that the cards print.
+// The current numbers, each with the icon that the cards print. On an image they
+// lie on the printed box, which would otherwise show the numbers of the card.
 function numbersOf(list) {
   const box = make("span", "", "facts");
   box.classList.add("numbers");
-  box.append(...list.map(({ kind, value }) => {
-    const number = make("span", "", kind);
+  box.classList.toggle("fight", list.some(({ kind }) => kind === "dice"));
+  box.append(...list.map(({ kind, value, low }) => {
+    const number = make("span", "", low ? `${kind} low` : kind);
     number.append(icon(ICONS[kind], ""), make("b", value));
     return number;
   }));
@@ -243,58 +245,88 @@ function picture(address) {
 
 // The back of a deck and a blank card have nothing to read.
 function enlarge(spot) {
-  const image = byId("enlarged");
-  image.hidden = !spot.image || spot.image === BLANK || spot.place.startsWith("pile:");
-  if (!image.hidden) image.src = spot.image;
+  const box = byId("large");
+  box.hidden = !spot.image || spot.image === BLANK || spot.place.startsWith("pile:");
+  if (box.hidden) return;
+  byId("enlarged").src = spot.image;
+  box.dataset.card = cardOf(spot);
+  byId("large-numbers").replaceChildren(...(spot.numbers?.length ? [numbersOf(spot.numbers)] : []));
 }
 
-function spotButton(spot, where, className = "") {
+function cardOf(spot) {
+  return spot.image?.split("/")[1] ?? "";
+}
+
+// The thickness of a deck or a discard grows with its cards.
+function deepen(button, size) {
+  const layers = Math.min(14, Math.ceil(size / 5));
+  button.dataset.depth = layers;
+  button.style.setProperty("--depth", layers);
+  button.style.setProperty("--edges", Array.from({ length: layers }, (_, n) =>
+    [`${n + 1}px`, `${n + 1}px`, 0, `var(--edge-${n % 2})`].join(" ")).join(", ") || "0 0 transparent");
+}
+
+function spotButton(spot, where) {
   const open = offersAt(spot.place).length > 0;
-  const button = make("button", "", `spot ${className} ${spot.look ?? ""}`);
+  const button = make("button", "", `spot ${spot.look ?? ""}`);
   button.type = "button";
   button.dataset.place = spot.place;
+  const pictured = spot.image && spot.image !== BLANK;
   if (spot.image) {
     button.append(picture(spot.image));
-    button.classList.add(spot.image === BLANK ? "blank" : "pictured");
+    button.classList.add(pictured ? "pictured" : "blank");
+    button.dataset.card = cardOf(spot);
   }
   button.append(make("strong", spot.name));
-  if (spot.roles) button.append(make("span", spot.roles, "roles"));
-  const counted = spot.goal ? say("page.souls", { n: spot.souls, goal: spot.goal }) : "";
-  if (counted) {
-    button.dataset.souls = spot.souls;
-    button.append(soulCounter(spot.souls, spot.goal));
+  // An image draws its own words. An entry of the stack shows only a thumbnail.
+  if (spot.face?.length && (!pictured || spot.place.startsWith("stack:"))) {
+    const words = make("span", "", "facts");
+    words.append(...spot.face.map((word) => make("span", word)));
+    button.append(words);
+  }
+  if (spot.worth && !pictured) {
+    button.append(icon(ICONS.soul, "symbol"));
+    if (spot.worth > 1) button.append(make("span", say("page.worth", { n: spot.worth }), "worth"));
   }
   if (spot.numbers?.length) button.append(numbersOf(spot.numbers));
-  else if (spot.note) button.append(facts(spot.note));
+  for (const [name, count] of spot.counters ?? []) {
+    const token = make("span", count, "counter");
+    token.title = name;
+    button.append(token);
+  }
+  if (spot.size !== undefined && /^(pile|discard):/.test(spot.place)) deepen(button, spot.size);
+  // A card is lit or not. Only a screen reader is told in words.
   const isPicked = spot.place === picked;
   let state = "";
   if (isPicked) state = say("page.state_picked");
   else if (open) state = say(picked ? "page.state_target" : "page.state_open");
-  if (state) {
-    button.classList.add(isPicked ? "picked" : "open");
-    button.append(make("span", state, "tag"));
-  }
-  if (spot.why) button.append(make("span", spot.why, "why"));
-  button.setAttribute("aria-label", [spot.name, where, counted, spot.note, state, spot.why].filter(Boolean).join(", "));
+  if (state) button.classList.add(isPicked ? "picked" : "open");
+  button.setAttribute("aria-label", [spot.name, where, spot.note, state, spot.why].filter(Boolean).join(", "));
   const read = () => {
+    byId("why").textContent = spot.why ?? "";
     byId("details").textContent = spot.details || `${spot.name}\n${spot.note}`;
     enlarge(spot);
   };
   button.read = read;
   button.addEventListener("focus", () => {
     read();
-    if (button.matches(":focus-visible")) readBeside(button);
+    if (button !== silent && button.matches(":focus-visible")) readBeside(button);
   });
   button.addEventListener("mouseenter", () => { read(); readBeside(button); });
   button.addEventListener("mouseleave", stopReading);
-  button.addEventListener("blur", stopReading);
+  button.addEventListener("blur", () => {
+    if (silent === button) silent = null;
+    stopReading();
+  });
   button.addEventListener("click", () => choose(spot.place));
   return button;
 }
 
-function row(title, spots, where = title, empty = say("page.no_cards")) {
+function row(title, spots, where = title, empty = say("page.no_cards"), extra = null) {
   const box = make("div");
-  box.append(make("h3", title));
+  const heading = make("h3", title);
+  if (extra) heading.append(extra);
+  box.append(heading);
   const cards = make("div", "", "row");
   // A deck and its discard are named by themselves: they are in no row of cards.
   cards.append(...spots.map((spot) => spotButton(spot, /^(pile|discard):/.test(spot.place) ? "" : where)));
@@ -329,23 +361,81 @@ function middle() {
   ];
 }
 
+// A number that the page compares after a choice, to show that it changed.
+function tally(key, className) {
+  const box = make("span", "", className);
+  box.dataset.count = key;
+  return box;
+}
+
+// The cards that a player holds against the most they keep at the end of a turn.
+function held(player) {
+  const box = tally(`hand:${player.name}`, "held");
+  const over = player.hand > player.hand_limit;
+  box.classList.toggle("over", over);
+  const count = make("b", say("page.hand_count", { n: player.hand, limit: player.hand_limit }));
+  count.setAttribute("aria-hidden", "true");
+  const said = say("page.hand_said", { n: player.hand, limit: player.hand_limit });
+  box.append(icon(ICONS.loot, ""), count, make("span", over ? said + say("page.hand_over") : said, "unseen"));
+  return box;
+}
+
+// A pile of coins as high as the player is rich, with the number beside it.
+function coins(player) {
+  const box = tally(`cents:${player.name}`, "coins");
+  const pile = make("span", "", "coin-pile");
+  pile.setAttribute("aria-hidden", "true");
+  for (let n = 0; n < Math.min(player.cents, 16); n += 1) pile.append(make("i"));
+  box.append(pile, make("b", say("page.cents", { n: player.cents })));
+  return box;
+}
+
+// The souls stick out from under the character, after their total.
+function soulsOf(player, souls) {
+  const box = make("div", "", "won");
+  const count = tally(`souls:${player.name}`, "total");
+  const number = make("b", player.souls);
+  number.setAttribute("aria-hidden", "true");
+  const said = say("page.souls", { n: player.souls, goal: player.goal });
+  count.append(icon(ICONS.soul, ""), number, make("span", said, "unseen"));
+  box.append(count, ...souls.map((soul) => spotButton(soul, say("page.where_soul", { name: player.name }))));
+  return box;
+}
+
+// Who sits here: the name, a flag for the owner of the turn, a light on who must act.
+function whoIs(player, name) {
+  const box = make("div", "", "who");
+  const heading = make("h3", name);
+  const signs = make("span", "", "signs");
+  signs.setAttribute("aria-hidden", "true");
+  if (player.acting) signs.append(make("span", "", "lamp"));
+  if (player.active) signs.append(icon(ICONS.turn, "turn-token"));
+  box.append(heading, signs, make("p", player.roles, "unseen"), coins(player));
+  return box;
+}
+
 function seatBox(player) {
   const name = player.you ? say("page.you", { name: player.name }) : player.name;
-  const note = [player.roles, player.stats].filter(Boolean).join(". ");
-  const count = { souls: player.souls, goal: player.goal };
-  // The character counts the souls. One is a card only while it can be chosen.
-  const cards = player.cards
-    .filter((card) => card.look !== "soul" || offersAt(card.place).length)
-    .map((card, index) => (player.has_character && index === 0 ? { ...card, ...count } : card));
+  const character = player.has_character
+    ? player.cards[0]
+    : { place: player.place, name: player.name, note: player.stats };
+  const rest = player.cards.slice(player.has_character ? 1 : 0);
+  const gear = rest.filter((card) => !card.worth);
   const box = make("div", "", "seat-box");
-  box.append(
-    spotButton(
-      { place: player.place, name, note, roles: player.roles, numbers: player.numbers, ...(player.has_character ? {} : count) },
-      say("page.where_player"),
-      "seat",
-    ),
-    row(say(player.you ? "page.row_own_cards" : "page.row_player_cards"), cards),
+  box.dataset.seat = player.place;
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", name);
+  const champion = make("div", "", "champion");
+  champion.append(
+    spotButton(character, say("page.where_character", { name: player.name })),
+    soulsOf(player, rest.filter((card) => card.worth)),
   );
+  const title = say(player.you ? "page.row_own_cards" : "page.row_player_cards");
+  const items = make("div", "", "row");
+  items.classList.add("gear");
+  items.append(...gear.map((card) => spotButton(card, title)));
+  box.append(whoIs(player, name), champion, items);
+  if (!player.you) box.append(held(player));
   return box;
 }
 
@@ -408,20 +498,26 @@ function rollDie(value) {
 
 // What was on the table, to show after a change how each card got to its place.
 function tableNow() {
-  return [...document.querySelectorAll(".spot")].map((spot) => ({
+  const spots = [...document.querySelectorAll(".spot")].map((spot) => ({
     place: spot.dataset.place,
     name: spot.querySelector("strong").textContent,
     box: spot.getBoundingClientRect(),
-    souls: Number(spot.dataset.souls),
     tapped: spot.classList.contains("exhausted"),
     facts: [...spot.querySelectorAll(".facts > span")].map((fact) => fact.textContent),
   }));
+  const counts = new Map([...document.querySelectorAll("[data-count]")]
+    .map((count) => [count.dataset.count, count.textContent]));
+  return { spots, counts };
 }
 
 // Moves each card from where it was, or from its deck. The scene has no identity for
 // a card, but two cards with one name look the same, so the name is enough.
 function showChanges(before) {
-  const left = [...before];
+  for (const count of document.querySelectorAll("[data-count]")) {
+    const old = before.counts.get(count.dataset.count);
+    if (old !== undefined && old !== count.textContent) count.classList.add("changed");
+  }
+  const left = [...before.spots];
   const take = (test) => left.splice(left.findIndex(test), left.some(test) ? 1 : 0)[0];
   const spots = [...document.querySelectorAll(".spot")].map((spot) => {
     const name = spot.querySelector("strong").textContent;
@@ -436,13 +532,12 @@ function showChanges(before) {
       ?? take((other) => other.name === name)
       ?? (zone === "stack" ? take((other) => other.place.startsWith("hand:") && name.includes(other.name)) : null);
     if (old) {
-      spot.querySelectorAll(".full").forEach((ghost, n) => ghost.classList.toggle("new", n >= old.souls));
       spot.querySelectorAll(".facts > span").forEach((fact, index) => {
         if (zone !== "pile" && old.facts.length && old.facts[index] !== fact.textContent) fact.classList.add("changed");
       });
     }
     const deck = DECK_OF[zone.replace(/\d/, "")];
-    const start = old ?? before.find((other) => other.place === deck);
+    const start = old ?? before.spots.find((other) => other.place === deck);
     if (calm() || !start) continue;
     if (old && old.tapped !== spot.classList.contains("exhausted")) {
       spot.animate([{ rotate: old.tapped ? "90deg" : "0deg" }, {}], { duration: 420, easing: SETTLE });
@@ -562,7 +657,7 @@ function paint() {
   // The hand is last, at the edge of the table nearest to its player.
   byId("own").replaceChildren(
     seatBox(own),
-    row(say("page.row_hand"), scene.hand, say("page.where_hand"), say("page.hand_empty")),
+    row(say("page.row_hand"), scene.hand, say("page.where_hand"), say("page.hand_empty"), held(own)),
   );
   byId("stack").replaceChildren(
     ...(scene.stack.length
@@ -598,12 +693,12 @@ function show(next) {
     return;
   }
   const focused = document.activeElement?.dataset?.place;
-  const before = scene && !starting && !scene.outcome ? tableNow() : [];
+  const before = scene && !starting && !scene.outcome ? tableNow() : null;
   scene = next;
   turnTo(false);
   picked = "";
   paint();
-  if (before.length) showChanges(before);
+  if (before) showChanges(before);
   if (scene.ending) {
     byId("status").textContent = byId("outcome").textContent = scene.outcome;
     byId("ending-note").textContent = scene.ending.note;
@@ -617,7 +712,8 @@ function show(next) {
   const answer = byId("choices").querySelector("button");
   const card = openCards()[0];
   const fixed = byId("fixed").querySelector("button:enabled");
-  ((scene.question && answer) || again || card || answer || fixed)?.focus();
+  const target = (scene.question && answer) || again || card || answer || fixed;
+  if (target) focusQuietly(target);
 }
 
 // Only a mouse click has a detail. Keys choose as fast as the person likes.
@@ -684,7 +780,7 @@ async function refresh() {
 // Tab scrolls to a card that is out of sight: its box follows it.
 addEventListener("scroll", () => {
   const card = document.activeElement;
-  if (card?.matches(".spot:focus-visible")) {
+  if (card?.matches(".spot:focus-visible") && card !== silent) {
     card.read(); // the mouse may have left the text of another card
     readBeside(card);
   } else stopReading();

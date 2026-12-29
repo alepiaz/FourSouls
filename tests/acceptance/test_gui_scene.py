@@ -59,7 +59,7 @@ def test_scene_plays_the_four_actions_against_a_bot():
     assert pick(session, ANN, "ACTIVATE_CHARACTER_ABILITY")
     bomb = [o for o in session.scene(ANN).offers if "Bomb!" in o.text]
     assert {o.at for o in bomb} == {"hand:0"}
-    assert {o.to for o in bomb} == {"player:0", "player:1", "monster:0", "monster:1"}
+    assert {o.to for o in bomb} == {"seat0:0", "seat1:0", "monster:0", "monster:1"}
     assert pick(session, ANN, "PLAY_LOOT", "→ Ann")
     assert "HP 1/2" in session.scene(ANN).players[0].stats
     assert pick(session, ANN, "DECLARE_ATTACK")
@@ -157,7 +157,7 @@ def test_the_details_of_a_monster_say_each_thing_once_and_keep_its_shields(
     (duke,) = draw(game.observe(game.acting_seat), 1).monsters
     assert duke.note == "HP 4/4, attack 1, evasion 3"
     numbers = [(number.kind, number.value) for number in duke.numbers]
-    assert numbers == [("hp", "4/4"), ("dice", "3+"), ("attack", "1")]
+    assert numbers == [("hp", "4"), ("dice", "3+"), ("attack", "1")]
     assert duke.details.splitlines() == [
         "The Duke Of Flies",
         "Whole damage shields: 1",

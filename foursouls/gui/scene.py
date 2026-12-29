@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, replace
 
+from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
 from foursouls.cards.loot import allows_roll_target, cancellation_scope
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.cli.render import (
@@ -21,6 +22,7 @@ from foursouls.cli.render import (
 )
 from foursouls.engine.controlled_effects import TREASURE_COST
 from foursouls.engine.events import GameWon
+from foursouls.engine.game_loop import soul_value
 from foursouls.engine.observation import (
     DAMAGE_KINDS,
     ActionView,
@@ -76,8 +78,9 @@ from foursouls.text.cards import rolled_sentence
 class Stat:
     """A number to draw with the icon of its kind, as on the printed card."""
 
-    kind: str  # "hp", "dice", "attack", "cents" or "loot"
+    kind: str  # "hp", "dice" or "attack"
     value: str
+    low: bool = False  # HP below its maximum
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,8 +93,12 @@ class Spot:
     details: str = ""
     why: str = ""  # it cannot be played or bought now
     look: str = ""  # "exhausted" or "soul", for a card that must stand out
-    numbers: tuple[Stat, ...] = ()  # the same as the note, which stays as words
+    numbers: tuple[Stat, ...] = ()  # the current ones, written on the card
     image: str = ""  # the printed ID of the face in sight, or the back of a deck
+    face: tuple[str, ...] = ()  # words for a card that no image draws
+    counters: tuple[tuple[str, int], ...] = ()
+    worth: int = 0  # the souls that a won soul counts for
+    size: int = 0  # the cards of a deck or a discard, drawn as its depth
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,13 +107,16 @@ class Seat:
     name: str
     roles: str
     stats: str
-    active: bool
+    active: bool  # their turn
+    acting: bool  # they must act now
     you: bool
     cards: tuple[Spot, ...]
-    has_character: bool  # the first card, which counts the souls
+    has_character: bool  # the first card, which shows HP and attack
+    cents: int
+    hand: int  # loot cards in hand
+    hand_limit: int
     souls: int
     goal: int  # how many souls win
-    numbers: tuple[Stat, ...]  # the same as the stats, which stay as words
 
 
 @dataclass(frozen=True, slots=True)
@@ -286,7 +296,18 @@ def _card(view: Observation, place: str, card: CardView) -> Spot:
     details = render_inspection(card, current_card_state(view, card))
     look = "exhausted" if card.charged is False else ""
     note = card_status(card).strip(" []")
-    return Spot(place, card.name, note, details, look=look, image=_face(card))
+    # A turned card already says that it is exhausted, and a straight one that not.
+    words = (text("card.eternal"),) if card.eternal else ()
+    return Spot(
+        place,
+        card.name,
+        note,
+        details,
+        look=look,
+        image=_face(card),
+        face=words,
+        counters=card.counters,
+    )
 
 
 def _face(card: CardView) -> str:
@@ -295,9 +316,38 @@ def _face(card: CardView) -> str:
 
 
 def _soul(view: Observation, place: str, card: CardView) -> Spot:
+    """Draw a soul. A bonus soul is named also on its small card."""
     spot = _card(view, place, card)
-    note = ", ".join(filter(None, (text("scene.soul"), spot.note)))
-    return replace(spot, note=note, look="soul")
+    worth = soul_value(card.ref.card_id)
+    said = text("scene.soul_worth", n=worth) if worth != 1 else text("scene.soul")
+    note = ", ".join(filter(None, (said, spot.note)))
+    bonus = card.ref.card_id in BONUS_SOUL_REGISTRY
+    face = (card.name,) if bonus else ()
+    return replace(spot, note=note, look="soul", worth=worth, face=face)
+
+
+def _character(view: Observation, player: PlayerView, place: str) -> Spot:
+    """Draw a character, with the current HP and attack of its player."""
+    card = player.character
+    spot = _card(view, place, card)
+    attack = player.attack + player.attack_bonus
+    said = text(
+        "scene.character_stats", hp=player.hp, max_hp=player.max_hp, attack=attack
+    )
+    numbers = (
+        Stat("hp", str(player.hp), player.hp < player.max_hp),
+        Stat("attack", str(attack)),
+    )
+    note = ", ".join(filter(None, (said, spot.note)))
+    return replace(spot, note=note, numbers=numbers)
+
+
+def _seat_card(
+    view: Observation, player: PlayerView, place: str, card: CardView
+) -> Spot:
+    if card == player.character:
+        return _character(view, player, place)
+    return (_soul if card in player.souls else _card)(view, place, card)
 
 
 def _player_cards(player: PlayerView) -> tuple[CardView, ...]:
@@ -322,22 +372,21 @@ def _seat(view: Observation, player: PlayerView, index: int) -> Seat:
             attack=player.attack + player.attack_bonus,
             cents=player.cents,
             loot=player.hand_size,
+            limit=player.hand_limit,
         ),
         player.seat == view.active,
+        player.seat == view.acting and not view.game_over,
         player.seat == view.viewer,
         tuple(
-            (_soul if card in player.souls else _card)(view, f"seat{index}:{n}", card)
+            _seat_card(view, player, f"seat{index}:{n}", card)
             for n, card in enumerate(_player_cards(player))
         ),
         player.character is not None,
+        player.cents,
+        player.hand_size,
+        player.hand_limit,
         player.soul_total,
         SOULS_TO_WIN,
-        (
-            Stat("hp", f"{player.hp}/{player.max_hp}"),
-            Stat("attack", str(player.attack + player.attack_bonus)),
-            Stat("cents", f"{player.cents}¢"),
-            Stat("loot", str(player.hand_size)),
-        ),
     )
 
 
@@ -346,7 +395,7 @@ def _monster(view: Observation, monster: MonsterView) -> Spot:
     details, face = _monster_details(view, monster.card), _face(monster.card)
     if monster.is_event:
         note = text("scene.event")
-        return Spot(place, monster.card.name, note, details, image=face)
+        return Spot(place, monster.card.name, note, details, image=face, face=(note,))
     note = text(
         "scene.monster_note",
         hp=monster.hp,
@@ -355,7 +404,7 @@ def _monster(view: Observation, monster: MonsterView) -> Spot:
         evasion=monster.evade + monster.evade_bonus,
     )
     numbers = (
-        Stat("hp", f"{monster.hp}/{monster.max_hp}"),
+        Stat("hp", str(monster.hp), monster.hp < monster.max_hp),
         Stat("dice", f"{monster.evade + monster.evade_bonus}+"),
         Stat("attack", str(monster.attack + monster.attack_bonus)),
     )
@@ -374,14 +423,17 @@ def _pile(view: Observation, pile: PileView) -> Spot:
     kind = pile.name.lower()
     deck = word("deck", kind)
     top = text("scene.top", card=pile.private_top.name) if pile.private_top else ""
+    name = text("scene.deck", deck=deck)
+    note = text("scene.pile_note", n=pile.size)
     return Spot(
         f"pile:{kind}",
-        text("scene.deck", deck=deck),
-        text("scene.pile_note", n=pile.size),
-        top,
+        name,
+        note,
+        "\n".join(filter(None, (name, note, top))),
         _why_not_bought(view, pile),
         # Always the back, also for a player who knows the card on top.
         image=f"back-{kind}" if pile.size else "",
+        size=pile.size,
     )
 
 
@@ -389,25 +441,30 @@ def _discard(pile: PileView) -> Spot:
     """Show the card on top, the last one, and list the others in the details."""
     kind = pile.name.lower()
     deck = word("deck", kind)
-    note, image = text("scene.discard_none"), ""
+    note, image, face = text("scene.discard_none"), "", ()
     if pile.discard:
         top = pile.discard[-1]
         note = text("scene.discard_note", card=top.name, n=len(pile.discard))
-        image = _face(top)
+        image, face = _face(top), (top.name,)
     cards = ", ".join(card.name for card in pile.discard) or text("cards.empty")
-    details = text("scene.discard", deck=deck, cards=cards)
+    count = text("scene.pile_note", n=len(pile.discard))
+    details = "\n".join((text("scene.discard", deck=deck, cards=cards), count))
     name = text("scene.discard_name", deck=deck)
-    return Spot(f"discard:{kind}", name, note, details, image=image)
+    place, size = f"discard:{kind}", len(pile.discard)
+    return Spot(place, name, note, details, image=image, face=face, size=size)
 
 
 def _others(view: Observation) -> tuple[Spot, ...]:
     revealed = (view.revealed_monster,) if view.revealed_monster else ()
     return (
         *(
-            replace(spot, note=revealed_note(view))
+            replace(spot, note=revealed_note(view), face=(revealed_note(view),))
             for spot in _spots("revealed", view, revealed)
         ),
-        *(_soul(view, f"bonus:{n}", c) for n, c in enumerate(view.bonus_souls)),
+        *(
+            replace(_soul(view, f"bonus:{n}", card), face=())
+            for n, card in enumerate(view.bonus_souls)
+        ),
         *_spots("outside", view, view.retired),
     )
 
@@ -416,10 +473,11 @@ def _entry(view: Observation, entry: StackView, index: int) -> Spot:
     """Say in one sentence what an entry is, from its typed fields only."""
     state = "scene.entry_resolving" if entry.resolving else "scene.entry_waiting"
     name = _entry_name(view, entry)
+    said = text(state, kind=word("stack_kind", entry.kind.value))
     return Spot(
         f"stack:{index}",
         _entry_title(view, entry),
-        text(state, kind=word("stack_kind", entry.kind.value)),
+        said,
         "\n".join(
             (
                 *((text("scene.chosen", mode=entry.mode),) if entry.mode else ()),
@@ -427,6 +485,7 @@ def _entry(view: Observation, entry: StackView, index: int) -> Spot:
             )
         ),
         image=_face(entry.source) if entry.source else "",
+        face=tuple(said.split(", ")),
     )
 
 
@@ -637,7 +696,9 @@ def _target_place(
     if isinstance(target, ItemVoteTarget):
         target = target.item
     if isinstance(target, PlayerTarget):
-        return f"player:{_seat_index(view, target.player_id)}"
+        # The character is the player on the table.
+        index = _seat_index(view, target.player_id)
+        return f"seat{index}:0" if view.players[index].character else f"player:{index}"
     if isinstance(target, MonsterTarget):
         return f"monster:{target.slot_index}"
     if isinstance(target, ShopItemTarget):

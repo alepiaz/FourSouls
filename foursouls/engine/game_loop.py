@@ -131,6 +131,12 @@ PlayCardTarget = TypeVar("PlayCardTarget", CharacterTarget, ItemTarget, SoulTarg
 MAX_AUTOMATIC_SEQUENCE_TRANSITIONS = 256
 
 
+def soul_value(card_id: CardId | None) -> int:
+    """Return how many souls a card counts for in the soul area of a player."""
+    bonus = BONUS_SOUL_REGISTRY.get(card_id) if card_id is not None else None
+    return bonus.soul_value if bonus is not None else get_soul_value(card_id)
+
+
 @dataclass(slots=True)
 class StepResult:
     """
@@ -907,13 +913,8 @@ class Game:
             self.activate_next_trigger()
 
     def soul_total(self, player_id: PlayerId) -> int:
-        return sum(
-            bonus.soul_value
-            if soul.card_id is not None
-            and (bonus := BONUS_SOUL_REGISTRY.get(soul.card_id)) is not None
-            else get_soul_value(soul.card_id)
-            for soul in self.state.get_player(player_id).souls
-        )
+        souls = self.state.get_player(player_id).souls
+        return sum(soul_value(soul.card_id) for soul in souls)
 
     def check_soul_victory(self) -> None:
         """Adjudicate all eligible seats after the current resolution."""

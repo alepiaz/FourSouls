@@ -49,27 +49,64 @@ LOOK = """() => {
   const all = (selector) => [...document.querySelectorAll(selector)];
   const one = (selector) => document.querySelector(selector);
   const own = (node) => [...node.childNodes]
-    .filter((child) => !child.classList?.contains("digit"))
+    .filter((child) => !child.classList?.contains("digit")
+      && !child.classList?.contains("held"))
     .map((child) => child.textContent).join("");
+  const text = (node, selector) => node.querySelector(selector)?.textContent ?? "";
   const spot = (node) => ({
     place: node.dataset.place,
     name: node.querySelector("strong")?.textContent ?? "",
-    roles: node.querySelector(".roles")?.textContent ?? "",
     facts: [...node.querySelectorAll(".facts:not(.numbers) > span")]
       .map((fact) => fact.textContent),
-    numbers: [...node.querySelectorAll(".numbers > span")]
-      .map((number) => [number.getAttribute("class").split(" ")[0], number.textContent]),
-    souls: node.querySelector(".souls") ? [
-      node.querySelectorAll(".souls svg").length,
-      node.querySelectorAll(".souls svg.full").length,
-      node.querySelector(".souls > span").textContent] : [],
+    numbers: [...node.querySelectorAll(".numbers > span")].map((number) => [
+      number.classList[0], number.textContent, number.classList.contains("low")]),
+    counters: [...node.querySelectorAll(".counter")].map((token) => token.textContent),
     looks: ["exhausted", "soul"].filter((look) => node.classList.contains(look)),
+    lit: ["picked", "open"].filter((state) => node.classList.contains(state)),
+    depth: Number(node.dataset.depth ?? 0),
+    mark: [!!node.querySelector(".symbol"), text(node, ".worth")],
     digit: Number(node.querySelector(".digit")?.textContent ?? 0),
     label: node.getAttribute("aria-label") ?? "",
-    tag: node.querySelector(".tag")?.textContent ?? "",
-    why: node.querySelector(".why")?.textContent ?? "",
     image: node.querySelector("img")?.getAttribute("src") ?? "",
   });
+  const seat = (node) => ({
+    seat: node.dataset.seat,
+    name: text(node, ".who h3"),
+    lamp: !!node.querySelector(".lamp"),
+    token: !!node.querySelector(".turn-token"),
+    roles: text(node, ".who p"),
+    coins: [node.querySelectorAll(".coin-pile i").length, text(node, ".coins b")],
+    total: [text(node, ".total b"), text(node, ".total .unseen")],
+  });
+  const held = (node) => [
+    node.dataset.count, text(node, "b"), text(node, ".unseen"),
+    node.classList.contains("over")];
+  // What must be read, scrolled into the window: nothing may lie on it.
+  const hidden = (node) => {
+    node.scrollIntoView({ block: "center", inline: "center" });
+    const own = node.closest(".spot");
+    const box = node.getBoundingClientRect();
+    // A soul sticks out from under its character: its lower left corner shows.
+    const soul = node.matches(".won .spot");
+    const x = soul ? box.x + 7 : box.x + box.width / 2;
+    const y = soul ? box.bottom - 7 : box.y + box.height / 2;
+    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return true;
+    const there = document.elementsFromPoint(x, y);
+    const at = there.findIndex((found) => node.contains(found));
+    if (at < 0) return true;
+    return there.slice(0, at).some((above) => {
+      const other = above.closest(".spot");
+      if (other?.getAnimations().length) return false; // a card still flying
+      return !node.contains(above)
+        && (above.matches("img, .digit, .counter") || (other && other !== own));
+    });
+  };
+  const at = [scrollX, scrollY];
+  const covered = all(
+    "#table .spot .digit, #table .numbers b, #table [data-count] b, #table .won .spot",
+  ).filter(hidden).map((node) => node.closest("[data-place], .seat-box, .row, div")
+    ?.dataset?.place ?? node.className ?? node.textContent);
+  scrollTo(...at);
   return {
     status: one("#status").textContent,
     message: one("#message").textContent,
@@ -77,7 +114,9 @@ LOOK = """() => {
     final: one("#final").textContent,
     now: one("#now").textContent,
     spots: all("#table [data-place], #stack [data-place]").map(spot),
-    headings: all("#table h3").map((node) => node.textContent),
+    headings: all("#table h3").map((node) => node.firstChild.textContent),
+    seats: all("#table .seat-box").map(seat),
+    held: all("#table .held").map(held),
     choices: all("#choices [data-offer]").map((node) => [
       Number(node.dataset.offer), own(node),
       Number(node.querySelector(".digit")?.textContent ?? 0)]),
@@ -96,14 +135,7 @@ LOOK = """() => {
     notes: all("#notes li").map((node) => node.textContent),
     ending: one("#ending").hidden
       ? null : [one("#outcome").textContent, one("#ending-note").textContent],
-    covered: all(".spot .digit, .spot .souls > span").filter((node) => {
-      const box = node.getBoundingClientRect();
-      const there = document.elementsFromPoint(
-        box.x + box.width / 2, box.y + box.height / 2);
-      const spot = node.closest(".spot"); // another card may fly over this one
-      return there.slice(0, Math.max(there.indexOf(node), 0))
-        .some((above) => above.closest(".spot") === spot && above.matches("img, .digit"));
-    }).map((node) => node.closest(".spot").dataset.place),
+    covered,
     broken: [...document.images].filter((image) => image.complete
       && image.getAttribute("src") && !image.naturalWidth).map((image) => image.src),
     words: document.body.innerText + " " + all("[aria-label], [title]")
@@ -145,96 +177,119 @@ def offered_at(scene: dict, picked: str, place: str) -> bool:
     return any(o["at"] == place for o in scene["offers"])
 
 
-def cards_of(scene: dict, picked: str, player: dict) -> list[dict]:
-    """Return the cards of a player on the table: a soul only if it can be chosen."""
-    return [
-        card
-        for card in player["cards"]
-        if card["look"] != "soul" or offered_at(scene, picked, card["place"])
-    ]
+def cards_of(player: dict) -> list[dict]:
+    """Return the cards of a player in page order: character, souls, then the rest."""
+    cards = player["cards"]
+    if not player["has_character"]:
+        stats = {"name": player["name"], "note": player["stats"]}
+        cards = [{"place": player["place"], **stats}, *cards]
+    head, rest = cards[0], cards[1:]
+    souls = [card for card in rest if card["worth"]]
+    return [head, *souls, *(card for card in rest if not card["worth"])]
 
 
-def rows_of(scene: dict, picked: str) -> list[tuple[dict | None, str, list, str]]:
-    """Return the rows of the table in order: chair, title, cards, words if empty."""
+def seats_of(scene: dict) -> list[dict]:
+    """Return the players in page order: the own one is last."""
+    return sorted(scene["players"], key=lambda player: player["you"])
+
+
+def named(player: dict) -> str:
+    if not player["you"]:
+        return player["name"]
+    return TEXTS["page.you"].format(name=player["name"])
+
+
+def rows_of(scene: dict) -> list[tuple[bool, str, list, str]]:
+    """Return the groups of the table in order: seat, title, cards, words if empty."""
     empty = TEXTS["page.no_cards"]
     decks = {spot["place"]: spot for spot in [*scene["piles"], *scene["discards"]]}
     bonus = [s for s in scene["others"] if s["place"].startswith("bonus:")]
     rest = [s for s in scene["others"] if s not in bonus]
-    others = [player for player in scene["players"] if not player["you"]]
-    own = next(player for player in scene["players"] if player["you"])
-
-    def seat(player: dict, title: str) -> tuple:
-        return (player, TEXTS[title], cards_of(scene, picked, player), empty)
+    seats = [(True, named(p), cards_of(p), "") for p in seats_of(scene)]
 
     def shared(title: str, places: tuple, cards: list) -> tuple:
         first = [decks[place] for place in places if place in decks]
-        return (None, TEXTS[title], [*first, *cards], empty)
+        return (False, TEXTS[title], [*first, *cards], empty)
 
-    rows = [seat(player, "page.row_player_cards") for player in others]
+    rows = seats[:-1]
     if bonus:
-        rows.append((None, TEXTS["page.row_bonus"], bonus, empty))
+        rows.append((False, TEXTS["page.row_bonus"], bonus, empty))
     rows.append(shared("page.row_loot", ("pile:loot", "discard:loot"), []))
     treasure = ("discard:treasure", "pile:treasure")
     rows.append(shared("page.row_shop", treasure, scene["shop"]))
     monster = ("discard:monster", "pile:monster")
     rows.append(shared("page.row_monsters", monster, scene["monsters"]))
     if rest:
-        rows.append((None, TEXTS["page.row_other_cards"], rest, empty))
-    rows.append(seat(own, "page.row_own_cards"))
+        rows.append((False, TEXTS["page.row_other_cards"], rest, empty))
+    rows.append(seats[-1])
     hand = TEXTS["page.hand_empty"]
-    return [*rows, (None, TEXTS["page.row_hand"], scene["hand"], hand)]
+    return [*rows, (False, TEXTS["page.row_hand"], scene["hand"], hand)]
 
 
 def face_of(spot: dict) -> dict:
-    """Return what a card or a chair must show."""
-    numbers = [[n["kind"], n["value"]] for n in spot["numbers"]]
-    souls = spot.get("goal")
+    """Return what a card must show."""
+    image, place = spot.get("image", ""), spot["place"]
+    pictured = bool(image) and image != "blank.svg"
+    written = not pictured or place.startswith("stack:")
+    won = bool(spot.get("worth")) and place.startswith("seat")
+    worth = spot.get("worth", 0)
+    deck = place.startswith(("pile:", "discard:"))
     return {
         "name": spot["name"],
-        "roles": spot.get("roles", ""),
-        "facts": spot["note"].split(", ") if spot["note"] and not numbers else [],
-        "numbers": numbers,
-        "souls": [souls, min(spot["souls"], souls), str(spot["souls"])]
-        if souls
-        else [],
-        "looks": [spot["look"]] if spot["look"] else [],
-        "why": spot["why"],
-        "image": spot.get("image", ""),
+        "facts": list(spot.get("face", [])) if written else [],
+        "numbers": [[n["kind"], n["value"], n["low"]] for n in spot.get("numbers", [])],
+        "counters": [str(count) for _, count in spot.get("counters", [])],
+        "looks": [spot["look"]] if spot.get("look") else [],
+        "depth": min(14, -(-spot["size"] // 5)) if deck else 0,
+        "mark": [
+            bool(worth) and not pictured,
+            TEXTS["page.worth"].format(n=worth) if worth > 1 and not pictured else "",
+        ],
+        "image": image,
+    } | ({} if won or not worth else {"looks": [spot["look"]]})
+
+
+def table_of(scene: dict) -> list[tuple[str, dict, list[str]]]:
+    """Return each place in the order of the page, its face and what is read."""
+    table = [card for _, _, cards, _ in rows_of(scene) for card in cards]
+    table += scene["stack"]
+    return [
+        (
+            spot["place"],
+            face_of(spot),
+            [spot["name"], spot["note"], spot.get("why", "")],
+        )
+        for spot in table
+    ]
+
+
+def seat_of(player: dict) -> dict:
+    """Return what the table says about a player, beside their cards."""
+    souls, goal = player["souls"], player["goal"]
+    return {
+        "seat": player["place"],
+        "name": named(player),
+        "lamp": player["acting"],
+        "token": player["active"],
+        "roles": player["roles"],
+        "coins": [
+            min(player["cents"], 16),
+            TEXTS["page.cents"].format(n=player["cents"]),
+        ],
+        "total": [str(souls), TEXTS["page.souls"].format(n=souls, goal=goal)],
     }
 
 
-def table_of(scene: dict, picked: str) -> list[tuple[str, dict, list[str]]]:
-    """Return each place in the order of the page, its face and what is read."""
-    table = []
-    for player, _, cards, _ in rows_of(scene, picked):
-        if player:
-            name = player["name"]
-            if player["you"]:
-                name = TEXTS["page.you"].format(name=name)
-            note = ". ".join(filter(None, (player["roles"], player["stats"])))
-            counted = {"souls": player["souls"], "goal": player["goal"]}
-            chair = {
-                "name": name,
-                "roles": player["roles"],
-                "note": note,
-                "numbers": player["numbers"],
-                "look": "",
-                "why": "",
-                **({} if player["has_character"] else counted),
-            }
-            table.append((player["place"], chair))
-            if player["has_character"] and cards:
-                cards = [{**cards[0], **counted}, *cards[1:]]
-        table += [(card["place"], card) for card in cards]
-    table += [(entry["place"], entry) for entry in scene["stack"]]
-    drawn = []
-    for place, spot in table:
-        read = [spot["name"], spot["note"], spot["why"]]
-        if spot.get("goal"):
-            counted = {"n": spot["souls"], "goal": spot["goal"]}
-            read.append(TEXTS["page.souls"].format(**counted))
-        drawn.append((place, face_of(spot), read))
-    return drawn
+def held_of(player: dict) -> list:
+    hand, limit = player["hand"], player["hand_limit"]
+    said = TEXTS["page.hand_said"].format(n=hand, limit=limit)
+    over = hand > limit
+    return [
+        f"hand:{player['name']}",
+        TEXTS["page.hand_count"].format(n=hand, limit=limit),
+        said + (TEXTS["page.hand_over"] if over else ""),
+        over,
+    ]
 
 
 def open_places(scene: dict, picked: str) -> dict[str, str]:
@@ -249,7 +304,7 @@ def open_places(scene: dict, picked: str) -> dict[str, str]:
 
 def check_table(seen: dict, scene: dict, picked: str) -> None:
     drawn = {spot["place"]: spot for spot in seen["spots"]}
-    wanted = table_of(scene, picked)
+    wanted = table_of(scene)
     places = [spot["place"] for spot in seen["spots"]]
     expect(
         places == [place for place, _, _ in wanted],
@@ -267,9 +322,10 @@ def check_table(seen: dict, scene: dict, picked: str) -> None:
         )
     marked = open_places(scene, picked)
     for place, shown in drawn.items():
+        lit = ["picked" if place == picked else "open"] if place in marked else []
         expect(
-            shown["tag"] == marked.get(place, ""),
-            "a card says wrongly whether it can be chosen",
+            shown["lit"] == lit,
+            "a card is wrongly lit or not",
             shown,
             marked.get(place, ""),
         )
@@ -278,13 +334,20 @@ def check_table(seen: dict, scene: dict, picked: str) -> None:
             "a screen reader is not told that it can be chosen",
             shown,
         )
-    rows = rows_of(scene, picked)
+    rows = rows_of(scene)
     titles = [title for _, title, _, _ in rows]
     expect(seen["headings"] == titles, "a row has another title", seen["headings"])
     empty = ["" if cards else words for _, _, cards, words in rows]
     expect(seen["rows"] == empty, "an empty row does not say so", seen["rows"], empty)
     stack = "" if scene["stack"] else TEXTS["page.stack_empty"]
     expect(seen["stack"] == stack, "the empty stack does not say so", seen["stack"])
+    seats = [seat_of(player) for player in seats_of(scene)]
+    expect(seen["seats"] == seats, "a player is shown wrongly", seen["seats"], seats)
+    held = [held_of(player) for player in seats_of(scene)]
+    expect(seen["held"] == held, "a hand count is wrong", seen["held"], held)
+    for player in scene["players"]:
+        total = sum(card["worth"] for card in player["cards"])
+        expect(total == player["souls"], "the souls do not add up", player)
 
 
 def listed_choices(scene: dict, picked: str) -> list[dict]:
@@ -310,7 +373,7 @@ def check_digits(seen: dict, scene: dict, picked: str) -> None:
         open_now = {o["at"] for o in scene["offers"] if o["at"]} - stack
     cards = [spot for spot in seen["spots"] if spot["place"] in open_now]
     # A deck takes its digit after the cards of its row.
-    for _, _, row, _ in rows_of(scene, picked):
+    for _, _, row, _ in rows_of(scene):
         places = [card["place"] for card in row]
         for deck in [place for place in places if place.startswith("pile:")]:
             here = [i for i, c in enumerate(cards) if c["place"] in places]
@@ -361,7 +424,7 @@ def check_choices(seen: dict, scene: dict, picked: str) -> None:
 def check_words(seen: dict, scene: dict, picked: str) -> None:
     expect(not seen["broken"], "an image is not drawn", seen["broken"])
     expect(
-        not seen["covered"], "something hides a digit or a soul number", seen["covered"]
+        not seen["covered"], "a number or a soul is hidden or outside", seen["covered"]
     )
     broken = BROKEN_TEXT.search(seen["words"])
     if broken:
@@ -409,17 +472,13 @@ def check_words(seen: dict, scene: dict, picked: str) -> None:
     expect(seen["ending"] == wanted, "the end of the game is wrong", seen["ending"])
 
 
-def details_of(scene: dict, place: str) -> str:
+def details_of(scene: dict, place: str) -> tuple[str, str]:
     """Return what 'Card details' says when the focus is on a place."""
     for player in scene["players"]:
         if player["place"] == place:
-            name = player["name"]
-            if player["you"]:
-                name = TEXTS["page.you"].format(name=name)
-            note = ". ".join(filter(None, (player["roles"], player["stats"])))
-            return f"{name}\n{note}"
+            return "", f"{player['name']}\n{player['stats']}"
     spot = next(spot for spot in spots_of(scene) if spot["place"] == place)
-    return spot["details"] or f"{spot['name']}\n{spot['note']}"
+    return spot["why"], spot["details"] or f"{spot['name']}\n{spot['note']}"
 
 
 class Watchdog:
@@ -477,7 +536,8 @@ class Page:
         at = """(wanted) => [
           !!document.activeElement?.matches(wanted),
           document.activeElement?.dataset?.place ?? "",
-          document.querySelector("#details")?.textContent ?? "",
+          [document.querySelector("#why")?.textContent ?? "",
+           document.querySelector("#details")?.textContent ?? ""],
           getComputedStyle(document.activeElement).outlineStyle,
         ]"""
         for _ in range(300):
@@ -485,7 +545,12 @@ class Page:
             if place:
                 expect(ring != "none", "the card with the focus has no mark", place)
                 wanted = details_of(self.scene, place)
-                expect(details == wanted, "the card details are wrong", place, details)
+                expect(
+                    tuple(details) == wanted,
+                    "the card details are wrong",
+                    place,
+                    details,
+                )
             if found:
                 return
             self.press("Tab")

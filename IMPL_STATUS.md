@@ -568,12 +568,29 @@ With `--images FOLDER` the page draws the cards with the images of a folder of t
 - **Matching.** The folder needs `manifest.csv`, which gives the printed ID of each image and its path, also in a subfolder. The name of the file does not count. [images.py](foursouls/gui/images.py) turns a card of the game into its Base Game V2 ID, and a test compares every registered card with the [card list](scripts/base-game-v2.yaml).
 - **A card without an image.** By maintainer decision on 29 December 2026 it stays in the game, on a blank card with its name. This replaces the decision of the day before, to take it out of the decks. The program lists these cards when it starts. The decks, the seeds and the games are the same with and without images.
 - **Hidden cards.** A deck shows its back, also to a player who has looked at the card on top. The page gets the image only of a card that its player can see.
-- **On the table.** What changes in the game lies on the image: HP and numbers, souls, the key, and why a card cannot be used. A discard shows the card on top, and an entry of the stack has a small image beside its sentence. The box of the details shows the image larger, with the rules text below it.
+- **On the table.** What changes in the game lies on the image: HP and numbers, souls, the key, and why a card cannot be used. A discard shows the card on top, and an entry of the stack has a small image beside its sentence. The box of the details shows the image larger, with the rules text below it. [The cards and the players](#r272-3-the-cards-and-the-players-in-the-page) changed the first sentence: now only the numbers lie on the image, in place of the printed ones.
 - **What the server gives out.** Only the images that the manifest matched, by ID and never by path. The program does not start with a path or a link that leaves the folder, a file that is not a PNG, JPEG or WebP image, two images for one ID, or no manifest. Other sites cannot load the images. They need no key of a seat, because they say nothing about a game.
 
 **Limits.** The cards of other editions in the demo deck have no ID here, so they are always blank: Attack Fly, Bony, Gaper, Headless Horseman, Mama Mega and Mulliboil. The maintainer left their images for a future version. An image that disappears while the program runs is not drawn. In a window 1366 by 768 the table is still higher than the window.
 
 [Acceptance tests](tests/acceptance/test_gui_images.py)
+
+### R27.2-3 the cards and the players, in the page
+
+The first of the four PRs for the maintainer's [ideas of 29 December 2026](ROADMAP.md#r272--r273--look-of-the-table): the cards, the souls, the decks and the players. It replaces the box of each player of the [layout](#r272-3-the-layout-of-the-table-in-the-page). The separate areas, the window of a choice and the turn number on the table are next.
+
+- **Words.** No image has words on it. A card of text or a blank card writes only what no image draws for it: Eternal, the top card of a discard, an event. "charged" and "exhausted" are not written, because an exhausted card is turned. A card that can be chosen is lit and lifts. A screen reader still gets all the words, and the key of a card is a dot on its corner.
+- **Why not.** The reason why a card cannot be used moved from the card to its details, and stays in what a screen reader hears.
+- **Numbers.** A character shows the current HP and attack, and a monster HP, the die and attack, in a box where the printed one is, also on the enlarged image. HP below the maximum is white on red. The maximum is in the details and in what a screen reader hears. Mulliboom keeps the "!" of its printed attack.
+- **Souls.** Each won soul is a small card that sticks out from under the lower right corner of the character, after a soul icon with the total. A soul of text has a soul symbol, "×2" if it counts two, and its name if it is a bonus soul. No registered card counts two today, so only a test with a changed definition draws it.
+- **Decks and discards.** The edges under a deck or a discard grow with its cards, up to 14 for 66 cards or more. The number is only in the details and for a screen reader.
+- **Players.** The name is beside the character, with a flag on the owner of the turn and a light on who must act. Priority is told only to a screen reader. The coins are a pile that grows up to 16, with the number. The loot cards in hand are "x/limit", red only over the limit: beside your hand, and at the end of an opponent's row. A player who is a target is their character.
+- **End turn.** It is above the choices, so it does not move when they appear. The details box no longer opens when the page itself moves the focus to a card.
+- **Data.** `PlayerView` has `hand_limit`, computed by the engine, and `game_loop.soul_value` says what one soul counts, for `soul_total` and for the page. `Spot` has `face`, `counters`, `worth` and `size`. `Seat` has `acting`, `cents`, `hand` and `hand_limit`, and no longer `numbers`. The rules, the CLI, the bots and the panels do not change.
+
+**Limits.** The box of numbers is a little larger than the printed one, to stay readable on a small card, so it covers a little of the art above it. On a turned character the box is turned with the card, and its numbers are upright. On a narrow window the table is still long.
+
+[Acceptance tests](tests/acceptance/test_gui_table.py)
 
 ### R27.3-5 whole game in the page
 
