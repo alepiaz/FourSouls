@@ -79,7 +79,7 @@ In NOW since 28 December 2026, after CI 5e, by the order that the maintainer had
 | Scope: images | The maintainer names a folder on their computer when starting the page. Each image is matched by printed ID, such as `b2-jawbone`, and can be enlarged. The rules text stays available beside it. |
 | Scope: missing image | By maintainer decision, a card without an image is reported as an error and taken out. The page leaves it out of the decks before the game is set up, and lists every card left out. |
 | Scope: table | A themed background, and a better place for the zones, the hand and the stack. |
-| Scope: browser test | A test plays a whole game in the page with a real browser on every PR, before the page changes much. It is the first step of the [graphical alpha](#r2715--graphical-alpha), moved here by the maintainer on 28 December 2026. |
+| Finished: browser test | The third PR. Every night a test [plays whole games in the page](IMPL_STATUS.md#r272-3-the-browser-test-of-the-page) of `main` with a real browser, by keyboard. It is the first step of the [graphical alpha](#r2715--graphical-alpha), moved here by the maintainer on 28 December 2026. By maintainer decision on 29 December 2026 it runs only at night, not on every PR, so a PR that changes the page runs it by hand. |
 | Optional | Animations. They can be left to [R27.7](#r27610--graphical-beta-and-release). Skipping one changes no outcome. |
 | Decide first | What happens when the missing image is of a character or a starting item, which are not in a deck, and when too few cards are left to play. Whether the page still starts without a folder, with the text cards of today. |
 | Non-goals | Images in the repository or in the package, downloads by the game, and any change to the rules, the named profiles, the panels or the batches. |
@@ -88,8 +88,8 @@ In NOW since 28 December 2026, after CI 5e, by the order that the maintainer had
 | Acceptance: other defects | The PR lists every defect of this kind that was found. Each one is fixed with a test, or has an owner in [Open follow-ups](#open-follow-ups) with the reason. |
 | Acceptance: result of a die | For each of the six faces of Blank Rune, one line gives the die and its effect, for example "Blank Rune: rolled 3. Each player takes 3 damage." The other cards that roll a die do the same. The page shows no technical line, such as "pushed to stack", "resolves" or "loot damage". |
 | Verify | Public tests of the matching, of a missing image and of a path outside the folder. A whole game played in the page, and both panels, which do not change. |
-| Risks | Without some cards the game is a different one, so its results must not be mixed with those of the full profile. No test in CI runs the page until the browser test. That test needs a new dependency, for tests only, and the PR states the reason. |
-| Complexity and evidence | M to L. Five PRs, in the order that the maintainer chose on 28 December 2026: what happened (finished), the choices (finished), the browser test, the images, the table. |
+| Risks | Without some cards the game is a different one, so its results must not be mixed with those of the full profile. No check of a PR runs the script of the page, so a break shows the night after the merge, unless the test was run by hand. |
+| Complexity and evidence | M to L. Five PRs, in the order that the maintainer chose on 28 December 2026: what happened (finished), the choices (finished), the browser test (finished), the images, the table. |
 
 ## NEXT
 
@@ -436,7 +436,7 @@ L. **Enter when** a stable profile exists and the human value is confirmed. The 
 
 | Task | Must deliver |
 |---|---|
-| First step: browser test in CI | Moved to the [look of the table](#r272--r273--look-of-the-table) by the maintainer on 28 December 2026. A test that plays a whole game in the page with a real browser, by keyboard, on every PR. Added by the maintainer on 27 December 2026. Until then no test in CI runs [scene.js](foursouls/gui/page/scene.js). A new test dependency needs a stated reason in the PR. |
+| First step: browser test in CI | Moved to the [look of the table](#r272--r273--look-of-the-table) by the maintainer on 28 December 2026. Delivered there: a test that [plays whole games in the page](IMPL_STATUS.md#r272-3-the-browser-test-of-the-page) with a real browser, by keyboard. Added by the maintainer on 27 December 2026. It runs at night on `main`, not on every PR (maintainer decision, 29 December 2026). |
 | R27.1 Foundation | Delivered with the [prototype](IMPL_STATUS.md#r271-local-web-client): a local web page, without new dependencies. No rules, hidden state, RNG or mutable `Game` in the client. |
 | R27.2 Artwork | The [look of the table](#r272--r273--look-of-the-table) delivers the images from a folder of the user. Still open: the right image when a card has several printings, and a permission check before any image is bundled. Never render a hidden face from privileged state. |
 | R27.3 Board | The [look of the table](#r272--r273--look-of-the-table) delivers the background and the layout. Still open: all public zones and own hand, driven by offered engine actions, with stable identity and stale-selection handling. Basic keys, and the available, unavailable, charged and exhausted states with an icon or text as well as colour. |
@@ -627,6 +627,7 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R17.3 | The label scan matches only `(slot N`, `[slot N`, `slot 0` and `#N`. Extend it or narrow the claim. Its sample also predates the "added" damage wording ([test](tests/acceptance/test_viewer_cli.py)). |
 | R17.3 | Debug shows no physical copy ID for a source that has left the board ([render.py](foursouls/cli/render.py)). |
 | R17.3 | The CLI text can say "A roll was cancelled" without naming its owner. It happens when the attacker falls to 0 HP with the attack roll on the stack and the roll is cancelled after the next choice. Rare, with or without bots ([app.py](foursouls/cli/app.py)). |
+| R27.2 + R27.3 | When the script of the page fails after a click, the page says "The game does not answer. Is it still running?", although the game did answer ([scene.js](foursouls/gui/page/scene.js)). Fix it with the table PR, which opens that file. Found with the [browser test](IMPL_STATUS.md#r272-3-the-browser-test-of-the-page). |
 | R17.3 | The CLI still says "decline" for every refusal, "provisional miss" for a roll, and technical lines such as "pushed to stack". The page has sentences for all of them ([story.py](foursouls/gui/story.py), [choices.py](foursouls/gui/choices.py)). |
 | R17.3 | The combat preview does not show when a shield expires. |
 | R17.3 | Two people with the same name stop the CLI setup with an error, instead of a new question ([app.py](foursouls/cli/app.py)). |

@@ -490,7 +490,7 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 - **What a person reads.** The last four turns, with the lines since their own last choice marked as new, also when two people play.
 - **Local only.** The server listens on `127.0.0.1` with a free port. It refuses another host name, another origin, and a POST without an origin. Each link holds a random secret that opens one seat. The secret never takes part in the game.
 
-**Limits.** Digits reach the first nine choices, and the others need Tab. Tried in Edge on Windows only, and no test in CI runs the script of the page.
+**Limits.** Digits reach the first nine choices, and the others need Tab. Tried in Edge on Windows only. No check of a PR runs the script of the page: the [browser test](#r272-3-the-browser-test-of-the-page) runs at night.
 
 [Acceptance tests](tests/acceptance/test_gui_scene.py)
 
@@ -508,7 +508,7 @@ A player always reads what happened and why. The maintainer and the AI first pla
 - **Where the last turns are kept.** In the `Session` of the page, and nowhere else. It keeps for each person only events that an `Observation` had already filtered for their seat, and the answers of that person. The engine, the traces and the saves do not change.
 - **The engine side.** `DecisionView` has two more fields, `purpose` and `abilities`. They are computed from the pending decision and never stored. `Observation` has the attack and the dice with their bonuses, in `combat_forecast` and `counted_rolls`, and an event of its own for a monster that survives, `MonsterSurvived`. The preview that the CLI and the bots read is the same as before. The CLI has one new line, "Headless Horseman would die, but stays in play".
 
-**Limits.** The lines name players and say "you" only inside a quoted rule. After Incubus the page gives its rule, and not which cards changed hands. No test in CI runs the script of the page yet, so the steps in time were tried in Edge only. The CLI keeps its own lines.
+**Limits.** The lines name players and say "you" only inside a quoted rule. After Incubus the page gives its rule, and not which cards changed hands. The [browser test](#r272-3-the-browser-test-of-the-page) skips the steps in time, so they were tried in Edge only. The CLI keeps its own lines.
 
 [Acceptance tests](tests/acceptance/test_gui_story.py)
 
@@ -527,9 +527,18 @@ Before a choice, the player reads what it will do, or why a card cannot be used.
 - **Items that act by themselves.** Their line names them: "Tarot Cloth: A gives Butter Bean! to B."
 - **The engine side.** `Observation` has five more fields, `next_step`, `next_turn`, `loot_plays`, `revealed_stats` and `roll_triggers`, and `DecisionView` has `outcomes` and `forecasts`. They are computed from the state and never stored. [choice_outcomes.py](foursouls/rulesets/common/choice_outcomes.py) reads the queries of the engine and changes nothing. `AbilityEngine.triggered_by` finds the abilities that trigger on an event, both for the queue and for these texts. Commands, traces, saves and the preview that the bots read are the same as before.
 
-**Limits.** A pass with an empty stack gives the other players a moment to act, and in the page a person can no longer give it to them. They can still act after an attack, a purchase, a card or the end of the turn. The bot of the page never uses that moment. The damage in the text of a die is that of the attack alone, and the quoted rules are not added to it. A die that prevents damage, such as The Duke Of Flies, counts as a failure in the text of an order, which then says the face that prevents it. A played card such as Bomb! does not show its target on the stack, so Pass does not name it ([R27.5](ROADMAP.md#open-follow-ups)). No test in CI runs the script of the page yet. Two whole games were played in Edge, one with each deck.
+**Limits.** A pass with an empty stack gives the other players a moment to act, and in the page a person can no longer give it to them. They can still act after an attack, a purchase, a card or the end of the turn. The bot of the page never uses that moment. The damage in the text of a die is that of the attack alone, and the quoted rules are not added to it. A die that prevents damage, such as The Duke Of Flies, counts as a failure in the text of an order, which then says the face that prevents it. A played card such as Bomb! does not show its target on the stack, so Pass does not name it ([R27.5](ROADMAP.md#open-follow-ups)). Two whole games were played in Edge, one with each deck.
 
 [Acceptance tests](tests/acceptance/test_gui_choices.py)
+
+### R27.2-3 the browser test of the page
+
+Every night the CI plays whole games in the page of `main`, with a real browser and only the keyboard. If the script of the page breaks, the night check turns red. By maintainer decision on 29 December 2026 it does not run on a PR, so a PR that changes the page runs it by hand. [Night checks](CODE_QUALITY.md#night-checks) says what it compares and how to run it.
+
+- **Dependency.** Playwright for Python, pinned, in the extra `browser`. Only the night job and a person who runs the test install it: the package of the player and the checks of a PR do not. It gives real key presses, the errors of the console and waits for a condition. The other choice was to drive the browser of the machine with no new package, which means writing and keeping our own client for the protocol of the browser.
+- **Limits.** One browser on one system, and no comparison of screenshots. A story is shown at once after its first line, so its timing is not tested.
+
+[page_games.py](scripts/page_games.py)
 
 ### R27.3-5 whole game in the page
 
@@ -545,7 +554,7 @@ One person plays the scoring bot from the start to the victory without the CLI, 
 - **Two people.** With `--two-people` the game starts at once, with Ann and Bob and the demo deck, and the page cannot start another.
 - **Errors.** The page refuses a name or a seed that it cannot use. Any other error inside the game is a fault, so its traceback appears in the terminal.
 
-**Limits.** The page does not save the game. Closing the program loses it, but reloading or closing the page does not. Saves are part of [R27.8](ROADMAP.md#r27610--graphical-beta-and-release), by maintainer decision on 27 December 2026. Whole games were played in Edge on Windows with the keyboard only. No test in CI runs the script of the page yet.
+**Limits.** The page does not save the game. Closing the program loses it, but reloading or closing the page does not. Saves are part of [R27.8](ROADMAP.md#r27610--graphical-beta-and-release), by maintainer decision on 27 December 2026. Whole games were played in Edge on Windows with the keyboard only, and the [browser test](#r272-3-the-browser-test-of-the-page) plays more at night.
 
 [Acceptance tests](tests/acceptance/test_gui_scene.py)
 
