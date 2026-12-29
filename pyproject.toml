@@ -16,6 +16,10 @@ dependencies = [
 dev = [
   "pytest>=8.0",
 ]
+# Only for scripts/page_games.py, which plays the page in a real browser at night.
+browser = [
+  "playwright==1.66.1",
+]
 quality = [
   "bandit==1.8.5",
   "complexipy==9.0.0",
