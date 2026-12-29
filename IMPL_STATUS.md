@@ -490,7 +490,7 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 - **What a person reads.** The last four turns, with the lines since their own last choice marked as new, also when two people play.
 - **Local only.** The server listens on `127.0.0.1` with a free port. It refuses another host name, another origin, and a POST without an origin. Each link holds a random secret that opens one seat. The secret never takes part in the game.
 
-**Limits.** Digits reach the first nine choices, and the others need Tab. Tried in Edge on Windows only. No check of a PR runs the script of the page: the [browser test](#r272-3-the-browser-test-of-the-page) runs at night.
+**Limits.** Digits reach the first nine choices, and the others need Tab. Tried by hand in Edge on Windows only, and the night test plays it in Chromium on Linux. No check of a PR runs the script of the page: the [browser test](#r272-3-the-browser-test-of-the-page) runs at night.
 
 [Acceptance tests](tests/acceptance/test_gui_scene.py)
 

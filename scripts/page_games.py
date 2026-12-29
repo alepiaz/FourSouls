@@ -1,8 +1,8 @@
 """Play whole games in the page with a real browser, by keyboard only.
 
 It starts ``python -m foursouls.gui``, fills the start of the page and plays against
-the bot until a player wins. After every choice it compares what the page shows
-with what the server sent. CODE_QUALITY.md says how to run it and how to read a failure.
+the bot until a player wins. It compares every request of the page with the choice
+that it made, and what the page shows with what the server sent. CODE_QUALITY.md says how to run it and how to read a failure.
 """
 
 from __future__ import annotations
@@ -15,6 +15,8 @@ import random
 import re
 import subprocess  # nosec B404
 import sys
+import threading
+import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -24,9 +26,10 @@ from foursouls.text import catalog
 
 ROOT = Path(__file__).resolve().parents[1]
 GAMES = 40  # half with each deck, in several minutes
-NAME = "Ann"
+NAME = "Robin"  # not the name of a player who gives none
 MOST_STEPS = 2000  # a game that goes on for longer is stuck
 WAIT_MS = 30_000  # a guard: every wait ends when the page is ready
+STUCK_S = 90  # no key or check for this long: the page does not answer at all
 FIXED = {"END_TURN": "e", "PASS": "p"}  # the key of each of the two buttons
 ATTACKS = ("ATTACK_MONSTER", "DECLARE_ATTACK")
 # A value that the script or the server failed to put into a sentence.
@@ -45,6 +48,8 @@ LOOK = """() => {
     name: node.querySelector("strong")?.textContent ?? "",
     parts: [...node.querySelectorAll("span:not(.digit):not(.tag):not(.why)")]
       .map((part) => part.textContent),
+    digit: Number(node.querySelector(".digit")?.textContent ?? 0),
+    label: node.getAttribute("aria-label") ?? "",
     tag: node.querySelector(".tag")?.textContent ?? "",
     why: node.querySelector(".why")?.textContent ?? "",
   });
@@ -56,13 +61,19 @@ LOOK = """() => {
     now: one("#now").textContent,
     spots: all("#table [data-place], #stack [data-place]").map(spot),
     headings: all("#table h3").map((node) => node.textContent),
-    choices: all("#choices [data-offer]").map(
-      (node) => [Number(node.dataset.offer), own(node)]),
+    choices: all("#choices [data-offer]").map((node) => [
+      Number(node.dataset.offer), own(node),
+      Number(node.querySelector(".digit")?.textContent ?? 0)]),
+    dice: all("#dice > .face").map((node) => [
+      node.querySelectorAll(".pip").length || Number(node.textContent),
+      node.classList.contains("old")]),
+    rows: all("#table .row").map(
+      (node) => node.querySelector("[data-place]") ? "" : node.textContent),
+    stack: one("#stack [data-place]") ? "" : one("#stack").textContent,
     back: all("#choices button:not([data-offer])").map((node) => node.textContent),
     fixed: all("#fixed button").map(
       (node) => [node.dataset.kind, node.disabled, node.textContent]),
     passNote: one("#pass-note").hidden ? "" : one("#pass-note").textContent,
-    digits: all(".digit").map((node) => Number(node.textContent)),
     story: all("#happened li").map((node) => node.textContent),
     notes: all("#notes li").map((node) => node.textContent),
     ending: one("#ending").hidden
@@ -135,12 +146,24 @@ def check_table(seen: dict, scene: dict, picked: str) -> None:
         note = [spot["note"]] if spot["note"] else []
         expect(shown["parts"] == note, "a card has another note", shown, spot)
         expect(shown["why"] == spot["why"], "a card has another reason", shown, spot)
+        read = (spot["name"], spot["note"], spot["why"])
+        expect(
+            all(words in shown["label"] for words in read),
+            "a screen reader is told less than the card shows",
+            shown,
+        )
     for place, player in chairs.items():
         shown = drawn[place]
         expect(player["name"] in shown["name"], "a player is not named", shown)
         words = " ".join(shown["parts"])
         expect(player["stats"] in words, "a player has no numbers", shown, player)
         expect(player["roles"] in words, "a player has no role", shown, player)
+        read = (player["name"], player["stats"], player["roles"])
+        expect(
+            all(words in shown["label"] for words in read),
+            "a screen reader is told less than the player shows",
+            shown,
+        )
     marked = open_places(scene, picked)
     for place, shown in drawn.items():
         expect(
@@ -149,20 +172,64 @@ def check_table(seen: dict, scene: dict, picked: str) -> None:
             shown,
             marked.get(place, ""),
         )
+        expect(
+            marked.get(place, "") in shown["label"],
+            "a screen reader is not told that it can be chosen",
+            shown,
+        )
     expect(
         seen["headings"] == headings_of(scene), "a row has no title", seen["headings"]
     )
+    empty = TEXTS["page.no_cards"]
+    rows = [
+        "" if player["cards"] else empty
+        for player in scene["players"]
+        if not player["you"]
+    ]
+    rows += ["" if scene[zone] else empty for zone in ("monsters", "shop", "piles")]
+    rows += [""] if scene["others"] else []
+    rows.append("" if scene["hand"] else TEXTS["page.hand_empty"])
+    rows += [
+        "" if player["cards"] else empty for player in scene["players"] if player["you"]
+    ]
+    expect(seen["rows"] == rows, "an empty row does not say so", seen["rows"], rows)
+    stack = "" if scene["stack"] else TEXTS["page.stack_empty"]
+    expect(seen["stack"] == stack, "the empty stack does not say so", seen["stack"])
+
+
+def listed_choices(scene: dict, picked: str) -> list[dict]:
+    free = [o for o in scene["offers"] if o["kind"] not in FIXED]
+    if picked:
+        return [o for o in free if o["at"] == picked]
+    return [o for o in free if scene["question"] or not o["at"]]
+
+
+def digit(position: int) -> int:
+    """Return the digit of the element at a position, or 0: only nine have one."""
+    return position + 1 if position < 9 else 0
+
+
+def check_digits(seen: dict, scene: dict, picked: str) -> None:
+    """The buttons take the first digits, then the cards that can be chosen."""
+    shown = [choice[2] for choice in seen["choices"]]
+    count = len(listed_choices(scene, picked))
+    expect(shown == [digit(i) for i in range(count)], "a button has no digit", shown)
+    stack = {spot["place"] for spot in scene["stack"]}
+    open_now = set()
+    if not picked and not scene["question"]:
+        open_now = {o["at"] for o in scene["offers"] if o["at"]} - stack
+    cards = [spot for spot in seen["spots"] if spot["place"] in open_now]
+    for position, spot in enumerate(cards, count):
+        expect(spot["digit"] == digit(position), "a card has no digit", spot)
+    others = [s for s in seen["spots"] if s["place"] not in open_now and s["digit"]]
+    expect(not others, "a card has a digit that it must not have", others)
 
 
 def check_choices(seen: dict, scene: dict, picked: str) -> None:
     offers = scene["offers"]
-    free = [o for o in offers if o["kind"] not in FIXED]
-    if picked:
-        listed = [o for o in free if o["at"] == picked]
-    else:
-        listed = [o for o in free if scene["question"] or not o["at"]]
+    listed = listed_choices(scene, picked)
     expect(
-        seen["choices"] == [[o["number"], o["text"]] for o in listed],
+        [c[:2] for c in seen["choices"]] == [[o["number"], o["text"]] for o in listed],
         "the buttons are not the offered actions",
         seen["choices"],
         listed,
@@ -190,10 +257,7 @@ def check_choices(seen: dict, scene: dict, picked: str) -> None:
     expect(seen["passNote"] == note, "the note of Pass is wrong", seen["passNote"])
     if "END_TURN" in by_kind and not scene["stack"]:
         expect("PASS" not in by_kind, "a pass that changes nothing is offered")
-    numbers = list(range(1, len(seen["digits"]) + 1))
-    expect(
-        sorted(seen["digits"]) == numbers[:9], "the digits are wrong", seen["digits"]
-    )
+    check_digits(seen, scene, picked)
 
 
 def check_words(seen: dict, scene: dict, picked: str) -> None:
@@ -210,6 +274,12 @@ def check_words(seen: dict, scene: dict, picked: str) -> None:
         "what is happening is not said",
         seen["now"],
     )
+    faces = [
+        [value, index < len(line["die"]) - 1]
+        for line in now
+        for index, value in enumerate(line["die"])
+    ]
+    expect(seen["dice"] == faces, "the dice are not the ones sent", seen["dice"], faces)
     expect(seen["notes"] == scene["notes"], "a note is missing", seen["notes"])
     if scene["outcome"]:
         hint = status = scene["outcome"]
@@ -237,6 +307,37 @@ def check_words(seen: dict, scene: dict, picked: str) -> None:
     expect(seen["ending"] == wanted, "the end of the game is wrong", seen["ending"])
 
 
+def details_of(scene: dict, place: str) -> str:
+    """Return what 'Card details' says when the focus is on a place."""
+    for player in scene["players"]:
+        if player["place"] == place:
+            name = player["name"]
+            if player["you"]:
+                name = TEXTS["page.you"].format(name=name)
+            note = ". ".join(filter(None, (player["roles"], player["stats"])))
+            return f"{name}\n{note}"
+    spot = next(spot for spot in spots_of(scene) if spot["place"] == place)
+    return spot["details"] or f"{spot['name']}\n{spot['note']}"
+
+
+class Watchdog:
+    """Stop a run whose page does not answer: a key press has no time limit."""
+
+    def __init__(self, stop) -> None:
+        self.beat()
+        self.stop = stop
+        threading.Thread(target=self._watch, daemon=True).start()
+
+    def beat(self) -> None:
+        self.last = time.monotonic()
+
+    def _watch(self) -> None:
+        idle = threading.Event()
+        while not idle.wait(1):
+            if time.monotonic() - self.last > STUCK_S:
+                self.stop()
+
+
 class Page:
     """The open page and the last thing that the server sent to it."""
 
@@ -247,6 +348,8 @@ class Page:
         self.picked = ""
         self.last = "open the page"
         self.game = 0
+        self.decks: list[dict] = []  # what the server offers at the start
+        self.watchdog: Watchdog | None = None
         page.on("pageerror", lambda error: self.errors.append(str(error)))
         page.on(
             "console",
@@ -256,6 +359,7 @@ class Page:
         )
 
     def check(self) -> None:
+        self.watchdog.beat()
         expect(not self.errors, "the console has errors", self.errors)
         seen = self.page.evaluate(LOOK)
         check_table(seen, self.scene, self.picked)
@@ -263,13 +367,22 @@ class Page:
         check_words(seen, self.scene, self.picked)
 
     def press(self, key: str) -> None:
+        self.watchdog.beat()
         self.page.keyboard.press(key)
 
     def focus(self, selector: str) -> None:
         """Move with Tab to the element, as a person without a mouse does."""
-        at = "(wanted) => !!document.activeElement?.matches(wanted)"
+        at = """(wanted) => [
+          !!document.activeElement?.matches(wanted),
+          document.activeElement?.dataset?.place ?? "",
+          document.querySelector("#details")?.textContent ?? "",
+        ]"""
         for _ in range(300):
-            if self.page.evaluate(at, selector):
+            found, place, details = self.page.evaluate(at, selector)
+            if place:
+                wanted = details_of(self.scene, place)
+                expect(details == wanted, "the card details are wrong", place, details)
+            if found:
                 return
             self.press("Tab")
         raise Failure(f"Tab does not reach {selector}")
@@ -287,12 +400,14 @@ class Page:
             self.focus(selector)
             self.press("Enter")
 
-    def send(self, path: str, act) -> None:
-        """Do what sends a request, then wait until the page shows the answer."""
+    def send(self, path: str, body: dict, act) -> None:
+        """Do what sends a request with this body, then wait for the answer."""
         self.page.evaluate(MARK)
         with self.page.expect_response(lambda r: r.url.endswith(f"/{path}")) as sent:
             act()
         answer = sent.value
+        asked = answer.request.post_data_json
+        expect(asked == body, f"the page sent another /{path}", asked, body)
         expect(answer.status == 200, f"the server refused /{path}", answer.status)
         before = self.scene.get("revision", 0)
         self.scene, self.picked = answer.json(), ""
@@ -304,29 +419,42 @@ class Page:
 
     def start(self, deck: str, seed: int, dice: random.Random) -> str:
         """Fill the start of the page and start a game. Return the character."""
-        offered = self.page.locator("#deck option").evaluate_all(
-            "(all) => all.map((option) => option.value)"
-        )
-        expect(offered == list(PLAYABLE), "the page offers other decks", offered)
+        lines = "(all) => all.map((option) => [option.value, option.textContent])"
+        offered = self.page.locator("#deck option").evaluate_all(lines)
+        sent = [[d["id"], d["name"]] for d in self.decks]
+        expect(offered == sent, "the page offers other decks", offered, sent)
+        expect([d["id"] for d in self.decks] == list(PLAYABLE), "a deck is missing")
         self.focus("#name")
         self.press("Control+A")
         self.page.keyboard.type(NAME)
         self.focus("#deck")
-        self.choose_line(offered.index(deck))
-        character = ""
-        if self.page.locator("#character-choice").is_visible():
+        index = list(PLAYABLE).index(deck)
+        self.choose_line(index)
+        characters = self.decks[index]["characters"]
+        shown = self.page.locator("#character-choice").is_visible()
+        expect(shown == bool(characters), "the choice of a character is wrong", shown)
+        mine = {"id": "", "name": ""}
+        if characters:
+            offered = self.page.locator("#character option").evaluate_all(lines)
+            sent = [[c["id"], c["name"]] for c in characters]
+            expect(offered == sent, "the page offers other characters", offered)
             self.focus("#character")
-            self.choose_line(
-                dice.randrange(self.page.locator("#character option").count())
-            )
-            character = self.page.locator("#character").input_value()
+            chosen = dice.randrange(len(characters))
+            self.choose_line(chosen)
+            mine = characters[chosen]
         self.focus("#seed")
         self.press("Control+A")
         self.page.keyboard.type(str(seed))
         expect(self.page.locator("#deck").input_value() == deck, "wrong deck")
         self.last = f"start {deck} with seed {seed}"
-        self.send("start", lambda: self.press("Enter"))
-        return character
+        body = {"name": NAME, "seed": str(seed), "deck": deck, "character": mine["id"]}
+        self.send("start", body, lambda: self.press("Enter"))
+        own = next(player for player in self.scene["players"] if player["you"])
+        expect(own["name"] == NAME, "the game has another name", own["name"])
+        if mine["id"]:
+            cards = [card["name"] for card in own["cards"]]
+            expect(mine["name"] in cards, "the game has another character", cards)
+        return mine["id"]
 
     def choose_line(self, index: int) -> None:
         self.press("Home")
@@ -342,8 +470,9 @@ class Page:
         offer = dice.choice(fights if fights and dice.random() < 0.75 else offers)
         by_digit = dice.random() < 0.5
         self.last = f"{offer['kind']}: {offer['text']}"
+        body = {"revision": self.scene["revision"], "number": offer["number"]}
         if offer["kind"] in FIXED:
-            self.send("act", lambda: self.press(FIXED[offer["kind"]]))
+            self.send("act", body, lambda: self.press(FIXED[offer["kind"]]))
             return self.last
         button = f'#choices [data-offer="{offer["number"]}"]'
         if offer["at"] and not self.scene["question"]:
@@ -365,7 +494,7 @@ class Page:
             ]
             if len(same_target) == 1 and dice.random() < 0.5:
                 button = f'[data-place="{offer["to"]}"]'
-        self.send("act", lambda: self.activate(button, by_digit))
+        self.send("act", body, lambda: self.activate(button, by_digit))
         return self.last
 
     def play(self, deck: str, seed: int) -> tuple[str, str, int]:
@@ -452,6 +581,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--channel", help="an installed browser, such as msedge")
     parser.add_argument("--out", type=Path, default=ROOT / "reports" / "page")
     args = parser.parse_args(argv)
+    if len(str(args.master_seed)) > 12:
+        parser.error("a master seed has at most 12 digits: the game adds three")
     args.out.mkdir(parents=True, exist_ok=True)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     for name in ("summary.txt", "failure.png"):
@@ -465,15 +596,34 @@ def main(argv: list[str] | None = None) -> None:
             tab = browser.new_page(viewport={"width": 1400, "height": 1000})
             tab.set_default_timeout(WAIT_MS)
             page = Page(tab)
+
+            def repeat() -> str:
+                channel = f" --channel {args.channel}" if args.channel else ""
+                return (
+                    f"python scripts/page_games.py --master-seed {args.master_seed}"
+                    f" --only {page.game}{channel}"
+                )
+
+            def stuck() -> None:
+                report(
+                    args.out,
+                    [
+                        f"FAILED: the page did not answer for {STUCK_S} seconds",
+                        f"Last step: {page.last}",
+                        f"Repeat with: {repeat()}",
+                    ],
+                )
+                server.kill()
+                os._exit(1)  # the call that hangs cannot be interrupted
+
+            page.watchdog = Watchdog(stuck)
             try:
                 play_all(page, link, args, numbers)
             except Exception as error:
-                repeat = (
-                    f"python scripts/page_games.py --master-seed {args.master_seed}"
-                    f" --only {page.game}"
-                )
                 server.terminate()
-                describe_failure(args.out, page, error, repeat, server.communicate()[0])
+                describe_failure(
+                    args.out, page, error, repeat(), server.communicate()[0]
+                )
                 raise SystemExit(1) from error
             browser.close()
     finally:
@@ -485,17 +635,20 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def play_all(page: Page, link: str, args: argparse.Namespace, numbers) -> None:
-    page.page.goto(link)
+    with page.page.expect_response(lambda r: r.url.endswith("/scene")) as first:
+        page.page.goto(link)
+    page.decks = first.value.json()["start"]["decks"]
     page.page.locator("#start").wait_for()
     page.page.wait_for_function("() => document.activeElement?.id === 'name'")
     digests = {}
     for turn, number in enumerate([*numbers, numbers[0]]):
         if turn:
+            page.decks = page.scene["ending"]["decks"]
             page.focus("#again")
             page.press("Enter")
             page.page.locator("#start").wait_for()
         page.game = number
-        deck = PLAYABLE[number % len(PLAYABLE)]
+        deck = list(PLAYABLE)[number % len(PLAYABLE)]
         seed = int(f"{args.master_seed}{number:03}")
         character, digest, steps = page.play(deck, seed)
         report(

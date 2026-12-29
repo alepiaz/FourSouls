@@ -202,24 +202,35 @@ study a failure, take the index of the game from `games.jsonl` in the artifact, 
 again with `python -m foursouls.batch run OUT --games 1 --start INDEX --master-seed SEED
 --trace INDEX` and the same profile and policies.
 
+The night checks do not insert defects in the code that changed that day: the mutation review
+knows only its own list.
+
 #### The page in a browser
 
 [page_games.py](scripts/page_games.py) starts `python -m foursouls.gui`, fills the start of
 the page and plays with digits, Tab, Enter, P, E and Esc until a player wins. The games
-take the two decks in turn. The seed of game `N` is the master seed followed by `N` in three
-digits, and it also decides every choice. After each choice, and after a card is picked or
-put back, it compares the page with what the server sent: the cards and their notes, what can be chosen, the buttons and their texts, End
-turn and Pass, the story, the status, the hint, the warning and the end screen. It also
-looks for `undefined`, `null` and unfilled `{...}`, and the revision must move at every
-choice. It waits for the page, never for a fixed time.
+take the two decks in turn. The seed of game `N` is the master seed, of at most 12 digits,
+followed by `N` in three digits, and it also decides every choice.
 
-It does not look at colours or layout, it never clicks with a mouse, and it lets a story
-run only until its first line, then shows the rest at once. It runs one browser on one
-system.
+It compares each request of the page with the choice that it made: the name, seed, deck and
+character of the start, then the revision and the number of the action. After each answer,
+and after a card is picked or put back, it compares the page with what the server sent: the
+cards, their notes and their names for screen readers, what can be chosen and its digit, the
+buttons and their texts, End turn and Pass, the dice, the empty rows, the story, the status,
+the hint, the warning and the end screen. It compares the card details of each card that Tab
+passes. It also looks for `undefined`, `null` and unfilled `{...}`, and the revision must
+move at every choice. It waits for the page, never for a fixed time. A page that does not
+answer at all for 90 seconds ends the run.
+
+It does not look at colours or layout, it never clicks with a mouse, and it does not compare
+the fixed titles and the line of keys. It lets a story run only until its first line, then
+shows the rest at once. It runs one browser on one system.
 
 A failure prints the reason, the last choice, the console errors, the text of the page and
 the command that repeats that game. The artifact `night-page` holds the same text and a
-screenshot, `failure.png`.
+screenshot, `failure.png`. A page that does not answer gives no text and no screenshot. The
+page catches an error of its script after a choice, so "The game does not answer" in the
+reason usually means a broken [scene.js](foursouls/gui/page/scene.js), not a stopped program.
 
 To run it on your computer:
 
@@ -236,9 +247,6 @@ fails; it never skips.
 
 No check of a PR runs the script of the page. So a PR that changes `foursouls/gui/` runs
 this command on its candidate before the merge (maintainer decision, 2026-12-29).
-
-The night checks do not insert defects in the code that changed that day: the mutation review
-knows only its own list.
 
 ### Mutation review
 
