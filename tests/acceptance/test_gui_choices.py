@@ -13,6 +13,7 @@ from foursouls.engine import events as ev
 from foursouls.engine.rng import RNG
 from foursouls.gui import web
 from foursouls.gui.scene import draw
+from foursouls.gui.session import Session
 from foursouls.model.commands import (
     AttackMonster,
     AttackMonsterDeck,
@@ -29,6 +30,7 @@ from foursouls.model.stack_metadata import StackKind
 from foursouls.model.target import PlayerTarget
 from foursouls.profiles import PLAYABLE
 from foursouls.rulesets.common import legality
+from foursouls.saves import Table
 from tests.acceptance.test_decision_prompts import (
     GOLD_BOMB,
     A,
@@ -296,6 +298,13 @@ def test_a_pass_that_changes_nothing_is_not_drawn_beside_the_end_of_the_turn(
     assert "END_TURN" not in {o.kind for o in scene(game).offers}
 
 
+def test_a_pass_stays_when_the_turn_cannot_end(monkeypatch):
+    game = make(monkeypatch)
+    game.state.turn_flags.forced_deck_attacks = 1
+    kinds = {o.kind for o in scene(game).offers}
+    assert "END_TURN" not in kinds and "PASS" in kinds
+
+
 def test_the_other_player_can_still_pass_without_effect(monkeypatch):
     game = make(monkeypatch)
     game.step(PassPriority(), actor=A)
@@ -459,24 +468,27 @@ def test_a_card_to_discard_is_not_called_unplayable(monkeypatch):
             ["MINI_MUSH"],
             4,
             [
-                "Leave it at 4: would hit",
-                "Change 4 to 3: would miss",
-                "Change 4 to 2: would miss",
+                "Leave it at 4: would hit. Gurdy would take 1 damage.",
+                "Change 4 to 3: would miss. A would take 1 damage.",
+                "Change 4 to 2: would miss. A would take 1 damage.",
             ],
         ),
         (
             ["MINI_MUSH", "MEAT!"],
             4,
             [
-                "Leave it at 4, which counts as 5: would hit",
-                "Change 4 to 3, which counts as 4: would hit",
-                "Change 4 to 2, which counts as 3: would miss",
+                "Leave it at 4, which counts as 5: would hit. Gurdy would take 1 damage.",
+                "Change 4 to 3, which counts as 4: would hit. Gurdy would take 1 damage.",
+                "Change 4 to 2, which counts as 3: would miss. A would take 1 damage.",
             ],
         ),
         (
             ["GODHEAD"],
             3,
-            ["Change 3 to 1: would miss", "Change 3 to 6: would hit"],
+            [
+                "Change 3 to 1: would miss. A would take 1 damage.",
+                "Change 3 to 6: would hit. Gurdy would take 1 damage.",
+            ],
         ),
     ],
 )
@@ -488,7 +500,8 @@ def test_a_change_to_an_attack_die_says_its_result(monkeypatch, items, face, exp
         choose_attack(game, AttackMonster(0))
         pass_cycle(game)
         use(game)
-        outcome = reach_decision(game).outcomes[index]
+        decision = reach_decision(game)
+        outcome, fight = decision.outcomes[index], decision.forecasts[index]
         said = choices(game)
         pick(game, index)
         while not scene(game).stack or scene(game).stack[0].name != "A's attack roll":
@@ -499,7 +512,7 @@ def test_a_change_to_an_attack_die_says_its_result(monkeypatch, items, face, exp
         (entry,) = scene(game).stack
         assert entry.name == (
             "Damage from A → Gurdy (position 1)"
-            if outcome.is_hit
+            if fight.is_hit
             else "Damage from Gurdy → A"
         )
     assert sorted(said) == sorted(expected)
@@ -509,6 +522,63 @@ def pick(game, index):
     offered = game.legal_commands(actor=game.acting_seat)
     command = [c for c in offered if isinstance(c, ChooseTarget)][index]
     return game.step(command, actor=game.acting_seat).events
+
+
+@pytest.mark.parametrize(
+    ("monster", "item", "face", "expected"),
+    [
+        (
+            "PIN",
+            "BOOK_OF_BELIAL",
+            5,
+            {
+                "Change 5 to 6: would hit. Pin would take 1 damage. "
+                "Protection: Pin prevents it.": 0,
+                "Change 5 to 4: would hit. Pin would take 1 damage.": 1,
+            },
+        ),
+        (
+            "HORF",
+            "BOOK_OF_BELIAL",
+            1,
+            {
+                "Change 1 to 2: would miss. A would take 1 damage. "
+                "Still to count: Horf (+1 damage).": 2,
+                "Leave it at 1: would miss. A would take 1 damage.": 1,
+            },
+        ),
+    ],
+)
+def test_a_change_to_a_die_names_what_the_monster_does_on_that_face(
+    monkeypatch, monster, item, face, expected
+):
+    """Two values can both hit, and only one of them deal damage."""
+    dealt = {}
+    for index in range(2):
+        game = make(monkeypatch, items=[(A, item)], face=face, monsters=(monster,))
+        choose_attack(game, AttackMonster(0))
+        pass_cycle(game)
+        use(game)
+        reach_decision(game)
+        said, events = choices(game)[index], list(pick(game, index))
+        until_a_choice(game, events)
+        outcome = next(e for e in events if isinstance(e, ev.DamageOutcome))
+        dealt[said] = outcome.committed
+    assert dealt == expected
+
+
+def test_two_changes_that_give_the_same_face_have_different_buttons(monkeypatch):
+    game = make(monkeypatch, items=[(A, "MINI_MUSH")], face=1, monsters=(GURDY,))
+    choose_attack(game, AttackMonster(0))
+    pass_cycle(game)
+    use(game)
+    reach_decision(game)
+    ends = ": would miss. A would take 1 damage."
+    assert choices(game) == [
+        f"Leave it at 1{ends}",
+        f"Leave it at 1 (-1){ends}",
+        f"Leave it at 1 (-2){ends}",
+    ]
 
 
 def test_a_change_to_the_die_of_a_card_says_its_effect(monkeypatch):
@@ -549,6 +619,15 @@ def bomb(monkeypatch, *, capped=(), pool=0, whole=0, items=()):
     return game
 
 
+def duke(monkeypatch, *, capped=(), pool=0, whole=0, items=(), face=3):
+    """The Duke Of Flies takes 3 damage from a card, and its die can prevent it."""
+    config = {"monsters": ("THE_DUKE_OF_FLIES",), "hands": [(A, GOLD_BOMB)]}
+    game = make(monkeypatch, face=face, **config)
+    protect(game, game.zones.monster_slots.get(0), capped, pool, whole, fight=False)
+    play(game, GOLD_BOMB, game.monster_target(0))
+    return game
+
+
 def protect(game, who, capped, pool, whole, *, fight=True):
     who.capped_shields = list(capped)
     who.prevent_damage, who.prevent_damage_instances = pool, whole
@@ -558,7 +637,7 @@ def protect(game, who, capped, pool, whole, *, fight=True):
 
 
 def until_a_choice(game, events):
-    for _ in range(12):
+    for _ in range(20):
         if game.pending_decision or any(
             isinstance(e, ev.DamageOutcome) for e in events
         ):
@@ -567,7 +646,7 @@ def until_a_choice(game, events):
     raise AssertionError("no damage was dealt")
 
 
-@pytest.mark.parametrize("begin", [horf, pin, bomb])
+@pytest.mark.parametrize("begin", [horf, pin, bomb, duke])
 @pytest.mark.parametrize("capped", [(), (1,), (2,), (1, 1), (1, 2)])
 @pytest.mark.parametrize("items", [(), ("DRY_BABY",)], ids=["", "cap"])
 def test_each_order_does_what_its_button_says(monkeypatch, begin, capped, items):
@@ -591,10 +670,11 @@ def test_each_order_does_what_its_button_says(monkeypatch, begin, capped, items)
                 assert game.pending_decision is None
                 dealt = next(e for e in events if isinstance(e, ev.DamageOutcome))
                 assert dealt.committed == last.damage
-                used = [use for use in dealt.used if use.kind != "damage_cap"]
-                assert [u.kind for u in used][-len(last.uses) :] == [
-                    use.kind for use in last.uses
-                ]
+                # A cap says so elsewhere, and a die that fails is not recorded.
+                silent = ("damage_cap", "prevent_on_roll")
+                used = [use.kind for use in dealt.used if use.kind not in silent]
+                said = [use.kind for use in last.uses if use.kind not in silent]
+                assert used[len(used) - len(said) :] == said
                 continue
             if game.pending_decision is None:
                 assert last is None
@@ -604,6 +684,27 @@ def test_each_order_does_what_its_button_says(monkeypatch, begin, capped, items)
             asked += 1
             paths += [(*path, n) for n in range(len(decision.outcomes))]
     assert asked or not capped
+
+
+def test_an_order_says_that_a_player_takes_only_so_much(monkeypatch):
+    game = horf(monkeypatch, capped=(1,), items=("DRY_BABY",))
+    reach_decision(game)
+    assert choices(game)[0] == (
+        "First Horf (+1 damage), then the shield for up to 1: A takes no damage. "
+        "A never takes more than 1 at a time."
+    )
+
+
+def test_a_chosen_order_is_told_with_one_full_stop(monkeypatch):
+    game = horf(monkeypatch, capped=(1,))
+    reach_decision(game)
+    session = Session(Table(game, {}))
+    assert session.submit(A, session.scene(A).revision, 0)
+    told = [line.text for line in session.scene(A).earlier]
+    assert (
+        "A chooses: First Horf (+1 damage), then the shield for up to 1: "
+        "A takes 1 damage."
+    ) in told
 
 
 def test_the_orders_are_said_in_words(monkeypatch):

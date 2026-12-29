@@ -5,8 +5,13 @@ from __future__ import annotations
 from collections import Counter
 
 from foursouls.engine.events import DamageUse
-from foursouls.engine.observation import ActionView, DecisionView, Observation
-from foursouls.gui.story import name_of, tidy
+from foursouls.engine.observation import (
+    ActionView,
+    CombatPreviewView,
+    DecisionView,
+    Observation,
+)
+from foursouls.gui.story import name_of, protection, tidy
 from foursouls.model.commands import (
     ChooseTarget,
     DeclarePurchase,
@@ -122,26 +127,49 @@ def _place(view: Observation, slot: int) -> str:
 
 def _outcome(view: Observation, decision: DecisionView, action: ActionView) -> str:
     offered = [a for a in view.actions if isinstance(a.command, ChooseTarget)]
-    outcome = decision.outcomes[offered.index(action)]
-    if isinstance(outcome, RollOutcome):
-        return _changed_die(view, outcome)
-    return _damage_order(view, outcome)
+    index = offered.index(action)
+    outcome = decision.outcomes[index]
+    if isinstance(outcome, DamageOrder):
+        return _damage_order(view, outcome)
+    said = _changed_die(decision, outcome)
+    if decision.forecasts:
+        fight = decision.forecasts[index]
+        result = text("choice.would_hit" if fight.is_hit else "choice.would_miss")
+        return f"{said}: {result}. {expected_damage(fight, 'scene.would_take')}"
+    cards = (entry.source for entry in view.stack if entry.stack_id == outcome.stack_id)
+    card = next(cards, None)
+    effect = rolled_sentence(card.ref.card_id, outcome.counted) if card else ""
+    return f"{said}. {effect}" if effect else said
 
 
-def _changed_die(view: Observation, die: RollOutcome) -> str:
-    """Say what a die becomes, and what it would then do."""
+def _changed_die(decision: DecisionView, die: RollOutcome) -> str:
+    """Say what a die becomes. The ends of the die give one face for two changes."""
     n = str(die.value)
     if die.counted != die.value:
         n = text("scene.counts", n=die.value, counted=die.counted)
+    faces = [o.value for o in decision.outcomes if isinstance(o, RollOutcome)]
+    if die.added and faces.count(die.value) > 1:
+        n = text("choice.die_added", n=n, added=f"{die.added:+d}")
     same = die.before == die.value
-    said = text("choice.die_kept" if same else "choice.die_set", before=die.before, n=n)
-    if die.is_hit is not None:
-        result = text("choice.would_hit" if die.is_hit else "choice.would_miss")
-        return f"{said}: {result}"
-    cards = (entry.source for entry in view.stack if entry.stack_id == die.stack_id)
-    card = next(cards, None)
-    effect = rolled_sentence(card.ref.card_id, die.counted) if card else ""
-    return f"{said}. {effect}" if effect else said
+    return text("choice.die_kept" if same else "choice.die_set", before=die.before, n=n)
+
+
+def expected_damage(fight: CombatPreviewView, key: str) -> str:
+    """Say what a hit or a miss would deal, and what adds to it or prevents it."""
+    hurt = fight.recipient_player or fight.monster.name
+    said = [text(key, who=hurt, n=fight.damage)]
+    if not fight.damage:
+        said = [text("scene.no_damage")]
+    elif fight.shields:
+        for key, changing in (("scene.changes", True), ("scene.protections", False)):
+            what = ", ".join(
+                protection(s.kind, s.amount, s.source.name if s.source else "")
+                for s in fight.shields
+                if (s.kind == "modify") is changing
+            )
+            if what:
+                said.append(text(key, what=what))
+    return " ".join(said)
 
 
 def _hurt(view: Observation, order: DamageOrder) -> str:
@@ -164,6 +192,8 @@ def _damage_order(view: Observation, order: DamageOrder) -> str:
             key = "choice.order_die_before" if after else "choice.order_die"
             rest = _in_order(after) if after else ""
             said.append(text(key, face=use.amount, rest=rest))
+    if order.cap:
+        said.append(text("choice.order_cap", who=who, n=order.cap))
     if order.unused:
         unused = ", ".join(map(_effect_name, order.unused))
         said.append(text("choice.order_unused", uses=unused))

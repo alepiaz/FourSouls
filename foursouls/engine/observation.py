@@ -148,6 +148,8 @@ class DecisionView:
     purpose: str = ""  # see decision_purpose
     abilities: tuple[str, ...] = ()  # the ones to put in order, as offered
     outcomes: tuple[ChoiceOutcome, ...] = ()  # of each offered target, if known
+    # The attack after each change that is offered to its die, with the bonuses.
+    forecasts: tuple[CombatPreviewView, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -740,14 +742,35 @@ def _actions(game: Game, viewer: PlayerId) -> tuple[ActionView, ...]:
     return tuple(actions)
 
 
+def _roll_forecasts(
+    game: Game, public: frozenset[CardRef], outcomes: tuple[ChoiceOutcome, ...]
+) -> tuple[CombatPreviewView, ...]:
+    from foursouls.rulesets.common.choice_outcomes import RollOutcome
+
+    changed = (outcome for outcome in outcomes if isinstance(outcome, RollOutcome))
+    fights = (
+        (die.stack_id, _combat_preview(game, public, counted=True, face=die.value))
+        for die in changed
+    )
+    return tuple(
+        fight
+        for stack_id, fight in fights
+        if fight is not None and fight.roll_stack_id == stack_id
+    )
+
+
 def _decision(
-    game: Game, viewer: PlayerId, actions: tuple[ActionView, ...]
+    game: Game,
+    viewer: PlayerId,
+    actions: tuple[ActionView, ...],
+    public: frozenset[CardRef],
 ) -> DecisionView | None:
     from foursouls.rulesets.common.choice_outcomes import choice_outcomes
 
     decision = game.pending_decision
     if decision is None or decision.owner_id != viewer:
         return None
+    outcomes = choice_outcomes(game, decision)
     return DecisionView(
         decision.decision_id,
         viewer,
@@ -763,7 +786,8 @@ def _decision(
             for target in decision.candidates
             if isinstance(target, TriggerOrderTarget)
         ),
-        outcomes=choice_outcomes(game, decision),
+        outcomes=outcomes,
+        forecasts=_roll_forecasts(game, public, outcomes),
     )
 
 
@@ -789,11 +813,15 @@ def _bonus_soul_views(zones: GameZones | None) -> tuple[tuple[CardView, ...], in
 
 
 def _combat_preview(
-    game: Game, public: frozenset[CardRef], *, counted: bool = False
+    game: Game,
+    public: frozenset[CardRef],
+    *,
+    counted: bool = False,
+    face: int | None = None,
 ) -> CombatPreviewView | None:
     from foursouls.rulesets.common.combat_preview import combat_preview
 
-    preview = combat_preview(game, counted=counted)
+    preview = combat_preview(game, counted=counted, face=face)
     if preview is None:
         return None
     # A shield whose source card is not public would reveal hidden information.
@@ -880,7 +908,7 @@ def observe(
             ),
         ),
         rolls,
-        _decision(game, viewer, actions),
+        _decision(game, viewer, actions, public),
         actions,
         _visible_events(game.log.events if events is None else events, viewer),
         bool(game.state.turn_flags.forced_deck_attacks),

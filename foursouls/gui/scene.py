@@ -25,15 +25,14 @@ from foursouls.engine.observation import (
     DAMAGE_KINDS,
     ActionView,
     CardView,
-    CombatPreviewView,
     MonsterView,
     Observation,
     PileView,
     PlayerView,
     StackView,
 )
-from foursouls.gui.choices import answer, question, revealed_note
-from foursouls.gui.story import Happening, Line, protection, tell, tidy
+from foursouls.gui.choices import answer, expected_damage, question, revealed_note
+from foursouls.gui.story import Happening, Line, tell, tidy
 from foursouls.model.abilities import TapSourceCost
 from foursouls.model.commands import (
     ActivateCharacterAbility,
@@ -394,7 +393,7 @@ def _dice(view: Observation) -> tuple[Line, ...]:
     if fight is not None and fight.finalized and fight.roll is not None:
         key = "scene.will_hit" if fight.is_hit else "scene.will_miss"
         said = text(key, player=fight.attacker, n=fight.roll)
-        damage = _expected_damage(fight, "scene.will_take")
+        damage = expected_damage(fight, "scene.will_take")
         dice.append(Line(f"{said} {damage}", "die", (fight.roll,)))
     return tuple(dice)
 
@@ -408,7 +407,7 @@ def _die(view: Observation, die: RollView, counted: int) -> Line:
             return Line(said, "die", faces)
         key = "scene.would_hit" if fight.is_hit else "scene.would_miss"
         said = text(key, player=die.roller, n=n)
-        damage = _expected_damage(fight, "scene.would_take")
+        damage = expected_damage(fight, "scene.would_take")
         return Line(f"{said} {damage}", "die", faces)
     cards = (e.source for e in view.stack if e.stack_id == die.stack_id)
     card = next(cards, None)
@@ -425,23 +424,6 @@ def _value(die: RollView, counted: int) -> str:
     if counted == die.value:
         return str(die.value)
     return text("scene.counts", n=die.value, counted=counted)
-
-
-def _expected_damage(fight: CombatPreviewView, key: str) -> str:
-    hurt = fight.recipient_player or fight.monster.name
-    said = [text(key, who=hurt, n=fight.damage)]
-    if not fight.damage:
-        said = [text("scene.no_damage")]
-    elif fight.shields:
-        for key, changing in (("scene.changes", True), ("scene.protections", False)):
-            what = ", ".join(
-                protection(s.kind, s.amount, s.source.name if s.source else "")
-                for s in fight.shields
-                if (s.kind == "modify") is changing
-            )
-            if what:
-                said.append(text(key, what=what))
-    return " ".join(said)
 
 
 def _notes(view: Observation) -> tuple[str, ...]:

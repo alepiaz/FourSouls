@@ -581,7 +581,9 @@ class _Teller:
         self.say("story.turn", kind="turn", n=event.turn_number, player=event.player_id)
 
     def answers(self, answer: Answer) -> None:
-        self.aside("story.chooses", player=answer.player, card=answer.text)
+        self.aside(
+            "story.chooses", player=answer.player, card=answer.text.removesuffix(".")
+        )
 
 
 def _draw_group(event: ev.CardDrawn | HiddenDraw) -> tuple[object, ...]:

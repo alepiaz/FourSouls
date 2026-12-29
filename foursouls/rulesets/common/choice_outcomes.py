@@ -28,8 +28,8 @@ from foursouls.engine.replacement import (
 from foursouls.model.decisions import DecisionKind, PendingDecision
 from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import PlayerId
+from foursouls.model.rolls import RollOperation
 from foursouls.model.target import ReplacementOrderTarget, RollTarget
-from foursouls.rulesets.common.combat_preview import combat_preview
 from foursouls.rulesets.common.effects import replacement_use
 
 if TYPE_CHECKING:
@@ -45,7 +45,7 @@ class RollOutcome:
     before: int
     value: int
     counted: int  # with the bonuses that it gets when it is final
-    is_hit: bool | None = None  # of the attack that waits for this die
+    added: int | None = None  # what the change adds, if it adds something
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +62,7 @@ class DamageOrder:
     unused: tuple[DamageUse, ...]
     damage: int
     asks_again: bool  # then ``damage`` is what is left for the next question
+    cap: int = 0  # the most that the recipient takes at a time, if it matters
 
 
 ChoiceOutcome = RollOutcome | DamageOrder
@@ -89,17 +90,14 @@ def _roll_outcomes(
     die = next((d for d in dice if d.stack_id == control.target.stack_id), None)
     if die is None:
         return ()
-    fight = combat_preview(game)
     outcomes = []
     for target in decision.candidates:
         if not isinstance(target, RollTarget) or target.value is None:
             return ()
         value = changed_value(die.value, control.operation, target.value)
         counted = counted_value(game, replace(die, value=value))
-        hit = None
-        if fight is not None and fight.roll_stack_id == die.stack_id:
-            hit = counted >= fight.required_roll
-        outcomes.append(RollOutcome(die.stack_id, die.value, value, counted, hit))
+        added = target.value if control.operation is RollOperation.ADD else None
+        outcomes.append(RollOutcome(die.stack_id, die.value, value, counted, added))
     return tuple(outcomes)
 
 
@@ -116,6 +114,7 @@ class _Damage:
     waiting: list[DamageUse]
     uses: list[DamageUse] = field(default_factory=list)
     last: list[DamageUse] = field(default_factory=list)  # the pool, at the commit
+    was_capped: bool = False
 
     def apply(self, use: DamageUse) -> None:
         self.uses.append(use)
@@ -140,7 +139,10 @@ class _Damage:
             self.waiting = [use for use in self.waiting if use.kind != "shield"]
 
     def _capped(self) -> int:
-        return min(self.amount, self.cap) if self.cap else self.amount
+        if not self.cap or self.amount <= self.cap:
+            return self.amount
+        self.was_capped = True
+        return self.cap
 
     def dealt(self) -> int:
         return max(0, self._capped() - self.pool)
@@ -199,13 +201,15 @@ def _order(
         damage.uses += damage.last
         damage.last = []
     rest = () if damage.amount else (*damage.waiting, *damage.last)
+    dealt = damage.dealt()
     return DamageOrder(
         player,
         None if player is not None else slot,
         tuple(damage.uses),
         tuple(dict.fromkeys(rest)),
-        damage.amount if asks_again else damage.dealt(),
+        damage.amount if asks_again else dealt,
         asks_again,
+        damage.cap if damage.was_capped else 0,
     )
 
 
