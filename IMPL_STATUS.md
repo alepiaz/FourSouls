@@ -550,7 +550,7 @@ The table is set like the real game, before the card images arrive. The backgrou
 - **Souls.** The character counts them, up to the four that win. A soul is a card on the table only while it can be chosen, for example for Wizoob. The details of the character name them.
 - **Numbers.** HP, evasion, attack, cents and loot have the icons of the printed cards. The words stay in the label that a screen reader says.
 - **Details.** With a mouse or a keyboard they are a box beside the card, and on a phone they stay below the table. Those of a monster no longer repeat its name, stats and reward. They keep its shields, changes and covered cards.
-- **Motion.** A die that is thrown rolls once. It stays still when the screen already shows that number. A card moves from its old place, or from its deck. A number that changed lights up. If the system asks for less motion, only the colour changes.
+- **Motion.** A die that is thrown rolls once. It stays still when the screen already shows that number. A card moves from its old place. A new card of the hand, the shop or the monsters comes from its deck. A number that changed lights up. If the system asks for less motion, only the colour changes.
 - **A fault of the page.** When its script fails after the game answered, the page says that it cannot show the game, and writes the error in the console. Before, it said that the game did not answer.
 - **Data.** `Spot` has two more fields, `look` and `numbers`, and `Seat` has `has_character`, `souls`, `goal` and `numbers`. They come from what the seat already sees. The rules, the engine and the CLI are the same as before.
 

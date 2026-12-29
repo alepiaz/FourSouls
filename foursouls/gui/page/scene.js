@@ -28,7 +28,8 @@ const LONGEST_STORY_MS = 15000;
 const SETTLE = "cubic-bezier(.16, 1, .3, 1)";
 
 // The deck that a new card of each zone comes from.
-const DECK_OF = { hand: "pile:loot", shop: "pile:treasure", monster: "pile:monster", seat: "pile:treasure" };
+// A new card of a player has none: it may be a soul or a curse that was already theirs.
+const DECK_OF = { hand: "pile:loot", shop: "pile:treasure", monster: "pile:monster" };
 
 const SVG = "http://www.w3.org/2000/svg";
 const ICONS = {
@@ -174,10 +175,21 @@ function facts(note) {
 // stay in their place below the table.
 function readBeside(button) {
   if (!matchMedia("(hover: hover) and (min-width: 801px)").matches) return;
+  // A card that still moves is not where it will be: the box waits for it.
+  const moving = button.getAnimations();
+  if (moving.length) {
+    stopReading();
+    Promise.allSettled(moving.map((animation) => animation.finished)).then(() => {
+      if (button.matches(":focus-visible, :hover")) readBeside(button);
+    });
+    return;
+  }
   const box = byId("reading");
   const card = button.getBoundingClientRect();
   const right = card.right + 14;
-  const fits = right + box.offsetWidth <= innerWidth - 8;
+  // The box of a card of the table stays clear of the choices beside it.
+  const side = document.querySelector("aside").getBoundingClientRect().left;
+  const fits = right + box.offsetWidth <= (card.right < side ? side : innerWidth - 8);
   box.style.left = `${fits ? right : Math.max(8, card.left - 14 - box.offsetWidth)}px`;
   box.style.top = `${Math.max(8, Math.min(card.top, innerHeight - box.offsetHeight - 8))}px`;
   box.classList.add("shown");
@@ -241,6 +253,7 @@ function spotButton(spot, where, className = "") {
   if (spot.why) button.append(make("span", spot.why, "why"));
   button.setAttribute("aria-label", [spot.name, where, counted, spot.note, state, spot.why].filter(Boolean).join(", "));
   const read = () => { byId("details").textContent = spot.details || `${spot.name}\n${spot.note}`; };
+  button.read = read;
   button.addEventListener("focus", () => {
     read();
     if (button.matches(":focus-visible")) readBeside(button);
@@ -601,19 +614,26 @@ async function refresh() {
   }
   if (busy || starting || next.revision === scene?.revision) return;
   // Someone else has acted: tell only what this page has not shown yet.
-  if (scene && !next.start) {
-    busy = true;
-    await tellStory(next.happened.slice(scene.happened.length));
+  try {
+    if (scene && !next.start) {
+      busy = true;
+      await tellStory(next.happened.slice(scene.happened.length));
+    }
+    show(next);
+  } catch (error) {
+    showBroken(error);
+  } finally {
     busy = false;
   }
-  show(next);
 }
 
 // Tab scrolls to a card that is out of sight: its box follows it.
 addEventListener("scroll", () => {
   const card = document.activeElement;
-  if (card?.matches(".spot:focus-visible")) readBeside(card);
-  else stopReading();
+  if (card?.matches(".spot:focus-visible")) {
+    card.read(); // the mouse may have left the text of another card
+    readBeside(card);
+  } else stopReading();
 }, { passive: true });
 refresh();
 setInterval(refresh, 1000);
