@@ -214,6 +214,7 @@ function icon(shape, className) {
   const drawing = document.createElementNS(SVG, "svg");
   drawing.setAttribute("viewBox", "0 0 16 16");
   drawing.setAttribute("class", className);
+  drawing.setAttribute("aria-hidden", "true"); // what it shows is said in words
   drawing.append(document.createElementNS(SVG, "path"));
   drawing.firstChild.setAttribute("d", shape);
   return drawing;

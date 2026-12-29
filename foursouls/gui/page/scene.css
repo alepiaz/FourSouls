@@ -5,6 +5,7 @@
   --panel: #20252a;
   --raised: #2c3339;
   --line: #48525c;
+  --field: #6f7b87; /* the border of a field: 3:1 on what is around it */
   --text: #f2f0eb;
   --quiet: #b4bcc4;
   --open: #ffd45e;
@@ -31,7 +32,7 @@
   --card-w: clamp(6.4rem, min((100vw - 35.5rem) / 7, (100dvh - 24rem) / 4.1), 9.5rem);
   --card-w-small: calc(var(--card-w) * .8);
   --card-ratio: 962 / 1312; /* the official card images */
-  --stage-h: 5.5rem;
+  --stage-h: 5rem;
   /* The numbers on the cards. "card-numbers" is the optional font of the folder. */
   --number-font: "card-numbers", "Segoe Print", "Comic Sans MS", "Comic Neue", system-ui, sans-serif;
 }
@@ -46,10 +47,10 @@ body {
   font: 15px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums;
 }
 p, li { text-wrap: pretty; }
-header { padding: .7rem 1.25rem; border-bottom: 1px solid var(--raised); }
+header { padding: .55rem 1.25rem; border-bottom: 1px solid var(--raised); }
 header p { margin: 0; }
 #status { font-weight: 600; }
-footer { padding: .45rem 1.25rem .7rem; color: var(--quiet); font-size: .8rem; }
+footer { padding: .25rem 1.25rem .35rem; color: var(--quiet); font-size: .8rem; }
 #message:not(:empty) { margin-top: .25rem; font-weight: 600; color: var(--open); }
 h1 { margin: 0 0 .6rem; font-size: 2rem; line-height: 1.1; letter-spacing: -.025em; text-wrap: balance; }
 h1:focus { outline: none; }
@@ -63,7 +64,7 @@ h3 { margin: 0 0 .5rem; font-size: .8rem; font-weight: 600; color: var(--quiet);
 #start label { display: block; margin: 1.1rem 0 .35rem; font-weight: 600; }
 #start button { width: 100%; margin-top: .75rem; min-height: 2.9rem; text-align: center; font-weight: 700; color: var(--ink); background: var(--open); border-color: var(--open); }
 #ending { margin: 1rem 1.25rem 0; border: 2px solid var(--open); }
-input, select { font: inherit; width: 100%; min-height: 2.75rem; padding: .45rem .7rem; color: var(--text); background: var(--ground); border: 1px solid var(--line); border-radius: 8px; caret-color: var(--open); }
+input, select { font: inherit; width: 100%; min-height: 2.75rem; padding: .45rem .7rem; color: var(--text); background: var(--ground); border: 1px solid var(--field); border-radius: 8px; caret-color: var(--open); }
 
 /* Controls */
 button { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; text-align: left; cursor: pointer; }
@@ -73,7 +74,7 @@ button:disabled { color: #8e979f; background: transparent; cursor: not-allowed; 
 kbd, .digit { display: inline-block; min-width: 1.45em; padding: 0 .3em; font: inherit; font-size: .78rem; font-weight: 700; line-height: 1.45rem; text-align: center; border: 1px solid currentColor; border-radius: 5px; }
 
 /* Layout */
-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1.25rem; padding: 1rem 1.25rem 0; }
+main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1.25rem; padding: .75rem 1.25rem 0; }
 /* What is happening: one sentence at a time, beside the dice. It stays in sight. */
 #stage { position: sticky; top: 0; z-index: 1; grid-column: 1 / -1; display: flex; gap: 1.25rem; align-items: center; height: var(--stage-h); padding: .6rem 1.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 20px rgb(0 0 0 / .4); }
 #stage[data-kind="harm"], #stage[data-kind="death"] { border-color: var(--harm); }
@@ -110,7 +111,7 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap:
 [data-seat="player:2"] h3 { color: var(--seat2); }
 [data-seat="player:3"] h3 { color: var(--seat3); }
 .signs { display: flex; align-items: center; gap: .6rem; min-height: 1.1rem; }
-.lamp { width: .9rem; height: .9rem; border-radius: 50%; background: var(--lamp); box-shadow: 0 2px 10px 2px rgb(143 245 168 / .7); }
+.lamp { width: .9rem; height: .9rem; border: .45rem solid transparent; border-radius: 50%; background: var(--lamp); box-shadow: 0 2px 10px 2px rgb(143 245 168 / .7); }
 .turn-token { width: 1.1rem; height: 1.1rem; fill: var(--text); }
 [data-seat="player:0"] .turn-token { fill: var(--seat0); }
 [data-seat="player:1"] .turn-token { fill: var(--seat1); }
@@ -134,7 +135,7 @@ h3 .held { margin-left: .6rem; }
 /* The souls lie behind the character, as wide as it and upright. Each is a little
    lower than the one before, and only its bottom strip shows: the reward and the
    printed symbol. A turned character keeps only the strips, which close up to it. */
-.champion { --card-h: calc(var(--card-w) * 1312 / 962); --strip: calc(var(--card-h) * .175); display: flex; align-items: flex-end; gap: .4rem; }
+.champion { --card-h: calc(var(--card-w) * 1312 / 962); --strip: max(24px, var(--card-h) * .175); display: flex; align-items: flex-end; gap: .4rem; }
 .lead { display: flex; flex-direction: column; align-items: center; }
 /* Above its souls, without a stacking context that would trap a card that flies. */
 .lead > .spot { z-index: 9; }
@@ -189,8 +190,8 @@ h3 .held { margin-left: .6rem; }
 .spot.exhausted .digit, .spot.exhausted .counter { rotate: -90deg; }
 .spot.exhausted:not(.blank) .facts:not(.numbers) { color: var(--quiet); }
 /* A card that can be chosen is lit: a ring of light, and it lifts. */
-.spot.open { box-shadow: 0 0 0 3px var(--open), 0 0 18px 4px rgb(255 212 94 / .55), var(--edges, 0 8px 18px rgb(0 0 0 / .5)); translate: 0 -4px; }
-.spot.picked { box-shadow: 0 0 0 3px var(--ink), 0 0 0 7px var(--open), 0 14px 26px 6px rgb(0 0 0 / .55); translate: 0 -8px; }
+.spot.open { outline: 3px solid transparent; box-shadow: 0 0 0 3px var(--open), 0 0 18px 4px rgb(255 212 94 / .55), var(--edges, 0 8px 18px rgb(0 0 0 / .5)); translate: 0 -4px; }
+.spot.picked { outline: 7px solid transparent; box-shadow: 0 0 0 3px var(--ink), 0 0 0 7px var(--open), 0 14px 26px 6px rgb(0 0 0 / .55); translate: 0 -8px; }
 [data-place^="pile:"]:focus-visible, .spot:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
 
 /* The current numbers of a drawn card, in a box like the printed one. */
@@ -215,7 +216,7 @@ h3 .held { margin-left: .6rem; }
   -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(transparent, #000 8%, #000 92%, transparent); -webkit-mask-composite: source-in;
   mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(transparent, #000 8%, #000 92%, transparent); mask-composite: intersect; }
 .spot.pictured .numbers b, #large .numbers b { position: relative; min-width: max-content; font-weight: 400; white-space: nowrap; }
-.spot.pictured .numbers .low b, #large .numbers .low b { padding: 0; color: #b3150c; background: none; text-decoration: underline; text-underline-offset: .1em; }
+.spot.pictured .numbers .low b, #large .numbers .low b { padding: 0; color: #a5110a; background: none; text-decoration: underline; text-underline-offset: .1em; }
 :where(.spot.pictured, #large) .numbers .hp { left: 39.29%; width: 8.11%; }
 :where(.spot.pictured, #large) .numbers .attack { left: 61.12%; width: 9.15%; }
 .spot.pictured .numbers:not(.fight) .attack b, #large .numbers:not(.fight) .attack b { translate: -20% 0; }
@@ -246,7 +247,7 @@ h3 .held { margin-left: .6rem; }
 .spot > img { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .spot:is(.pictured, .blank) { padding: .4rem; border: 0; background: #1d1a16; }
 .spot.pictured { padding: 0; }
-.spot:is(.pictured, .blank):not(:focus-visible) { outline: 0; }
+.spot:is(.pictured, .blank):not(:focus-visible, .open, .picked) { outline: 0; }
 .spot.pictured strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .spot.blank strong { padding: .3rem; color: var(--ink); }
 .spot.blank .facts:not(.numbers) { padding: .1rem .35rem; color: var(--text); background: rgb(18 20 23 / .86); border-radius: 5px; }
