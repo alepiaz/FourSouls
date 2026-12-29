@@ -1,8 +1,8 @@
 """Play whole games in the page with a real browser, by keyboard only.
 
 It starts ``python -m foursouls.gui``, fills the start of the page and plays against
-the bot until a player wins. After every key it compares what the page shows with
-what the server sent. CODE_QUALITY.md says how to run it and how to read a failure.
+the bot until a player wins. After every choice it compares what the page shows
+with what the server sent. CODE_QUALITY.md says how to run it and how to read a failure.
 """
 
 from __future__ import annotations

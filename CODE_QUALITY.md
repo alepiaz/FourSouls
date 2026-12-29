@@ -207,8 +207,8 @@ again with `python -m foursouls.batch run OUT --games 1 --start INDEX --master-s
 [page_games.py](scripts/page_games.py) starts `python -m foursouls.gui`, fills the start of
 the page and plays with digits, Tab, Enter, P, E and Esc until a player wins. The games
 take the two decks in turn. The seed of game `N` is the master seed followed by `N` in three
-digits, and it also decides every choice. After each key it compares the page with what the
-server sent: the cards and their notes, what can be chosen, the buttons and their texts, End
+digits, and it also decides every choice. After each choice, and after a card is picked or
+put back, it compares the page with what the server sent: the cards and their notes, what can be chosen, the buttons and their texts, End
 turn and Pass, the story, the status, the hint, the warning and the end screen. It also
 looks for `undefined`, `null` and unfilled `{...}`, and the revision must move at every
 choice. It waits for the page, never for a fixed time.
