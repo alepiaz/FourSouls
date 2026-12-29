@@ -9,6 +9,7 @@ CODE_QUALITY.md says how to run it and how to read a failure.
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime
 import hashlib
 import os
@@ -16,13 +17,15 @@ import random
 import re
 import subprocess  # nosec B404
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from foursouls.profiles import PLAYABLE
+from foursouls.gui.images import BACKS, printed_id
+from foursouls.profiles import PLAYABLE, get_profile
 from foursouls.text import catalog
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,6 +39,10 @@ ATTACKS = ("ATTACK_MONSTER", "DECLARE_ATTACK")
 # A value that the script or the server failed to put into a sentence.
 BROKEN_TEXT = re.compile(r"undefined|\bNaN\b|\bnull\b|\[object |\{[\w.]+\}")
 TEXTS = catalog()
+PIXEL = (  # a PNG of one pixel
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9"
+    "awAAAABJRU5ErkJggg=="
+)
 
 # Reads everything that the checks compare, in one look at the page.
 LOOK = """() => {
@@ -61,6 +68,7 @@ LOOK = """() => {
     label: node.getAttribute("aria-label") ?? "",
     tag: node.querySelector(".tag")?.textContent ?? "",
     why: node.querySelector(".why")?.textContent ?? "",
+    image: node.querySelector("img")?.getAttribute("src") ?? "",
   });
   return {
     status: one("#status").textContent,
@@ -88,6 +96,16 @@ LOOK = """() => {
     notes: all("#notes li").map((node) => node.textContent),
     ending: one("#ending").hidden
       ? null : [one("#outcome").textContent, one("#ending-note").textContent],
+    covered: all(".spot .digit, .spot .souls > span").filter((node) => {
+      const box = node.getBoundingClientRect();
+      const there = document.elementsFromPoint(
+        box.x + box.width / 2, box.y + box.height / 2);
+      const spot = node.closest(".spot"); // another card may fly over this one
+      return there.slice(0, Math.max(there.indexOf(node), 0))
+        .some((above) => above.closest(".spot") === spot && above.matches("img, .digit"));
+    }).map((node) => node.closest(".spot").dataset.place),
+    broken: [...document.images].filter((image) => image.complete
+      && image.getAttribute("src") && !image.naturalWidth).map((image) => image.src),
     words: document.body.innerText + " " + all("[aria-label], [title]")
       .map((node) => `${node.ariaLabel ?? ""} ${node.title}`).join(" "),
   };
@@ -181,6 +199,7 @@ def face_of(spot: dict) -> dict:
         else [],
         "looks": [spot["look"]] if spot["look"] else [],
         "why": spot["why"],
+        "image": spot.get("image", ""),
     }
 
 
@@ -340,6 +359,10 @@ def check_choices(seen: dict, scene: dict, picked: str) -> None:
 
 
 def check_words(seen: dict, scene: dict, picked: str) -> None:
+    expect(not seen["broken"], "an image is not drawn", seen["broken"])
+    expect(
+        not seen["covered"], "something hides a digit or a soul number", seen["covered"]
+    )
     broken = BROKEN_TEXT.search(seen["words"])
     if broken:
         around = seen["words"][max(broken.start() - 60, 0) : broken.end() + 60]
@@ -405,14 +428,14 @@ class Watchdog:
     def __init__(self, stop) -> None:
         self.beat()
         self.stop = stop
+        self.done = threading.Event()  # set when the page is closed on purpose
         threading.Thread(target=self._watch, daemon=True).start()
 
     def beat(self) -> None:
         self.last = time.monotonic()
 
     def _watch(self) -> None:
-        idle = threading.Event()
-        while not idle.wait(1):
+        while not self.done.wait(1):
             if time.monotonic() - self.last > STUCK_S:
                 self.stop()
 
@@ -455,10 +478,12 @@ class Page:
           !!document.activeElement?.matches(wanted),
           document.activeElement?.dataset?.place ?? "",
           document.querySelector("#details")?.textContent ?? "",
+          getComputedStyle(document.activeElement).outlineStyle,
         ]"""
         for _ in range(300):
-            found, place, details = self.page.evaluate(at, selector)
+            found, place, details, ring = self.page.evaluate(at, selector)
             if place:
+                expect(ring != "none", "the card with the focus has no mark", place)
                 wanted = details_of(self.scene, place)
                 expect(details == wanted, "the card details are wrong", place, details)
             if found:
@@ -597,10 +622,27 @@ class Page:
         raise Failure(f"no winner after {MOST_STEPS} choices")
 
 
-def start_server() -> tuple[subprocess.Popen, str]:
+def fake_images(folder: Path) -> Path:
+    """Write a tiny image for every card but one of each deck, and their manifest."""
+    pixel = base64.b64decode(PIXEL)
+    cards = {c for deck in PLAYABLE for c in get_profile(deck).designs()}
+    names = {printed_id(card) for card in cards - {"FLY", "TWO_CENTS"}} - {""}
+    (folder / "cards").mkdir()
+    rows = ["id,percorso"]
+    for name in sorted([*names, *BACKS]):
+        (folder / "cards" / f"{name}.png").write_bytes(pixel)
+        rows.append(f"{name},cards/{name}.png")
+    (folder / "manifest.csv").write_text("\n".join(rows), encoding="utf-8")
+    return folder
+
+
+def start_server(images: Path | None) -> tuple[subprocess.Popen, str]:
     """Start the program as a player does, and read the link that it prints."""
     server = subprocess.Popen(  # nosec B603
-        [sys.executable, "-u", "-m", "foursouls.gui", "--no-browser"],
+        [
+            *(sys.executable, "-u", "-m", "foursouls.gui", "--no-browser"),
+            *(("--images", str(images)) if images else ()),
+        ],
         cwd=ROOT,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -668,7 +710,21 @@ def main(argv: list[str] | None = None) -> None:
         (args.out / name).unlink(missing_ok=True)
     numbers = range(args.games) if args.only is None else [args.only]
     report(args.out, [f"Master seed {args.master_seed}"])
-    server, link = start_server()
+    # Two games with the text cards, then two with images, and so on.
+    pictured = [number for number in numbers if number // 2 % 2]
+    with tempfile.TemporaryDirectory() as folder:
+        images = fake_images(Path(folder))
+        for chosen, found in (
+            ([number for number in numbers if number not in pictured], None),
+            (pictured, images),
+        ):
+            if chosen:
+                run(args, chosen, found)
+
+
+def run(args: argparse.Namespace, numbers: list[int], images: Path | None) -> None:
+    """Start the program and play some games in one page."""
+    server, link = start_server(images)
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel=args.channel)
@@ -697,13 +753,14 @@ def main(argv: list[str] | None = None) -> None:
 
             page.watchdog = Watchdog(stuck)
             try:
-                play_all(page, link, args, numbers)
+                play_all(page, link, args, numbers, images)
             except Exception as error:
                 server.terminate()
                 describe_failure(
                     args.out, page, error, repeat(), server.communicate()[0]
                 )
                 raise SystemExit(1) from error
+            page.watchdog.done.set()
             browser.close()
     finally:
         server.terminate()
@@ -713,7 +770,13 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(1)
 
 
-def play_all(page: Page, link: str, args: argparse.Namespace, numbers) -> None:
+def play_all(
+    page: Page,
+    link: str,
+    args: argparse.Namespace,
+    numbers: list[int],
+    images: Path | None,
+) -> None:
     with page.page.expect_response(lambda r: r.url.endswith("/scene")) as first:
         page.page.goto(link)
     page.decks = first.value.json()["start"]["decks"]
@@ -730,11 +793,13 @@ def play_all(page: Page, link: str, args: argparse.Namespace, numbers) -> None:
         deck = list(PLAYABLE)[number % len(PLAYABLE)]
         seed = int(f"{args.master_seed}{number:03}")
         character, digest, steps = page.play(deck, seed)
+        drawn = {spot["image"] for spot in spots_of(page.scene)}
+        expect(any(drawn) == bool(images), "the images are not those asked for", drawn)
         report(
             args.out,
             [
                 f"Game {number}: {deck} {character or 'no character'}, seed {seed},"
-                f" {steps} choices, digest {digest}. {page.scene['outcome']}"
+                f" {'images' if images else 'texts'}, {steps} choices, digest {digest}. {page.scene['outcome']}"
             ],
         )
         expect(

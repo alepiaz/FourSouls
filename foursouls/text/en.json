@@ -574,6 +574,7 @@
 
   "program.closed": "The game was closed.",
   "program.link": "{player}: {link}",
+  "program.no_image": "Without an image, so drawn on a blank card: {cards}.",
   "program.note": "Each link shows the hand of its seat. Press Ctrl+C to stop.",
   "program.you": "You",
 

@@ -138,6 +138,26 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap:
 .spot.picked { box-shadow: 0 0 0 4px var(--open), 0 14px 26px rgb(0 0 0 / .55); translate: 0 -5px; }
 [data-place^="pile:"]:focus-visible, .spot:focus-visible { outline: 3px solid #fff; outline-offset: 5px; }
 
+/* With an image, the card shows it whole. What changes during the game lies on it,
+   and the name stays for a screen reader. A blank card shows its name instead. */
+.spot { isolation: isolate; }
+.spot > img { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.spot:is(.pictured, .blank) { padding: .4rem; border: 0; background: #1d1a16; }
+.spot:is(.pictured, .blank):not(:focus-visible) { outline: 0; }
+.spot.pictured strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.spot.blank strong { padding: .3rem; color: var(--ink); }
+.spot:is(.pictured, .blank) :is(.facts, .facts.numbers, .why) { padding: .1rem .35rem; color: var(--text); background: rgb(18 20 23 / .86); border-radius: 5px; }
+.spot:is(.pictured, .blank) .facts { margin-top: auto; }
+.spot:is(.pictured, .blank) .why { margin-top: auto; font-size: .68rem; line-height: 1.2; }
+.spot:is(.pictured, .blank) .facts + .why { margin-top: 0; }
+.spot:is(.pictured, .blank) .facts:not(.numbers) { font-size: .72rem; line-height: 1.25; }
+.spot:is(.pictured, .blank) .facts.numbers { gap: .1rem .45rem; font-size: .95rem; }
+.spot:is(.pictured, .blank) .numbers svg { width: .9rem; height: .9rem; }
+.spot:is(.pictured, .blank) > .souls { padding: .15rem .3rem; color: var(--text); background: rgb(18 20 23 / .86); border-radius: 5px; --ghost: #8fdcd6; }
+.spot.pictured:not(.exhausted) > .souls { margin-top: 1.4rem; } /* below the digit */
+.spot.exhausted > img { filter: brightness(.6); }
+#enlarged { height: min(24rem, 52dvh); max-width: 100%; margin: 0 auto .7rem; aspect-ratio: var(--card-ratio); border-radius: 10px; }
+
 /* Players */
 .spot.seat { width: 100%; aspect-ratio: auto; color: var(--text); background: var(--panel); border: 1px solid var(--line); }
 .spot.seat strong { font-size: 1.1rem; }
@@ -176,6 +196,11 @@ aside section + section { padding-top: 1.1rem; border-top: 1px solid var(--raise
 #final:not(:empty) { margin-bottom: .6rem; }
 #stack .spot { width: 100%; aspect-ratio: auto; gap: .25rem; margin-bottom: .5rem; color: var(--text); background: var(--raised); }
 #stack .facts { color: var(--quiet); }
+/* An entry is a sentence, so its card stays small beside it. */
+#stack .spot:is(.pictured, .blank) { min-height: 5.3rem; padding: .5rem .6rem .5rem 4.1rem; border: 1px solid var(--line); background: var(--raised); }
+#stack .spot > img { inset: .5rem auto auto .5rem; width: 3.1rem; height: auto; border-radius: 4px; }
+#stack .spot:is(.pictured, .blank) strong { position: relative; width: auto; height: auto; padding: 0; overflow: visible; clip-path: none; color: var(--text); }
+#stack .spot:is(.pictured, .blank) .facts { margin: 0; padding: 0; color: var(--quiet); background: none; }
 #stack p { margin: 0; color: var(--quiet); }
 #details { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow: auto; color: var(--quiet); }
 #details::first-line { font-weight: 700; color: var(--text); }
@@ -195,6 +220,10 @@ aside section + section { padding-top: 1.1rem; border-top: 1px solid var(--raise
   aside #reading { position: fixed; z-index: 3; top: 0; left: 0; width: 20rem; padding: .9rem 1rem; background: var(--ground); border: 1px solid var(--quiet); border-radius: 10px; box-shadow: 0 14px 34px rgb(0 0 0 / .65); opacity: 0; pointer-events: none; }
   aside #reading.shown { opacity: 1; transition: opacity .12s .15s; }
   #reading h2 { display: none; }
+  /* In a low window the image gives way to the text. */
+  aside #reading { display: flex; flex-direction: column; max-height: calc(100dvh - 1rem); }
+  #reading #enlarged { flex: 0 1 auto; min-height: 6rem; align-self: center; }
+  #reading #details { flex: none; }
   #reading #details { max-height: none; overflow: visible; }
 }
 

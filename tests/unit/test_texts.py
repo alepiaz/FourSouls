@@ -548,7 +548,7 @@ def test_every_text_of_the_scene_comes_from_a_key(monkeypatch):
 def strings(value):
     if isinstance(value, dict):
         for name, part in value.items():
-            if name not in ("place", "kind", "look"):
+            if name not in ("place", "kind", "look", "image"):
                 yield from strings(part)
     elif isinstance(value, (list, tuple)):
         for part in value:

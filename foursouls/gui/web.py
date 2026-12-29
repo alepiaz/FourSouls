@@ -15,6 +15,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from foursouls.gui.images import CardImages
 from foursouls.gui.session import Lobby, StartError
 from foursouls.text import catalog, text
 
@@ -23,6 +24,7 @@ LONGEST_BODY = 300
 PAGE = Path(__file__).with_name("page")
 FILES = {
     "/": ("index.html", "text/html"),
+    "/blank.svg": ("blank.svg", "image/svg+xml"),
     "/scene.css": ("scene.css", "text/css"),
     "/scene.js": ("scene.js", "text/javascript"),
 }
@@ -30,7 +32,7 @@ HEADERS = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": (
         "default-src 'none'; script-src 'self'; style-src 'self'; "
-        "connect-src 'self'; base-uri 'none'; form-action 'none'; "
+        "img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
         "frame-ancestors 'none'"
     ),
     "Referrer-Policy": "no-referrer",
@@ -52,9 +54,12 @@ class SceneServer(ThreadingHTTPServer):
     # On Windows, reuse would let another program take the same port.
     allow_reuse_address = False
 
-    def __init__(self, lobby: Lobby, port: int = 0) -> None:
+    def __init__(
+        self, lobby: Lobby, port: int = 0, *, images: CardImages | None = None
+    ) -> None:
         super().__init__((HOST, port), _Handler)
         self.lobby = lobby
+        self.images = images or CardImages()
         self.origin = f"http://{HOST}:{self.server_port}"
         self.keys = {secrets.token_urlsafe(24): chair for chair in lobby.chairs}
 
@@ -89,6 +94,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(HTTPStatus.OK, content, kind)
         elif self.path == "/scene":
             self._answer(None)
+        elif self.path.startswith("/image/"):
+            self._send_image(self.path.removeprefix("/image/"))
         else:
             self._refuse(HTTPStatus.NOT_FOUND)
 
@@ -106,6 +113,14 @@ class _Handler(BaseHTTPRequestHandler):
             self._refuse(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
         else:
             self._answer(self.rfile.read(int(length)))
+
+    def _send_image(self, name: str) -> None:
+        """Send a matched image. It needs no key: it says nothing about a game."""
+        image = self.server.images.read(name)
+        if image is None:
+            self._refuse(HTTPStatus.NOT_FOUND)
+        else:
+            self._send(HTTPStatus.OK, *image)
 
     def _from_our_page(self) -> bool:
         """Refuse other sites, and other names that lead to this address."""
@@ -146,7 +161,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self._refuse(HTTPStatus.BAD_REQUEST)
                 return
             status = HTTPStatus.OK if done else HTTPStatus.CONFLICT
-        screen = json.dumps(lobby.screen(chair)).encode()
+        screen = json.dumps(self.server.images.fit(lobby.screen(chair))).encode()
         self._send(status, screen, "application/json")
 
     def _refuse(self, status: HTTPStatus) -> None:
@@ -155,9 +170,15 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _send(self, status: HTTPStatus, content: bytes, kind: str) -> None:
         self.send_response(status)
-        for name, value in HEADERS.items():
+        headers = dict(HEADERS)
+        if kind.startswith("image/"):
+            # The page draws its cards again at every choice, with the same images.
+            headers["Cache-Control"] = "private, max-age=86400"
+        else:
+            kind = f"{kind}; charset=utf-8"
+        for name, value in headers.items():
             self.send_header(name, value)
-        self.send_header("Content-Type", f"{kind}; charset=utf-8")
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
         self.wfile.write(content)

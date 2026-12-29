@@ -245,8 +245,8 @@ def test_votes_in_progress_are_drawn_for_the_next_voter():
 
 
 @contextmanager
-def serving(lobby) -> Iterator[web.SceneServer]:
-    with web.SceneServer(lobby) as running:
+def serving(lobby, *, images=None) -> Iterator[web.SceneServer]:
+    with web.SceneServer(lobby, images=images) as running:
         thread = Thread(target=running.serve_forever, args=(0.01,))
         thread.start()
         yield running
