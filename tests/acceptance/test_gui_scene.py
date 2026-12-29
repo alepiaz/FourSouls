@@ -113,6 +113,7 @@ def test_every_offer_is_drawn_once_and_points_at_a_drawn_place():
             *scene.monsters,
             *scene.shop,
             *scene.piles,
+            *scene.discards,
             *scene.stack,
             *(card for player in scene.players for card in player.cards),
         ]

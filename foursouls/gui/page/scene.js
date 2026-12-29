@@ -269,14 +269,37 @@ function row(title, spots, where = title, empty = say("page.no_cards")) {
   const box = make("div");
   box.append(make("h3", title));
   const cards = make("div", "", "row");
-  cards.append(...spots.map((spot) => spotButton(spot, spot.place.startsWith("pile:") ? "" : where)));
+  // A deck and its discard are named by themselves: they are in no row of cards.
+  cards.append(...spots.map((spot) => spotButton(spot, /^(pile|discard):/.test(spot.place) ? "" : where)));
   if (!spots.length) cards.append(make("span", empty));
   box.append(cards);
   return box;
 }
 
-function pile(kind) {
-  return scene.piles.filter((spot) => spot.place === `pile:${kind}`);
+function deckSpot(place) {
+  return [...scene.piles, ...scene.discards].filter((spot) => spot.place === place);
+}
+
+// The middle of the table, set like the real one: the bonus souls, the loot deck
+// above its discard, then a row each for treasure and monsters: discard, deck, cards.
+function middle() {
+  const bonus = scene.others.filter((spot) => spot.place.startsWith("bonus:"));
+  const rest = scene.others.filter((spot) => !bonus.includes(spot));
+  const area = (name, ...rows) => {
+    const box = make("div", "", name);
+    box.append(...rows);
+    return box;
+  };
+  return [
+    ...(bonus.length ? [area("bonus-area", row(say("page.row_bonus"), bonus))] : []),
+    area("loot-area", row(say("page.row_loot"), [...deckSpot("pile:loot"), ...deckSpot("discard:loot")], "")),
+    area(
+      "board",
+      row(say("page.row_shop"), [...deckSpot("discard:treasure"), ...deckSpot("pile:treasure"), ...scene.shop], say("page.where_shop")),
+      row(say("page.row_monsters"), [...deckSpot("discard:monster"), ...deckSpot("pile:monster"), ...scene.monsters], say("page.where_monster")),
+    ),
+    ...(rest.length ? [area("rest-area", row(say("page.row_other_cards"), rest))] : []),
+  ];
 }
 
 function seatBox(player) {
@@ -488,7 +511,17 @@ function paintChoices() {
 function numbered() {
   const listed = [...byId("choices").querySelectorAll("[data-offer]")];
   if (picked || scene.question) return listed;
-  return [...listed, ...byId("table").querySelectorAll(".open")];
+  return [...listed, ...openCards()];
+}
+
+// The cards that can be chosen, in the order of the page. A deck takes its digit
+// after the cards of its row, so the first key never picks an unknown card.
+function openCards() {
+  const open = [...byId("table").querySelectorAll(".open")];
+  const rank = open.map((card, index) => (card.dataset.place.startsWith("pile:")
+    ? open.findLastIndex((other) => other.parentElement === card.parentElement) + 0.5
+    : index));
+  return open.map((_, index) => index).sort((a, b) => rank[a] - rank[b]).map((index) => open[index]);
 }
 
 function paint() {
@@ -498,13 +531,7 @@ function paint() {
   byId("status").textContent = say("page.status", scene);
   byId("table").dataset.active = scene.players.findIndex((p) => p.active);
   byId("opponents").replaceChildren(...others.map(seatBox));
-  byId("shared").replaceChildren(
-    // A deck comes after its cards, so the first key never picks an unknown card.
-    row(say("page.row_monsters"), [...scene.monsters, ...pile("monster")], say("page.where_monster")),
-    row(say("page.row_shop"), [...scene.shop, ...pile("treasure")], say("page.where_shop")),
-    row(say("page.row_loot"), pile("loot"), ""),
-    ...(scene.others.length ? [row(say("page.row_other_cards"), scene.others)] : []),
-  );
+  byId("shared").replaceChildren(...middle());
   // The hand is last, at the edge of the table nearest to its player.
   byId("own").replaceChildren(
     seatBox(own),
@@ -561,7 +588,7 @@ function show(next) {
   // Keep the place where the person was if it still offers something.
   const again = focused && document.querySelector(`[data-place="${focused}"].open`);
   const answer = byId("choices").querySelector("button");
-  const card = byId("table").querySelector(".open");
+  const card = openCards()[0];
   const fixed = byId("fixed").querySelector("button:enabled");
   ((scene.question && answer) || again || card || answer || fixed)?.focus();
 }

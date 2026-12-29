@@ -85,7 +85,11 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap:
 #table[data-active="3"] { border-color: var(--seat3); }
 #opponents { display: grid; gap: .75rem; }
 #own { display: flex; justify-content: space-between; gap: .75rem 2rem; }
-#shared { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 2rem; padding: .8rem 0 1rem; border-block: 1px solid var(--raised); }
+#shared { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 1rem 2rem; padding: .8rem 0 1rem; border-block: 1px solid var(--raised); }
+.loot-area .row, .bonus-area .row { flex-direction: column; }
+.bonus-area { --card-w: 5.4rem; }
+.board { display: grid; gap: .9rem; }
+.rest-area { width: 100%; }
 .seat-box { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .seat-box > .seat { margin-top: 1.65rem; } /* level with the cards, below their title */
 .row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .65rem; }
@@ -111,6 +115,11 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap:
 [data-place^="monster:"] .facts { color: #efd5cf; font-size: .85rem; }
 [data-place^="pile:"] { color: var(--text); background: var(--raised); border: 2px solid var(--line); outline: 1px solid var(--line); outline-offset: -6px; padding: .75rem; box-shadow: 3px 4px 8px rgb(0 0 0 / .5); }
 [data-place^="pile:"] .facts { color: var(--quiet); }
+[data-place^="discard:"] { color: var(--text); background: transparent; border: 2px dashed var(--line); box-shadow: none; }
+[data-place^="discard:"] .facts { color: var(--quiet); }
+[data-place="discard:loot"] { border-color: var(--loot); }
+[data-place="discard:treasure"] { border-color: var(--treasure); }
+[data-place="discard:monster"] { border-color: #a65a57; }
 [data-place="pile:loot"] { border-color: var(--loot); }
 [data-place="pile:treasure"] { border-color: var(--treasure); }
 [data-place="pile:monster"] { border-color: #a65a57; }

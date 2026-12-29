@@ -544,15 +544,17 @@ Every night the CI plays whole games in the page of `main`, with a real browser 
 
 The table is set like the real game, before the card images arrive. The background with a theme and the images are still open.
 
-- **Places.** The monster deck lies beside the monsters and the treasure deck beside the shop. A deck comes after its cards, so the first key never picks an unknown card. The hand lies beside the items of its player.
-- **Cards.** A card has the proportions of the official images, 962 by 1312. Its width follows the window, so at the start of a game the whole table fits in 1366 by 768. A long reason or name can make a card a little higher. The colour says the family of a card.
+- **Places.** The middle of the table is set like the real one. The treasure row is above the monster row, and each has its discard, its deck and then its cards. The loot deck lies above its discard, and the bonus souls are in a column beside it. The hand lies beside the items of its player.
+- **Discards.** A discard shows the card on top and how many it holds. Its details list them all. A choice that concerns a deck or its discard is still made on the deck.
+- **Keys.** A deck takes its digit after the cards of its row, so the first key never picks an unknown card.
+- **Cards.** A card has the proportions of the official images, 962 by 1312. Its width follows the window. In a window 1366 by 768 the table is higher than the window, so the page scrolls to the hand. A long reason or name can make a card a little higher. The colour says the family of a card.
 - **Exhausted cards.** They are turned 90 degrees clockwise and are darker. The number of the key, the souls and "can be chosen" stay upright.
 - **Souls.** The character counts them, up to the four that win. A soul is a card on the table only while it can be chosen, for example for Wizoob. The details of the character name them.
 - **Numbers.** HP, evasion, attack, cents and loot have the icons of the printed cards. The words stay in the label that a screen reader says.
 - **Details.** With a mouse or a keyboard they are a box beside the card, and on a phone they stay below the table. Those of a monster no longer repeat its name, stats and reward. They keep its shields, changes and covered cards.
 - **Motion.** A die that is thrown rolls once. It stays still when the screen already shows that number. A card moves from its old place. A new card of the hand, the shop or the monsters comes from its deck. A number that changed lights up. If the system asks for less motion, only the colour changes.
 - **A fault of the page.** When its script fails after the game answered, the page says that it cannot show the game, and writes the error in the console. Before, it said that the game did not answer.
-- **Data.** `Spot` has two more fields, `look` and `numbers`, and `Seat` has `has_character`, `souls`, `goal` and `numbers`. They come from what the seat already sees. The rules, the engine and the CLI are the same as before.
+- **Data.** `Spot` has two more fields, `look` and `numbers`, the scene has `discards`, and `Seat` has `has_character`, `souls`, `goal` and `numbers`. They come from what the seat already sees. The rules, the engine and the CLI are the same as before.
 
 **Limits.** The page finds where a card was by its name, because the scene has no identity for a card. Two cards with the same name look the same, so a move can start from the other one. With many items the table is higher than the window. When two dice wait, their sentences are still one after the other. No check of a PR runs the script of the page: the [browser test](#r272-3-the-browser-test-of-the-page) runs at night.
 

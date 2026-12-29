@@ -116,7 +116,7 @@ def expect(holds: object, what: str, *seen: object) -> None:
 def spots_of(scene: dict) -> list[dict]:
     """Return everything with a place, without the chairs of the players."""
     spots = [card for player in scene["players"] for card in player["cards"]]
-    for zone in ("hand", "monsters", "shop", "piles", "others", "stack"):
+    for zone in ("hand", "monsters", "shop", "piles", "discards", "others", "stack"):
         spots += scene[zone]
     return spots
 
@@ -139,23 +139,29 @@ def cards_of(scene: dict, picked: str, player: dict) -> list[dict]:
 def rows_of(scene: dict, picked: str) -> list[tuple[dict | None, str, list, str]]:
     """Return the rows of the table in order: chair, title, cards, words if empty."""
     empty = TEXTS["page.no_cards"]
-    piles = {spot["place"]: spot for spot in scene["piles"]}
+    decks = {spot["place"]: spot for spot in [*scene["piles"], *scene["discards"]]}
+    bonus = [s for s in scene["others"] if s["place"].startswith("bonus:")]
+    rest = [s for s in scene["others"] if s not in bonus]
     others = [player for player in scene["players"] if not player["you"]]
     own = next(player for player in scene["players"] if player["you"])
 
     def seat(player: dict, title: str) -> tuple:
         return (player, TEXTS[title], cards_of(scene, picked, player), empty)
 
-    def shared(title: str, cards: list, deck: str) -> tuple:
-        pile = [piles[deck]] if deck in piles else []
-        return (None, TEXTS[title], [*cards, *pile], empty)
+    def shared(title: str, places: tuple, cards: list) -> tuple:
+        first = [decks[place] for place in places if place in decks]
+        return (None, TEXTS[title], [*first, *cards], empty)
 
     rows = [seat(player, "page.row_player_cards") for player in others]
-    rows.append(shared("page.row_monsters", scene["monsters"], "pile:monster"))
-    rows.append(shared("page.row_shop", scene["shop"], "pile:treasure"))
-    rows.append(shared("page.row_loot", [], "pile:loot"))
-    if scene["others"]:
-        rows.append((None, TEXTS["page.row_other_cards"], scene["others"], empty))
+    if bonus:
+        rows.append((None, TEXTS["page.row_bonus"], bonus, empty))
+    rows.append(shared("page.row_loot", ("pile:loot", "discard:loot"), []))
+    treasure = ("discard:treasure", "pile:treasure")
+    rows.append(shared("page.row_shop", treasure, scene["shop"]))
+    monster = ("discard:monster", "pile:monster")
+    rows.append(shared("page.row_monsters", monster, scene["monsters"]))
+    if rest:
+        rows.append((None, TEXTS["page.row_other_cards"], rest, empty))
     rows.append(seat(own, "page.row_own_cards"))
     hand = TEXTS["page.hand_empty"]
     return [*rows, (None, TEXTS["page.row_hand"], scene["hand"], hand)]
@@ -284,6 +290,14 @@ def check_digits(seen: dict, scene: dict, picked: str) -> None:
     if not picked and not scene["question"]:
         open_now = {o["at"] for o in scene["offers"] if o["at"]} - stack
     cards = [spot for spot in seen["spots"] if spot["place"] in open_now]
+    # A deck takes its digit after the cards of its row.
+    for _, _, row, _ in rows_of(scene, picked):
+        places = [card["place"] for card in row]
+        for deck in [place for place in places if place.startswith("pile:")]:
+            here = [i for i, c in enumerate(cards) if c["place"] in places]
+            at = next((i for i in here if cards[i]["place"] == deck), None)
+            if at is not None:
+                cards.insert(here[-1], cards.pop(at))
     for position, spot in enumerate(cards, count):
         expect(spot["digit"] == digit(position), "a card has no digit", spot)
     others = [s for s in seen["spots"] if s["place"] not in open_now and s["digit"]]

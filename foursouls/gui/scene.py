@@ -134,6 +134,7 @@ class Scene:
     monsters: tuple[Spot, ...]
     shop: tuple[Spot, ...]
     piles: tuple[Spot, ...]
+    discards: tuple[Spot, ...]  # beside its deck, one for each
     others: tuple[Spot, ...]
     stack: tuple[Spot, ...]
     dice: tuple[Line, ...]  # on the stack, with what each one would do
@@ -181,6 +182,7 @@ def draw(
         monsters=tuple(_monster(view, monster) for monster in view.monsters),
         shop=tuple(_card(view, f"shop:{slot}", card) for slot, card in view.shop),
         piles=tuple(_pile(view, pile) for pile in view.piles),
+        discards=tuple(_discard(pile) for pile in view.piles),
         others=_others(view),
         stack=tuple(
             _entry(view, entry, index)
@@ -362,17 +364,28 @@ def _monster_details(view: Observation, card: CardView) -> str:
 def _pile(view: Observation, pile: PileView) -> Spot:
     kind = pile.name.lower()
     deck = word("deck", kind)
-    discard = ", ".join(card.name for card in pile.discard) or text("cards.empty")
-    details = [text("scene.discard", deck=deck, cards=discard)]
-    if pile.private_top:
-        details.append(text("scene.top", card=pile.private_top.name))
+    top = text("scene.top", card=pile.private_top.name) if pile.private_top else ""
     return Spot(
         f"pile:{kind}",
         text("scene.deck", deck=deck),
-        text("scene.pile_note", n=pile.size, discarded=len(pile.discard)),
-        "\n".join(details),
+        text("scene.pile_note", n=pile.size),
+        top,
         _why_not_bought(view, pile),
     )
+
+
+def _discard(pile: PileView) -> Spot:
+    """Show the card on top, the last one, and list the others in the details."""
+    kind = pile.name.lower()
+    deck = word("deck", kind)
+    note = text("scene.discard_none")
+    if pile.discard:
+        top = pile.discard[-1].name
+        note = text("scene.discard_note", card=top, n=len(pile.discard))
+    cards = ", ".join(card.name for card in pile.discard) or text("cards.empty")
+    details = text("scene.discard", deck=deck, cards=cards)
+    name = text("scene.discard_name", deck=deck)
+    return Spot(f"discard:{kind}", name, note, details)
 
 
 def _others(view: Observation) -> tuple[Spot, ...]:
