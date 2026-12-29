@@ -402,7 +402,7 @@ function soulsOf(player, souls) {
   const fan = make("div", "", "fan");
   fan.append(...souls.map((soul, index) => {
     const card = spotButton(soul, say("page.where_soul", { name: player.name }));
-    card.style.zIndex = -index; // each shows its right side from under the one before
+    card.style.zIndex = 8 - index; // each shows its right side from under the one before
     return card;
   }));
   box.append(count, fan);

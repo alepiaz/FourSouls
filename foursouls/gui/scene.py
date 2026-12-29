@@ -73,7 +73,6 @@ from foursouls.rulesets.common.combat import SOULS_TO_WIN
 from foursouls.text import text, word
 from foursouls.text.cards import rolled_sentence
 
-
 NONE_MARK = "Ø"  # as the cards print a number that is zero
 
 
@@ -329,9 +328,10 @@ def _soul(view: Observation, place: str, card: CardView) -> Spot:
     return replace(spot, note=note, look="soul", worth=worth, face=face)
 
 
-def _character(view: Observation, player: PlayerView, place: str) -> Spot:
+def _character(
+    view: Observation, player: PlayerView, place: str, card: CardView
+) -> Spot:
     """Draw a character, with the current HP and attack of its player."""
-    card = player.character
     spot = _card(view, place, card)
     attack = player.attack + player.attack_bonus
     said = text(
@@ -349,7 +349,7 @@ def _seat_card(
     view: Observation, player: PlayerView, place: str, card: CardView
 ) -> Spot:
     if card == player.character:
-        return _character(view, player, place)
+        return _character(view, player, place, card)
     return (_soul if card in player.souls else _card)(view, place, card)
 
 
@@ -701,15 +701,19 @@ def _seat_index(view: Observation, seat: PlayerId) -> int:
     return next(i for i, player in enumerate(view.players) if player.seat == seat)
 
 
+def _player_place(view: Observation, seat: PlayerId) -> str:
+    """Return where a player is on the table: their character, if they have one."""
+    index = _seat_index(view, seat)
+    return f"seat{index}:0" if view.players[index].character else f"player:{index}"
+
+
 def _target_place(
     view: Observation, target: object, places: dict[InstanceId, str]
 ) -> str:
     if isinstance(target, ItemVoteTarget):
         target = target.item
     if isinstance(target, PlayerTarget):
-        # The character is the player on the table.
-        index = _seat_index(view, target.player_id)
-        return f"seat{index}:0" if view.players[index].character else f"player:{index}"
+        return _player_place(view, target.player_id)
     if isinstance(target, MonsterTarget):
         return f"monster:{target.slot_index}"
     if isinstance(target, ShopItemTarget):

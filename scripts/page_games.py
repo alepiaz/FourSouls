@@ -96,11 +96,12 @@ LOOK = """() => {
     if (at < 0) return true;
     return there.slice(0, at).some((above) => {
       const other = above.closest(".spot");
-      if (other?.getAnimations().length) return false; // a card still flying
       return !node.contains(above)
         && (above.matches("img, .digit, .counter") || (other && other !== own));
     });
   };
+  // The table at rest: a card that moves or turns is not yet where it will be.
+  document.getAnimations().forEach((animation) => animation.finish());
   const at = [scrollX, scrollY];
   const covered = all(
     "#table .spot .digit, #table .numbers b, #table [data-count] b, #table .won .spot",
