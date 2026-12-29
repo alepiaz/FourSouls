@@ -14,7 +14,7 @@ import pytest
 from agents.combat_bot import choose_command
 from agents.scoring_bot import scoring_policy
 from foursouls.cards.loot import BOMB_BANG, DIME, LOOT_COIN
-from foursouls.cards.monsters import FLY
+from foursouls.cards.monsters import FLY, THE_DUKE_OF_FLIES
 from foursouls.cards.names import pretty_name
 from foursouls.cli import app
 from foursouls.diagnostics import _digest, _summary
@@ -28,6 +28,7 @@ from foursouls.hosting import new_table
 from foursouls.model.commands import PassPriority
 from foursouls.model.refs import PlayerId
 from foursouls.saves import Setup, Table
+from tests.acceptance.test_combat_preview import setup as combat_setup
 from tests.acceptance.test_r21_interaction_pack import activate
 from tests.acceptance.test_r21_interaction_pack import setup as item_setup
 from tests.acceptance.test_viewer_cli import ref, setup, snapshot
@@ -112,6 +113,7 @@ def test_every_offer_is_drawn_once_and_points_at_a_drawn_place():
             *scene.monsters,
             *scene.shop,
             *scene.piles,
+            *scene.discards,
             *scene.stack,
             *(card for player in scene.players for card in player.cards),
         ]
@@ -122,6 +124,48 @@ def test_every_offer_is_drawn_once_and_points_at_a_drawn_place():
         assert all(o.text for o in scene.offers) and all(s.name for s in spots)
         assert session.submit(ANN, scene.revision, numbers[-1])
     assert scene.revision > 20
+
+
+def test_exhausted_cards_and_souls_stand_out():
+    game, seen = table(bots={}).game, set()
+    for _ in range(2_000):
+        if game.game_over:
+            break
+        seat = game.acting_seat
+        view = game.observe(seat)
+        for player, drawn in zip(view.players, draw(view, 1).players, strict=True):
+            character = (player.character,) if player.character else ()
+            assert (drawn.souls, drawn.goal) == (player.soul_total, 4)
+            assert drawn.has_character == bool(character)
+            cards = (*character, *player.items, *player.souls, *player.curses)
+            for card, spot in zip(cards, drawn.cards, strict=True):
+                look = "exhausted" if card.charged is False else ""
+                look = "soul" if card in player.souls else look
+                assert (spot.name, spot.look) == (card.name, look)
+                assert not look or look in spot.note  # never by colour alone
+                seen.add(look)
+        game.step(choose_command(view), actor=seat)
+    assert game.game_over
+    assert seen == {"", "exhausted", "soul"}
+
+
+def test_the_details_of_a_monster_say_each_thing_once_and_keep_its_shields(
+    monkeypatch,
+):
+    game = combat_setup(monkeypatch, [6], monster=THE_DUKE_OF_FLIES)
+    game.zones.monster_slots.get(0).prevent_damage_instances = 1
+    (duke,) = draw(game.observe(game.acting_seat), 1).monsters
+    assert duke.note == "HP 4/4, attack 1, evasion 3"
+    numbers = [(number.kind, number.value) for number in duke.numbers]
+    assert numbers == [("hp", "4/4"), ("dice", "3+"), ("attack", "1")]
+    assert duke.details.splitlines() == [
+        "The Duke Of Flies",
+        "Whole damage shields: 1",
+        "Base HP 4, ATK 1, evasion 3",
+        "Reward preview: 0¢, 2 loot, 0 treasure, 1 soul",
+        "Each time this would take damage, the active player rolls a die. "
+        "On a 1, that damage is prevented.",
+    ]
 
 
 def test_rejected_actions_change_nothing():

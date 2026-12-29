@@ -66,8 +66,17 @@ from foursouls.model.target import (
     StackItemTarget,
 )
 from foursouls.rulesets.common.choice_outcomes import FaceTrigger
+from foursouls.rulesets.common.combat import SOULS_TO_WIN
 from foursouls.text import text, word
 from foursouls.text.cards import rolled_sentence
+
+
+@dataclass(frozen=True, slots=True)
+class Stat:
+    """A number to draw with the icon of its kind, as on the printed card."""
+
+    kind: str  # "hp", "dice", "attack", "cents" or "loot"
+    value: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +88,8 @@ class Spot:
     note: str = ""
     details: str = ""
     why: str = ""  # it cannot be played or bought now
+    look: str = ""  # "exhausted" or "soul", for a card that must stand out
+    numbers: tuple[Stat, ...] = ()  # the same as the note, which stays as words
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +101,10 @@ class Seat:
     active: bool
     you: bool
     cards: tuple[Spot, ...]
+    has_character: bool  # the first card, which counts the souls
+    souls: int
+    goal: int  # how many souls win
+    numbers: tuple[Stat, ...]  # the same as the stats, which stay as words
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +134,7 @@ class Scene:
     monsters: tuple[Spot, ...]
     shop: tuple[Spot, ...]
     piles: tuple[Spot, ...]
+    discards: tuple[Spot, ...]  # beside its deck, one for each
     others: tuple[Spot, ...]
     stack: tuple[Spot, ...]
     dice: tuple[Line, ...]  # on the stack, with what each one would do
@@ -166,6 +182,7 @@ def draw(
         monsters=tuple(_monster(view, monster) for monster in view.monsters),
         shop=tuple(_card(view, f"shop:{slot}", card) for slot, card in view.shop),
         piles=tuple(_pile(view, pile) for pile in view.piles),
+        discards=tuple(_discard(pile) for pile in view.piles),
         others=_others(view),
         stack=tuple(
             _entry(view, entry, index)
@@ -265,7 +282,14 @@ def _spots(zone: str, view: Observation, cards: tuple[CardView, ...]) -> tuple:
 
 def _card(view: Observation, place: str, card: CardView) -> Spot:
     details = render_inspection(card, current_card_state(view, card))
-    return Spot(place, card.name, card_status(card).strip(" []"), details)
+    look = "exhausted" if card.charged is False else ""
+    return Spot(place, card.name, card_status(card).strip(" []"), details, look=look)
+
+
+def _soul(view: Observation, place: str, card: CardView) -> Spot:
+    spot = _card(view, place, card)
+    note = ", ".join(filter(None, (text("scene.soul"), spot.note)))
+    return replace(spot, note=note, look="soul")
 
 
 def _player_cards(player: PlayerView) -> tuple[CardView, ...]:
@@ -289,18 +313,29 @@ def _seat(view: Observation, player: PlayerView, index: int) -> Seat:
             max_hp=player.max_hp,
             attack=player.attack + player.attack_bonus,
             cents=player.cents,
-            souls=player.soul_total,
             loot=player.hand_size,
         ),
         player.seat == view.active,
         player.seat == view.viewer,
-        _spots(f"seat{index}", view, _player_cards(player)),
+        tuple(
+            (_soul if card in player.souls else _card)(view, f"seat{index}:{n}", card)
+            for n, card in enumerate(_player_cards(player))
+        ),
+        player.character is not None,
+        player.soul_total,
+        SOULS_TO_WIN,
+        (
+            Stat("hp", f"{player.hp}/{player.max_hp}"),
+            Stat("attack", str(player.attack + player.attack_bonus)),
+            Stat("cents", f"{player.cents}¢"),
+            Stat("loot", str(player.hand_size)),
+        ),
     )
 
 
 def _monster(view: Observation, monster: MonsterView) -> Spot:
     place = f"monster:{monster.slot}"
-    details = _card(view, place, monster.card).details
+    details = _monster_details(view, monster.card)
     if monster.is_event:
         return Spot(place, monster.card.name, text("scene.event"), details)
     note = text(
@@ -310,23 +345,47 @@ def _monster(view: Observation, monster: MonsterView) -> Spot:
         attack=monster.attack + monster.attack_bonus,
         evasion=monster.evade + monster.evade_bonus,
     )
-    return Spot(place, monster.card.name, note, details)
+    numbers = (
+        Stat("hp", f"{monster.hp}/{monster.max_hp}"),
+        Stat("dice", f"{monster.evade + monster.evade_bonus}+"),
+        Stat("attack", str(monster.attack + monster.attack_bonus)),
+    )
+    return Spot(place, monster.card.name, note, details, numbers=numbers)
+
+
+def _monster_details(view: Observation, card: CardView) -> str:
+    """Leave out the state that the card on the table shows, and repeated lines."""
+    name, *printed = render_inspection(card).splitlines()
+    _shown, *state = current_card_state(view, card).splitlines()
+    state = [line.strip() for line in state if line.strip() not in printed]
+    return "\n".join((name, *state, *printed))
 
 
 def _pile(view: Observation, pile: PileView) -> Spot:
     kind = pile.name.lower()
     deck = word("deck", kind)
-    discard = ", ".join(card.name for card in pile.discard) or text("cards.empty")
-    details = [text("scene.discard", deck=deck, cards=discard)]
-    if pile.private_top:
-        details.append(text("scene.top", card=pile.private_top.name))
+    top = text("scene.top", card=pile.private_top.name) if pile.private_top else ""
     return Spot(
         f"pile:{kind}",
         text("scene.deck", deck=deck),
-        text("scene.pile_note", n=pile.size, discarded=len(pile.discard)),
-        "\n".join(details),
+        text("scene.pile_note", n=pile.size),
+        top,
         _why_not_bought(view, pile),
     )
+
+
+def _discard(pile: PileView) -> Spot:
+    """Show the card on top, the last one, and list the others in the details."""
+    kind = pile.name.lower()
+    deck = word("deck", kind)
+    note = text("scene.discard_none")
+    if pile.discard:
+        top = pile.discard[-1].name
+        note = text("scene.discard_note", card=top, n=len(pile.discard))
+    cards = ", ".join(card.name for card in pile.discard) or text("cards.empty")
+    details = text("scene.discard", deck=deck, cards=cards)
+    name = text("scene.discard_name", deck=deck)
+    return Spot(f"discard:{kind}", name, note, details)
 
 
 def _others(view: Observation) -> tuple[Spot, ...]:
@@ -336,7 +395,7 @@ def _others(view: Observation) -> tuple[Spot, ...]:
             replace(spot, note=revealed_note(view))
             for spot in _spots("revealed", view, revealed)
         ),
-        *_spots("bonus", view, view.bonus_souls),
+        *(_soul(view, f"bonus:{n}", c) for n, c in enumerate(view.bonus_souls)),
         *_spots("outside", view, view.retired),
     )
 

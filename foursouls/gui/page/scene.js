@@ -24,6 +24,23 @@ const DOUBLE_CLICK_MS = 500;
 const PACE_MS = { turn: 900, plain: 1100, die: 1700, harm: 1700, death: 2400 };
 const LONGEST_STORY_MS = 15000;
 
+// Quick at first, then it settles.
+const SETTLE = "cubic-bezier(.16, 1, .3, 1)";
+
+// The deck that a new card of each zone comes from.
+// A new card of a player has none: it may be a soul or a curse that was already theirs.
+const DECK_OF = { hand: "pile:loot", shop: "pile:treasure", monster: "pile:monster" };
+
+const SVG = "http://www.w3.org/2000/svg";
+const ICONS = {
+  hp: "M8,14.5L1.8,8.2A3.7,3.7,0,0,1,8,3.6A3.7,3.7,0,0,1,14.2,8.2z",
+  dice: "M4,1.5h8a2.5,2.5,0,0,1,2.5,2.5v8a2.5,2.5,0,0,1-2.5,2.5H4a2.5,2.5,0,0,1-2.5-2.5V4a2.5,2.5,0,0,1,2.5-2.5zM5,3.7a1.3,1.3,0,1,0,.01,0zM8,6.7a1.3,1.3,0,1,0,.01,0zM11,9.7a1.3,1.3,0,1,0,.01,0z",
+  attack: "M14.5,1.5L13.9,5L7.6,11.3L4.7,8.4L11,2.1zM3.3,8.2L7.8,12.7L6.7,13.8L5.2,12.3L2.9,14.6L1.4,13.1L3.7,10.8L2.2,9.3z",
+  cents: "M8,1.5a6.5,6.5,0,1,0,.01,0zM8,3.6a4.4,4.4,0,1,1-.01,0zM8,5.2a2.8,2.8,0,1,0,.01,0z",
+  loot: "M4.5,1h7a1.5,1.5,0,0,1,1.5,1.5v11a1.5,1.5,0,0,1-1.5,1.5h-7a1.5,1.5,0,0,1-1.5-1.5v-11a1.5,1.5,0,0,1,1.5-1.5zM8,4.5L5.7,8L8,11.5L10.3,8z",
+  soul: "M2.5,15V7a5.5,5.5,0,0,1,11,0v8l-2.2-1.8L9.6,15L8,13.2L6.4,15L4.7,13.2zM6,6a1.1,1.1,0,1,0,.01,0zM10,6a1.1,1.1,0,1,0,.01,0z",
+};
+
 // The nine places of a face, by rows, and the ones that have a dot.
 const PIPS = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
@@ -77,8 +94,9 @@ async function start(event) {
   event.preventDefault();
   if (busy) return;
   busy = true;
+  let answer;
   try {
-    const answer = await ask("start", {
+    answer = await ask("start", {
       name: byId("name").value,
       seed: byId("seed").value,
       deck: byId("deck").value,
@@ -87,7 +105,8 @@ async function start(event) {
     byId("message").textContent = answer.refused ? say("page.refused") : "";
     show(answer.scene);
   } catch (error) {
-    byId("message").textContent = say(error.status === 400 ? "page.start_refused" : "page.no_answer");
+    if (answer) showBroken(error);
+    else byId("message").textContent = say(error.status === 400 ? "page.start_refused" : "page.no_answer");
   } finally {
     busy = false;
   }
@@ -96,19 +115,27 @@ async function start(event) {
 async function send(offer) {
   if (busy) return;
   busy = true;
+  let answer;
   try {
-    const answer = await ask("act", { revision: scene.revision, number: offer.number });
+    answer = await ask("act", { revision: scene.revision, number: offer.number });
     byId("message").textContent = answer.refused
       ? say("page.refused")
       : "";
     // The table before the choice stays until its story is told.
     if (!answer.refused) await tellStory(answer.scene.happened);
     show(answer.scene);
-  } catch {
-    byId("message").textContent = say("page.no_answer");
+  } catch (error) {
+    if (answer) showBroken(error);
+    else byId("message").textContent = say("page.no_answer");
   } finally {
     busy = false;
   }
+}
+
+// The game did answer, so the fault is in this script.
+function showBroken(error) {
+  console.error(error);
+  byId("message").textContent = say("page.broken");
 }
 
 // Offers that start at a place, or that end there once a card is picked.
@@ -137,13 +164,86 @@ function goBack() {
   document.querySelector(`[data-place="${place}"]`)?.focus();
 }
 
+// The scene sends facts as one sentence; one line or chip for each reads faster.
+function facts(note) {
+  const box = make("span", "", "facts");
+  box.append(...note.split(", ").map((fact) => make("span", fact)));
+  return box;
+}
+
+// With a mouse or a keyboard the details are a box beside the card. On a phone they
+// stay in their place below the table.
+function readBeside(button) {
+  if (!matchMedia("(hover: hover) and (min-width: 801px)").matches) return;
+  // A card that still moves is not where it will be: the box waits for it.
+  const moving = button.getAnimations();
+  if (moving.length) {
+    stopReading();
+    Promise.allSettled(moving.map((animation) => animation.finished)).then(() => {
+      if (!button.matches(":focus-visible, :hover")) return;
+      button.read(); // a still mouse may have written the text of another card
+      readBeside(button);
+    });
+    return;
+  }
+  const box = byId("reading");
+  const card = button.getBoundingClientRect();
+  const right = card.right + 14;
+  // The box of a card of the table stays clear of the choices beside it.
+  const side = document.querySelector("aside").getBoundingClientRect().left;
+  const fits = right + box.offsetWidth <= (card.right < side ? side : innerWidth - 8);
+  box.style.left = `${fits ? right : Math.max(8, card.left - 14 - box.offsetWidth)}px`;
+  box.style.top = `${Math.max(8, Math.min(card.top, innerHeight - box.offsetHeight - 8))}px`;
+  box.classList.add("shown");
+}
+
+function stopReading() {
+  byId("reading").classList.remove("shown");
+}
+
+function icon(shape, className) {
+  const drawing = document.createElementNS(SVG, "svg");
+  drawing.setAttribute("viewBox", "0 0 16 16");
+  drawing.setAttribute("class", className);
+  drawing.append(document.createElementNS(SVG, "path"));
+  drawing.firstChild.setAttribute("d", shape);
+  return drawing;
+}
+
+// One ghost for each soul that wins the game, full for each soul the player has.
+function soulCounter(souls, goal) {
+  const box = make("span", "", "souls");
+  for (let n = 0; n < goal; n += 1) box.append(icon(ICONS.soul, n < souls ? "full" : ""));
+  box.append(make("span", souls));
+  return box;
+}
+
+// The numbers of a monster or a player, each with the icon that the cards print.
+function numbersOf(list) {
+  const box = make("span", "", "facts");
+  box.classList.add("numbers");
+  box.append(...list.map(({ kind, value }) => {
+    const number = make("span", "", kind);
+    number.append(icon(ICONS[kind], ""), make("b", value));
+    return number;
+  }));
+  return box;
+}
+
 function spotButton(spot, where, className = "") {
   const open = offersAt(spot.place).length > 0;
-  const button = make("button", "", `spot ${className}`);
+  const button = make("button", "", `spot ${className} ${spot.look ?? ""}`);
   button.type = "button";
   button.dataset.place = spot.place;
   button.append(make("strong", spot.name));
-  if (spot.note) button.append(make("span", spot.note));
+  if (spot.roles) button.append(make("span", spot.roles, "roles"));
+  const counted = spot.goal ? say("page.souls", { n: spot.souls, goal: spot.goal }) : "";
+  if (counted) {
+    button.dataset.souls = spot.souls;
+    button.append(soulCounter(spot.souls, spot.goal));
+  }
+  if (spot.numbers?.length) button.append(numbersOf(spot.numbers));
+  else if (spot.note) button.append(facts(spot.note));
   const isPicked = spot.place === picked;
   let state = "";
   if (isPicked) state = say("page.state_picked");
@@ -153,10 +253,16 @@ function spotButton(spot, where, className = "") {
     button.append(make("span", state, "tag"));
   }
   if (spot.why) button.append(make("span", spot.why, "why"));
-  button.setAttribute("aria-label", [spot.name, where, spot.note, state, spot.why].filter(Boolean).join(", "));
+  button.setAttribute("aria-label", [spot.name, where, counted, spot.note, state, spot.why].filter(Boolean).join(", "));
   const read = () => { byId("details").textContent = spot.details || `${spot.name}\n${spot.note}`; };
-  button.addEventListener("focus", read);
-  button.addEventListener("mouseenter", read);
+  button.read = read;
+  button.addEventListener("focus", () => {
+    read();
+    if (button.matches(":focus-visible")) readBeside(button);
+  });
+  button.addEventListener("mouseenter", () => { read(); readBeside(button); });
+  button.addEventListener("mouseleave", stopReading);
+  button.addEventListener("blur", stopReading);
   button.addEventListener("click", () => choose(spot.place));
   return button;
 }
@@ -165,19 +271,55 @@ function row(title, spots, where = title, empty = say("page.no_cards")) {
   const box = make("div");
   box.append(make("h3", title));
   const cards = make("div", "", "row");
-  cards.append(...spots.map((spot) => spotButton(spot, where)));
+  // A deck and its discard are named by themselves: they are in no row of cards.
+  cards.append(...spots.map((spot) => spotButton(spot, /^(pile|discard):/.test(spot.place) ? "" : where)));
   if (!spots.length) cards.append(make("span", empty));
   box.append(cards);
   return box;
 }
 
+function deckSpot(place) {
+  return [...scene.piles, ...scene.discards].filter((spot) => spot.place === place);
+}
+
+// The middle of the table, set like the real one: the bonus souls, the loot deck
+// above its discard, then a row each for treasure and monsters: discard, deck, cards.
+function middle() {
+  const bonus = scene.others.filter((spot) => spot.place.startsWith("bonus:"));
+  const rest = scene.others.filter((spot) => !bonus.includes(spot));
+  const area = (name, ...rows) => {
+    const box = make("div", "", name);
+    box.append(...rows);
+    return box;
+  };
+  return [
+    ...(bonus.length ? [area("bonus-area", row(say("page.row_bonus"), bonus))] : []),
+    area("loot-area", row(say("page.row_loot"), [...deckSpot("pile:loot"), ...deckSpot("discard:loot")], "")),
+    area(
+      "board",
+      row(say("page.row_shop"), [...deckSpot("discard:treasure"), ...deckSpot("pile:treasure"), ...scene.shop], say("page.where_shop")),
+      row(say("page.row_monsters"), [...deckSpot("discard:monster"), ...deckSpot("pile:monster"), ...scene.monsters], say("page.where_monster")),
+    ),
+    ...(rest.length ? [area("rest-area", row(say("page.row_other_cards"), rest))] : []),
+  ];
+}
+
 function seatBox(player) {
   const name = player.you ? say("page.you", { name: player.name }) : player.name;
   const note = [player.roles, player.stats].filter(Boolean).join(". ");
+  const count = { souls: player.souls, goal: player.goal };
+  // The character counts the souls. One is a card only while it can be chosen.
+  const cards = player.cards
+    .filter((card) => card.look !== "soul" || offersAt(card.place).length)
+    .map((card, index) => (player.has_character && index === 0 ? { ...card, ...count } : card));
   const box = make("div", "", "seat-box");
   box.append(
-    spotButton({ place: player.place, name, note }, say("page.where_player"), "seat"),
-    row(say(player.you ? "page.row_own_cards" : "page.row_player_cards"), player.cards),
+    spotButton(
+      { place: player.place, name, note, roles: player.roles, numbers: player.numbers, ...(player.has_character ? {} : count) },
+      say("page.where_player"),
+      "seat",
+    ),
+    row(say(player.you ? "page.row_own_cards" : "page.row_player_cards"), cards),
   );
   return box;
 }
@@ -192,7 +334,8 @@ function choiceButton(offer) {
 
 function fixedButton(kind) {
   const offer = scene.offers.find((o) => o.kind === kind);
-  const button = make("button", `${FIXED[kind]} · ${offer ? offer.text : say("page.end_turn")}`);
+  const button = make("button");
+  button.append(make("kbd", FIXED[kind]), make("span", offer ? offer.text : say("page.end_turn")));
   button.type = "button";
   button.dataset.kind = kind;
   button.disabled = !offer;
@@ -203,6 +346,7 @@ function fixedButton(kind) {
 
 function dieFace(value, className) {
   const die = make("div", PIPS[value] ? "" : value, `face ${className}`);
+  die.dataset.value = value;
   for (let place = 0; PIPS[value] && place < 9; place += 1) {
     die.append(make("span", "", PIPS[value].includes(place) ? "pip" : ""));
   }
@@ -215,6 +359,80 @@ function stage(lines) {
   byId("stage").dataset.kind = lines.length ? lines[lines.length - 1].kind : "";
   byId("dice").replaceChildren(...lines.flatMap(({ die }) =>
     die.map((value, index) => dieFace(value, index < die.length - 1 ? "old" : ""))));
+}
+
+function calm() {
+  return matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+// The die tumbles through other faces and stops on its own.
+function rollDie(value) {
+  const die = byId("dice").querySelector(".face");
+  if (calm() || !die || !PIPS[value]) return;
+  const faces = [2, 0, 3, 1].map((step) => dieFace(((value + step) % 6) + 1, ""));
+  const last = [...die.children];
+  faces.forEach((face, index) => {
+    setTimeout(() => die.replaceChildren(...face.children), index * 80);
+  });
+  setTimeout(() => die.replaceChildren(...last), faces.length * 80);
+  die.animate(
+    [{ transform: "translateX(-1.5rem) rotate(-270deg)" }, { transform: "none" }],
+    { duration: 480, easing: SETTLE },
+  );
+}
+
+// What was on the table, to show after a change how each card got to its place.
+function tableNow() {
+  return [...document.querySelectorAll(".spot")].map((spot) => ({
+    place: spot.dataset.place,
+    name: spot.querySelector("strong").textContent,
+    box: spot.getBoundingClientRect(),
+    souls: Number(spot.dataset.souls),
+    tapped: spot.classList.contains("exhausted"),
+    facts: [...spot.querySelectorAll(".facts > span")].map((fact) => fact.textContent),
+  }));
+}
+
+// Moves each card from where it was, or from its deck. The scene has no identity for
+// a card, but two cards with one name look the same, so the name is enough.
+function showChanges(before) {
+  const left = [...before];
+  const take = (test) => left.splice(left.findIndex(test), left.some(test) ? 1 : 0)[0];
+  const spots = [...document.querySelectorAll(".spot")].map((spot) => {
+    const name = spot.querySelector("strong").textContent;
+    const { place } = spot.dataset;
+    return { spot, name, place, from: take((old) => old.place === place && old.name === name) };
+  });
+  const turned = spots.filter(({ spot, from }) => from && from.tapped !== spot.classList.contains("exhausted"));
+  const rows = new Set(turned.map(({ spot }) => spot.parentElement));
+  for (const { spot, name, place, from } of spots) {
+    const zone = place.split(":")[0];
+    const old = from
+      ?? take((other) => other.name === name)
+      ?? (zone === "stack" ? take((other) => other.place.startsWith("hand:") && name.includes(other.name)) : null);
+    if (old) {
+      spot.querySelectorAll(".full").forEach((ghost, n) => ghost.classList.toggle("new", n >= old.souls));
+      spot.querySelectorAll(".facts > span").forEach((fact, index) => {
+        if (zone !== "pile" && old.facts.length && old.facts[index] !== fact.textContent) fact.classList.add("changed");
+      });
+    }
+    const deck = DECK_OF[zone.replace(/\d/, "")];
+    const start = old ?? before.find((other) => other.place === deck);
+    if (calm() || !start) continue;
+    if (old && old.tapped !== spot.classList.contains("exhausted")) {
+      spot.animate([{ rotate: old.tapped ? "90deg" : "0deg" }, {}], { duration: 420, easing: SETTLE });
+    }
+    const to = spot.getBoundingClientRect();
+    const x = start.box.x + start.box.width / 2 - to.x - to.width / 2;
+    const y = start.box.y + start.box.height / 2 - to.y - to.height / 2;
+    // A card that kept its place moves only to make room for one beside it.
+    if (from && (Math.abs(x) < 4 || !rows.has(spot.parentElement))) continue;
+    const away = [x, y].map((n) => `${n}px`).join(" ");
+    spot.animate(
+      [{ translate: away, zIndex: 2, opacity: old ? 1 : 0.4 }, { zIndex: 2, opacity: 1 }],
+      { duration: 420, easing: SETTLE },
+    );
+  }
 }
 
 function addLine(line, className) {
@@ -234,8 +452,15 @@ async function tellStory(lines) {
   document.querySelector("main").setAttribute("aria-busy", "true");
   for (const [index, line] of lines.entries()) {
     addLine(line, "new");
+    const shown = byId("dice").querySelector(".face:not(.old)")?.dataset.value;
     stage([line]);
-    if (index === lines.length - 1) break;
+    // A die that is already in sight was rolled before, so it stays still.
+    const rolls = !ended && line.die.length === 1 && shown !== String(line.die[0]);
+    if (rolls) rollDie(line.die[0]);
+    if (index === lines.length - 1) {
+      if (rolls && !calm()) await Promise.race([skipped, new Promise((resolve) => { setTimeout(resolve, 600); })]);
+      break;
+    }
     if (!ended) {
       await Promise.race([skipped, new Promise((resolve) => { setTimeout(resolve, pace[index] * hurry); })]);
     }
@@ -288,22 +513,32 @@ function paintChoices() {
 function numbered() {
   const listed = [...byId("choices").querySelectorAll("[data-offer]")];
   if (picked || scene.question) return listed;
-  return [...listed, ...byId("table").querySelectorAll(".open")];
+  return [...listed, ...openCards()];
+}
+
+// The cards that can be chosen, in the order of the page. A deck takes its digit
+// after the cards of its row that can be chosen.
+function openCards() {
+  const open = [...byId("table").querySelectorAll(".open")];
+  const rank = open.map((card, index) => (card.dataset.place.startsWith("pile:")
+    ? open.findLastIndex((other) => other.parentElement === card.parentElement) + 0.5
+    : index));
+  return open.map((_, index) => index).sort((a, b) => rank[a] - rank[b]).map((index) => open[index]);
 }
 
 function paint() {
+  stopReading(); // its card is about to be drawn again
   const others = scene.players.filter((p) => !p.you);
   const own = scene.players.find((p) => p.you);
   byId("status").textContent = say("page.status", scene);
   byId("table").dataset.active = scene.players.findIndex((p) => p.active);
   byId("opponents").replaceChildren(...others.map(seatBox));
-  byId("shared").replaceChildren(
-    row(say("page.row_monsters"), scene.monsters, say("page.where_monster")),
-    row(say("page.row_shop"), scene.shop, say("page.where_shop")),
-    row(say("page.row_decks"), scene.piles, ""),
-    ...(scene.others.length ? [row(say("page.row_other_cards"), scene.others)] : []),
+  byId("shared").replaceChildren(...middle());
+  // The hand is last, at the edge of the table nearest to its player.
+  byId("own").replaceChildren(
+    seatBox(own),
+    row(say("page.row_hand"), scene.hand, say("page.where_hand"), say("page.hand_empty")),
   );
-  byId("own").replaceChildren(row(say("page.row_hand"), scene.hand, say("page.where_hand"), say("page.hand_empty")), seatBox(own));
   byId("stack").replaceChildren(
     ...(scene.stack.length
       ? scene.stack.map((entry) => spotButton(entry, say("page.where_stack")))
@@ -338,10 +573,12 @@ function show(next) {
     return;
   }
   const focused = document.activeElement?.dataset?.place;
+  const before = scene && !starting && !scene.outcome ? tableNow() : [];
   scene = next;
   turnTo(false);
   picked = "";
   paint();
+  if (before.length) showChanges(before);
   if (scene.ending) {
     byId("status").textContent = byId("outcome").textContent = scene.outcome;
     byId("ending-note").textContent = scene.ending.note;
@@ -353,7 +590,7 @@ function show(next) {
   // Keep the place where the person was if it still offers something.
   const again = focused && document.querySelector(`[data-place="${focused}"].open`);
   const answer = byId("choices").querySelector("button");
-  const card = byId("table").querySelector(".open");
+  const card = openCards()[0];
   const fixed = byId("fixed").querySelector("button:enabled");
   ((scene.question && answer) || again || card || answer || fixed)?.focus();
 }
@@ -382,6 +619,7 @@ document.addEventListener("keydown", (event) => {
   }
   const letter = event.key.toUpperCase();
   const fixed = Object.entries(FIXED).find(([, name]) => name === letter);
+  if (event.key === "Escape") stopReading();
   if (event.key === "Escape" && picked) goBack();
   else if (fixed) document.querySelector(`[data-kind="${fixed[0]}"]:enabled`)?.click();
   else if (/^[1-9]$/.test(event.key)) numbered()[Number(event.key) - 1]?.click();
@@ -405,13 +643,26 @@ async function refresh() {
   }
   if (busy || starting || next.revision === scene?.revision) return;
   // Someone else has acted: tell only what this page has not shown yet.
-  if (scene && !next.start) {
-    busy = true;
-    await tellStory(next.happened.slice(scene.happened.length));
+  try {
+    if (scene && !next.start) {
+      busy = true;
+      await tellStory(next.happened.slice(scene.happened.length));
+    }
+    show(next);
+  } catch (error) {
+    showBroken(error);
+  } finally {
     busy = false;
   }
-  show(next);
 }
 
+// Tab scrolls to a card that is out of sight: its box follows it.
+addEventListener("scroll", () => {
+  const card = document.activeElement;
+  if (card?.matches(".spot:focus-visible")) {
+    card.read(); // the mouse may have left the text of another card
+    readBeside(card);
+  } else stopReading();
+}, { passive: true });
 refresh();
 setInterval(refresh, 1000);
