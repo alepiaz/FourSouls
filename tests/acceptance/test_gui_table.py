@@ -2,6 +2,8 @@
 
 from dataclasses import replace
 
+import pytest
+
 from agents.combat_bot import choose_command
 from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
 from foursouls.cards.monsters import _REGISTRY as MONSTERS
@@ -14,6 +16,7 @@ from foursouls.model.player_state import PlayerState
 from foursouls.model.refs import CardId, PlayerId
 from foursouls.rulesets.common.setup import setup_game
 from foursouls.saves import Setup
+from tests.acceptance.test_combat_preview import setup as combat_setup
 from tests.acceptance.test_r25_limits import card, limits  # noqa: F401 (fixture)
 from tests.roll_support import reach_action
 
@@ -133,3 +136,13 @@ def test_the_hand_limit_on_the_table_is_the_one_of_the_engine(limits):  # noqa: 
         isinstance(action.command, EndTurn)
         for action in game.get_legal_actions(actor=active.player_id)
     )
+
+
+@pytest.mark.parametrize(
+    ("monster", "die", "attack"),
+    [("STONEY", "Ø", "Ø"), ("LITTLE_HORN", "6", "1")],
+)
+def test_a_die_is_written_as_the_card_prints_it(monkeypatch, monster, die, attack):
+    game = combat_setup(monkeypatch, [6], monster=CardId(monster))
+    (spot,) = draw(game.observe(game.acting_seat), 1).monsters
+    assert [number.value for number in spot.numbers[1:]] == [die, attack]

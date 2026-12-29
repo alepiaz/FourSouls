@@ -125,18 +125,22 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap:
 h3 .held { margin-left: .6rem; }
 .unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Souls stick out from under the lower right corner of the character. */
+/* Souls stick out from under the lower right corner of the character, beside it,
+   so they add no height. Their total stands above them. */
+.champion { display: flex; align-items: stretch; isolation: isolate; }
 .champion > .spot { z-index: 1; }
-.won { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: .5rem; }
-.won:has(.spot) { margin: calc(var(--card-w) * -.16) calc(var(--card-w) * -.18) 0 0; }
-.champion:has(> .exhausted) .won:has(.spot) { margin: calc(var(--card-w) * -.3) calc(var(--card-w) * -.04) 0 0; }
-.won:has(.open, .picked) { margin-top: .6rem !important; }
-.won .spot { width: calc(var(--card-w) * .54); padding: .2rem; gap: 0; justify-content: flex-end; align-items: center; border-radius: 6px; }
-.won .spot + .spot { margin-left: calc(var(--card-w) * -.24); }
+.won { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: .25rem; margin-left: .3rem; }
+.won .fan { display: flex; align-items: flex-end; }
+.won .spot { width: calc(var(--card-w) * .46); padding: .2rem; gap: 0; justify-content: flex-end; align-items: center; border-radius: 6px; }
+.won .spot:first-child { margin-left: calc(var(--card-w) * -.2 - .3rem); }
+.won .spot + .spot { margin-left: calc(var(--card-w) * -.2); }
+.champion:has(> .exhausted) .won { padding-bottom: calc(var(--card-w) * .18); }
+.won:has(.open, .picked) .spot { margin-left: .5rem; }
 .won .spot:not(.pictured) strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .won .spot:not(.pictured) .facts { display: block; margin: 0; padding: 0; font-size: .6rem; line-height: 1.1; text-align: center; color: inherit; background: none; }
 /* A drawn soul has its words in sight: its symbol first, a bonus name below. */
-.won .spot:not(.pictured) + .spot { margin-left: calc(var(--card-w) * -.06); }
+.won .spot:not(.pictured) { align-items: flex-end; text-align: right; }
+.won .spot:not(.pictured) + .spot { margin-left: calc(var(--card-w) * -.08); }
 .won .spot:not(.pictured) .facts { order: 1; }
 .won .symbol { width: 1.6rem; height: 1.6rem; flex: none; fill: #eafffb; fill-rule: evenodd; }
 .won .worth { font-size: .85rem; font-weight: 800; line-height: 1; }
@@ -169,7 +173,7 @@ h3 .held { margin-left: .6rem; }
 .spot.soul { color: var(--text); background: var(--soul); border-color: #8fdcd6; }
 .spot.soul .facts { color: #c5efeb; }
 /* A deck gets lower and a discard grows: the edges under the card are its cards. */
-.spot[data-depth] { margin: 0 calc(var(--depth) * 1px) calc(var(--depth) * 1px) 0; }
+.spot[data-depth] { margin-right: calc(var(--depth) * 1px); } /* the edges below lie in the gap */
 [data-place^="pile:loot"], [data-place="discard:loot"] { --edge-0: var(--loot); }
 [data-place="pile:treasure"], [data-place="discard:treasure"] { --edge-0: var(--treasure); }
 [data-place="pile:monster"], [data-place="discard:monster"] { --edge-0: #a65a57; }
@@ -196,7 +200,8 @@ h3 .held { margin-left: .6rem; }
 /* The printed box of the official images: centred 62% down, narrower on a character. */
 .spot.pictured .facts.numbers, #large .facts.numbers { position: absolute; top: 61.8%; left: 27%; right: 27%; height: max(1.1rem, 12cqw); margin: 0; translate: 0 -50%; }
 .spot.pictured .facts.numbers.fight, #large .facts.numbers.fight { left: 11%; right: 11%; }
-.spot.exhausted .facts.numbers { gap: 9cqw; height: auto; min-height: 17cqw; }
+/* Turned upright, a number is wider than it is high: the box makes room. */
+.spot.exhausted .facts.numbers { gap: 9cqw; height: auto; min-height: 2.9em; }
 /* A mark that the print has and the number alone would lose. */
 [data-card="b2-mulliboom"] .numbers .attack b::after { content: "!"; }
 

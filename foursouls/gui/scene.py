@@ -74,6 +74,9 @@ from foursouls.text import text, word
 from foursouls.text.cards import rolled_sentence
 
 
+NONE_MARK = "Ø"  # as the cards print a number that is zero
+
+
 @dataclass(frozen=True, slots=True)
 class Stat:
     """A number to draw with the icon of its kind, as on the printed card."""
@@ -405,10 +408,18 @@ def _monster(view: Observation, monster: MonsterView) -> Spot:
     )
     numbers = (
         Stat("hp", str(monster.hp), monster.hp < monster.max_hp),
-        Stat("dice", f"{monster.evade + monster.evade_bonus}+"),
-        Stat("attack", str(monster.attack + monster.attack_bonus)),
+        Stat("dice", _die_mark(monster)),
+        Stat("attack", str(monster.attack + monster.attack_bonus or NONE_MARK)),
     )
     return Spot(place, monster.card.name, note, details, numbers=numbers, image=face)
+
+
+def _die_mark(monster: MonsterView) -> str:
+    """Write the roll that hits as the cards print it."""
+    if not monster.evade:
+        return NONE_MARK  # it cannot be attacked, such as Stoney
+    needed = monster.evade + monster.evade_bonus
+    return f"{needed}+" if needed < 6 else str(needed)  # no die rolls above 6
 
 
 def _monster_details(view: Observation, card: CardView) -> str:

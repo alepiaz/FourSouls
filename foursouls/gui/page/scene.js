@@ -259,7 +259,7 @@ function cardOf(spot) {
 
 // The thickness of a deck or a discard grows with its cards.
 function deepen(button, size) {
-  const layers = Math.min(14, Math.ceil(size / 5));
+  const layers = Math.min(10, Math.ceil(size / 7)); // not wider than a gap
   button.dataset.depth = layers;
   button.style.setProperty("--depth", layers);
   button.style.setProperty("--edges", Array.from({ length: layers }, (_, n) =>
@@ -390,7 +390,8 @@ function coins(player) {
   return box;
 }
 
-// The souls stick out from under the character, after their total.
+// The souls stick out from under the lower right corner of the character, below
+// their total. They take no height of their own, so the table stays in the window.
 function soulsOf(player, souls) {
   const box = make("div", "", "won");
   const count = tally(`souls:${player.name}`, "total");
@@ -398,7 +399,13 @@ function soulsOf(player, souls) {
   number.setAttribute("aria-hidden", "true");
   const said = say("page.souls", { n: player.souls, goal: player.goal });
   count.append(icon(ICONS.soul, ""), number, make("span", said, "unseen"));
-  box.append(count, ...souls.map((soul) => spotButton(soul, say("page.where_soul", { name: player.name }))));
+  const fan = make("div", "", "fan");
+  fan.append(...souls.map((soul, index) => {
+    const card = spotButton(soul, say("page.where_soul", { name: player.name }));
+    card.style.zIndex = -index; // each shows its right side from under the one before
+    return card;
+  }));
+  box.append(count, fan);
   return box;
 }
 

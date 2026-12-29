@@ -86,9 +86,9 @@ LOOK = """() => {
     node.scrollIntoView({ block: "center", inline: "center" });
     const own = node.closest(".spot");
     const box = node.getBoundingClientRect();
-    // A soul sticks out from under its character: its lower left corner shows.
+    // A soul sticks out from under its character: its lower right corner shows.
     const soul = node.matches(".won .spot");
-    const x = soul ? box.x + 7 : box.x + box.width / 2;
+    const x = soul ? box.right - 7 : box.x + box.width / 2;
     const y = soul ? box.bottom - 7 : box.y + box.height / 2;
     if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return true;
     const there = document.elementsFromPoint(x, y);
@@ -240,7 +240,7 @@ def face_of(spot: dict) -> dict:
         "numbers": [[n["kind"], n["value"], n["low"]] for n in spot.get("numbers", [])],
         "counters": [str(count) for _, count in spot.get("counters", [])],
         "looks": [spot["look"]] if spot.get("look") else [],
-        "depth": min(14, -(-spot["size"] // 5)) if deck else 0,
+        "depth": min(10, -(-spot["size"] // 7)) if deck else 0,
         "mark": [
             bool(worth) and not pictured,
             TEXTS["page.worth"].format(n=worth) if worth > 1 and not pictured else "",
