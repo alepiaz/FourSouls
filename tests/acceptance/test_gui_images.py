@@ -2,6 +2,7 @@
 
 import json
 import re
+import sys
 
 import pytest
 import yaml
@@ -300,6 +301,8 @@ def test_a_font_that_cannot_be_used_is_refused(tmp_path):
     try:
         (folder / "font").symlink_to(tmp_path / "secret", target_is_directory=True)
     except OSError:
+        if sys.platform != "win32":
+            raise
         import _winapi  # a junction needs no permission
 
         _winapi.CreateJunction(str(tmp_path / "secret"), str(folder / "font"))
