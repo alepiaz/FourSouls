@@ -30,6 +30,8 @@ Include CLI smoke when affected and real YAML coverage through setup_game(), Gam
 
 When you check what the documents say about new behavior, the public path is setup_game(), Game.get_legal_actions() and Game.step(), or the real command. A card with an exception is a good case for breaking a statement.
 
+A candidate that changes `foursouls/gui/` also runs `python scripts/page_games.py` by hand before the merge, because no check of a PR runs the script of the page (maintainer directive, 2026-12-29). "Night checks" in CODE_QUALITY.md says how. It takes several minutes: run it while no reviewer is working.
+
 ## Night checks
 
 The long checks run every night on `main`, in the workflow `night.yml` (maintainer directive, 2026-12-28). A delivery does not wait for them. Read the last result with `gh run list --repo alepiaz/FourSouls --workflow night.yml --branch main --limit 2`, and a failure with `gh run view RUN --log-failed`. "Night checks" in CODE_QUALITY.md says what each job does and how to repeat a game. The fixed panels and the suite stay part of the verification above and of CI.
