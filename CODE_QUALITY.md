@@ -215,12 +215,12 @@ followed by `N` in three digits, and it also decides every choice.
 It compares each request of the page with the choice that it made: the name, seed, deck and
 character of the start, then the revision and the number of the action. After each answer,
 and after a card is picked or put back, it compares the page with what the server sent: the
-cards, their notes and their names for screen readers, what can be chosen and its digit, the
-buttons and their texts, End turn and Pass, the dice, the empty rows, the story, the status,
-the hint, the warning and the end screen. It compares the card details of each card that Tab
-passes. It also looks for `undefined`, `null` and unfilled `{...}`, and the revision must
-move at every choice. It waits for the page, never for a fixed time. A page that does not
-answer at all for 90 seconds ends the run.
+cards and their notes, what a screen reader is told of them (except where a card is), what
+can be chosen and its digit, the buttons and their texts, End turn and Pass, the dice, the
+empty rows, the story, the status, the hint, the warning and the end screen. It compares the
+card details of each card that Tab passes. It also looks for `undefined`, `null` and
+unfilled `{...}`, and the revision must move at every choice. It waits for the page, never
+for a fixed time. A page that does not answer at all for 90 seconds ends the run.
 
 It does not look at colours or layout, it never clicks with a mouse, and it does not compare
 the fixed titles and the line of keys. It lets a story run only until its first line, then

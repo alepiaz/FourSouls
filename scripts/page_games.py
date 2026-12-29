@@ -2,7 +2,8 @@
 
 It starts ``python -m foursouls.gui``, fills the start of the page and plays against
 the bot until a player wins. It compares every request of the page with the choice
-that it made, and what the page shows with what the server sent. CODE_QUALITY.md says how to run it and how to read a failure.
+that it made, and what the page shows with what the server sent.
+CODE_QUALITY.md says how to run it and how to read a failure.
 """
 
 from __future__ import annotations
