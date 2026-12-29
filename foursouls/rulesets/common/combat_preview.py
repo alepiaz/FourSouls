@@ -65,10 +65,13 @@ class CombatPreview:
     finalized: bool = False
 
 
-def combat_preview(game: Game, *, counted: bool = False) -> CombatPreview | None:
+def combat_preview(
+    game: Game, *, counted: bool = False, face: int | None = None
+) -> CombatPreview | None:
     """Project the live attack from the current die and characteristics.
 
     With ``counted`` a waiting die has the bonuses that it gets when it is final.
+    With ``face`` it is projected as if it showed that face.
     """
     combat, zones = game.combat, game.zones
     if combat is None or zones is None or not attack_roll_is_live(game, combat):
@@ -93,6 +96,8 @@ def combat_preview(game: Game, *, counted: bool = False) -> CombatPreview | None
     die = _attack_die(game, combat)
     if die is None:
         return preview
+    if face is not None:
+        die = replace(die, value=face)
     if counted:
         die = replace(die, value=counted_value(game, die))
     return _with_roll(game, combat, monster, die, preview, arena_delta)

@@ -484,7 +484,7 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 
 - **Offered actions only.** The page sends the number of the scene and the number of an offer. A wrong seat, an unknown offer or an older scene is refused, nothing is played, and the page draws the current table.
 - **Passing.** The button passes priority for its own seat only, and says so. As in the CLI, a pass that is the only offer is played without asking.
-- **Grey buttons.** Pass and End turn stay visible when the game does not offer them. The page never explains why, because the engine gives no reason.
+- **Fixed buttons.** End turn stays visible, and is grey when the game does not offer it. Pass is not shown beside End turn when it changes nothing. The [choices](#r272-3-the-choices-in-the-page) say more.
 - **Keyboard.** Tab, Enter, digits for the choices that are open now, P, E and Esc. A held key acts once. Every button has a readable name.
 - **Double click.** A mouse click in the half second after a new scene or after Go back is ignored, because it was aimed at the buttons before.
 - **What a person reads.** The last four turns, with the lines since their own last choice marked as new, also when two people play.
@@ -496,7 +496,7 @@ Ctrl+C leaves without a new save, because a command may be half done, and shows 
 
 ### R27.2-3 what happened, in the page
 
-A player always reads what happened and why. The maintainer and the AI first played and read 17 games, and listed 18 defects. This part fixes eleven of them. The [roadmap](ROADMAP.md#r272--r273--look-of-the-table) has the others.
+A player always reads what happened and why. The maintainer and the AI first played and read 17 games, and listed 18 defects. This part fixes eleven of them. The [next one](#r272-3-the-choices-in-the-page) fixes the other seven.
 
 - **One step at a time.** After a choice, the new lines appear one by one in a strip that stays at the top of the window. Each stays between 0.9 and 2.4 seconds. A long story goes faster, so it never takes more than 15 seconds. The old table stays until the end. A click, Enter or almost any other key shows everything at once, and never chooses a card by accident.
 - **The die.** Every die shows its face, and the one before if it changed. While it waits it says what it would do: "would miss", "would take 1 damage", or the effect of the card for that face. A bonus counts at once: with Meat!, "A's roll is 2, which counts as 3: would hit." What adds damage, such as Horf, is listed apart from what protects.
@@ -511,6 +511,25 @@ A player always reads what happened and why. The maintainer and the AI first pla
 **Limits.** The lines name players and say "you" only inside a quoted rule. After Incubus the page gives its rule, and not which cards changed hands. No test in CI runs the script of the page yet, so the steps in time were tried in Edge only. The CLI keeps its own lines.
 
 [Acceptance tests](tests/acceptance/test_gui_story.py)
+
+### R27.2-3 the choices, in the page
+
+Before a choice, the player reads what it will do, or why a card cannot be used. This part fixes the last seven of the 18 defects.
+
+- **The next step.** The Pass button names what follows if every player passes, such as "Pass. Next, if nobody responds: A's roll stays 3: it hits Fly." It names the top of the stack, a die with its value, the next phase, the next turn or the hand limit. `next_step` in [turn.py](foursouls/rulesets/common/turn.py) computes it, and `on_all_passed_empty_stack` acts on the same answer, so the text and the game cannot differ. The behaviour of the engine is the same as before. The text uses only what the seat can see.
+- **A pass that changes nothing.** With an empty stack in the action phase it is not shown beside End turn. The engine still offers it, so the CLI and the bots have the same actions as before.
+- **A revealed monster.** An attack on the deck shows the HP, attack and evasion of the card and asks which monster it covers. The numbers are those that it will have on the table. Covering Stoney gives an evasion one lower, so then each button has its own.
+- **The charge.** Only an item with a tap ability says "charged" or "exhausted". Cain's Eye says neither. The CLI still shows the charge of every item.
+- **What cannot be used.** Each loot card in hand gives the reason when it cannot be played: no play left, another player's turn, too early, no die, nothing to cancel, or a purchase or an attack that waits for its choice. While a decision has its own question, the cards give no reason. A purchase without enough cents says the lowest price and that it still uses up a purchase. During a purchase that can pay only for a shop item, the treasure deck says its price.
+- **A change to a die.** Each value says its result with the bonuses, the damage and what changes it: "Change 5 to 6: would hit. Pin would take 1 damage. Protection: Pin prevents it." For the die of a card it gives the effect of the new face. It also quotes the rule of each card that triggers on that face, such as "First comes Cursed Horf: "Each time a player rolls a 2, they take 2 damage."" In an attack those abilities resolve before the damage, and only "When this dies on an attack roll of 6" comes after it. The line of a die that waits on the stack says the same.
+- **The order of the effects on some damage.** Each button says what applies, in which order, and the damage that is left: "First Horf (+1 damage), then the shield for up to 1: A takes 1 damage."
+- **No way back.** Esc is named only beside a picked card, where it works. A sentence says that an answer, or a button that acts at once, cannot be taken back.
+- **Items that act by themselves.** Their line names them: "Tarot Cloth: A gives Butter Bean! to B."
+- **The engine side.** `Observation` has five more fields, `next_step`, `next_turn`, `loot_plays`, `revealed_stats` and `roll_triggers`, and `DecisionView` has `outcomes` and `forecasts`. They are computed from the state and never stored. [choice_outcomes.py](foursouls/rulesets/common/choice_outcomes.py) reads the queries of the engine and changes nothing. `AbilityEngine.triggered_by` finds the abilities that trigger on an event, both for the queue and for these texts. Commands, traces, saves and the preview that the bots read are the same as before.
+
+**Limits.** A pass with an empty stack gives the other players a moment to act, and in the page a person can no longer give it to them. They can still act after an attack, a purchase, a card or the end of the turn. The bot of the page never uses that moment. The damage in the text of a die is that of the attack alone, and the quoted rules are not added to it. A die that prevents damage, such as The Duke Of Flies, counts as a failure in the text of an order, which then says the face that prevents it. A played card such as Bomb! does not show its target on the stack, so Pass does not name it ([R27.5](ROADMAP.md#open-follow-ups)). No test in CI runs the script of the page yet. Two whole games were played in Edge, one with each deck.
+
+[Acceptance tests](tests/acceptance/test_gui_choices.py)
 
 ### R27.3-5 whole game in the page
 

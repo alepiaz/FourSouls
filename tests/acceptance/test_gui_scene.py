@@ -116,10 +116,11 @@ def test_every_offer_is_drawn_once_and_points_at_a_drawn_place():
             *(card for player in scene.players for card in player.cards),
         ]
         places = {s.place for s in spots} | {p.place for p in scene.players} | {""}
-        assert [o.number for o in scene.offers] == list(range(len(scene.offers)))
+        numbers = [o.number for o in scene.offers]
+        assert numbers == sorted(set(numbers))
         assert all({o.at, o.to} <= places for o in scene.offers)
         assert all(o.text for o in scene.offers) and all(s.name for s in spots)
-        assert session.submit(ANN, scene.revision, len(scene.offers) - 1)
+        assert session.submit(ANN, scene.revision, numbers[-1])
     assert scene.revision > 20
 
 

@@ -9,7 +9,7 @@ from foursouls.engine.events import LootPlayed
 from foursouls.engine.printed_sequence import PrintedSequence
 from foursouls.model.abilities import AbilityContext, AbilitySource
 from foursouls.model.phase import Phase
-from foursouls.model.refs import CardRef
+from foursouls.model.refs import CardRef, PlayerId
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
 from foursouls.model.target import AnyTarget
 from foursouls.rulesets.common.effects import PlayLootEffect
@@ -19,12 +19,24 @@ if TYPE_CHECKING:
 
 
 def ordinary_loot_play_available(game: Game) -> bool:
+    return _ordinary_loot_plays(game) > 0
+
+
+def _ordinary_loot_plays(game: Game) -> int:
     state = game.state
     flags = state.turn_flags
     allowance = flags.loot_plays_allowed
     if state.phase is not Phase.START and allowance:
         allowance += loot_play_modifier(state.get_player(state.active_player_id))
-    return flags.loot_plays_used < allowance
+    return allowance - flags.loot_plays_used
+
+
+def loot_plays_left(game: Game, player_id: PlayerId) -> int:
+    """Count the loot cards that a player can still play now."""
+    left = game.state.turn_flags.extra_loot_plays.get(str(player_id), 0)
+    if player_id == game.state.active_player_id:
+        left += max(0, _ordinary_loot_plays(game))
+    return left
 
 
 def on_play_loot(

@@ -487,6 +487,12 @@ def test_menu_and_page_warn_that_cents_are_missing(cents, items, price):
     view = world(cents=cents, items=items).observe(A)
     label = f"Declare a purchase ({price})"
     assert label in [option.label for option in build_menu(view)]
+    if "need" in price:  # the page says what a declaration would then do
+        label = (
+            f"Declare a purchase: with {cents}¢ you can buy nothing, because the "
+            f"lowest price is {price[5:].partition(',')[0]}. "
+            "It still uses up a purchase"
+        )
     assert label in [offer.text for offer in draw(view, 1).offers]
 
 

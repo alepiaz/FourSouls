@@ -458,7 +458,7 @@ def test_each_pile_has_its_own_label_and_place():
         labels = [f"{deck} {pile}" for deck in ("loot", "treasure", "monster")]
         assert [view.actions[n].target_label for n in moves] == labels
         assert len({view.actions[n].key for n in moves}) == 3
-        offers = [draw(view, 1).offers[n] for n in moves]
+        offers = [o for o in draw(view, 1).offers if o.number in moves]
         assert [o.to or o.at for o in offers] == [
             "pile:loot",
             "pile:treasure",

@@ -165,6 +165,23 @@ def pending_roll(game: Game, stack_id: int) -> PendingRoll | None:
     )
 
 
+def changed_value(before: int, operation: RollOperation, value: int | None) -> int:
+    """Return the face of a die after a change that needs no new roll."""
+    match operation:
+        case RollOperation.FLIP:
+            return 7 - before
+        case RollOperation.SET:
+            if type(value) is not int or not 1 <= value <= 6:
+                raise ValueError("set requires a D6 face")
+            return value
+        case RollOperation.ADD:
+            if type(value) is not int:
+                raise ValueError("add requires an integer")
+            return max(1, min(6, before + value))
+        case _:
+            raise ValueError("unknown roll operation")
+
+
 def modify_roll(
     game: Game,
     stack_id: int,
@@ -176,20 +193,10 @@ def modify_roll(
     if roll is None:
         return False
     before = roll.value
-    match operation:
-        case RollOperation.REROLL:
-            value = game.rng.roll_d6()
-        case RollOperation.FLIP:
-            value = 7 - before
-        case RollOperation.SET:
-            if type(value) is not int or not 1 <= value <= 6:
-                raise ValueError("set requires a D6 face")
-        case RollOperation.ADD:
-            if type(value) is not int:
-                raise ValueError("add requires an integer")
-            value = max(1, min(6, before + value))
-        case _:
-            raise ValueError("unknown roll operation")
+    if operation is RollOperation.REROLL:
+        value = game.rng.roll_d6()
+    else:
+        value = changed_value(before, operation, value)
     roll.value = value
     roll.changes.append(RollChange(operation, before, value, actor))
     game.log.append(RollModified(stack_id, actor, operation, before, value))

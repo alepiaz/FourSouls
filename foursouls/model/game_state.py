@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Dict, List, Optional
 
 from .phase import Phase, TurnFlags
@@ -82,6 +82,15 @@ class GameState:
                 return seat
             if skips > 1:
                 self.skipped_turns[seat] = skips - 1
+
+    def peek_next_turn(self) -> PlayerId:
+        """Return who takes the next turn, without changing the schedule."""
+        schedule = replace(
+            self,
+            extra_turns=list(self.extra_turns),
+            skipped_turns=dict(self.skipped_turns),
+        )
+        return schedule.take_next_turn()
 
     def reset_for_new_turn(self, active_player_id: PlayerId) -> None:
         if active_player_id not in self.players:

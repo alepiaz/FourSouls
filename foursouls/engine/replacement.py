@@ -90,7 +90,7 @@ def _rolled_prevention(
     return None
 
 
-def _damage_recipient(
+def damage_recipient(
     event: DamageWouldBeDealt, game: Game
 ) -> PlayerState | MonsterInPlay | None:
     if event.target_player_id is not None:
@@ -107,7 +107,7 @@ def _damage_recipient(
 def _whole_damage_shield(
     event: DamageWouldBeDealt, game: Game
 ) -> WholeDamageShield | None:
-    recipient = _damage_recipient(event, game)
+    recipient = damage_recipient(event, game)
     if recipient is None or not recipient.prevent_damage_instances:
         return None
     return WholeDamageShield(recipient)
@@ -121,7 +121,7 @@ def _limited_damage_shields(
     A capped shield applies once and loses what it does not use, so its place
     before or after the pool matters. Equal shields are one choice.
     """
-    recipient = _damage_recipient(event, game)
+    recipient = damage_recipient(event, game)
     if recipient is None or not recipient.capped_shields:
         return {}
     shields = {
@@ -135,6 +135,17 @@ def _limited_damage_shields(
             recipient, pool, pooled=True
         )
     return shields
+
+
+def shield_candidates(
+    event: DamageWouldBeDealt, game: Game
+) -> dict[str, WholeDamageShield | LimitedDamageShield]:
+    """List the shields by the ID that a choice of the order offers."""
+    whole = _whole_damage_shield(event, game)
+    return {
+        **({_WHOLE_DAMAGE_SHIELD: whole} if whole is not None else {}),
+        **_limited_damage_shields(event, game),
+    }
 
 
 class ReplacementPipelineError(ValueError):

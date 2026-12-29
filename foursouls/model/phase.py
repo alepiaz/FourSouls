@@ -13,6 +13,24 @@ class Phase(enum.Enum):
     END = "END"
 
 
+class NextStep(enum.Enum):
+    """What happens when every player passes in a row."""
+
+    STACK = "stack"  # the top entry of the stack resolves
+    TURN_LOOT = "turn_loot"
+    ACTION_PHASE = "action_phase"
+    PURCHASE = "purchase"  # the active player chooses what to buy
+    NO_PURCHASE = "no_purchase"  # there is nothing that they can pay
+    ATTACK_TARGET = "attack_target"  # the active player chooses what to attack
+    NO_ATTACK_TARGET = "no_attack_target"
+    ATTACK_ROLL = "attack_roll"
+    ATTACK_ENDS = "attack_ends"
+    END_PHASE = "end_phase"
+    HAND_LIMIT = "hand_limit"  # the active player discards loot cards
+    NEXT_TURN = "next_turn"
+    NOTHING = "nothing"
+
+
 @dataclass(slots=True)
 class TurnFlags:
     loot_plays_used: int = 0

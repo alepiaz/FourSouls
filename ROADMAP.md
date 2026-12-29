@@ -32,7 +32,7 @@ Measured on 21 December 2026 at [`d594306`](https://github.com/alepiaz/FourSouls
 
 | Area | Evidence |
 |---|---|
-| Tests | 2,707 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R27.2-3, what happened in the page). There were 2,617 in [#147](https://github.com/alepiaz/FourSouls/pull/147). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
+| Tests | 2,813 passed, on Python 3.12, with the [package check](CODE_QUALITY.md#package-check) (R27.2-3, the choices in the page). There were 2,707 in [#148](https://github.com/alepiaz/FourSouls/pull/148). In CI the serial suite of 1,851 tests took about 40 s in the [xdist comparison](docs/PYTEST_CICD_ROADMAP.md#nuova-misura-del-24-dicembre-2026). With coverage, 1,972 tests take about 147 s in series and 79 s with [two workers](docs/PYTEST_CICD_ROADMAP.md#esito-del-passaggio-di-copertura-in-parallelo) |
 | Fixed panel | Seeds 0–19, two seats, combat policy, `mixed-edition-demo` at 0¢, 4,000-command cap. 18 wins (P1 8, P2 10), 2 caps, 50,170 commands, zero ties, errors and replay divergences, conservation on. The two capped games, seeds 1 and 14, are long and not stalled: with a higher cap they end in a win after 5,424 and 6,810 commands. |
 | Panel digest | `c39135a91ce0f77bec5ee4e6216f8e6fc2934b9490f08d8dac7bfe13b1d78618`, the SHA-256 of the compact JSON list of `[seed, commands, trace_sha256, final_sha256]` rows from `report.json`. |
 | Expected panel | [fixed_panel.json](foursouls/data/fixed_panel.json) holds the commands, winner and digests of each seed. The panel command compares every full fixed panel with it, so CI fails when a game changes and nobody declared it. It runs in a job of its own. |
@@ -75,10 +75,10 @@ In NOW since 28 December 2026, after CI 5e, by the order that the maintainer had
 | Prerequisites | Met: the [playable page](IMPL_STATUS.md#r273-5-whole-game-in-the-page), and the [card coverage](IMPL_STATUS.md#r26-card-coverage), which links each registered card to its `b2-…` design. |
 | Current state | A card is a box of text. The demo mixes editions, so some of its cards are not `b2-…` designs and need the printed ID of their own edition. The [card list](scripts/base-game-v2.yaml) names it for all of them except Attack Fly and Mulliboil, which have no official page. Every card of the [trial deck](IMPL_STATUS.md#r26-trial-deck) is a `b2-…` design. |
 | Finished: what happened | The first PR. The page tells the last turns [in plain sentences](IMPL_STATUS.md#r272-3-what-happened-in-the-page), one at a time and with a die on the screen. A death names its cause, a die says what it does, and the buttons of a choice say what each one does. It met the three acceptance rows on deaths, dice and the other defects. |
+| Finished: the choices | The second PR. [Before a choice](IMPL_STATUS.md#r272-3-the-choices-in-the-page), the page says what it does, or why a card cannot be used. Pass names the next step, and is not shown beside End turn when it changes nothing. It fixed the seven defects left by the first PR. |
 | Scope: images | The maintainer names a folder on their computer when starting the page. Each image is matched by printed ID, such as `b2-jawbone`, and can be enlarged. The rules text stays available beside it. |
 | Scope: missing image | By maintainer decision, a card without an image is reported as an error and taken out. The page leaves it out of the decks before the game is set up, and lists every card left out. |
 | Scope: table | A themed background, and a better place for the zones, the hand and the stack. |
-| Scope: choices | The second PR. The Pass button names what comes next, and a pass that changes nothing is not shown beside End turn. A revealed monster shows its numbers and asks which monster it covers. A passive item does not say "charged". Esc is named only where it works, with a warning before a choice that cannot be undone. A purchase or a loot card that cannot be used says why. The change to a roll and the order of two replacements say their result. The maintainer listed these on 28 December 2026 while playing. |
 | Scope: browser test | A test plays a whole game in the page with a real browser on every PR, before the page changes much. It is the first step of the [graphical alpha](#r2715--graphical-alpha), moved here by the maintainer on 28 December 2026. |
 | Optional | Animations. They can be left to [R27.7](#r27610--graphical-beta-and-release). Skipping one changes no outcome. |
 | Decide first | What happens when the missing image is of a character or a starting item, which are not in a deck, and when too few cards are left to play. Whether the page still starts without a folder, with the text cards of today. |
@@ -89,7 +89,7 @@ In NOW since 28 December 2026, after CI 5e, by the order that the maintainer had
 | Acceptance: result of a die | For each of the six faces of Blank Rune, one line gives the die and its effect, for example "Blank Rune: rolled 3. Each player takes 3 damage." The other cards that roll a die do the same. The page shows no technical line, such as "pushed to stack", "resolves" or "loot damage". |
 | Verify | Public tests of the matching, of a missing image and of a path outside the folder. A whole game played in the page, and both panels, which do not change. |
 | Risks | Without some cards the game is a different one, so its results must not be mixed with those of the full profile. No test in CI runs the page until the browser test. That test needs a new dependency, for tests only, and the PR states the reason. |
-| Complexity and evidence | M to L. Five PRs, in the order that the maintainer chose on 28 December 2026: what happened (finished), the choices, the browser test, the images, the table. |
+| Complexity and evidence | M to L. Five PRs, in the order that the maintainer chose on 28 December 2026: what happened (finished), the choices (finished), the browser test, the images, the table. |
 
 ## NEXT
 
@@ -654,8 +654,8 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R26 | A monster definition whose `roll_branches` holds an empty branch is rejected with a bare `AttributeError` that does not name the face ([monsters.py](foursouls/cards/monsters.py)). |
 | R26 | Title audit for all implemented cards, including "Swarm Of Flies", "Xl Floor!" and the mixed-demo printings. |
 | R26 | Covering a roll-trigger pack monster is tested at unit level only. No registered card grants an extra turn, so Famine's interaction uses a queued one. |
-| R27.2-3 | Defects of the page left for the second PR of the [look of the table](#r272--r273--look-of-the-table), because they change what a person can choose and not what they read. The scope of that PR lists them. |
 | R27.5 | For a heal or a bonus until the end of the turn, the page gives the rule of the ability and not the new number, because no event holds it. |
+| R27.5 | A played loot card that has a target, such as Bomb!, does not show it on the stack until its damage is there. So neither the stack nor the Pass button names it, in the page and in the CLI. |
 
 ## Definition of Done
 

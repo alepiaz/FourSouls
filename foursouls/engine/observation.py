@@ -23,9 +23,15 @@ from foursouls.engine.monster_stats import (
     monster_max_hp,
 )
 from foursouls.model.abilities import LookAtDeckTopPermission
-from foursouls.model.commands import ActivateItem, ChooseTarget, Command, PlayLoot
+from foursouls.model.commands import (
+    ActivateItem,
+    ChooseTarget,
+    Command,
+    PassPriority,
+    PlayLoot,
+)
 from foursouls.model.decisions import BindingStage, DecisionKind
-from foursouls.model.phase import Phase
+from foursouls.model.phase import NextStep, Phase
 from foursouls.model.refs import CardRef, InstanceId, PlayerId
 from foursouls.model.rolls import RollView
 from foursouls.model.stack_metadata import StackKind, StackMetadata, StackSourceKind
@@ -45,6 +51,11 @@ if TYPE_CHECKING:
     from foursouls.model.monster_in_play import MonsterInPlay
     from foursouls.model.piles import DeckKind, PileKind
     from foursouls.model.player_state import PlayerState
+    from foursouls.rulesets.common.choice_outcomes import (
+        ChoiceOutcome,
+        FaceTrigger,
+        RevealedStats,
+    )
 
 
 DAMAGE_KINDS = (StackKind.COMBAT_DAMAGE, StackKind.ABILITY_DAMAGE)
@@ -137,6 +148,9 @@ class DecisionView:
     max_choices: int = 1  # an effect that takes several asks once for each
     purpose: str = ""  # see decision_purpose
     abilities: tuple[str, ...] = ()  # the ones to put in order, as offered
+    outcomes: tuple[ChoiceOutcome, ...] = ()  # of each offered target, if known
+    # The attack after each change that is offered to its die, with the bonuses.
+    forecasts: tuple[CombatPreviewView, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,6 +236,14 @@ class Observation:
     # die gets when it is final. ``combat_preview`` has the die as it was rolled.
     combat_forecast: CombatPreviewView | None = None
     counted_rolls: tuple[int, ...] = ()
+    # What triggers if each of ``rolls`` becomes final as it is.
+    roll_triggers: tuple[tuple[FaceTrigger, ...], ...] = ()
+    # What follows if every player passes in a row, while the viewer can pass, and
+    # whose turn is next when that is the end of a turn.
+    next_step: NextStep | None = None
+    next_turn: PlayerId | None = None
+    loot_plays: int = 0  # that the viewer has left
+    revealed_stats: RevealedStats | None = None  # None for an event
 
 
 @dataclass(frozen=True, slots=True)
@@ -723,12 +745,35 @@ def _actions(game: Game, viewer: PlayerId) -> tuple[ActionView, ...]:
     return tuple(actions)
 
 
+def _roll_forecasts(
+    game: Game, public: frozenset[CardRef], outcomes: tuple[ChoiceOutcome, ...]
+) -> tuple[CombatPreviewView, ...]:
+    from foursouls.rulesets.common.choice_outcomes import RollOutcome
+
+    changed = (outcome for outcome in outcomes if isinstance(outcome, RollOutcome))
+    fights = (
+        (die.stack_id, _combat_preview(game, public, counted=True, face=die.value))
+        for die in changed
+    )
+    return tuple(
+        fight
+        for stack_id, fight in fights
+        if fight is not None and fight.roll_stack_id == stack_id
+    )
+
+
 def _decision(
-    game: Game, viewer: PlayerId, actions: tuple[ActionView, ...]
+    game: Game,
+    viewer: PlayerId,
+    actions: tuple[ActionView, ...],
+    public: frozenset[CardRef],
 ) -> DecisionView | None:
+    from foursouls.rulesets.common.choice_outcomes import choice_outcomes
+
     decision = game.pending_decision
     if decision is None or decision.owner_id != viewer:
         return None
+    outcomes = choice_outcomes(game, decision)
     return DecisionView(
         decision.decision_id,
         viewer,
@@ -744,7 +789,21 @@ def _decision(
             for target in decision.candidates
             if isinstance(target, TriggerOrderTarget)
         ),
+        outcomes=outcomes,
+        forecasts=_roll_forecasts(game, public, outcomes),
     )
+
+
+def _next_step(
+    game: Game, actions: tuple[ActionView, ...]
+) -> tuple[NextStep | None, PlayerId | None]:
+    from foursouls.rulesets.common.turn import next_step
+
+    if not any(isinstance(action.command, PassPriority) for action in actions):
+        return None, None
+    step = next_step(game)
+    ends = step is NextStep.NEXT_TURN
+    return step, game.state.peek_next_turn() if ends else None
 
 
 def _bonus_soul_views(zones: GameZones | None) -> tuple[tuple[CardView, ...], int]:
@@ -757,11 +816,15 @@ def _bonus_soul_views(zones: GameZones | None) -> tuple[tuple[CardView, ...], in
 
 
 def _combat_preview(
-    game: Game, public: frozenset[CardRef], *, counted: bool = False
+    game: Game,
+    public: frozenset[CardRef],
+    *,
+    counted: bool = False,
+    face: int | None = None,
 ) -> CombatPreviewView | None:
     from foursouls.rulesets.common.combat_preview import combat_preview
 
-    preview = combat_preview(game, counted=counted)
+    preview = combat_preview(game, counted=counted, face=face)
     if preview is None:
         return None
     # A shield whose source card is not public would reveal hidden information.
@@ -804,6 +867,11 @@ def observe(
     game: Game, viewer: PlayerId, *, events: Sequence[ev.Event] | None = None
 ) -> Observation:
     from foursouls.engine.item_voting import pending_ballots
+    from foursouls.rulesets.common.choice_outcomes import (
+        revealed_stats,
+        triggers_of_rolls,
+    )
+    from foursouls.rulesets.common.loot import loot_plays_left
 
     own = game.state.get_player(viewer)
     monsters, shop, piles = _zones(game, viewer)
@@ -820,6 +888,7 @@ def observe(
     actions = _actions(game, viewer)
     rolls = game.pending_rolls()
     preview, forecast, counted = _attack_views(game, public, rolls)
+    step, next_turn = _next_step(game, actions)
     return Observation(
         viewer,
         game.state.active_player_id,
@@ -845,7 +914,7 @@ def observe(
             ),
         ),
         rolls,
-        _decision(game, viewer, actions),
+        _decision(game, viewer, actions, public),
         actions,
         _visible_events(game.log.events if events is None else events, viewer),
         bool(game.state.turn_flags.forced_deck_attacks),
@@ -857,4 +926,9 @@ def observe(
         combat_preview=preview,
         combat_forecast=forecast,
         counted_rolls=counted,
+        roll_triggers=triggers_of_rolls(game, rolls),
+        next_step=step,
+        next_turn=next_turn,
+        loot_plays=loot_plays_left(game, viewer),
+        revealed_stats=revealed_stats(game),
     )

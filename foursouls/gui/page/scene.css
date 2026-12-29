@@ -51,6 +51,7 @@ button:disabled { color: #8d96a0; background: transparent; border-style: dashed;
 .open { border-color: var(--open); }
 .open .tag { color: var(--open); }
 .picked { background: #4b4323; }
+.spot .why { font-size: .8rem; font-style: italic; }
 #stack .spot { width: 100%; min-height: 0; margin-bottom: .4rem; }
 #choices button, #fixed button { display: block; width: 100%; margin-bottom: .4rem; }
 #details { white-space: pre-wrap; max-height: 14rem; overflow: auto; }
@@ -69,5 +70,6 @@ button:disabled { color: #8d96a0; background: transparent; border-style: dashed;
 #happened .harm, #happened .death { color: var(--harm); }
 #happened .death { font-weight: 700; }
 #notes { padding-left: 1.2rem; margin: 0; }
-#pass-note { margin: 0; font-size: .85rem; color: var(--quiet); }
+#pass-note, #final { margin: 0; font-size: .85rem; color: var(--quiet); }
+#final:not(:empty) { margin-bottom: .4rem; }
 @media (max-width: 800px) { main, .seat-box { grid-template-columns: 1fr; } }

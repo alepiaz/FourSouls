@@ -32,7 +32,7 @@ from foursouls.gui import web
 from foursouls.gui.scene import Scene, draw
 from foursouls.model.abilities import PayCentsCost, TapSourceCost
 from foursouls.model.decisions import DecisionOutcome, DecisionResult
-from foursouls.model.phase import Phase
+from foursouls.model.phase import NextStep, Phase
 from foursouls.model.refs import CardId, CardRef, InstanceId, PlayerId
 from foursouls.model.rolls import RollCategory, RollOperation
 from foursouls.model.stack_metadata import StackKind
@@ -241,6 +241,15 @@ FAMILIES = {
         "search",
         "swap",
     ],
+    "order": [
+        "capped_shield",
+        "modify",
+        "prevent",
+        "prevent_on_roll",
+        "shield",
+        "whole_damage_shield",
+    ],
+    "next": [step.value for step in NextStep if step.name not in ("STACK", "NOTHING")],
     "preview": [
         f"{status}_{result}"
         for status in ("final", "provisional")

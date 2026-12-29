@@ -174,21 +174,7 @@ class AbilityEngine:
         groups: dict[PlayerId | None, list[tuple[AbilityInstance, AbilityContext]]] = {}
         enqueued = []
 
-        condition_state = ConditionEvaluationState.of(game)
-        for ability, context in self._captured_abilities(events, game):
-            # Replacement abilities are resolved synchronously by the
-            # replacement pipeline before the event reaches the normal queue.
-            if ability.definition.kind is AbilityKind.REPLACEMENT:
-                continue
-            if not ability.can_use(game.state.turn_number):
-                continue
-            if not self.condition_evaluator.matches(
-                ability,
-                context,
-                condition_state,
-            ):
-                continue
-
+        for ability, context in self.triggered_by(events, game):
             controller = (
                 None if context.source.zone == "monster_slot" else context.controller_id
             )
@@ -208,6 +194,21 @@ class AbilityEngine:
             self.trigger_queue.enqueue_group(groups.get(controller, []))
 
         return tuple(enqueued)
+
+    def triggered_by(
+        self, events: tuple[Event, ...], game: Game
+    ) -> tuple[tuple[AbilityInstance, AbilityContext], ...]:
+        """Return the abilities that trigger on the events, without queueing them."""
+        condition_state = ConditionEvaluationState.of(game)
+        return tuple(
+            (ability, context)
+            for ability, context in self._captured_abilities(events, game)
+            # Replacement abilities are resolved synchronously by the
+            # replacement pipeline before the event reaches the normal queue.
+            if ability.definition.kind is not AbilityKind.REPLACEMENT
+            and ability.can_use(game.state.turn_number)
+            and self.condition_evaluator.matches(ability, context, condition_state)
+        )
 
     @staticmethod
     def _captured_abilities(events: tuple[Event, ...], game: Game):
