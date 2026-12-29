@@ -337,7 +337,8 @@ function spotButton(spot, where) {
   button.addEventListener("mouseenter", () => { read(); readBeside(button); });
   button.addEventListener("mouseleave", stopReading);
   button.addEventListener("blur", () => {
-    if (silent === button) silent = null;
+    // A window that loses the focus blurs its card too: that card keeps it.
+    if (silent === button && document.activeElement !== button) silent = null;
     stopReading();
   });
   button.addEventListener("click", () => choose(spot.place));

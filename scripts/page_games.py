@@ -108,7 +108,22 @@ LOOK = """() => {
   ).filter(hidden).map((node) => node.closest("[data-place], .seat-box, .row, div")
     ?.dataset?.place ?? node.className ?? node.textContent);
   scrollTo(...at);
+  // No card of your own area lies on another, or on the title of the hand. Only
+  // a won card lies behind its character, and shows the strip below it.
+  const area = (node) => {
+    const box = node.getBoundingClientRect();
+    const won = node.matches(".won .spot");
+    const top = won ? box.bottom - Math.max(24, box.height * .175) : box.top;
+    return { node, won, left: box.left, right: box.right, top, bottom: box.bottom };
+  };
+  const mine = all("#own .spot, #own h3").map(area);
+  const overlaps = mine.flatMap((one, index) => mine.slice(index + 1).filter((two) =>
+    Math.min(one.right, two.right) - Math.max(one.left, two.left) > 4
+    && Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > 4
+    && !((one.won || two.won) && [one, two].every(({ node }) => node.closest(".champion"))),
+  ).map((two) => [one, two].map(({ node }) => node.dataset.place ?? node.textContent)));
   return {
+    overlaps,
     status: one("#status").textContent,
     message: one("#message").textContent,
     hint: one("#hint").textContent,
@@ -527,6 +542,7 @@ class Page:
         check_table(seen, self.scene, self.picked)
         check_choices(seen, self.scene, self.picked)
         check_words(seen, self.scene, self.picked)
+        expect(not seen["overlaps"], "a card of yours is covered", seen["overlaps"])
 
     def press(self, key: str) -> None:
         self.watchdog.beat()

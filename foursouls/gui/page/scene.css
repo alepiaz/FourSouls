@@ -93,7 +93,10 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap:
 #table[data-active="2"] { border-color: var(--seat2); }
 #table[data-active="3"] { border-color: var(--seat3); }
 #opponents { display: grid; gap: .75rem; }
-#own { display: flex; justify-content: space-between; gap: .75rem 2rem; }
+/* The hand stands beside your cards while both fit whole. A hand that does not
+   fit goes below them, on a line of its own, so that it never covers one. */
+#own { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 2rem; }
+#own > :last-child { max-width: 100%; margin-left: auto; }
 #shared { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 1rem 2rem; padding: .8rem 0 1rem; border-block: 1px solid var(--raised); }
 .loot-area .row, .bonus-area .row { flex-direction: column; }
 .bonus-area { --card-w: 5.4rem; }
