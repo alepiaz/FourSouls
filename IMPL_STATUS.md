@@ -546,7 +546,7 @@ The table is set like the real game, before the card images arrive. The backgrou
 
 - **Places.** The middle of the table is set like the real one. The treasure row is above the monster row, and each has its discard, its deck and then its cards. The loot deck lies above its discard, and the bonus souls are in a column beside it. The hand lies beside the items of its player.
 - **Discards.** A discard shows the card on top and how many it holds. Its details list them all. A choice that concerns a deck or its discard is still made on the deck.
-- **Keys.** A deck takes its digit after the cards of its row, so the first key never picks an unknown card.
+- **Keys.** A deck takes its digit after the cards of its row that can be chosen, so a key comes to an unknown card only after them.
 - **Cards.** A card has the proportions of the official images, 962 by 1312. Its width follows the window. In a window 1366 by 768 the table is higher than the window, so the page scrolls to the hand. A long reason or name can make a card a little higher. The colour says the family of a card.
 - **Exhausted cards.** They are turned 90 degrees clockwise and are darker. The number of the key, the souls and "can be chosen" stay upright.
 - **Souls.** The character counts them, up to the four that win. A soul is a card on the table only while it can be chosen, for example for Wizoob. The details of the character name them.

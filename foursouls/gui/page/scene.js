@@ -517,7 +517,7 @@ function numbered() {
 }
 
 // The cards that can be chosen, in the order of the page. A deck takes its digit
-// after the cards of its row, so the first key never picks an unknown card.
+// after the cards of its row that can be chosen.
 function openCards() {
   const open = [...byId("table").querySelectorAll(".open")];
   const rank = open.map((card, index) => (card.dataset.place.startsWith("pile:")
