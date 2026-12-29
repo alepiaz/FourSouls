@@ -551,6 +551,7 @@ The table is set like the real game, before the card images arrive. The backgrou
 - **Numbers.** HP, evasion, attack, cents and loot have the icons of the printed cards. The words stay in the label that a screen reader says.
 - **Details.** With a mouse or a keyboard they are a box beside the card, and on a phone they stay below the table. Those of a monster no longer repeat its name, stats and reward. They keep its shields, changes and covered cards.
 - **Motion.** A die rolls once, when it is thrown. A card moves from its old place, or from its deck. A number that changed lights up. If the system asks for less motion, only the colour changes.
+- **A fault of the page.** When its script fails after the game answered, the page says that it cannot show the game, and writes the error in the console. Before, it said that the game did not answer.
 - **Data.** `Spot` has two more fields, `look` and `numbers`, and `Seat` has `has_character`, `souls`, `goal` and `numbers`. They come from what the seat already sees. The rules, the engine and the CLI are the same as before.
 
 **Limits.** The page finds where a card was by its name, because the scene has no identity for a card. Two cards with the same name look the same, so a move can start from the other one. With many items the table is higher than the window. When two dice wait, their sentences are still one after the other. No check of a PR runs the script of the page: the [browser test](#r272-3-the-browser-test-of-the-page) runs at night.

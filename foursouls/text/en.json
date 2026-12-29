@@ -587,6 +587,7 @@
   "page.keys": "Keys: Tab moves, Enter chooses, 1–9 pick a numbered card or choice, P passes and E ends the turn while their button is there. A click or Enter shows the end of what is happening at once.",
   "page.loading": "Loading the game…",
   "page.no_answer": "The game does not answer. Is it still running?",
+  "page.broken": "The game answered, but the page cannot show it. Reload the page.",
   "page.no_cards": "none",
   "page.new_game": "New game",
   "page.no_seat": "This link does not open a seat, or the game was closed.",

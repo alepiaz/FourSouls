@@ -47,8 +47,16 @@ LOOK = """() => {
   const spot = (node) => ({
     place: node.dataset.place,
     name: node.querySelector("strong")?.textContent ?? "",
-    parts: [...node.querySelectorAll("span:not(.digit):not(.tag):not(.why)")]
-      .map((part) => part.textContent),
+    roles: node.querySelector(".roles")?.textContent ?? "",
+    facts: [...node.querySelectorAll(".facts:not(.numbers) > span")]
+      .map((fact) => fact.textContent),
+    numbers: [...node.querySelectorAll(".numbers > span")]
+      .map((number) => [number.getAttribute("class").split(" ")[0], number.textContent]),
+    souls: node.querySelector(".souls") ? [
+      node.querySelectorAll(".souls svg").length,
+      node.querySelectorAll(".souls svg.full").length,
+      node.querySelector(".souls > span").textContent] : [],
+    looks: ["exhausted", "soul"].filter((look) => node.classList.contains(look)),
     digit: Number(node.querySelector(".digit")?.textContent ?? 0),
     label: node.getAttribute("aria-label") ?? "",
     tag: node.querySelector(".tag")?.textContent ?? "",
@@ -72,8 +80,9 @@ LOOK = """() => {
       (node) => node.querySelector("[data-place]") ? "" : node.textContent),
     stack: one("#stack [data-place]") ? "" : one("#stack").textContent,
     back: all("#choices button:not([data-offer])").map((node) => node.textContent),
-    fixed: all("#fixed button").map(
-      (node) => [node.dataset.kind, node.disabled, node.textContent]),
+    fixed: all("#fixed button").map((node) => [
+      node.dataset.kind, node.disabled,
+      ...[...node.children].map((part) => part.textContent)]),
     passNote: one("#pass-note").hidden ? "" : one("#pass-note").textContent,
     story: all("#happened li").map((node) => node.textContent),
     notes: all("#notes li").map((node) => node.textContent),
@@ -105,21 +114,102 @@ def expect(holds: object, what: str, *seen: object) -> None:
 
 
 def spots_of(scene: dict) -> list[dict]:
-    """Return every place that the table draws, without the chairs of the players."""
+    """Return everything with a place, without the chairs of the players."""
     spots = [card for player in scene["players"] for card in player["cards"]]
     for zone in ("hand", "monsters", "shop", "piles", "others", "stack"):
         spots += scene[zone]
     return spots
 
 
-def headings_of(scene: dict) -> list[str]:
-    rows = [
-        TEXTS["page.row_player_cards"] for seat in scene["players"] if not seat["you"]
+def offered_at(scene: dict, picked: str, place: str) -> bool:
+    if picked:
+        return any(o["at"] == picked and o["to"] == place for o in scene["offers"])
+    return any(o["at"] == place for o in scene["offers"])
+
+
+def cards_of(scene: dict, picked: str, player: dict) -> list[dict]:
+    """Return the cards of a player on the table: a soul only if it can be chosen."""
+    return [
+        card
+        for card in player["cards"]
+        if card["look"] != "soul" or offered_at(scene, picked, card["place"])
     ]
-    rows += [TEXTS[f"page.row_{row}"] for row in ("monsters", "shop", "decks")]
+
+
+def rows_of(scene: dict, picked: str) -> list[tuple[dict | None, str, list, str]]:
+    """Return the rows of the table in order: chair, title, cards, words if empty."""
+    empty = TEXTS["page.no_cards"]
+    piles = {spot["place"]: spot for spot in scene["piles"]}
+    others = [player for player in scene["players"] if not player["you"]]
+    own = next(player for player in scene["players"] if player["you"])
+
+    def seat(player: dict, title: str) -> tuple:
+        return (player, TEXTS[title], cards_of(scene, picked, player), empty)
+
+    def shared(title: str, cards: list, deck: str) -> tuple:
+        pile = [piles[deck]] if deck in piles else []
+        return (None, TEXTS[title], [*cards, *pile], empty)
+
+    rows = [seat(player, "page.row_player_cards") for player in others]
+    rows.append(shared("page.row_monsters", scene["monsters"], "pile:monster"))
+    rows.append(shared("page.row_shop", scene["shop"], "pile:treasure"))
+    rows.append(shared("page.row_loot", [], "pile:loot"))
     if scene["others"]:
-        rows.append(TEXTS["page.row_other_cards"])
-    return [*rows, TEXTS["page.row_hand"], TEXTS["page.row_own_cards"]]
+        rows.append((None, TEXTS["page.row_other_cards"], scene["others"], empty))
+    rows.append(seat(own, "page.row_own_cards"))
+    hand = TEXTS["page.hand_empty"]
+    return [*rows, (None, TEXTS["page.row_hand"], scene["hand"], hand)]
+
+
+def face_of(spot: dict) -> dict:
+    """Return what a card or a chair must show."""
+    numbers = [[n["kind"], n["value"]] for n in spot["numbers"]]
+    souls = spot.get("goal")
+    return {
+        "name": spot["name"],
+        "roles": spot.get("roles", ""),
+        "facts": spot["note"].split(", ") if spot["note"] and not numbers else [],
+        "numbers": numbers,
+        "souls": [souls, min(spot["souls"], souls), str(spot["souls"])]
+        if souls
+        else [],
+        "looks": [spot["look"]] if spot["look"] else [],
+        "why": spot["why"],
+    }
+
+
+def table_of(scene: dict, picked: str) -> list[tuple[str, dict, list[str]]]:
+    """Return each place in the order of the page, its face and what is read."""
+    table = []
+    for player, _, cards, _ in rows_of(scene, picked):
+        if player:
+            name = player["name"]
+            if player["you"]:
+                name = TEXTS["page.you"].format(name=name)
+            note = ". ".join(filter(None, (player["roles"], player["stats"])))
+            counted = {"souls": player["souls"], "goal": player["goal"]}
+            chair = {
+                "name": name,
+                "roles": player["roles"],
+                "note": note,
+                "numbers": player["numbers"],
+                "look": "",
+                "why": "",
+                **({} if player["has_character"] else counted),
+            }
+            table.append((player["place"], chair))
+            if player["has_character"] and cards:
+                cards = [{**cards[0], **counted}, *cards[1:]]
+        table += [(card["place"], card) for card in cards]
+    table += [(entry["place"], entry) for entry in scene["stack"]]
+    drawn = []
+    for place, spot in table:
+        read = [spot["name"], spot["note"], spot["why"]]
+        if spot.get("goal"):
+            counted = {"n": spot["souls"], "goal": spot["goal"]}
+            read.append(TEXTS["page.souls"].format(**counted))
+        drawn.append((place, face_of(spot), read))
+    return drawn
 
 
 def open_places(scene: dict, picked: str) -> dict[str, str]:
@@ -134,35 +224,20 @@ def open_places(scene: dict, picked: str) -> dict[str, str]:
 
 def check_table(seen: dict, scene: dict, picked: str) -> None:
     drawn = {spot["place"]: spot for spot in seen["spots"]}
-    wanted = spots_of(scene)
-    chairs = {player["place"]: player for player in scene["players"]}
+    wanted = table_of(scene, picked)
+    places = [spot["place"] for spot in seen["spots"]]
     expect(
-        sorted(drawn) == sorted([*chairs, *(spot["place"] for spot in wanted)]),
-        "the table has other places than the scene",
-        sorted(drawn),
+        places == [place for place, _, _ in wanted],
+        "the table has other places than the scene, or in another order",
+        places,
     )
-    for spot in wanted:
-        shown = drawn[spot["place"]]
-        expect(shown["name"] == spot["name"], "a card has another name", shown, spot)
-        note = [spot["note"]] if spot["note"] else []
-        expect(shown["parts"] == note, "a card has another note", shown, spot)
-        expect(shown["why"] == spot["why"], "a card has another reason", shown, spot)
-        read = (spot["name"], spot["note"], spot["why"])
+    for place, face, read in wanted:
+        shown = drawn[place]
+        for part, value in face.items():
+            expect(shown[part] == value, f"a card shows other {part}", shown, value)
         expect(
             all(words in shown["label"] for words in read),
             "a screen reader is told less than the card shows",
-            shown,
-        )
-    for place, player in chairs.items():
-        shown = drawn[place]
-        expect(player["name"] in shown["name"], "a player is not named", shown)
-        words = " ".join(shown["parts"])
-        expect(player["stats"] in words, "a player has no numbers", shown, player)
-        expect(player["roles"] in words, "a player has no role", shown, player)
-        read = (player["name"], player["stats"], player["roles"])
-        expect(
-            all(words in shown["label"] for words in read),
-            "a screen reader is told less than the player shows",
             shown,
         )
     marked = open_places(scene, picked)
@@ -178,22 +253,11 @@ def check_table(seen: dict, scene: dict, picked: str) -> None:
             "a screen reader is not told that it can be chosen",
             shown,
         )
-    expect(
-        seen["headings"] == headings_of(scene), "a row has no title", seen["headings"]
-    )
-    empty = TEXTS["page.no_cards"]
-    rows = [
-        "" if player["cards"] else empty
-        for player in scene["players"]
-        if not player["you"]
-    ]
-    rows += ["" if scene[zone] else empty for zone in ("monsters", "shop", "piles")]
-    rows += [""] if scene["others"] else []
-    rows.append("" if scene["hand"] else TEXTS["page.hand_empty"])
-    rows += [
-        "" if player["cards"] else empty for player in scene["players"] if player["you"]
-    ]
-    expect(seen["rows"] == rows, "an empty row does not say so", seen["rows"], rows)
+    rows = rows_of(scene, picked)
+    titles = [title for _, title, _, _ in rows]
+    expect(seen["headings"] == titles, "a row has another title", seen["headings"])
+    empty = ["" if cards else words for _, _, cards, words in rows]
+    expect(seen["rows"] == empty, "an empty row does not say so", seen["rows"], empty)
     stack = "" if scene["stack"] else TEXTS["page.stack_empty"]
     expect(seen["stack"] == stack, "the empty stack does not say so", seen["stack"])
 
@@ -246,10 +310,10 @@ def check_choices(seen: dict, scene: dict, picked: str) -> None:
         seen["fixed"],
         sorted(by_kind),
     )
-    for kind, _, words in seen["fixed"]:
+    for kind, _, *words in seen["fixed"]:
         said = by_kind[kind]["text"] if kind in by_kind else TEXTS["page.end_turn"]
         expect(
-            words == f"{FIXED[kind].upper()} · {said}",
+            words == [FIXED[kind].upper(), said],
             "a fixed button has another text",
             words,
             said,

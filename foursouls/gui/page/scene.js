@@ -93,8 +93,9 @@ async function start(event) {
   event.preventDefault();
   if (busy) return;
   busy = true;
+  let answer;
   try {
-    const answer = await ask("start", {
+    answer = await ask("start", {
       name: byId("name").value,
       seed: byId("seed").value,
       deck: byId("deck").value,
@@ -103,7 +104,8 @@ async function start(event) {
     byId("message").textContent = answer.refused ? say("page.refused") : "";
     show(answer.scene);
   } catch (error) {
-    byId("message").textContent = say(error.status === 400 ? "page.start_refused" : "page.no_answer");
+    if (answer) showBroken(error);
+    else byId("message").textContent = say(error.status === 400 ? "page.start_refused" : "page.no_answer");
   } finally {
     busy = false;
   }
@@ -112,19 +114,27 @@ async function start(event) {
 async function send(offer) {
   if (busy) return;
   busy = true;
+  let answer;
   try {
-    const answer = await ask("act", { revision: scene.revision, number: offer.number });
+    answer = await ask("act", { revision: scene.revision, number: offer.number });
     byId("message").textContent = answer.refused
       ? say("page.refused")
       : "";
     // The table before the choice stays until its story is told.
     if (!answer.refused) await tellStory(answer.scene.happened);
     show(answer.scene);
-  } catch {
-    byId("message").textContent = say("page.no_answer");
+  } catch (error) {
+    if (answer) showBroken(error);
+    else byId("message").textContent = say("page.no_answer");
   } finally {
     busy = false;
   }
+}
+
+// The game did answer, so the fault is in this script.
+function showBroken(error) {
+  console.error(error);
+  byId("message").textContent = say("page.broken");
 }
 
 // Offers that start at a place, or that end there once a card is picked.
@@ -599,6 +609,11 @@ async function refresh() {
   show(next);
 }
 
-addEventListener("scroll", stopReading, { passive: true });
+// Tab scrolls to a card that is out of sight: its box follows it.
+addEventListener("scroll", () => {
+  const card = document.activeElement;
+  if (card?.matches(".spot:focus-visible")) readBeside(card);
+  else stopReading();
+}, { passive: true });
 refresh();
 setInterval(refresh, 1000);

@@ -215,22 +215,26 @@ followed by `N` in three digits, and it also decides every choice.
 It compares each request of the page with the choice that it made: the name, seed, deck and
 character of the start, then the revision and the number of the action. After each answer,
 and after a card is picked or put back, it compares the page with what the server sent: the
-cards and their notes, what a screen reader is told of them (except where a card is), what
-can be chosen and its digit, the buttons and their texts, End turn and Pass, the dice, the
-empty rows, the story, the status, the hint, the warning and the end screen. It compares the
+places of the table and their order, the name of each card, its roles, its facts or numbers,
+its souls, whether it is turned or is a soul, and why it cannot be used. It also compares
+what a screen reader is told of a card (except where it is), what can be chosen and its
+digit, the buttons and their texts, End turn and Pass, the dice, the titles and empty rows,
+the story, the status, the hint, the warning and the end screen. It compares the
 card details of each card that Tab passes. It also looks for `undefined`, `null` and
 unfilled `{...}`, and the revision must move at every choice. It waits for the page, never
 for a fixed time. A page that does not answer at all for 90 seconds ends the run.
 
-It does not look at colours or layout, it never clicks with a mouse, and it does not compare
-the fixed titles and the line of keys. It lets a story run only until its first line, then
+It does not look at colours, sizes, the drawing of the icons, the animations or where the box
+of the card details is, it never clicks with a mouse, and it does not compare the headings
+beside the table and the line of keys. It lets a story run only until its first line, then
 shows the rest at once. It runs one browser on one system.
 
 A failure prints the reason, the last choice, the console errors, the text of the page and
 the command that repeats that game. The artifact `night-page` holds the same text and a
-screenshot, `failure.png`. A page that does not answer gives no text and no screenshot. The
-page catches an error of its script after a choice, so "The game does not answer" in the
-reason usually means a broken [scene.js](foursouls/gui/page/scene.js), not a stopped program.
+screenshot, `failure.png`. A page that does not answer gives no text and no screenshot. An
+error of [scene.js](foursouls/gui/page/scene.js) after a choice is in the console errors, and
+the page says that it cannot show the game. "The game does not answer" means that no answer
+came from the program.
 
 To run it on your computer:
 

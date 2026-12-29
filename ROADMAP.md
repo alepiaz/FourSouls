@@ -628,7 +628,6 @@ Items kept from earlier reviews. None blocks NOW. Display and test items can joi
 | R17.3 | The label scan matches only `(slot N`, `[slot N`, `slot 0` and `#N`. Extend it or narrow the claim. Its sample also predates the "added" damage wording ([test](tests/acceptance/test_viewer_cli.py)). |
 | R17.3 | Debug shows no physical copy ID for a source that has left the board ([render.py](foursouls/cli/render.py)). |
 | R17.3 | The CLI text can say "A roll was cancelled" without naming its owner. It happens when the attacker falls to 0 HP with the attack roll on the stack and the roll is cancelled after the next choice. Rare, with or without bots ([app.py](foursouls/cli/app.py)). |
-| R27.2 + R27.3 | When the script of the page fails after a click, the page says "The game does not answer. Is it still running?", although the game did answer ([scene.js](foursouls/gui/page/scene.js)). Fix it with the table PR, which opens that file. Found with the [browser test](IMPL_STATUS.md#r272-3-the-browser-test-of-the-page). |
 | R17.3 | The CLI still says "decline" for every refusal, "provisional miss" for a roll, and technical lines such as "pushed to stack". The page has sentences for all of them ([story.py](foursouls/gui/story.py), [choices.py](foursouls/gui/choices.py)). |
 | R17.3 | The combat preview does not show when a shield expires. |
 | R17.3 | Two people with the same name stop the CLI setup with an error, instead of a new question ([app.py](foursouls/cli/app.py)). |
