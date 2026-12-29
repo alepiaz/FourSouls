@@ -75,7 +75,7 @@ LOOK = """() => {
     lamp: !!node.querySelector(".lamp"),
     token: !!node.querySelector(".turn-token"),
     roles: text(node, ".who p"),
-    coins: [node.querySelectorAll(".coin-pile i").length, text(node, ".coins b")],
+    coins: [node.querySelectorAll(".coin-pile .coin").length, text(node, ".coins b")],
     total: [text(node, ".total b"), text(node, ".total .unseen")],
   });
   const held = (node) => [
@@ -104,7 +104,7 @@ LOOK = """() => {
   document.getAnimations().forEach((animation) => animation.finish());
   const at = [scrollX, scrollY];
   const covered = all(
-    "#table .spot .digit, #table .numbers b, #table [data-count] b, #table .won .spot",
+    "#table .spot .digit, #table .numbers b, #table [data-count]:not(.unseen) b, #table .won .spot",
   ).filter(hidden).map((node) => node.closest("[data-place], .seat-box, .row, div")
     ?.dataset?.place ?? node.className ?? node.textContent);
   scrollTo(...at);

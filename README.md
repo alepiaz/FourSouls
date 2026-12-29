@@ -97,7 +97,7 @@ The cards are drawn as text. To see their images, name a folder that holds them:
 python -m foursouls.gui --images FOLDER
 ```
 
-The game has no images and never downloads any. The folder needs a file `manifest.csv` with a column `id`, such as `b2-jawbone`, and a column `percorso`, the path of the image from the folder. The images are PNG, JPEG or WebP files. The backs of the decks are `back-loot`, `back-treasure` and `back-monster`. A card without an image stays in the game on a blank card with its name, and the program lists these cards when it starts. [Which cards have an ID](IMPL_STATUS.md#r272-3-the-card-images-in-the-page)
+The game has no images and never downloads any. The folder needs a file `manifest.csv` with a column `id`, such as `b2-jawbone`, and a column `percorso`, the path of the image from the folder. The images are PNG, JPEG or WebP files. The backs of the decks are `back-loot`, `back-treasure` and `back-monster`. A card without an image stays in the game on a blank card with its name, and the program lists these cards when it starts. The folder may also hold a font for the numbers written on the cards, as `font/numbers.ttf`. It is not part of the project, and without it the page uses a font of your system. [Which cards have an ID](IMPL_STATUS.md#r272-3-the-card-images-in-the-page)
 
 The game is not saved. You can close the page and open its link again, but Ctrl+C in the terminal ends the game. `--seed N` fills in the seed of the first game. `--two-people` gives one link for each seat instead of the bot, with the demo deck and without the start screen. Each link shows the hand of its seat. [How it works](IMPL_STATUS.md#r273-5-whole-game-in-the-page)
 

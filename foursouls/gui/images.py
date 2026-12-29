@@ -17,6 +17,7 @@ from foursouls.model.refs import CardId
 from foursouls.profiles import PLAYABLE, get_profile
 
 MANIFEST = "manifest.csv"
+FONT = "font/numbers.ttf"  # optional: the numbers on the cards are written with it
 BLANK = "blank.svg"  # a file of the page, for a card without an image
 BACKS = ("back-loot", "back-treasure", "back-monster")  # the decks of the table
 IDS = re.compile(r"(b2|back)-\w+")  # any other file is not an image of a card
@@ -44,6 +45,9 @@ OTHER_EDITIONS = {
 }
 
 
+_FONT_STARTS = (b"\x00\x01\x00\x00", b"OTTO", b"true")
+
+
 class ImagesError(Exception):
     """A folder or a manifest that cannot be used. The message is for the player."""
 
@@ -60,8 +64,11 @@ def printed_id(card_id: CardId | None) -> str:
 class CardImages:
     """The images of one folder, by ID. Without a folder every card is a text."""
 
-    def __init__(self, files: Mapping[str, Path] | None = None) -> None:
+    def __init__(
+        self, files: Mapping[str, Path] | None = None, font: Path | None = None
+    ) -> None:
         self._files = files
+        self._font = font
 
     def fit(self, screen: object) -> object:
         """Turn each ``image`` of a screen from an ID to an address of the page."""
@@ -91,6 +98,20 @@ class CardImages:
         kind = _kind(content)
         return (content, kind) if kind else None
 
+    @property
+    def has_font(self) -> bool:
+        return self._font is not None
+
+    def read_font(self) -> bytes | None:
+        """Return the font of the folder, or None if there is none."""
+        if self._font is None:
+            return None
+        try:
+            content = self._font.read_bytes()
+        except OSError:  # taken away after the start
+            return None
+        return content if content.startswith(_FONT_STARTS) else None
+
     def missing(self) -> list[str]:
         """Name the cards that a person can meet, and the decks, without an image."""
         cards = {c for deck in PLAYABLE for c in get_profile(deck).designs()}
@@ -110,7 +131,24 @@ def find_images(folder: Path) -> CardImages:
     manifest = root / MANIFEST
     if not manifest.is_file():
         raise ImagesError(f"{folder} has no {MANIFEST} with an id and a percorso")
-    return CardImages(_checked(root, _listed(manifest)))
+    return CardImages(_checked(root, _listed(manifest)), _font(root))
+
+
+def _font(root: Path) -> Path | None:
+    """Take the one font of a folder. A link may not lead out of the folder."""
+    try:
+        path = (root / FONT).resolve()
+        if not path.is_relative_to(root):
+            raise ImagesError(f"{FONT} is outside the folder")
+        if not path.is_file():
+            return None
+        with path.open("rb") as file:
+            start = file.read(4)
+    except OSError as error:
+        raise ImagesError(f"{FONT} cannot be read: {error}") from None
+    if start not in _FONT_STARTS:
+        raise ImagesError(f"{FONT} is not a TrueType or OpenType font")
+    return path
 
 
 def _listed(manifest: Path) -> list[tuple[str, str]]:

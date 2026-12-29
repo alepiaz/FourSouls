@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass, replace
 
 from foursouls.cards.bonus_souls import BONUS_SOUL_REGISTRY
 from foursouls.cards.loot import allows_roll_target, cancellation_scope
+from foursouls.cards.monsters import prints_one_soul
 from foursouls.cards.treasures import TREASURE_REGISTRY
 from foursouls.cli.render import (
     card_status,
@@ -83,6 +84,7 @@ class Stat:
     kind: str  # "hp", "dice" or "attack"
     value: str
     low: bool = False  # HP below its maximum
+    kept: bool = False  # the printed "+" beside the die still holds
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +103,7 @@ class Spot:
     counters: tuple[tuple[str, int], ...] = ()
     worth: int = 0  # the souls that a won soul counts for
     size: int = 0  # the cards of a deck or a discard, drawn as its depth
+    ghost: bool = False  # its print has the symbol of one soul, to copy
 
 
 @dataclass(frozen=True, slots=True)
@@ -309,6 +312,8 @@ def _card(view: Observation, place: str, card: CardView) -> Spot:
         image=_face(card),
         face=words,
         counters=card.counters,
+        ghost=prints_one_soul(card.ref.card_id)
+        or card.ref.card_id in BONUS_SOUL_REGISTRY,
     )
 
 
@@ -408,10 +413,24 @@ def _monster(view: Observation, monster: MonsterView) -> Spot:
     )
     numbers = (
         Stat("hp", str(monster.hp), monster.hp < monster.max_hp),
-        Stat("dice", _die_mark(monster)),
+        _hit_roll(monster),
         Stat("attack", str(monster.attack + monster.attack_bonus or NONE_MARK)),
     )
-    return Spot(place, monster.card.name, note, details, numbers=numbers, image=face)
+    return Spot(
+        place,
+        monster.card.name,
+        note,
+        details,
+        numbers=numbers,
+        image=face,
+        ghost=prints_one_soul(monster.card.ref.card_id),
+    )
+
+
+def _hit_roll(monster: MonsterView) -> Stat:
+    """The roll that hits. A card prints a "+" under 6, and then it can stay."""
+    mark = _die_mark(monster)
+    return Stat("dice", mark, kept=mark.endswith("+") and 0 < monster.evade < 6)
 
 
 def _die_mark(monster: MonsterView) -> str:

@@ -139,10 +139,18 @@ def test_the_hand_limit_on_the_table_is_the_one_of_the_engine(limits):  # noqa: 
 
 
 @pytest.mark.parametrize(
-    ("monster", "die", "attack"),
-    [("STONEY", "Ø", "Ø"), ("LITTLE_HORN", "6", "1")],
+    ("monster", "die", "attack", "kept", "ghost"),
+    [
+        ("STONEY", "Ø", "Ø", False, False),
+        ("LITTLE_HORN", "6", "1", False, True),
+        ("MONSTRO", "4+", "1", True, True),
+        ("CLOTTY", "3+", "1", True, False),  # no soul
+    ],
 )
-def test_a_die_is_written_as_the_card_prints_it(monkeypatch, monster, die, attack):
+def test_a_die_and_a_soul_symbol_are_as_the_card_prints_them(
+    monkeypatch, monster, die, attack, kept, ghost
+):
     game = combat_setup(monkeypatch, [6], monster=CardId(monster))
     (spot,) = draw(game.observe(game.acting_seat), 1).monsters
     assert [number.value for number in spot.numbers[1:]] == [die, attack]
+    assert (spot.numbers[1].kept, spot.ghost) == (kept, ghost)

@@ -219,18 +219,38 @@ function icon(shape, className) {
   return drawing;
 }
 
-// The current numbers, each with the icon that the cards print. On an image they
-// lie on the printed box, which would otherwise show the numbers of the card.
-function numbersOf(list) {
+// The current numbers. A drawn card has each with the icon that the cards print.
+// On an image each one lies on the printed number, on paper copied from the card.
+function numbersOf(list, image) {
   const box = make("span", "", "facts");
   box.classList.add("numbers");
   box.classList.toggle("fight", list.some(({ kind }) => kind === "dice"));
-  box.append(...list.map(({ kind, value, low }) => {
-    const number = make("span", "", low ? `${kind} low` : kind);
-    number.append(icon(ICONS[kind], ""), make("b", value));
+  if (image) box.style.setProperty("--art", artOf(image));
+  box.append(...list.map(({ kind, value, low, kept }) => {
+    const number = make("span", "", kind);
+    number.classList.toggle("low", Boolean(low));
+    number.classList.toggle("kept", Boolean(kept));
+    const written = make("b", image && kept ? value.slice(0, -1) : value);
+    if (image && kept) written.append(make("span", value.slice(-1), "unseen"));
+    number.append(icon(ICONS[kind], ""), written);
     return number;
   }));
   return box;
+}
+
+function artOf(image) {
+  return ["url(", image, ")"].join("");
+}
+
+// The symbol of a soul: copied from a card in sight that prints it, or else ours.
+function soulSymbol(className) {
+  const printed = [...scene.players.flatMap((player) => player.cards), ...scene.monsters]
+    .find((spot) => spot.ghost && spot.image && spot.image !== BLANK);
+  if (!printed) return icon(ICONS.soul, className);
+  const copy = make("span", "", className);
+  copy.classList.add("printed");
+  copy.style.setProperty("--art", artOf(printed.image));
+  return copy;
 }
 
 // The name of the card is beside it, for a screen reader too.
@@ -250,7 +270,8 @@ function enlarge(spot) {
   if (box.hidden) return;
   byId("enlarged").src = spot.image;
   box.dataset.card = cardOf(spot);
-  byId("large-numbers").replaceChildren(...(spot.numbers?.length ? [numbersOf(spot.numbers)] : []));
+  const numbers = spot.numbers?.length ? [numbersOf(spot.numbers, spot.image)] : [];
+  byId("large-numbers").replaceChildren(...numbers);
 }
 
 function cardOf(spot) {
@@ -285,10 +306,10 @@ function spotButton(spot, where) {
     button.append(words);
   }
   if (spot.worth && !pictured) {
-    button.append(icon(ICONS.soul, "symbol"));
+    button.append(soulSymbol("symbol"));
     if (spot.worth > 1) button.append(make("span", say("page.worth", { n: spot.worth }), "worth"));
   }
-  if (spot.numbers?.length) button.append(numbersOf(spot.numbers));
+  if (spot.numbers?.length) button.append(numbersOf(spot.numbers, pictured ? spot.image : ""));
   for (const [name, count] of spot.counters ?? []) {
     const token = make("span", count, "counter");
     token.title = name;
@@ -380,33 +401,72 @@ function held(player) {
   return box;
 }
 
+function drawn(tag, className, values) {
+  const node = document.createElementNS(SVG, tag);
+  if (className) node.setAttribute("class", className);
+  for (const [name, value] of Object.entries(values)) node.setAttribute(name, value);
+  return node;
+}
+
+// How far each coin of a pile lies from its middle: uneven, and always the same.
+const SHIFTS = [0, 1.6, -1, .8, -1.7, .3, -.5];
+
+// Seen a little from above, each coin lies on the one below it: the later one is
+// drawn over the earlier one.
+function coinPile(count) {
+  const step = 3.4;
+  const height = 14 + Math.max(0, count - 1) * step;
+  const pile = drawn("svg", "coin-pile", { width: 28, height, viewBox: [0, 0, 28, height].join(" ") });
+  pile.setAttribute("aria-hidden", "true");
+  if (!count) return pile;
+  pile.append(drawn("ellipse", "shade", { cx: 15, cy: height - 4.5, rx: 12.5, ry: 4 }));
+  for (let n = 0; n < count; n += 1) {
+    const x = 14 + SHIFTS[n % SHIFTS.length];
+    const y = height - 8 - n * step;
+    const coin = drawn("g", "coin", {});
+    coin.append(
+      drawn("path", "edge", { d: `M${x - 11},${y}v3.2a11,4.6,0,0,0,22,0v-3.2z` }),
+      drawn("path", "gleam", { d: `M${x - 7},${y + 4}v2.6` }),
+      drawn("ellipse", "top", { cx: x, cy: y, rx: 11, ry: 4.6 }),
+      drawn("ellipse", "rim", { cx: x, cy: y, rx: 7.4, ry: 2.7 }),
+    );
+    pile.append(coin);
+  }
+  return pile;
+}
+
 // A pile of coins as high as the player is rich, with the number beside it.
 function coins(player) {
   const box = tally(`cents:${player.name}`, "coins");
-  const pile = make("span", "", "coin-pile");
-  pile.setAttribute("aria-hidden", "true");
-  for (let n = 0; n < Math.min(player.cents, 16); n += 1) pile.append(make("i"));
-  box.append(pile, make("b", say("page.cents", { n: player.cents })));
+  box.append(coinPile(Math.min(player.cents, 16)), make("b", say("page.cents", { n: player.cents })));
   return box;
 }
 
-// The souls stick out from under the lower right corner of the character, below
-// their total. They take no height of their own, so the table stays in the window.
-function soulsOf(player, souls) {
-  const box = make("div", "", "won");
+// The won cards lie behind the character, each a little lower than the one before,
+// so that the bottom strip of each shows. Without a soul they take no room.
+function soulsOf(souls, where) {
+  const fan = make("div", "", "won");
+  fan.append(...souls.map((soul, index) => {
+    const card = spotButton(soul, where);
+    card.style.zIndex = 8 - index;
+    return card;
+  }));
+  return fan;
+}
+
+// The total of souls stands beside them. A screen reader hears it also at zero.
+function soulTotal(player) {
   const count = tally(`souls:${player.name}`, "total");
   const number = make("b", player.souls);
   number.setAttribute("aria-hidden", "true");
   const said = say("page.souls", { n: player.souls, goal: player.goal });
-  count.append(icon(ICONS.soul, ""), number, make("span", said, "unseen"));
-  const fan = make("div", "", "fan");
-  fan.append(...souls.map((soul, index) => {
-    const card = spotButton(soul, say("page.where_soul", { name: player.name }));
-    card.style.zIndex = 8 - index; // each shows its right side from under the one before
-    return card;
-  }));
-  box.append(count, fan);
-  return box;
+  const spoken = make("span", said, "unseen");
+  if (player.souls) count.append(soulSymbol("symbol"), number, spoken);
+  else {
+    count.classList.add("unseen");
+    count.append(number, spoken);
+  }
+  return count;
 }
 
 // Who sits here: the name, a flag for the owner of the turn, a light on who must act.
@@ -433,10 +493,11 @@ function seatBox(player) {
   box.setAttribute("role", "group");
   box.setAttribute("aria-label", name);
   const champion = make("div", "", "champion");
-  champion.append(
-    spotButton(character, say("page.where_character", { name: player.name })),
-    soulsOf(player, rest.filter((card) => card.worth)),
-  );
+  const lead = make("div", "", "lead");
+  const souls = rest.filter((card) => card.worth);
+  lead.append(spotButton(character, say("page.where_character", { name: player.name })));
+  if (souls.length) lead.append(soulsOf(souls, say("page.where_soul", { name: player.name })));
+  champion.append(lead, soulTotal(player));
   const title = say(player.you ? "page.row_own_cards" : "page.row_player_cards");
   const items = make("div", "", "row");
   items.classList.add("gear");
