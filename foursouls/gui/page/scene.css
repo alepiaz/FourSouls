@@ -140,9 +140,10 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap:
 
 /* With an image, the card shows it whole. What changes during the game lies on it,
    and the name stays for a screen reader. A blank card shows its name instead. */
-.spot > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
-.spot:is(.pictured, .blank) { padding: .4rem; border: 0; outline: 0; background: #1d1a16; }
-.spot:is(.pictured, .blank) > :not(img, .digit, .tag, .souls) { position: relative; }
+.spot { isolation: isolate; }
+.spot > img { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.spot:is(.pictured, .blank) { padding: .4rem; border: 0; background: #1d1a16; }
+.spot:is(.pictured, .blank):not(:focus-visible) { outline: 0; }
 .spot.pictured strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .spot.blank strong { padding: .3rem; color: var(--ink); }
 .spot:is(.pictured, .blank) :is(.facts, .facts.numbers, .why) { padding: .1rem .35rem; color: var(--text); background: rgb(18 20 23 / .86); border-radius: 5px; }
@@ -152,9 +153,10 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap:
 .spot:is(.pictured, .blank) .facts:not(.numbers) { font-size: .72rem; line-height: 1.25; }
 .spot:is(.pictured, .blank) .facts.numbers { gap: .1rem .45rem; font-size: .95rem; }
 .spot:is(.pictured, .blank) .numbers svg { width: .9rem; height: .9rem; }
-.spot.pictured > .souls { position: relative; padding: .15rem .3rem; color: var(--text); background: rgb(18 20 23 / .86); border-radius: 5px; --ghost: #8fdcd6; }
+.spot:is(.pictured, .blank) > .souls { padding: .15rem .3rem; color: var(--text); background: rgb(18 20 23 / .86); border-radius: 5px; --ghost: #8fdcd6; }
+.spot.pictured:not(.exhausted) > .souls { margin-top: 1.4rem; } /* below the digit */
 .spot.exhausted > img { filter: brightness(.6); }
-#enlarged { display: block; height: min(24rem, 52dvh); max-width: 100%; margin: 0 auto .7rem; aspect-ratio: var(--card-ratio); border-radius: 10px; }
+#enlarged { height: min(24rem, 52dvh); max-width: 100%; margin: 0 auto .7rem; aspect-ratio: var(--card-ratio); border-radius: 10px; }
 
 /* Players */
 .spot.seat { width: 100%; aspect-ratio: auto; color: var(--text); background: var(--panel); border: 1px solid var(--line); }
@@ -218,6 +220,10 @@ aside section + section { padding-top: 1.1rem; border-top: 1px solid var(--raise
   aside #reading { position: fixed; z-index: 3; top: 0; left: 0; width: 20rem; padding: .9rem 1rem; background: var(--ground); border: 1px solid var(--quiet); border-radius: 10px; box-shadow: 0 14px 34px rgb(0 0 0 / .65); opacity: 0; pointer-events: none; }
   aside #reading.shown { opacity: 1; transition: opacity .12s .15s; }
   #reading h2 { display: none; }
+  /* In a low window the image gives way to the text. */
+  aside #reading { display: flex; flex-direction: column; max-height: calc(100dvh - 1rem); }
+  #reading #enlarged { flex: 0 1 auto; min-height: 6rem; align-self: center; }
+  #reading #details { flex: none; }
   #reading #details { max-height: none; overflow: visible; }
 }
 

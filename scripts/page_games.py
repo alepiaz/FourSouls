@@ -96,6 +96,14 @@ LOOK = """() => {
     notes: all("#notes li").map((node) => node.textContent),
     ending: one("#ending").hidden
       ? null : [one("#outcome").textContent, one("#ending-note").textContent],
+    covered: all(".spot .digit, .spot .souls > span").filter((node) => {
+      const box = node.getBoundingClientRect();
+      const there = document.elementsFromPoint(
+        box.x + box.width / 2, box.y + box.height / 2);
+      const spot = node.closest(".spot"); // another card may fly over this one
+      return there.slice(0, Math.max(there.indexOf(node), 0))
+        .some((above) => above.closest(".spot") === spot && above.matches("img, .digit"));
+    }).map((node) => node.closest(".spot").dataset.place),
     broken: [...document.images].filter((image) => image.complete
       && image.getAttribute("src") && !image.naturalWidth).map((image) => image.src),
     words: document.body.innerText + " " + all("[aria-label], [title]")
@@ -352,6 +360,9 @@ def check_choices(seen: dict, scene: dict, picked: str) -> None:
 
 def check_words(seen: dict, scene: dict, picked: str) -> None:
     expect(not seen["broken"], "an image is not drawn", seen["broken"])
+    expect(
+        not seen["covered"], "something hides a digit or a soul number", seen["covered"]
+    )
     broken = BROKEN_TEXT.search(seen["words"])
     if broken:
         around = seen["words"][max(broken.start() - 60, 0) : broken.end() + 60]
@@ -467,10 +478,12 @@ class Page:
           !!document.activeElement?.matches(wanted),
           document.activeElement?.dataset?.place ?? "",
           document.querySelector("#details")?.textContent ?? "",
+          getComputedStyle(document.activeElement).outlineStyle,
         ]"""
         for _ in range(300):
-            found, place, details = self.page.evaluate(at, selector)
+            found, place, details, ring = self.page.evaluate(at, selector)
             if place:
+                expect(ring != "none", "the card with the focus has no mark", place)
                 wanted = details_of(self.scene, place)
                 expect(details == wanted, "the card details are wrong", place, details)
             if found:

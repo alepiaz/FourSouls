@@ -236,6 +236,7 @@ function picture(address) {
   const image = make("img");
   image.alt = "";
   image.decoding = "sync"; // or a card drawn again would blink
+  image.draggable = false; // or a click that moves a little would be lost
   image.src = address;
   return image;
 }

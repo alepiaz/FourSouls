@@ -219,12 +219,12 @@ character of the start, then the revision and the number of the action. After ea
 and after a card is picked or put back, it compares the page with what the server sent: the
 places of the table and their order, the name of each card, its roles, its facts or numbers,
 its souls, whether it is turned or is a soul, its image, and why it cannot be used. No image
-may fail to load. It also compares
+may fail to load, and nothing may hide the digit or the soul number of a card. It also compares
 what a screen reader is told of a card (except where it is), what can be chosen and its
 digit, the buttons and their texts, End turn and Pass, the dice, the titles and empty rows,
 the story, the status, the hint, the warning and the end screen. It compares the
-card details of each card that Tab passes. It also looks for `undefined`, `null` and
-unfilled `{...}`, and the revision must move at every choice. It waits for the page, never
+card details of each card that Tab passes, which must also have a mark of the focus. It also
+looks for `undefined`, `null` and unfilled `{...}`, and the revision must move at every choice. It waits for the page, never
 for a fixed time. A page that does not answer at all for 90 seconds ends the run.
 
 It does not look at colours, sizes, the drawing of the icons, the animations or where the box
