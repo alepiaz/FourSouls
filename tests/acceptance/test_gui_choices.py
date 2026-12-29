@@ -688,7 +688,8 @@ def test_the_named_triggers_are_those_of_the_final_die(monkeypatch, deck, seed):
         came.clear()
         command = policy[game.acting_seat](view)
         events = game.step(command, actor=game.acting_seat).events
-        named = dict(zip((d.stack_id for d in view.rolls), view.roll_triggers))
+        dice = [die.stack_id for die in view.rolls]
+        named = dict(zip(dice, view.roll_triggers, strict=True))
         final = [e.stack_id for e in events if isinstance(e, ev.RollFinalized)]
         if len(final) == 1 and final[0] in named:
             triggers = named[final[0]]
