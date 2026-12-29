@@ -38,6 +38,7 @@ from foursouls.gui.choices import (
     revealed_note,
     triggered,
 )
+from foursouls.gui.images import printed_id
 from foursouls.gui.story import Happening, Line, tell, tidy
 from foursouls.model.abilities import TapSourceCost
 from foursouls.model.commands import (
@@ -90,6 +91,7 @@ class Spot:
     why: str = ""  # it cannot be played or bought now
     look: str = ""  # "exhausted" or "soul", for a card that must stand out
     numbers: tuple[Stat, ...] = ()  # the same as the note, which stays as words
+    image: str = ""  # the printed ID of the face in sight, or the back of a deck
 
 
 @dataclass(frozen=True, slots=True)
@@ -283,7 +285,13 @@ def _spots(zone: str, view: Observation, cards: tuple[CardView, ...]) -> tuple:
 def _card(view: Observation, place: str, card: CardView) -> Spot:
     details = render_inspection(card, current_card_state(view, card))
     look = "exhausted" if card.charged is False else ""
-    return Spot(place, card.name, card_status(card).strip(" []"), details, look=look)
+    note = card_status(card).strip(" []")
+    return Spot(place, card.name, note, details, look=look, image=_face(card))
+
+
+def _face(card: CardView) -> str:
+    """Name the image of a card in sight. One without a printed ID has a blank one."""
+    return printed_id(card.ref.card_id) or "none"
 
 
 def _soul(view: Observation, place: str, card: CardView) -> Spot:
@@ -335,9 +343,10 @@ def _seat(view: Observation, player: PlayerView, index: int) -> Seat:
 
 def _monster(view: Observation, monster: MonsterView) -> Spot:
     place = f"monster:{monster.slot}"
-    details = _monster_details(view, monster.card)
+    details, face = _monster_details(view, monster.card), _face(monster.card)
     if monster.is_event:
-        return Spot(place, monster.card.name, text("scene.event"), details)
+        note = text("scene.event")
+        return Spot(place, monster.card.name, note, details, image=face)
     note = text(
         "scene.monster_note",
         hp=monster.hp,
@@ -350,7 +359,7 @@ def _monster(view: Observation, monster: MonsterView) -> Spot:
         Stat("dice", f"{monster.evade + monster.evade_bonus}+"),
         Stat("attack", str(monster.attack + monster.attack_bonus)),
     )
-    return Spot(place, monster.card.name, note, details, numbers=numbers)
+    return Spot(place, monster.card.name, note, details, numbers=numbers, image=face)
 
 
 def _monster_details(view: Observation, card: CardView) -> str:
@@ -371,6 +380,8 @@ def _pile(view: Observation, pile: PileView) -> Spot:
         text("scene.pile_note", n=pile.size),
         top,
         _why_not_bought(view, pile),
+        # Always the back, also for a player who knows the card on top.
+        image=f"back-{kind}" if pile.size else "",
     )
 
 
@@ -378,14 +389,15 @@ def _discard(pile: PileView) -> Spot:
     """Show the card on top, the last one, and list the others in the details."""
     kind = pile.name.lower()
     deck = word("deck", kind)
-    note = text("scene.discard_none")
+    note, image = text("scene.discard_none"), ""
     if pile.discard:
-        top = pile.discard[-1].name
-        note = text("scene.discard_note", card=top, n=len(pile.discard))
+        top = pile.discard[-1]
+        note = text("scene.discard_note", card=top.name, n=len(pile.discard))
+        image = _face(top)
     cards = ", ".join(card.name for card in pile.discard) or text("cards.empty")
     details = text("scene.discard", deck=deck, cards=cards)
     name = text("scene.discard_name", deck=deck)
-    return Spot(f"discard:{kind}", name, note, details)
+    return Spot(f"discard:{kind}", name, note, details, image=image)
 
 
 def _others(view: Observation) -> tuple[Spot, ...]:
@@ -414,6 +426,7 @@ def _entry(view: Observation, entry: StackView, index: int) -> Spot:
                 render_inspection(entry.source) if entry.source else name,
             )
         ),
+        image=_face(entry.source) if entry.source else "",
     )
 
 

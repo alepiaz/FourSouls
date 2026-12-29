@@ -542,7 +542,7 @@ Every night the CI plays whole games in the page of `main`, with a real browser 
 
 ### R27.2-3 the layout of the table, in the page
 
-The table is set like the real game, before the card images arrive. The background with a theme and the images are still open.
+The table is set like the real game, before the card images arrive. The [images](#r272-3-the-card-images-in-the-page) came after it. The background with a theme is still open.
 
 - **Places.** The middle of the table is set like the real one. The treasure row is above the monster row, and each has its discard, its deck and then its cards. The loot deck lies above its discard, and the bonus souls are in a column beside it. The hand lies beside the items of its player.
 - **Discards.** A discard shows the card on top and how many it holds. Its details list them all. A choice that concerns a deck or its discard is still made on the deck.
@@ -560,6 +560,20 @@ The table is set like the real game, before the card images arrive. The backgrou
 
 [Acceptance tests](tests/acceptance/test_gui_scene.py)
 
+
+### R27.2-3 the card images, in the page
+
+With `--images FOLDER` the page draws the cards with the images of a folder of the player. Without it, the cards are texts as before. The repository and the package hold no image of a card.
+
+- **Matching.** The folder needs `manifest.csv`, which gives the printed ID of each image and its path, also in a subfolder. The name of the file does not count. [images.py](foursouls/gui/images.py) turns a card of the game into its Base Game V2 ID, and a test compares every registered card with the [card list](scripts/base-game-v2.yaml).
+- **A card without an image.** By maintainer decision on 29 December 2026 it stays in the game, on a blank card with its name. This replaces the decision of the day before, to take it out of the decks. The program lists these cards when it starts. The decks, the seeds and the games are the same with and without images.
+- **Hidden cards.** A deck shows its back, also to a player who has looked at the card on top. The page gets the image only of a card that its player can see.
+- **On the table.** What changes in the game lies on the image: HP and numbers, souls, the key, and why a card cannot be used. A discard shows the card on top, and an entry of the stack has a small image beside its sentence. The box of the details shows the image larger, with the rules text below it.
+- **What the server gives out.** Only the images that the manifest matched, by ID and never by path. The program does not start with a path or a link that leaves the folder, a file that is not a PNG, JPEG or WebP image, two images for one ID, or no manifest. Other sites cannot load the images. They need no key of a seat, because they say nothing about a game.
+
+**Limits.** The cards of other editions in the demo deck have no ID here, so they are always blank: Attack Fly, Bony, Gaper, Headless Horseman, Mama Mega and Mulliboil. The maintainer left their images for a future version. An image that disappears while the program runs is not drawn. In a window 1366 by 768 the table is still higher than the window.
+
+[Acceptance tests](tests/acceptance/test_gui_images.py)
 
 ### R27.3-5 whole game in the page
 

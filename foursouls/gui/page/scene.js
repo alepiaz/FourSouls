@@ -6,6 +6,7 @@
 const key = location.hash.slice(1);
 const byId = (id) => document.getElementById(id);
 const TEXTS = JSON.parse(byId("texts").textContent);
+const BLANK = "blank.svg"; // for a card without an image
 const FIXED = { END_TURN: "E", PASS: "P" }; // the key of each button
 
 let decks = []; // what the start offers, each with the characters to choose from
@@ -230,11 +231,31 @@ function numbersOf(list) {
   return box;
 }
 
+// The name of the card is beside it, for a screen reader too.
+function picture(address) {
+  const image = make("img");
+  image.alt = "";
+  image.decoding = "sync"; // or a card drawn again would blink
+  image.src = address;
+  return image;
+}
+
+// The back of a deck and a blank card have nothing to read.
+function enlarge(spot) {
+  const image = byId("enlarged");
+  image.hidden = !spot.image || spot.image === BLANK || spot.place.startsWith("pile:");
+  if (!image.hidden) image.src = spot.image;
+}
+
 function spotButton(spot, where, className = "") {
   const open = offersAt(spot.place).length > 0;
   const button = make("button", "", `spot ${className} ${spot.look ?? ""}`);
   button.type = "button";
   button.dataset.place = spot.place;
+  if (spot.image) {
+    button.append(picture(spot.image));
+    button.classList.add(spot.image === BLANK ? "blank" : "pictured");
+  }
   button.append(make("strong", spot.name));
   if (spot.roles) button.append(make("span", spot.roles, "roles"));
   const counted = spot.goal ? say("page.souls", { n: spot.souls, goal: spot.goal }) : "";
@@ -254,7 +275,10 @@ function spotButton(spot, where, className = "") {
   }
   if (spot.why) button.append(make("span", spot.why, "why"));
   button.setAttribute("aria-label", [spot.name, where, counted, spot.note, state, spot.why].filter(Boolean).join(", "));
-  const read = () => { byId("details").textContent = spot.details || `${spot.name}\n${spot.note}`; };
+  const read = () => {
+    byId("details").textContent = spot.details || `${spot.name}\n${spot.note}`;
+    enlarge(spot);
+  };
   button.read = read;
   button.addEventListener("focus", () => {
     read();
