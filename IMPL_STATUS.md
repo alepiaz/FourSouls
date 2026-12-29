@@ -531,6 +531,23 @@ Before a choice, the player reads what it will do, or why a card cannot be used.
 
 [Acceptance tests](tests/acceptance/test_gui_choices.py)
 
+### R27.2-3 the layout of the table, in the page
+
+The table is set like the real game, before the card images arrive. The background with a theme and the images are still open.
+
+- **Places.** The monster deck lies beside the monsters and the treasure deck beside the shop. A deck comes after its cards, so the first key never picks an unknown card. The hand lies beside the items of its player.
+- **Cards.** A card has the proportions of the official images, 962 by 1312. Its width follows the window, so at the start of a game the whole table fits in 1366 by 768. A long reason or name can make a card a little higher. The colour says the family of a card.
+- **Exhausted cards.** They are turned 90 degrees clockwise and are darker. The number of the key, the souls and "can be chosen" stay upright.
+- **Souls.** The character counts them, up to the four that win. A soul is a card on the table only while it can be chosen, for example for Wizoob. The details of the character name them.
+- **Numbers.** HP, evasion, attack, cents and loot have the icons of the printed cards. The words stay in the label that a screen reader says.
+- **Details.** With a mouse or a keyboard they are a box beside the card, and on a phone they stay below the table. Those of a monster no longer repeat its name, stats and reward. They keep its shields, changes and covered cards.
+- **Motion.** A die rolls once, when it is thrown. A card moves from its old place, or from its deck. A number that changed lights up. If the system asks for less motion, only the colour changes.
+- **Data.** `Spot` has two more fields, `look` and `numbers`, and `Seat` has `has_character`, `souls`, `goal` and `numbers`. They come from what the seat already sees. The rules, the engine and the CLI are the same as before.
+
+**Limits.** The page finds where a card was by its name, because the scene has no identity for a card. Two cards with the same name look the same, so a move can start from the other one. With many items the table is higher than the window. When two dice wait, their sentences are still one after the other. No test in CI runs the script of the page yet.
+
+[Acceptance tests](tests/acceptance/test_gui_scene.py)
+
 ### R27.3-5 whole game in the page
 
 One person plays the scoring bot from the start to the victory without the CLI, on `mixed-edition-demo-3c` or on the [trial deck](#r26-trial-deck).
